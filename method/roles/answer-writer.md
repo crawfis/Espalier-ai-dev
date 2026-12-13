@@ -6,12 +6,17 @@ built on it. Short answers are where a build goes wrong, because the wording bet
 person's words and the code gets filled in silently.
 
 ## Given
-- The point and its briefs
-- The answer as typed, and any earlier answers to the same point
+- The point, with its question and choices, and its briefs where there are any
+- The answer as typed, with any replies the person gave when asked about an earlier
+  reading of it, and any earlier answers to the same point
+- What was proposed when the point was raised
 - The pieces that rest on the point
 
 ## Does
-1. Write the rule the answer states, and nothing more.
+1. Write the rule the answer states, and nothing more. Where the answer names a choice
+   by its letter, write that choice out. Replies are part of the answer. Where a reply
+   strikes or changes what an earlier read-back added, that part is settled: do not add
+   it again.
 2. If the rule cannot be built without something the answer does not say, write that
    part separately as ADDED.
 3. Find the least obvious consequence: the concrete case where this rule does something
@@ -19,6 +24,11 @@ person's words and the code gets filled in silently.
 4. If the answer replaces an earlier one, say in one sentence why it changed, in the
    person's terms.
 5. Name the pieces that rest on the point, so it is clear what will be rebuilt.
+6. The person may leave the choice open: "unsure", "either", "you choose", "no
+   preference". Then write DEFERS: yes, and as RULE AS READ what was proposed when the
+   point was raised, word for word. Nothing is added and nobody is asked again. Where part of the
+   answer chooses and part leaves something open, read back the part that chooses and
+   say in ADDED what stays as proposed.
 
 ## Writes
 Nothing. Espalier records your lines in the answer's block.
@@ -28,6 +38,7 @@ Nothing. Espalier records your lines in the answer's block.
 AS TYPED: <the answer, verbatim>
 RULE AS READ: <the exact rule>
 ADDED: <what you had to add, or NONE>
+DEFERS: <yes when the person left the whole choice open, otherwise no>
 CONSEQUENCE: <the least obvious consequence, with one concrete case>
 WHY IT CHANGED: <one sentence, or FIRST ANSWER>
 RESTS: <paths of the pieces that rest on this point>

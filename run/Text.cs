@@ -154,7 +154,7 @@ static class T
         "CONSEQUENCE", "RESTS", "STATEMENTS", "POINTS", "NEEDS", "DISAGREEMENTS", "NODES", "LEAVES", "BOUND",
         "REBOUND", "RESHAPED", "ASKED", "ADAPTERS", "REQUESTS", "VERSION", "CODE", "USED", "ASSUMES", "FLAGS",
         "RAN", "INPUTS", "DIFFERENCE", "FORWARD", "REQUEST", "CHANGE", "DOCS", "STATE",
-        "SOURCE WRONG", "PARTS", "PROVIDES", "PART", "PACK",
+        "SOURCE WRONG", "PARTS", "PROVIDES", "PART", "PACK", "DEFERS", "QUESTION", "CASE", "CHOICES",
     };
 
     static readonly Regex Decoration = new(@"^[\s>*#`\-]*");

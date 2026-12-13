@@ -99,8 +99,11 @@ static class Scheduler
     /// Only calls in one part of the work: "pack" for reading the platform, a system such as
     /// "tree/render", or "app" for everything else.
     /// </param>
-    public static async Task<int> Run(App a, int max, HashSet<string>? only, bool dry, TextWriter log, string? under = null)
+    /// <param name="watch">Keep going when nothing is ready, and pick up what a person's answer makes ready.</param>
+    public static async Task<int> Run(App a, int max, HashSet<string>? only, bool dry, TextWriter log, string? under = null,
+        bool watch = false, CancellationToken stop = default)
     {
+        using var oneRun = dry ? null : a.Running();
         if (under != null && under is not ("app" or "pack") && !under.StartsWith("tree")) under = "tree/" + under;
         static bool OfPack(Job j) => j.Target == "pack" || j.Target.StartsWith("pack/");
         bool InScope(Job j) => under == null
@@ -108,7 +111,8 @@ static class Scheduler
                 : under == "app" ? !j.Target.StartsWith("tree/") && !OfPack(j)
                 : j.Target == under || j.Target.StartsWith(under + "/"));
         var running = new Dictionary<Task<(string, CallResult)>, Job>();
-        using var cts = new CancellationTokenSource();
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        string said = "", shown = "";
         ConsoleCancelEventHandler onCancel = (_, e) =>
         {
             e.Cancel = true;
@@ -131,7 +135,11 @@ static class Scheduler
                 {
                     Flow.Tidy(a);
                     ready = Flow.Ready(a, notes);
-                    Board.Write(a, ready, running.Values, notes);
+                    // While it watches with nothing to do, the board is written only when something changed.
+                    string state = string.Join("|", ready.Select(j => j.Key)) + "#" + string.Join("|", notes) + "#" + string.Join("|", running.Values.Select(j => j.Key))
+                                   + "#" + (File.Exists(a.Rel("ledger.md")) ? new FileInfo(a.Rel("ledger.md")).Length : 0);
+                    if (state != shown) Board.Write(a, ready, running.Values, notes);
+                    shown = state;
                 }
                 foreach (var p in a.Points().Where(p => p.Interrupt && p.State == "open" && told.Add(p.Id)))
                     log.WriteLine($"\n  INTERRUPT {p.Id}: {p.About}\n  What a system offers must change. Building goes on meanwhile. See {a.Rel("board.md")}\n");
@@ -159,8 +167,13 @@ static class Scheduler
 
                 if (dry || running.Count == 0)
                 {
-                    foreach (var n in notes) log.WriteLine("  note    " + n);
-                    break;
+                    // The notes are said once, and again only when they change.
+                    string now = string.Join("\n", notes);
+                    if (now != said) foreach (var n in notes) log.WriteLine("  note    " + n);
+                    said = now;
+                    if (!watch || dry || cts.IsCancellationRequested) break;
+                    try { await Task.Delay(2000, cts.Token); } catch (OperationCanceledException) { break; }
+                    continue;
                 }
 
                 var finished = await Task.WhenAny(running.Keys);

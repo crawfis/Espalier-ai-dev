@@ -12,6 +12,106 @@ static class Board
         return text;
     }
 
+    // Which points are shown where. The answering page uses the same lists, so the two agree.
+
+    /// <summary>Waiting on a person: asked, or answered and sent back.</summary>
+    public static List<Point> Asking(List<Point> points) =>
+        points.Where(p => p.State == "open" && p.Route == "ask" && p.Last?.Status is not ("new" or "read back")).ToList();
+
+    /// <summary>Raised with a question of its own, which can be answered before any brief is written.</summary>
+    public static List<Point> Early(List<Point> points) =>
+        points.Where(p => p.State == "open" && p.Route == "" && p.Last == null && (p.Text().Count > 0 || p.RaisedByRole == "collision")).ToList();
+
+    public static List<Point> ReadBack(List<Point> points) => points.Where(p => p.State == "open" && p.Last?.Status == "read back").ToList();
+
+    /// <summary>The question as a person is shown it: what each question writer wrote for them, or the point's own text.</summary>
+    public static List<string> Question(Point p)
+    {
+        var lines = new List<string>();
+        foreach (var b in p.Briefs())
+        {
+            var block = T.Label(b.Text, "FOR");
+            if (string.IsNullOrWhiteSpace(block)) continue;
+            if (lines.Count > 0) lines.Add("");
+            lines.Add($"From {b.Writer}:");
+            lines.Add("");
+            lines.AddRange(block.Split('\n'));
+        }
+        return lines.Count > 0 ? lines : p.Text();
+    }
+
+    /// <summary>Each pushback line of an answer, taken apart: who, the verdict, what changes, and what was asked.</summary>
+    static IEnumerable<(string Model, string Verdict, string Changes, string FollowUp)> Parsed(Answer ans)
+    {
+        foreach (var pb in ans.Pushbacks)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(pb, @"^(\S+)\s+(\w+)(.*)$");
+            string tail = m.Groups[3].Value;
+            string Part(string name) => System.Text.RegularExpressions.Regex.Match(tail, @"\|\s*" + name + @":\s*([^|]*)").Groups[1].Value.Trim();
+            yield return (m.Groups[1].Value, m.Groups[2].Value, Part("changes"), Part("follow-up"));
+        }
+    }
+
+    /// <summary>What the pushback models said about an answer, one line each, with who accepted it last.</summary>
+    public static List<string> Pushes(Answer ans)
+    {
+        var lines = new List<string>();
+        var accepted = new List<string>();
+        foreach (var (model, verdict, changes, followUp) in Parsed(ans))
+        {
+            if (verdict == "ACCEPT") { accepted.Add(model); continue; }
+            if (followUp.Length > 0) lines.Add($"{model} {(verdict == "OBJECT" ? "objects" : "asks")}: {followUp}");
+            if (verdict is "NOTICE" or "OBJECT" && changes.Length > 0) lines.Add($"{model} notes what changes: {changes}");
+            if (followUp.Length == 0 && changes.Length == 0) lines.Add($"{model}: {verdict.ToLowerInvariant()}");
+        }
+        if (accepted.Count > 0) lines.Add($"Accepted as read by {string.Join(", ", accepted)}");
+        return lines;
+    }
+
+    /// <summary>
+    /// Something a pushback model put to the person about an answer: a question, or an objection.
+    /// Reasons is what the model wrote before its labeled lines, which for an objection says what is wrong.
+    /// </summary>
+    public record Asked(string Model, bool Objects, string Text, string Reasons);
+
+    /// <summary>True when a model asked something about the answer, or objected to it.</summary>
+    public static bool HasAsks(Answer ans) => Parsed(ans).Any(x => x.FollowUp.Length > 0 || x.Verdict == "OBJECT");
+
+    public static List<Asked> Asks(Point p, Answer ans)
+    {
+        var asks = new List<Asked>();
+        foreach (var (model, verdict, _, followUp) in Parsed(ans))
+        {
+            if (followUp.Length == 0 && verdict != "OBJECT") continue;
+            string file = Path.Combine(p.Dir, $"pushback-a{ans.N}-{model}.md");
+            var reasons = !File.Exists(file) ? new List<string>()
+                : T.Read(file).TakeWhile(l => !System.Text.RegularExpressions.Regex.IsMatch(l, @"^\s*(```|RULE AS READ:|VERDICT:)")).ToList();
+            asks.Add(new Asked(model, verdict == "OBJECT", followUp, string.Join("\n", reasons).Trim()));
+        }
+        return asks;
+    }
+
+    /// <summary>What changes if the answer stands, as each model noted it, and who accepted the answer as read.</summary>
+    public static (List<(string Model, string Text)> Changes, List<string> Accepted) Notes(Answer ans) =>
+        (Parsed(ans).Where(x => x.Verdict != "ACCEPT" && x.Changes.Length > 0).Select(x => (x.Model, x.Changes)).ToList(),
+         Parsed(ans).Where(x => x.Verdict == "ACCEPT").Select(x => x.Model).ToList());
+
+    /// <summary>
+    /// Where a point stands for the person it is for: "asked" (something was put to them about their
+    /// answer), "confirm" (read back, and nobody asked anything), "question" (not answered yet),
+    /// "reading" (their answer is being read back), "preparing" (no question is ready), or "settled".
+    /// </summary>
+    public static string Stage(Point p)
+    {
+        if (p.State != "open") return "settled";
+        var last = p.Last;
+        if (last is { ByMethod: false, Status: "new" or "read back" or "sent back" } && last.Get("RULE AS READ").Length > 0 && HasAsks(last)) return "asked";
+        if (last?.Status == "read back") return "confirm";
+        if (last?.Status == "new") return "reading";
+        if (p.Route == "ask" || (p.Route == "" && last == null && (p.Text().Count > 0 || p.RaisedByRole == "collision"))) return "question";
+        return "preparing";
+    }
+
     static string Build(App a, List<Job> ready, List<Job> running, List<string> notes)
     {
         var sb = new StringBuilder();
@@ -58,7 +158,7 @@ static class Board
         }
 
         // ---- questions, by who answers them ----
-        var asking = points.Where(p => p.State == "open" && p.Route == "ask" && p.Last?.Status != "new" && p.Last?.Status != "read back").ToList();
+        var asking = Asking(points);
         foreach (var group in asking.GroupBy(p => Who(a, p.For)))
         {
             H($"Waiting on {group.Key}");
@@ -66,34 +166,27 @@ static class Board
             {
                 L($"### {p.Id}: {p.About}");
                 L();
-                var briefs = p.Briefs();
                 var kinds = T.All(p.L, "KIND");
                 if (kinds.Select(k => k.Split(' ')[^1]).Distinct().Count() > 1)
                     L($"The two question writers disagree on what kind of point this is ({string.Join("; ", kinds)}), so it comes to you.");
-                foreach (var b in briefs)
-                {
-                    var block = T.Label(b.Text, "FOR");
-                    if (string.IsNullOrWhiteSpace(block)) continue;
-                    L();
-                    L($"From {b.Writer}:");
-                    L();
-                    L(block);
-                }
-                if (briefs.Count == 0) L("No brief could be written for this point.");
+                foreach (var line in Question(p)) L(line);
                 L();
-                foreach (var c in T.All(p.L, "COLLISION")) L($"- Collides with another answer: {c}");
+                if (p.Touches.Count > 0) L($"- It arises between your answers to {string.Join(", ", p.Touches)}. Those stay as they are until you answer this.");
                 if (p.Last is { Status: "sent back" } back)
                 {
-                    L($"- Your answer \"{back.Get("AS TYPED")}\" was sent back:");
-                    foreach (var pb in back.Pushbacks) L($"    - {pb}");
+                    L($"- Your answer \"{back.Get("AS TYPED")}\" was read as: {back.Get("RULE AS READ")}");
+                    foreach (var r in back.Replies) L($"    - You replied ({r.To}): {r.Text}");
+                    L("- It was sent back, and is not built on:");
+                    foreach (var pb in Pushes(back)) L($"    - {pb}");
                 }
                 if (p.RuleNow.Length > 0) L($"- Being built on meanwhile: {p.RuleNow}");
-                L($"- To answer: `espalier answer {p.Id} \"<your answer>\"`");
+                if (p.Last is { Status: "sent back" } && HasAsks(p.Last)) L($"- To reply to what was asked, keeping your answer: `espalier reply {p.Id} \"<your reply>\"`");
+                L($"- To answer{(p.Last is { Status: "sent back" } ? " afresh" : "")}: `espalier answer {p.Id} \"<your answer>\"`");
                 L();
             }
         }
 
-        var readBack = points.Where(p => p.State == "open" && p.Last?.Status == "read back").ToList();
+        var readBack = ReadBack(points);
         if (readBack.Count > 0)
         {
             H("Read back: confirm or correct");
@@ -103,19 +196,19 @@ static class Board
                 L($"### {p.Id}: {p.About}");
                 L();
                 L($"- You typed: \"{ans.Get("AS TYPED")}\"");
+                foreach (var r in ans.Replies) L($"    - You replied ({r.To}): {r.Text}");
                 L($"- Read as: {ans.Get("RULE AS READ")}");
                 L($"- Added to make it buildable: {ans.Get("ADDED")}");
                 if (ans.Get("CONSEQUENCE").Length > 0) L($"- Least obvious consequence: {ans.Get("CONSEQUENCE")}");
-                foreach (var pb in ans.Pushbacks) L($"- Pushback: {pb}");
-                foreach (var c in T.All(p.L, "COLLISION")) L($"- Collides with another answer: {c}");
-                L($"- It is being built on now. If it is right: `espalier confirm {p.Id}`. If not, answer again.");
+                foreach (var pb in Pushes(ans)) L($"- {pb}");
+                L($"- It is being built on now. If it is right: `espalier confirm {p.Id}`. To add to it or reply to what was asked: `espalier reply {p.Id} \"<your reply>\"`. To replace it, answer again.");
                 L();
             }
         }
 
         // A point whose briefs are not in yet, but whose own text already puts the question:
         // it can be answered now, and the briefs add to it when they come.
-        var early = points.Where(p => p.State == "open" && p.Route == "" && p.Last == null && p.Text().Count > 0).ToList();
+        var early = Early(points);
         foreach (var group in early.GroupBy(p => Who(a, p.For)))
         {
             H($"Asked of {group.Key}, with fuller briefs still to come");
@@ -125,6 +218,7 @@ static class Board
                 L();
                 foreach (var line in p.Text()) L(line);
                 L();
+                if (p.Touches.Count > 0) L($"- It arises between your answers to {string.Join(", ", p.Touches)}. Those stay as they are until you answer this.");
                 if (p.RuleNow.Length > 0) L($"- Being built on meanwhile: {p.RuleNow}");
                 L($"- To answer now: `espalier answer {p.Id} \"<your answer>\"`");
                 L();
@@ -146,7 +240,8 @@ static class Board
             foreach (var p in settled)
             {
                 var ans = p.Answers.LastOrDefault(x => x.Status == "current");
-                string by = ans == null ? "" : ans.ByMethod ? $"without you, by {ans.By}; pushback: {string.Join("; ", ans.Pushbacks)}" : $"by {ans.By}";
+                string by = ans == null ? "" : ans.ByMethod ? $"without you, by {ans.By}; pushback: {string.Join("; ", ans.Pushbacks)}"
+                    : ans.Deferred ? $"as proposed, because {ans.By} left the choice open" : $"by {ans.By}";
                 L($"- {p.Id}: {p.About}");
                 L($"    - Rule: {p.RuleNow}");
                 L($"    - Settled {by}. To overturn it: `espalier answer {p.Id} \"<your answer>\"`");

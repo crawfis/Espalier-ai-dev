@@ -179,6 +179,23 @@ class Point
     public bool Interrupt => (T.Get(L, "INTERRUPT") ?? "no").StartsWith("y", StringComparison.OrdinalIgnoreCase);
     public Answer? Last => Answers.LastOrDefault();
 
+    /// <summary>The role that raised the point, from "RAISED BY: role on piece".</summary>
+    public string RaisedByRole => (T.Get(L, "RAISED BY") ?? "").Trim().Split(' ')[0];
+
+    /// <summary>
+    /// What the role that raised the point wrote below its labeled lines: for a point on the
+    /// frame, the question and its choices in everyday words.
+    /// </summary>
+    public List<string> Text()
+    {
+        var text = L.SkipWhile(l => l.Trim().Length > 0).Where(l => !PointLabel.IsMatch(l)).ToList();
+        while (text.Count > 0 && text[0].Trim().Length == 0) text.RemoveAt(0);
+        while (text.Count > 0 && text[^1].Trim().Length == 0) text.RemoveAt(text.Count - 1);
+        return text;
+    }
+
+    static readonly Regex PointLabel = new(@"^(POINT|RAISED BY|ABOUT|FOR|INTERRUPT|PROPOSED|KIND|ROUTE|RULE NOW|COLLISION|STATE):");
+
     /// <summary>The piece that raised the point, from "RAISED BY: role on piece".</summary>
     public string RaisedOn
     {
@@ -273,6 +290,12 @@ class App
 
     public string Rel(string rel) => Path.Combine(Dir, rel.Replace('/', Path.DirectorySeparatorChar));
     public bool Has(string rel) => File.Exists(Rel(rel)) && new FileInfo(Rel(rel)).Length > 0;
+
+    /// <summary>
+    /// Why the frame is to be written again: one line for each point raised on it whose rule has
+    /// changed since the frame was written. Empty when the frame is up to date.
+    /// </summary>
+    public List<string> FrameStale() => T.Read(Rel("frame-stale.md")).Where(l => l.Trim().Length > 0).ToList();
 
     // ---------- seats ----------
 

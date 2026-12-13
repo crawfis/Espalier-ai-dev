@@ -2,8 +2,8 @@
 
 Version 2, 2026-12-13. The program has been run end to end with scripted replies in
 place of models, and its calls to Claude Code, Codex and Ollama have been run against
-stand-ins. Version 2 adds the cataloger and requests about documents. The cataloger is
-the one role that has run on models under the program: 44 calls on one platform.
+stand-ins. Version 2 adds the cataloger and requests about documents. Two roles have
+run on models under the program, on one platform: the cataloger and the framer.
 
 ## What it is
 
@@ -27,7 +27,8 @@ Every call has a folder under `calls/`, and everything passes through files in i
 
 1. **The task.** `espalier begin <role> <target>` makes the folder and writes
    `role.md` (`common.md` and the role's file) and `task.md`. The task names the files
-   to read, by path, with a line on what each is. The role opens them itself and may
+   to read, by path, with a line on what each is. The first is always the method's
+   `layout.md`, so a role does not go looking for the form of what it writes. The role opens them itself and may
    read anything else in the state and the pack. Only short things worked out for this
    call are written into the task: the rules in force, and what to write.
 2. **The work.** The role writes its files under `_out/` in its working folder, at the
@@ -64,8 +65,9 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | A part that has not been read | cataloger on that part | Its section of the purpose index and the vocabulary; one request for the documents that disagree with the source |
 | The platform at a new commit, and a file of a part changed | cataloger on that part, as a refresh | Its section, written again |
 | The platform at a new commit, and a changed file that belongs to no part | cataloger on `pack`, as a refresh | The list of parts, made again if it no longer holds |
-| `description.md` written, no `frame.md` | framer | The frame and the first points |
-| A frame, no `survey.md`, and no part still to be read | surveyor | The survey; lines added to the pack's purpose index and vocabulary; one request for the documents that disagree with the source |
+| `description.md` written, no `frame.md` | framer | The frame, and a point for each proposal the owner could want otherwise |
+| A point raised on the frame has a new rule | framer, to write the frame again | The frame with the answer in it, and any point the answer opens |
+| A frame that is not waiting to be written again, no `survey.md`, and no part still to be read | surveyor | The survey; lines added to the pack's purpose index and vocabulary; one request for the documents that disagree with the source |
 | A frame and a survey, no tree | decomposer, first level | The application's spec and one per system, all `draft` |
 | A `draft` node with no plan and no pieces | decomposer on that node | Its pieces, or its plan |
 | A `draft` node that names platform members | binder | `binding.md`; the node is `bound` |
@@ -97,9 +99,14 @@ back with the same name, kind and files is not read again.
 
 ## What waits, and what never does
 
-Nothing waits on a person. A point with no answer is built on at the first writer's
-rule. An answer is built on as soon as it has been read back and no pushback sent it
-back. Confirming it comes after, and overturning it later costs a rebuild.
+Nothing waits on a person. A point with no answer is built on at what was proposed when
+it was raised, or else at the first writer's rule. An answer is built on as soon as it
+has been read back and no pushback sent it back. Confirming it comes after, and
+overturning it later costs a rebuild.
+
+A point raised on the frame can be answered before its briefs are written. The board
+shows the framer's own question and choices as soon as the framer has finished, and the
+two briefs add to it when they come.
 
 Four things do wait, and none of them on an answer:
 
@@ -117,6 +124,7 @@ Four things do wait, and none of them on an answer:
 | What changed | What becomes stale |
 |---|---|
 | An answer, once read back | Every spec with `RESTS ON` that point |
+| An answer to a point raised on the frame | The frame as well. The framer writes it again |
 | What a piece OFFERS, when its spec is written again | Every spec that `USES` that piece |
 | A spec written again | Any different spec for the same piece |
 | A piece that is no longer `chosen` | Every assembly above it: its versions are superseded, and it is built again when its parts are chosen |
@@ -150,7 +158,8 @@ Correct these by number.
 
 1. A role writes its files where it works, and the program moves them into the state.
    The program alone gives ids, sets STATE lines and decides what a role may write.
-2. A point with no answer is built on at the first question writer's rule. The order of
+2. A point with no answer is built on at what the role that raised it proposed. Where it
+   proposed nothing, it is built on at the first question writer's rule, and the order of
    the question-writer seat decides which is first.
 3. An owner's answer is built on once read back, before it is confirmed.
 4. A rule the two writers agree on needs one pushback, from a model that wrote neither
@@ -184,3 +193,8 @@ Correct these by number.
     Logic that only a sample holds becomes a request to move it into a library.
 19. What a list of parts leaves undone is said in the call's result: names that are not
     paths, and how many tracked files it placed nowhere. Nothing is held up for it.
+20. The framer raises a point for each proposal the owner could want otherwise. Its
+    proposal stays the rule when the briefs come in, and gives way only to an answer.
+21. A frame that is written again does not have the survey made again. The board says
+    the frame is the newer of the two, and someone starts the surveyor.
+22. Every task for a role with file tools names `method/layout.md`.

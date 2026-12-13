@@ -97,7 +97,7 @@ when it ends, and stops when nothing is ready. It never stops to wait for you.
 Then, as often as you like:
 
 ```
-.espalier\espalier board                     what is waiting on whom
+.espalier\espalier board                     what is waiting on whom, and the framer's questions
 .espalier\espalier answer P0003 your answer  it is read back, never taken as final
 .espalier\espalier run                       reads it back, pushes back, rebuilds what rests on it
 .espalier\espalier confirm P0003             the read-back is right
@@ -109,8 +109,9 @@ Useful while this is new:
 - `run --only cataloger` reads the platform and does nothing else. It needs no
   description, so it can run while you write one.
 - `run --only framer` runs one role and stops. Read what it wrote, then let the next
-  role go. Eight of the twelve roles have never run on a model, so the first
+  role go. Seven of the twelve roles have never run on a model, so the first
   application is best taken one role at a time.
+- `call framer app` writes the frame again by hand. It keeps the points already raised.
 - A call's log, `log.jsonl` in its folder under `.espalier\calls\`, can be read while
   the call is still running.
 - `run --under tree/render` works one system only, and `run --under pack` only the
@@ -180,20 +181,24 @@ nothing else. So start in the folder whose own rules must hold.
 
 ## What has been run
 
-- **The program:** the self-check, 62 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 66 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
 - **The cataloger, on this machine:** once, on PCGTools, 2026-12-13. One call listed 43
   parts and 43 calls read them, 22 on Claude Sonnet and 21 on Codex, five at a time, in
   24 minutes. No call failed. Nothing was written into the platform. In nine Claude
   calls the edit rule refused a shell command, most of them `sed -n` reading a platform
   file, and the role went on another way. That run read samples as if they were
-  libraries. The role's text has changed since, and the changed text has not been run.
+  libraries. A second listing under the changed text gave 40 parts, 8 of them examples,
+  kept every library part as it was, and had the 8 read: 9 more calls, none failed.
+- **The framer, on this machine:** once, on three sentences. It proposed 23 statements
+  and raised 2 points. Its text has changed since, to raise a point for each proposal
+  the owner could want otherwise, and the changed text has not been run.
 - **The cataloger's use of git:** by hand, on Linux, with replies typed in place of a
   model: a first listing, a commit that changes one part, a commit that adds a folder,
   and a platform that is not under git.
 - **The other model calls:** against stand-in programs, on Linux. The command lines are
   the ones the second replay ran here, with the four changes `machine.md` lists.
-- **Not run:** the eight roles after the cataloger, under the program; Ollama under the
+- **Not run:** the seven roles after the framer, under the program; Ollama under the
   program; the Project.
 
 `method\orchestration.md` has the rules the program follows and the choices made in it.

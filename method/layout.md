@@ -120,6 +120,7 @@ READ AT: <commit>                        kept by Espalier
 app.md          which pack it is built on, and where its code goes
 description.md  what the owner wants, in the owner's words
 frame.md        what is being built and why
+frame-stale.md  only while the frame waits to be written again: the points whose rule changed
 roles.md        who holds each seat for this application
 survey.md       what the platform already provides for each need
 tree/           the spec tree
@@ -152,8 +153,18 @@ inside that (`code/render/layout/v1`).
 
 ### frame.md
 
-Purpose, who uses it, inputs, outputs, and what is out of scope. Any line that came
-from an answer carries that point's id.
+Purpose, who uses it, inputs, outputs, and what is out of scope, as numbered
+statements. Each statement is one of three things:
+
+```
+1. STATED: "<the owner's words>"
+2. PROPOSED (P0003): <the framer's statement>      with its least obvious consequence
+3. ANSWERED (P0003): <the rule in force>           once the owner has answered that point
+```
+
+A PROPOSED statement the owner could want otherwise names the point that asks them. It
+is built on until they answer. When the rule changes on a point raised on the frame, the
+framer writes the frame again, and until it has, `frame-stale.md` lists those points.
 
 ### roles.md
 
@@ -259,6 +270,7 @@ RAISED BY: <role> on <piece path>
 ABOUT: <one sentence>
 FOR: owner | <seat name>
 INTERRUPT: yes | no
+PROPOSED: <what the role that raised it builds on until it is answered>      where it has one
 KIND: <writer> defect | settled | choice      one line per question writer
 ROUTE: settle | ask                           kept by Espalier, once both briefs are in
 RULE NOW: <the rule being built on>           kept by Espalier
@@ -271,8 +283,12 @@ STATE: open | answered | closed
   `settle`: their rule is pushed back on by a model that wrote neither brief, and if it
   holds, the point is answered and listed for its owner. If they differ, or either says
   choice, the route is `ask`: it goes to its seat as a question.
-- RULE NOW is what pieces are built on: the first writer's rule until there is an
-  answer, then the answer as read back.
+- RULE NOW is what pieces are built on. Until there is an answer it is what the point's
+  PROPOSED line says, or the first writer's rule where the point has no such line. Then
+  it is the answer as read back.
+- Below the labeled lines is the text of the role that raised the point. For a point on
+  the frame it is the question for the owner, with lettered choices, and the board shows
+  it before any brief is written.
 
 `points/P0012/brief-<writer>.md`: that writer's brief, as the role wrote it.
 
@@ -389,6 +405,7 @@ state. The Project's coordinator reads it. The scheduler's dashboard displays it
 | What changed | Search for | Then |
 |---|---|---|
 | An answer | `RESTS ON: <point id>` | Mark those specs stale; they are rebuilt |
+| An answer to a point raised on the frame | `RAISED BY: framer` | The frame is written again |
 | What a system offers | `USES: piece <path>` | Mark stale; raise a point with `INTERRUPT: yes` |
 | A platform member, or a merged request | `USES: platform <member>` | Mark stale, or release the pieces that were waiting |
 | The platform, to a new commit | The FILES lines in the pack's `parts.md` | Read again the parts whose files changed |
@@ -450,3 +467,7 @@ Correct these by number.
 21. A request has a third kind, documents.
 22. A part has a kind, library or examples. Added after the first run on a real platform
     read twelve parts of samples member by member, as if an application could call them.
+23. A frame statement names the point that asks the owner about it, and a point can carry
+    what is built on until it is answered. Added after the first framer run proposed 23
+    statements and raised 2 points, so that nothing asked the owner about the other 21.
+24. The frame is written again when an answer changes a point raised on it.

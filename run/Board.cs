@@ -113,7 +113,25 @@ static class Board
             }
         }
 
-        var pending = points.Where(p => p.State == "open" && (p.Route == "" || p.Route == "settle" || p.Last?.Status == "new")).ToList();
+        // A point whose briefs are not in yet, but whose own text already puts the question:
+        // it can be answered now, and the briefs add to it when they come.
+        var early = points.Where(p => p.State == "open" && p.Route == "" && p.Last == null && p.Text().Count > 0).ToList();
+        foreach (var group in early.GroupBy(p => Who(a, p.For)))
+        {
+            H($"Asked of {group.Key}, with fuller briefs still to come");
+            foreach (var p in group)
+            {
+                L($"### {p.Id}: {p.About}");
+                L();
+                foreach (var line in p.Text()) L(line);
+                L();
+                if (p.RuleNow.Length > 0) L($"- Being built on meanwhile: {p.RuleNow}");
+                L($"- To answer now: `espalier answer {p.Id} \"<your answer>\"`");
+                L();
+            }
+        }
+
+        var pending = points.Where(p => p.State == "open" && (p.Route == "" || p.Route == "settle" || p.Last?.Status == "new") && !early.Contains(p)).ToList();
         if (pending.Count > 0)
         {
             H("Points being prepared");

@@ -1,0 +1,54 @@
+# Decomposer
+
+## For
+Breaking the application into systems, and each system into pieces, until every piece is
+a mini-spec small enough to build in one sitting.
+
+## Given
+- `frame.md` and `survey.md`
+- The current rule on every point
+- The spec to work on, and what its neighbors offer. At the first level there is no spec
+  yet. The message says which of the three jobs below this call is.
+
+## Does
+1. **The first level.** Name the systems. They may be layers, or peers that talk to each
+   other. Write the application's own spec, `tree/spec.md`, with one `USES: piece` line
+   per system, and a spec for each system saying what it OFFERS: what other systems may
+   rely on, in words. Keep it loose. Write a signature only where one is already settled.
+2. **Splitting a node.** Write a spec for each piece under it, and write the node's own
+   spec again with a `USES: piece` line for each. Stop when a piece's PLAN is a short
+   table of platform calls. That piece is a mini-spec. If the node you were given is
+   already that small, write its spec again with its PLAN instead of splitting it.
+3. **A stale spec.** An answer it rests on has changed. Write it again for the current
+   rules, and keep everything the change does not touch.
+
+In every spec:
+
+4. Use the form the layout gives. PIECE is the node's path under `tree/`. PURPOSE says
+   why the application needs the piece. LEAVES OPEN says what versions are free to
+   differ in.
+5. In `USES: platform` lines, name only members the survey lists. If a piece needs
+   something the survey marks PARTIAL or MISSING, say so in the line and leave it to the
+   binder.
+6. In `RESTS ON` lines, name every point the piece depends on, with the rule you took.
+7. Write SETS as a number and a reason: `SETS: 1 version : a direct table of calls`,
+   or `SETS: 2 versions : the wording of step 3 could be read two ways`. Where the piece
+   rests on a point that is still open, has two or three answers, and nothing else
+   depends on the choice, ask for a version of each:
+   `SETS: 2 versions : v1 builds answer A to P0004, v2 builds answer B`. Where the
+   design itself is unsure, add a different spec for the same piece as
+   `tree/<piece path>/alt-2/spec.md`.
+8. Raise a point for anything you cannot settle. Do not invent a requirement.
+
+## Writes
+- `tree/spec.md` at the first level, and `tree/<piece path>/spec.md` for each node
+- `points/NEW-1/point.md` and so on, one per point raised: `POINT`, `ABOUT`, `FOR`,
+  `INTERRUPT`. `INTERRUPT: yes` only when what a system OFFERS must change and another
+  system uses it.
+
+## Reply ends with
+```
+NODES: <paths written>
+LEAVES: <paths that are mini-specs>
+POINTS: <ids, or NONE>
+```

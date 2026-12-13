@@ -1,0 +1,407 @@
+using System.Text.RegularExpressions;
+
+namespace Espalier;
+
+/// <summary>One model this machine can call. Read from machine.md.</summary>
+record Model(string Name, string Via, string Id, bool Tools, int Limit);
+
+/// <summary>machine.md: the models on this machine and how each is called.</summary>
+class Machine
+{
+    public readonly Dictionary<string, Model> Models = new(StringComparer.OrdinalIgnoreCase);
+    readonly List<string> _lines;
+
+    public Machine(string root)
+    {
+        _lines = T.Read(Path.Combine(root, "machine.md"));
+        foreach (var line in _lines)
+        {
+            var s = line.Trim();
+            if (!s.StartsWith('|')) continue;
+            var c = s.Trim('|').Split('|').Select(x => x.Trim().Trim('`')).ToArray();
+            if (c.Length < 5 || c[0] == "name" || c[0].Replace("-", "").Replace(":", "").Length == 0) continue;
+            Models[c[0]] = new Model(c[0], c[1].ToLowerInvariant(), c[2],
+                c[3].StartsWith("y", StringComparison.OrdinalIgnoreCase), int.TryParse(c[4], out var n) ? n : 900);
+        }
+    }
+
+    public string Setting(string label, string fallback) => T.Get(_lines, label) is { Length: > 0 } v ? v : fallback;
+
+    public string[] List(string label, string fallback) =>
+        Setting(label, fallback).Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToArray();
+
+    /// <summary>How many calls may run at once through one tool, from "PARALLEL: claude 3, codex 2, ollama 1".</summary>
+    public int Parallel(string via)
+    {
+        foreach (var part in List("PARALLEL", "claude 3, codex 2, ollama 1"))
+        {
+            var w = part.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (w.Length == 2 && w[0].Equals(via, StringComparison.OrdinalIgnoreCase) && int.TryParse(w[1], out var n)) return n;
+        }
+        return via == "ollama" ? 1 : 2;
+    }
+}
+
+/// <summary>One node of the spec tree: a folder holding spec.md.</summary>
+class Node
+{
+    public readonly App App;
+    public readonly string Key;                 // "tree", "tree/render", "tree/render/layout", ".../alt-2"
+    public List<string> L;
+
+    public Node(App app, string key) { App = app; Key = key; L = T.Read(SpecPath); }
+
+    public string Dir => App.Rel(Key);
+    public string SpecPath => Path.Combine(Dir, "spec.md");
+    public string Piece => Key == "tree" ? App.Name : Key["tree/".Length..];
+    public string ParentKey => Key.Contains('/') ? Key[..Key.LastIndexOf('/')] : "";
+    public bool IsAlt => Key.Split('/')[^1].StartsWith("alt-", StringComparison.Ordinal);
+    public string State => (T.Get(L, "STATE") ?? "draft").ToLowerInvariant();
+    public int Plan => T.PlanRows(L);
+    public string? Chosen => T.Get(L, "CHOSEN");
+    public List<string> UsesPlatform => T.All(L, "USES").Where(u => u.StartsWith("platform ")).ToList();
+    public List<string> UsesPieces =>
+        T.All(L, "USES").Where(u => u.StartsWith("piece ")).Select(u => u["piece ".Length..].Split(':')[0].Trim()).ToList();
+    public List<string> RestsOn => T.All(L, "RESTS ON").Select(r => r.Split(':')[0].Trim()).ToList();
+
+    /// <summary>How many versions the spec asks for: the first number on its SETS line.</summary>
+    public int Sets
+    {
+        get
+        {
+            var m = Regex.Match(T.Get(L, "SETS") ?? "", @"\d+");
+            return m.Success ? Math.Clamp(int.Parse(m.Value), 1, 5) : 1;
+        }
+    }
+
+    public void Set(string label, string value) { T.Set(L, label, value); Save(); }
+    public void Save() => T.Write(SpecPath, L);
+
+    /// <summary>Every version built for this spec, oldest first.</summary>
+    public List<(string Name, List<string> L)> Versions()
+    {
+        var dir = Path.Combine(Dir, "versions");
+        if (!Directory.Exists(dir)) return new();
+        return Directory.GetDirectories(dir)
+            .Where(d => File.Exists(Path.Combine(d, "version.md")))
+            .Select(d => (Name: Path.GetFileName(d), L: T.Read(Path.Combine(d, "version.md"))))
+            .OrderBy(v => VersionNumber(v.Name)).ToList();
+    }
+
+    /// <summary>Versions built for the spec as it now stands.</summary>
+    public List<(string Name, List<string> L)> Live() => Versions().Where(v => T.Get(v.L, "SUPERSEDED") == null).ToList();
+
+    public static int VersionNumber(string name) => int.TryParse(name.TrimStart('v'), out var n) ? n : 0;
+
+    public string VersionFile(string v) => Path.Combine(Dir, "versions", v, "version.md");
+
+    public string CodeDir(string v) =>
+        Path.Combine(App.Code, (Key == "tree" ? "_app" : Piece).Replace('/', Path.DirectorySeparatorChar), v);
+
+    /// <summary>The spec changed, so what was built from it no longer counts.</summary>
+    public void Supersede(string why)
+    {
+        foreach (var v in Live())
+        {
+            T.Set(v.L, "SUPERSEDED", why);
+            T.Write(VersionFile(v.Name), v.L);
+            // A guess made by a version that no longer counts is no longer held.
+            foreach (var f in App.Items("flags", "F").Where(f => T.Get(f.L, "BY") == $"{Piece}/{v.Name}" && T.Get(f.L, "STATE") == "held"))
+            {
+                T.Set(f.L, "STATE", "superseded");
+                T.Write(f.File, f.L);
+            }
+        }
+        T.Remove(L, "CHOSEN");
+        T.Remove(L, "EVIDENCE");
+    }
+}
+
+/// <summary>One recorded answer to a point: a block in answers.md.</summary>
+class Answer
+{
+    public List<string> L = new();
+    public int N => int.TryParse(Regex.Match(L.FirstOrDefault() ?? "", @"\d+").Value, out var n) ? n : 0;
+    public string Get(string label) => T.Get(L, label) ?? "";
+    public string Status => Get("STATUS").ToLowerInvariant();
+    public string By => Regex.Replace(Get("BY"), @"\s+ON:.*$", "").Trim();
+    public bool ByMethod => By.StartsWith("method", StringComparison.OrdinalIgnoreCase);
+    public List<string> Pushbacks => T.All(L, "PUSHBACK");
+    public bool SentBack => Pushbacks.Any(p => Regex.IsMatch(p, @"^\S+ (CLARIFY|OBJECT)\b"));
+    public bool PushedBy(string model) => Pushbacks.Any(p => p.StartsWith(model + " ", StringComparison.Ordinal));
+
+    /// <summary>Sets a labeled line, keeping STATUS last.</summary>
+    public void Put(string label, string value)
+    {
+        int i = L.FindIndex(l => l.StartsWith(label + ":", StringComparison.Ordinal));
+        if (i >= 0) L[i] = $"{label}: {value}";
+        else AddLine(label, value);
+    }
+
+    public void AddLine(string label, string value)
+    {
+        int s = label == "STATUS" ? -1 : L.FindIndex(l => l.StartsWith("STATUS:", StringComparison.Ordinal));
+        L.Insert(s >= 0 ? s : L.Count, $"{label}: {value}");
+    }
+}
+
+/// <summary>Something open that someone must settle: a folder under points/.</summary>
+class Point
+{
+    public readonly App App;
+    public readonly string Id;
+    public List<string> L;
+    public List<string> Preamble = new();
+    public List<Answer> Answers = new();
+
+    public Point(App app, string id)
+    {
+        App = app; Id = id; L = T.Read(File);
+        Answer? cur = null;
+        foreach (var line in T.Read(AnswersFile))
+        {
+            if (Regex.IsMatch(line, @"^ANSWER \d+")) { cur = new Answer(); Answers.Add(cur); }
+            if (cur != null) cur.L.Add(line); else Preamble.Add(line);
+        }
+        foreach (var a in Answers)
+            while (a.L.Count > 0 && a.L[^1].Trim().Length == 0) a.L.RemoveAt(a.L.Count - 1);
+    }
+
+    public string Dir => App.Rel("points/" + Id);
+    public string File => Path.Combine(Dir, "point.md");
+    public string AnswersFile => Path.Combine(Dir, "answers.md");
+    public string State => (T.Get(L, "STATE") ?? "open").ToLowerInvariant();
+    public string For => (T.Get(L, "FOR") ?? "owner").Trim();
+    public string Route => (T.Get(L, "ROUTE") ?? "").ToLowerInvariant();
+    public string About => T.Get(L, "ABOUT") ?? "";
+    public string RuleNow => T.Get(L, "RULE NOW") ?? "";
+    public bool Interrupt => (T.Get(L, "INTERRUPT") ?? "no").StartsWith("y", StringComparison.OrdinalIgnoreCase);
+    public Answer? Last => Answers.LastOrDefault();
+
+    /// <summary>The piece that raised the point, from "RAISED BY: role on piece".</summary>
+    public string RaisedOn
+    {
+        get
+        {
+            var m = Regex.Match(T.Get(L, "RAISED BY") ?? "", @"\bon\s+(\S+)");
+            return m.Success ? m.Groups[1].Value : "";
+        }
+    }
+
+    public string BriefFile(string writer) => Path.Combine(Dir, $"brief-{writer}.md");
+
+    /// <summary>The briefs written for this point, in the order the question-writer seat lists its models.</summary>
+    public List<(string Writer, string Text)> Briefs()
+    {
+        if (!Directory.Exists(Dir)) return new();
+        var seat = App.Seat("question-writer");
+        return Directory.GetFiles(Dir, "brief-*.md")
+            .Select(f => (Writer: Path.GetFileNameWithoutExtension(f)["brief-".Length..], Text: T.ReadText(f)))
+            .OrderBy(b => seat.IndexOf(b.Writer) is var i && i >= 0 ? i : int.MaxValue).ThenBy(b => b.Writer).ToList();
+    }
+
+    public void Set(string label, string value) { T.Set(L, label, value); Save(); }
+    public void Save() => T.Write(File, L);
+
+    public Answer NewAnswer(string by, string asTyped, string status)
+    {
+        var a = new Answer();
+        a.L.Add($"ANSWER {Answers.Count + 1}");
+        a.L.Add($"BY: {by}    ON: {DateTime.Now:yyyy-MM-dd}");
+        a.L.Add($"AS TYPED: {T.OneLine(asTyped)}");
+        a.L.Add($"STATUS: {status}");
+        Answers.Add(a);
+        return a;
+    }
+
+    static readonly string[] Order =
+        { "ANSWER", "BY", "AS TYPED", "RULE AS READ", "ADDED", "CONSEQUENCE", "WHY IT CHANGED", "PUSHBACK", "CONFIRMED", "STATUS" };
+
+    public void SaveAnswers()
+    {
+        var lines = new List<string>(Preamble.Where(l => l.Trim().Length > 0));
+        foreach (var a in Answers)
+        {
+            if (lines.Count > 0) lines.Add("");
+            // One order for every block, whatever order the roles reported in.
+            lines.AddRange(a.L.Select((l, i) => (l, i)).OrderBy(x =>
+            {
+                int rank = Array.FindIndex(Order, o => x.l.StartsWith(o + (o == "ANSWER" ? " " : ":"), StringComparison.Ordinal));
+                return rank < 0 ? Order.Length - 2 : rank;
+            }).ThenBy(x => x.i).Select(x => x.l));
+        }
+        T.Write(AnswersFile, lines);
+    }
+}
+
+/// <summary>One role call that has run: a folder under calls/.</summary>
+record CallRecord(string Role, string Target, string Model, string Variant, string Result)
+{
+    public string Key => $"{Role}|{Target}|{Model}|{Variant}";
+}
+
+/// <summary>
+/// One application. It lives in its own folder (Home): its state is under .espalier/ there, and
+/// its code is beside that. Espalier's folder (Root) holds the method and the program, and no
+/// run ever writes to it. The pack, which describes the platform, is wherever app.md says.
+/// </summary>
+class App
+{
+    public const string StateFolder = ".espalier";
+    public readonly string Root, Home, Name, Dir, PackDir, Platform, Code;
+    public readonly Machine Machine;
+    public readonly List<string> Seats;
+
+    public App(string root, string home)
+    {
+        Root = root;
+        Home = Path.GetFullPath(home);
+        Dir = Path.Combine(Home, StateFolder);
+        if (!File.Exists(Path.Combine(Dir, "app.md")))
+            throw new EspalierError($"{Home} is not set up as an application: {Path.Combine(Dir, "app.md")} is missing.\n" +
+                                   "Run this in the application's folder: espalier init --pack <the pack's folder>");
+        var app = T.Read(Path.Combine(Dir, "app.md"));
+        Name = T.Get(app, "APP") is { Length: > 0 } n ? n : Path.GetFileName(Home);
+        // PACK and CODE are folders. A path that is not absolute starts at the application's folder.
+        PackDir = T.Get(app, "PACK") is { Length: > 0 } pack ? Path.GetFullPath(Path.Combine(Home, pack)) : Path.Combine(Dir, "no-pack");
+        Platform = (T.Get(T.Read(Path.Combine(PackDir, "pack.md")), "PLATFORM") ?? "").Trim();
+        Code = Path.GetFullPath(Path.Combine(Home, T.Get(app, "CODE") is { Length: > 0 } code ? code : "code"));
+        Machine = new Machine(root);
+        Seats = T.Read(Path.Combine(Dir, "roles.md"));
+    }
+
+    public string Rel(string rel) => Path.Combine(Dir, rel.Replace('/', Path.DirectorySeparatorChar));
+    public bool Has(string rel) => File.Exists(Rel(rel)) && new FileInfo(Rel(rel)).Length > 0;
+
+    // ---------- seats ----------
+
+    public List<string> Seat(string seat) =>
+        (T.Get(Seats, seat) ?? "").Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+
+    public List<Model> SeatModels(string seat) =>
+        Seat(seat).Where(Machine.Models.ContainsKey).Select(h => Machine.Models[h]).ToList();
+
+    /// <summary>The people in a seat. A holder that is not a model in machine.md is a person.</summary>
+    public List<string> SeatPeople(string seat) => Seat(seat).Where(h => !Machine.Models.ContainsKey(h)).ToList();
+
+    /// <summary>The people who answer points sent to a seat. A seat that is not listed falls to the owner.</summary>
+    public List<string> PeopleFor(string seat) => Seat(seat).Count > 0 ? SeatPeople(seat) : SeatPeople("owner");
+
+    /// <summary>True when only models hold the seat, so its points are settled without waiting on a person.</summary>
+    public bool ModelsOnly(string seat) => Seat(seat).Count > 0 && SeatPeople(seat).Count == 0;
+
+    public bool Hold(string role) => Seat("hold").Contains(role, StringComparer.OrdinalIgnoreCase);
+    public int SmallPlan => int.TryParse(T.Get(Seats, "small plan"), out var n) ? n : 5;
+
+    // ---------- the tree ----------
+
+    public List<Node> Nodes()
+    {
+        var nodes = new List<Node>();
+        void Walk(string dir, string key)
+        {
+            if (File.Exists(Path.Combine(dir, "spec.md"))) nodes.Add(new Node(this, key));
+            foreach (var d in Directory.GetDirectories(dir).OrderBy(x => x))
+            {
+                var name = Path.GetFileName(d);
+                if (name == "versions") continue;
+                Walk(d, key + "/" + name);
+            }
+        }
+        if (Directory.Exists(Rel("tree"))) Walk(Rel("tree"), "tree");
+        return nodes;
+    }
+
+    public Node? FindNode(string target)
+    {
+        var key = target == "tree" || target.StartsWith("tree/") ? target : "tree/" + target;
+        return File.Exists(Path.Combine(Rel(key), "spec.md")) ? new Node(this, key) : null;
+    }
+
+    // ---------- points, requests, flags ----------
+
+    public List<Point> Points() =>
+        Ids("points", "P").Where(id => File.Exists(Path.Combine(Rel("points/" + id), "point.md")))
+            .Select(id => new Point(this, id)).ToList();
+
+    public List<(string Id, string File, List<string> L)> Items(string folder, string letter) =>
+        Ids(folder, letter).Select(id => (id, Rel($"{folder}/{id}.md"))).Where(x => File.Exists(x.Item2))
+            .Select(x => (x.id, x.Item2, T.Read(x.Item2))).ToList();
+
+    List<string> Ids(string folder, string letter)
+    {
+        var dir = Rel(folder);
+        if (!Directory.Exists(dir)) return new();
+        return Directory.GetFileSystemEntries(dir).Select(Path.GetFileNameWithoutExtension)
+            .Where(n => n != null && Regex.IsMatch(n, $"^{letter}\\d+$")).Select(n => n!).Distinct().OrderBy(n => n).ToList();
+    }
+
+    /// <summary>Takes the next free id of a kind (P, F, R, E) and holds it by creating its place.</summary>
+    public string NewId(string letter)
+    {
+        var folder = letter switch { "P" => "points", "F" => "flags", "R" => "requests", _ => "evidence" };
+        var dir = Rel(folder);
+        Directory.CreateDirectory(dir);
+        int next = Ids(folder, letter).Select(i => int.Parse(i[1..])).DefaultIfEmpty(0).Max() + 1;
+        var id = $"{letter}{next:0000}";
+        if (letter is "P" or "E") Directory.CreateDirectory(Path.Combine(dir, id));
+        else File.WriteAllText(Path.Combine(dir, id + ".md"), "");
+        return id;
+    }
+
+    /// <summary>Every point's current rule, as the roles are shown it.</summary>
+    public string RulesText(IEnumerable<string>? only = null)
+    {
+        var lines = new List<string>();
+        foreach (var p in Points())
+        {
+            if (only != null && !only.Contains(p.Id)) continue;
+            if (p.RuleNow.Length == 0) { lines.Add($"{p.Id} (open, no rule yet): {p.About}"); continue; }
+            var standing = p.State == "answered" ? "answered" : p.Last is { ByMethod: false } ? "answered, being read back" : "open; built on this until it is answered";
+            lines.Add($"{p.Id} ({standing}): {p.About}");
+            lines.Add($"    RULE: {p.RuleNow}");
+        }
+        return lines.Count == 0 ? "No points have been raised yet.\n" : string.Join("\n", lines) + "\n";
+    }
+
+    // ---------- the record of calls ----------
+
+    public List<CallRecord> Calls()
+    {
+        var dir = Rel("calls");
+        if (!Directory.Exists(dir)) return new();
+        return Directory.GetDirectories(dir).OrderBy(d => d)
+            .Select(d => T.Read(Path.Combine(d, "call.md"))).Where(l => l.Count > 0)
+            .Select(l => new CallRecord(T.Get(l, "ROLE") ?? "", T.Get(l, "TARGET") ?? "", T.Get(l, "MODEL") ?? "",
+                T.Get(l, "VARIANT") ?? "", T.Get(l, "RESULT") ?? "")).ToList();
+    }
+
+    public string NewCallDir(string role, string target, string model)
+    {
+        var dir = Rel("calls");
+        Directory.CreateDirectory(dir);
+        for (int n = Directory.GetDirectories(dir).Length + 1; ; n++)
+        {
+            var d = Path.Combine(dir, $"{n:0000}-{role}-{T.Slug(target)}-{T.Slug(model)}");
+            if (Directory.GetDirectories(dir, $"{n:0000}-*").Length > 0) continue;
+            Directory.CreateDirectory(d);
+            return d;
+        }
+    }
+
+    public void Ledger(string who, string by, string inputs, string outputs, double seconds, string result) =>
+        T.Append(Rel("ledger.md"), $"{T.Now()} | {who} | {by} | {inputs} | {outputs} | {seconds:0} | {T.OneLine(result)}");
+
+    /// <summary>One writer at a time. The scheduler, and each thread of a Project, takes this before it changes state.</summary>
+    public IDisposable Lock()
+    {
+        var path = Rel(".lock");
+        for (int i = 0; ; i++)
+        {
+            try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
+            catch (IOException) when (i < 600) { Thread.Sleep(100); }
+        }
+    }
+}
+
+class EspalierError(string message) : Exception(message);

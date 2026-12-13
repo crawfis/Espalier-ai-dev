@@ -1,0 +1,152 @@
+# Orchestration
+
+Version 1, 2026-12-13. The program has been run end to end with scripted replies in
+place of models, and its calls to Claude Code, Codex and Ollama have been run against
+stand-ins. No model has run under it yet.
+
+## What it is
+
+Orchestration is deciding which role runs next and on what, and turning its reply into
+state. All of that follows from the state files, so a program does it: `espalier`, in
+`run/`. A conversation does not. The program is run in the application's folder, works
+on the state in its `.espalier/`, and writes nothing to Espalier's own folder. Two
+things drive it:
+
+- **The scheduler**, `espalier run`. It starts every role call itself, each as its own
+  process, through Claude Code, Codex or Ollama.
+- **A Claude Project.** Its threads do the role work, and call the same program to learn
+  what is ready and to hand in replies.
+
+Both share three things: the rules for what is ready, the way a role call is put
+together, and one writer of state.
+
+## A role call
+
+Every call has a folder under `calls/`, and everything passes through files in it.
+
+1. **The task.** `espalier begin <role> <target>` makes the folder and writes
+   `role.md` (`common.md` and the role's file) and `task.md`. The task names the files
+   to read, by path, with a line on what each is. The role opens them itself and may
+   read anything else in the state and the pack. Only short things worked out for this
+   call are written into the task: the rules in force, and what to write.
+2. **The work.** The role writes its files under `_out/` in its working folder, at the
+   paths its role names. It never writes into the state, and never chooses an id: it
+   writes `NEW-1` where an id would go. Its reply is only its labeled lines.
+3. **The state.** `espalier apply --call <folder>` gives the real ids, moves each
+   file the role is allowed to write into place, sets every STATE line, and adds a line
+   to the ledger. A file the role may not write stays in the call folder, unused.
+
+The scheduler does all three for each call. A Project's thread runs the two commands,
+and a subagent does step 2.
+
+A model with no file tools cannot work this way. Its task holds the files in full, and
+its reply holds the files it writes, as blocks. The three roles that read one point and
+reply with a few lines (pushback, collision, answer-writer) are always run like that.
+
+A call ends one of five ways:
+
+| Result | Means | What happens |
+|---|---|---|
+| ok | The state the role should produce is there | The next thing becomes ready |
+| unusable | The reply lacked what the role must produce | Tried once more. After two, it stops and the board says how to try again |
+| unfinished | The time limit ran out | The same |
+| did not fit | The message is longer than a local model's context | Not tried again on that model. A build goes to the next model in the seat. Any other call is dropped, and the board says so |
+| failed | The tool could not run at all: signed out, over its limit, not found | Not counted against the call. The scheduler stops using that tool for the rest of the run and says why |
+
+## What is ready
+
+Read from the state alone, every time. Nothing is remembered between runs.
+
+| When the state shows | This runs | And leaves |
+|---|---|---|
+| `description.md` written, no `frame.md` | framer | The frame and the first points |
+| A frame, no `survey.md` | surveyor | The survey; the pack's purpose index and vocabulary |
+| A frame and a survey, no tree | decomposer, first level | The application's spec and one per system, all `draft` |
+| A `draft` node with no plan and no pieces | decomposer on that node | Its pieces, or its plan |
+| A `draft` node that names platform members | binder | `binding.md`; the node is `bound` |
+| A `draft` node that names none | no call | `bound` |
+| A `bound` node, its pieces all `chosen`, with fewer versions than SETS asks | builder, one call per missing version | The code, and `version.md`; the node is `building` |
+| Every version in, and more than one | comparer | Evidence. Its first FORWARD version is `chosen` |
+| Every version in, and only one | no call | That version is `chosen` |
+| A `stale` node | decomposer, to write it again | `draft`; what was built from it is superseded |
+| An open point with a brief missing | question-writer, once per model in the seat | A brief and its KIND |
+| Every brief in | no call | The route: `settle` if the KINDs agree on defect or settled, or if only models hold the point's seat. Otherwise `ask` |
+| Route `settle` | pushback, by a model that wrote no brief on it | ACCEPT or NOTICE: answered, and listed for its owner. CLARIFY or OBJECT: the route becomes `ask` |
+| A person's answer, just typed | answer-writer, and every model in the pushback seat | `read back`, and built on; or `sent back` with the follow-up |
+| Rules in force that no collision check has read, when there are two or more | collision, once per model in the seat | Each point a collision names is open again, on route `ask` |
+| An open request | repair, unless `hold: repair` | The request is `sent` |
+
+Models come from the seats in `roles.md`. Versions of one spec go to the builder seat's
+models in turn. A leaf with a short plan goes to the `builder small` seat first.
+
+## What waits, and what never does
+
+Nothing waits on a person. A point with no answer is built on at the first writer's
+rule. An answer is built on as soon as it has been read back and no pushback sent it
+back. Confirming it comes after, and overturning it later costs a rebuild.
+
+Three things do wait, and none of them on an answer:
+
+- An assembly waits for its parts to be built.
+- A piece named on a request's WAITING line waits for the maintainer to say `merged`
+  or `declined`. Its siblings go on.
+- A role on the `hold` line waits for someone to start it. Repair is held by default,
+  because it changes the platform.
+
+## How a change spreads
+
+| What changed | What becomes stale |
+|---|---|
+| An answer, once read back | Every spec with `RESTS ON` that point |
+| What a piece OFFERS, when its spec is written again | Every spec that `USES` that piece |
+| A spec written again | Any different spec for the same piece |
+| A piece that is no longer `chosen` | Every assembly above it: its versions are superseded, and it is built again when its parts are chosen |
+| A request, merged or declined | Nothing. The pieces that waited are released |
+| A guess, overturned | The piece that made it |
+
+A stale spec is written again by the decomposer, then bound and built as if new. Its
+old versions are kept and marked superseded. A spec that has been written again three
+times is not made stale by a changed offer a fourth time. A held guess records that
+instead, so two pieces cannot keep changing each other for ever.
+
+## The two orchestrations
+
+| | Scheduler | Claude Project |
+|---|---|---|
+| Decides what runs next | The program | The program: threads ask it |
+| Does the role work | A process per call: Claude Code, Codex or Ollama | A subagent in a thread for a Claude model. The program's own call for any other model |
+| Works in parallel | Up to the PARALLEL line in `machine.md` | One thread per system, several subagents in each |
+| Talks to the owner | `board.md`, and the `answer` and `confirm` commands | The project conversation; a desk thread runs those commands |
+| Role calls load your Claude Code setup | Yes, unless `machine.md` turns safe mode on | Yes: a thread is a full session in the application's folder |
+| Role calls load the application's `CLAUDE.md` | Yes | Yes |
+| Role calls load the platform's skills and `CLAUDE.md` | Yes, when the call is given the platform's folder | No. A folder listed in settings gives a thread its files and nothing else |
+| Runs when your computer is off | No | No. Its threads run on your computer, because Codex, Ollama and the state are there |
+| Cost | One call per role, sized to the role | A full session per thread, plus the coordinator's turns |
+| Has been run | With scripted replies | Not at all |
+
+## Choices made here
+
+Correct these by number.
+
+1. A role writes its files where it works, and the program moves them into the state.
+   The program alone gives ids, sets STATE lines and decides what a role may write.
+2. A point with no answer is built on at the first question writer's rule. The order of
+   the question-writer seat decides which is first.
+3. An owner's answer is built on once read back, before it is confirmed.
+4. A rule the two writers agree on needs one pushback, from a model that wrote neither
+   brief. An owner's answer gets a pushback from every model in the seat.
+5. The collision check reads rules that are only being built on, not just answers.
+6. Two tries, then the call stops and waits for someone to start it again.
+7. When there is one version, it is chosen with no comparison. When there are several,
+   the comparer's first FORWARD is chosen and nobody is asked.
+8. Repair is held by default.
+9. A Claude Code role call loads your setup, and the skills and `CLAUDE.md` of the
+   platform. It still has no Serena: PCGTools starts Serena from its own folder, and a
+   role call does not start there.
+10. A tool run is kept off the platform and the state by an edit rule only. A shell
+    command could still write there. Native Windows has no sandbox for Claude Code to
+    use.
+11. On a Project, every thread starts in the application's folder, except a repair.
+12. Each role call works in a folder of its own inside the application,
+    `.espalier/calls/<call>/work/`, which git ignores. A builder works in the version's
+    folder under the code. Neither is in Espalier or in the platform.

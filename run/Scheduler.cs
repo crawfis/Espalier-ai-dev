@@ -1,0 +1,187 @@
+using System.Diagnostics;
+
+namespace Espalier;
+
+/// <summary>
+/// The orchestration without a Project: read what is ready from the state files, start those
+/// role calls side by side, turn each reply into state, and go round again until nothing is
+/// ready and nothing is running. It never stops to wait for a person.
+/// </summary>
+static class Scheduler
+{
+    /// <summary>
+    /// Opens a call: its folder, its role text (role.md) and its task (task.md). The scheduler
+    /// opens one for each call it makes. A Project's thread opens one with "espalier begin".
+    /// </summary>
+    public static (string CallDir, Prepared Prep) Open(App a, Job job)
+    {
+        string callDir;
+        Prepared prep;
+        using (a.Lock())
+        {
+            callDir = a.NewCallDir(job.Role, job.Target, job.Model);
+            prep = Roles.Prepare(a, job, callDir);
+            if (job.Role == "builder" && a.FindNode(job.Target) is { State: "bound" } n) n.Set("STATE", "building");
+        }
+        Directory.CreateDirectory(prep.Cwd);
+        T.WriteText(Path.Combine(callDir, "role.md"), Roles.RoleText(a, job.Role));
+        T.WriteText(Path.Combine(callDir, "task.md"), prep.Message);
+        WriteCall(callDir, job, "running", 0, "", prep.Cwd);
+        return (callDir, prep);
+    }
+
+    /// <summary>Runs one call from start to recorded result.</summary>
+    public static async Task<(string CallDir, CallResult Result)> Start(App a, Job job, CancellationToken ct)
+    {
+        if (!a.Machine.Models.TryGetValue(job.Model, out var m))
+            throw new EspalierError($"machine.md has no model named '{job.Model}'");
+        var (callDir, prep) = Open(a, job);
+        var result = await Callers.Run(a, job, m, prep, Path.Combine(callDir, "role.md"), callDir, ct);
+
+        // A role with file tools may leave state files under _out/ in its working folder instead of
+        // putting them in its reply. They are taken up as if they had been in the reply.
+        var outDir = Path.Combine(prep.Cwd, "_out");
+        if (prep.Tools && !prep.OwnRules && Directory.Exists(outDir))
+        {
+            var blocks = TakeOut(outDir, callDir);
+            if (result.ExitCode != null) result = result with { Reply = blocks + result.Reply };   // not from a run that was cut off
+        }
+        T.WriteText(Path.Combine(callDir, "reply.md"), result.Reply.Length > 0 ? result.Reply : "(no reply)");
+        return (callDir, result);
+    }
+
+    /// <summary>Takes the files a role left under _out/ and returns them as FILE blocks. The folder is emptied into the call folder.</summary>
+    public static string TakeOut(string outDir, string callDir)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var f in Directory.GetFiles(outDir, "*", SearchOption.AllDirectories).OrderBy(f => f))
+        {
+            var rel = Path.GetRelativePath(outDir, f).Replace('\\', '/');
+            sb.Append($"=== FILE: {rel} ===\n{T.ReadText(f).TrimEnd()}\n=== END FILE ===\n");
+            T.WriteText(Path.Combine(callDir, "out", rel.Replace('/', Path.DirectorySeparatorChar)), T.ReadText(f));
+        }
+        try { Directory.Delete(outDir, true); } catch (IOException) { }
+        return sb.ToString();
+    }
+
+    /// <summary>Turns a finished call into state, and records it.</summary>
+    public static string Finish(App a, Job job, string callDir, CallResult r)
+    {
+        using var _ = a.Lock();
+        string outcome =
+            r.Note == "did not fit" ? "did not fit: the message is longer than this model's context"
+            : r.ExitCode is not (0 or null) && r.Reply.Trim().Length == 0 ? $"failed: exit code {r.ExitCode}. {r.Note}"
+            : Roles.Apply(a, job, r.Reply, callDir);
+        WriteCall(callDir, job, outcome, r.Seconds, r.Note);
+        a.Ledger(job.Role, job.Model, job.Target + (job.Variant.Length > 0 ? " " + job.Variant : ""),
+            Path.GetRelativePath(a.Dir, callDir).Replace('\\', '/'), r.Seconds, outcome);
+        Flow.Tidy(a);
+        return outcome;
+    }
+
+    static void WriteCall(string callDir, Job job, string result, double seconds, string note, string? work = null)
+    {
+        var file = Path.Combine(callDir, "call.md");
+        var was = T.Read(file);
+        T.Write(file, new[]
+        {
+            $"ROLE: {job.Role}", $"TARGET: {job.Target}", $"MODEL: {job.Model}", $"VARIANT: {job.Variant}",
+            $"WORK: {work ?? T.Get(was, "WORK") ?? ""}", $"STARTED: {T.Get(was, "STARTED") ?? T.Now()}",
+            $"RESULT: {T.OneLine(result)}", $"SECONDS: {seconds:0}", $"NOTE: {T.OneLine(note)}", $"WRITTEN: {T.Now()}",
+        });
+    }
+
+    /// <param name="under">Only calls in one part: "app" for everything outside the systems, or a system such as "tree/render".</param>
+    public static async Task<int> Run(App a, int max, HashSet<string>? only, bool dry, TextWriter log, string? under = null)
+    {
+        if (under != null && under != "app" && !under.StartsWith("tree")) under = "tree/" + under;
+        bool InScope(Job j) => under == null || (under == "app" ? !j.Target.StartsWith("tree/") : j.Target == under || j.Target.StartsWith(under + "/"));
+        var running = new Dictionary<Task<(string, CallResult)>, Job>();
+        using var cts = new CancellationTokenSource();
+        ConsoleCancelEventHandler onCancel = (_, e) =>
+        {
+            e.Cancel = true;
+            log.WriteLine("Stopping: no new calls will start, and the calls that are running are being ended.");
+            cts.Cancel();
+        };
+        Console.CancelKeyPress += onCancel;
+        Process? ollama = null;
+        bool ollamaChecked = false;
+        var told = new HashSet<string>();
+        var down = new HashSet<string>();        // tools whose calls could not run at all; left alone for the rest of the run
+        int done = 0;
+        try
+        {
+            while (true)
+            {
+                List<Job> ready;
+                var notes = new List<string>();
+                using (a.Lock())
+                {
+                    Flow.Tidy(a);
+                    ready = Flow.Ready(a, notes);
+                    Board.Write(a, ready, running.Values, notes);
+                }
+                foreach (var p in a.Points().Where(p => p.Interrupt && p.State == "open" && told.Add(p.Id)))
+                    log.WriteLine($"\n  INTERRUPT {p.Id}: {p.About}\n  What a system offers must change. Building goes on meanwhile. See {a.Rel("board.md")}\n");
+
+                if (!cts.IsCancellationRequested)
+                    foreach (var job in ready)
+                    {
+                        if (running.Values.Any(r => r.Key == job.Key)) continue;
+                        if (only != null && !only.Contains(job.Role)) continue;
+                        if (!InScope(job)) continue;
+                        var m = a.Machine.Models[job.Model];
+                        if (down.Contains(m.Via)) continue;
+                        if (running.Count >= max || running.Values.Count(r => a.Machine.Models[r.Model].Via == m.Via) >= a.Machine.Parallel(m.Via))
+                            continue;
+                        if (dry) { log.WriteLine($"  would start  {job}"); continue; }
+                        if (m.Via == "ollama" && !ollamaChecked)
+                        {
+                            ollamaChecked = true;
+                            ollama = Callers.StartOllamaServer(a, out var note);
+                            log.WriteLine("  " + note);
+                        }
+                        log.WriteLine($"  start   {job}");
+                        running[Task.Run(() => Start(a, job, cts.Token))] = job;
+                    }
+
+                if (dry || running.Count == 0)
+                {
+                    foreach (var n in notes) log.WriteLine("  note    " + n);
+                    break;
+                }
+
+                var finished = await Task.WhenAny(running.Keys);
+                var j = running[finished];
+                running.Remove(finished);
+                string outcome;
+                try
+                {
+                    var (callDir, result) = await finished;
+                    outcome = cts.IsCancellationRequested ? "stopped" : Finish(a, j, callDir, result);
+                    log.WriteLine($"  done    {j}  {result.Seconds:0}s  {outcome}");
+                    if (outcome.StartsWith("failed") && down.Add(a.Machine.Models[j.Model].Via))
+                    {
+                        var err = T.Read(Path.Combine(callDir, "stderr.txt")).FirstOrDefault(l => l.Trim().Length > 0) ?? "";
+                        log.WriteLine($"\n  Calls through {a.Machine.Models[j.Model].Via} cannot run, so no more are started in this run: {T.OneLine(err)}\n  See {callDir}\n");
+                    }
+                }
+                catch (Exception e)
+                {
+                    log.WriteLine($"  failed  {j}  {e.Message}");
+                    a.Ledger(j.Role, j.Model, j.Target, "", 0, "failed: " + e.Message);
+                    using (a.Lock()) WriteCall(a.NewCallDir(j.Role, j.Target, j.Model), j, "failed: " + e.Message, 0, "");
+                }
+                done++;
+            }
+        }
+        finally
+        {
+            Console.CancelKeyPress -= onCancel;
+            if (ollama is { HasExited: false }) { try { ollama.Kill(true); } catch (InvalidOperationException) { } }
+        }
+        if (!dry) log.WriteLine($"\n{done} calls. {(down.Count > 0 ? $"Stopped early: {string.Join(", ", down)} could not be called." : "Nothing more is ready.")} What is waiting on whom: {a.Rel("board.md")}");
+        return down.Count > 0 ? 1 : 0;
+    }
+}

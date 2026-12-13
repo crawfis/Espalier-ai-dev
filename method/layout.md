@@ -1,0 +1,396 @@
+# State layout
+
+Version 2, 2026-12-13. Changed twice already: to fit the orchestration, and to move each
+application's state out of Espalier and into the application. The changes are
+listed at the end.
+
+## What this is
+
+An application's state is plain files, kept in the application's own folder under
+`.espalier/`, beside its code. Two orchestrations work from the same files: a Claude
+Project, and a scheduler program with no Project. A role never keeps state in its
+conversation. It reads these files, and never writes here itself: it leaves its files
+where it works, and Espalier moves them into place.
+`method/orchestration.md` says how.
+
+Three rules hold everywhere:
+
+1. **One thing per file, one folder per id.** A file is text: labeled lines at the top,
+   free text below.
+2. **A recorded decision is never overwritten.** A new answer is appended and the older
+   one is marked superseded. Git keeps everything else.
+3. **A spec names what it uses and which answers it rests on.** Those lines are the only
+   dependency record. When a named thing changes, every file that names it is stale, and
+   finding those files is a text search.
+
+## What lives where
+
+Four things, in four places:
+
+| Thing | Holds | Written by a run |
+|---|---|---|
+| Espalier | The method and the program. Cloned once | Never |
+| An application | Its state under `.espalier/`, and its code | Yes: everything a run produces |
+| A pack | What one platform provides, for every application built on it | Only by the surveyor |
+| The platform | The library | Only by a repair someone starts |
+
+Espalier's own folder:
+
+```
+START.md    how to start an application, with either orchestration
+machine.md  the models on this machine and how each is called
+method/     the role texts, this file, and the orchestration rules
+run/        the program: the scheduler, and the one writer of state
+project/    the instructions for the orchestration on a Claude Project
+```
+
+An application points at Espalier with two small files that `espalier init` writes,
+`.espalier/espalier.cmd` and `.espalier/espalier.sh`. They are the application's own way
+in, and the only place Espalier's location on this machine is written down.
+
+## method/
+
+`roles/<role>.md`, one file per role. Each says what the role is given, which files in
+this layout it writes, and the labeled lines its output must end with.
+
+| Role | Job |
+|---|---|
+| framer | Proposes the frame for the owner to correct |
+| surveyor | Surveys the platform by purpose before any point is raised |
+| decomposer | Breaks a system into pieces, down to mini-specs |
+| binder | Checks each named use against the platform; fixes the spec first |
+| question-writer | Prepares a point for whoever must answer it. Always run twice, on models from two vendors |
+| pushback | Restates an answer as a rule and decides whether it can be built |
+| collision | Reads all current answers together and finds where they collide |
+| answer-writer | Reads an answer back as exact wording with its least obvious consequence |
+| builder | Builds one version of one mini-spec |
+| comparer | Compares versions of a piece and sorts the differences |
+| repair | Makes a requested change in the platform, at its source |
+
+## A pack
+
+A folder outside Espalier, named by the `PACK` line of each application that uses
+it. It can live in the platform's own repository or in one of its own.
+
+| File | Holds |
+|---|---|
+| `pack.md` | Labeled lines: `PACK`, `PLATFORM` (the library's folder), `MAINTAINER`, `RULES` (the library's own file on how to work in it), `BUILD`. Then anything else a role should know |
+| `purpose-index.md` | Each capability as a purpose in plain words, then the member and where it is documented |
+| `vocabulary.md` | Our word for a thing and the library's word for it, plus words that collide |
+
+The surveyor keeps the last two current. Nothing in `method/` may assume a particular
+platform.
+
+## An application: .espalier/
+
+```
+app.md          which pack it is built on, and where its code goes
+description.md  what the owner wants, in the owner's words
+frame.md        what is being built and why
+roles.md        who holds each seat for this application
+survey.md       what the platform already provides for each need
+tree/           the spec tree
+points/         open points, briefs, and answers with their history
+flags/          guesses made instead of waiting
+requests/       change requests to the platform
+evidence/       comparisons, round trips and runs
+calls/          the record of every role call: task, reply, logs, result, scratch
+ledger.md       one line per role call and per owner action
+board.md        generated: what is waiting on whom
+espalier.cmd     the application's way in to Espalier on this machine
+espalier.sh      the same, for a Bash shell
+.gitignore      keeps each call's scratch, the tools' logs and the two files above out of git
+```
+
+Everything else here is meant to be committed with the code, so a decision and the
+code built on it are in the same history.
+
+### app.md
+
+```
+APP: graphapp
+PACK: ../packs/pcgtools
+CODE: code
+```
+
+PACK and CODE are folders. A path that is not absolute starts at the application's
+folder. Each piece gets a folder under CODE, and each version of a piece a folder
+inside that (`code/render/layout/v1`).
+
+### frame.md
+
+Purpose, who uses it, inputs, outputs, and what is out of scope. Any line that came
+from an answer carries that point's id.
+
+### roles.md
+
+Who holds each seat here. A seat is a role, or an audience that points are sent to. A
+holder is a model named in Espalier's `machine.md`, or a person.
+
+```
+owner: Roger
+platform-maintainer: Roger
+question-writer: claude-opus, codex
+pushback: claude-sonnet, codex, qwen3.6-27b
+collision: claude-sonnet, codex
+builder: claude-sonnet, codex
+builder small: qwen3.6-27b
+small plan: 5
+repair: claude-opus
+hold: repair
+database-designer: claude-opus
+```
+
+- Versions of one spec go to the builder seat's models in turn, so two versions come
+  from two models. A leaf whose plan has `small plan` steps or fewer goes to the
+  `builder small` seat first.
+- A point marked `FOR: <seat>` waits for the people in that seat and is built on
+  meanwhile. If the seat holds only models, the point is settled without anyone, by the
+  briefs and a pushback. A seat that is not listed falls to the owner.
+- A role listed after `hold:` is never started by an orchestration. Someone starts it.
+
+### survey.md
+
+Per need: EXISTS, PARTIAL or MISSING; the member; the types it takes; its limits. It is
+written before the first point is raised.
+
+### tree/
+
+The spec tree. Its root is the application. The first level is systems. Below a system
+are pieces, as many levels deep as the work needs. Depth has no limit: a branch ends
+where the stop rule below is met. Every node is a folder holding `spec.md`.
+
+```
+tree/spec.md                             the application: it uses each system
+tree/<system>/spec.md
+tree/<system>/<piece>/spec.md
+tree/<system>/<piece>/binding.md         the binder's result for each named use
+tree/<system>/<piece>/alt-2/spec.md      a different mini-spec for the same piece
+tree/<system>/<piece>/versions/v1/version.md
+```
+
+`spec.md`:
+
+```
+PIECE: <system>/<piece>
+STATE: draft | bound | building | compared | chosen | stale
+PURPOSE: <one sentence: why the application needs this>
+OFFERS: <what other pieces may rely on, in words>
+USES: piece <path> : <what it relies on from that piece>
+USES: platform <member> : <for what>
+RESTS ON: <point id> : <the rule it relies on>
+LEAVES OPEN: <what versions are free to differ in>
+SETS: <number> versions : <why>
+CHOSEN: <version path>                   kept by Espalier
+EVIDENCE: <evidence id>                  kept by Espalier
+PLAN:
+| step | call |
+|---|---|
+```
+
+STATE, CHOSEN and EVIDENCE are kept by Espalier. A role leaves them out.
+
+- A piece stops splitting when its PLAN is a short table of platform calls. That is a
+  leaf, and a leaf is a mini-spec.
+- A parent's `USES: piece` lines name its children, so assembling is the parent's job.
+- `binding.md` has one entry per `USES: platform` line: bound as written, rebound to
+  another member, reshaped, asked (a point id), adapter (a piece path), or requested (a
+  request id). It records what was tried, in that order.
+
+`version.md`:
+
+```
+VERSION: <system>/<piece>/v1
+BUILT BY: <model>
+CODE: <where this version's code is: a repository and branch, or a folder>
+USED: <platform members it called>
+NOT USED: <members the spec names that it did not call, and why>
+ASSUMES: <point id>=<answer taken>      one line per guess or per answer built
+FLAGS: <flag ids>
+RAN: <what was built and run, and the result>
+SUPERSEDED: <why>                       only once its spec has been written again
+```
+
+A version is never deleted. When its spec changes, it is marked superseded and new
+versions take the next numbers.
+
+### points/
+
+A point is anything open that someone must settle. One folder per point.
+
+`points/P0012/point.md`:
+
+```
+POINT: P0012
+RAISED BY: <role> on <piece path>
+ABOUT: <one sentence>
+FOR: owner | <seat name>
+INTERRUPT: yes | no
+KIND: <writer> defect | settled | choice      one line per question writer
+ROUTE: settle | ask                           kept by Espalier, once both briefs are in
+RULE NOW: <the rule being built on>           kept by Espalier
+COLLISION: [<point ids>] <one sentence>       one line per collision found
+STATE: open | answered | closed
+```
+
+- `INTERRUPT: yes` only when a system's OFFERS must change and another system uses it.
+- If the two writers give the same KIND and it is defect or settled, the route is
+  `settle`: their rule is pushed back on by a model that wrote neither brief, and if it
+  holds, the point is answered and listed for its owner. If they differ, or either says
+  choice, the route is `ask`: it goes to its seat as a question.
+- RULE NOW is what pieces are built on: the first writer's rule until there is an
+  answer, then the answer as read back.
+
+`points/P0012/brief-<writer>.md`: that writer's brief, as the role wrote it.
+
+`points/P0012/answers.md` is append-only. Example, from the pilot:
+
+```
+ANSWER 1
+BY: Roger    ON: 2026-12-12
+AS TYPED: throw
+RULE AS READ: A source that is not a node of the graph throws.
+PUSHBACK: none recorded
+STATUS: superseded by 2
+
+ANSWER 2
+BY: Roger    ON: 2026-12-12
+AS TYPED: Ok, skip
+RULE AS READ: A source outside the id range throws. A source that Restrict removed is skipped.
+WHY IT CHANGED: nine real inputs failed after the build.
+STATUS: superseded by 3
+
+ANSWER 3
+BY: Roger    ON: 2026-12-13
+AS TYPED: R5 should throw
+RULE AS READ: A source that is not a node throws, removed or out of range. Callers that pass one are corrected.
+WHY IT CHANGED: answer 2 argued from keeping old results.
+PUSHBACK: opus NOTICE | changes: ...          one line per model
+STATUS: current
+```
+
+STATUS runs: `new` (just typed), then `read back` (restated and pushed back on, and
+being built on) or `sent back` (a pushback asked for a clarification or objected), then
+`current` once confirmed. A rule taken from the briefs is `proposed`, then `current`.
+An older answer is `superseded by <n>`.
+
+`points/collisions/<batch>-<model>.md`: one collision model's reply over all the rules
+in force. Each COLLISION line names point ids, and each named point is opened again.
+`covered.txt` lists the answers a collision check has already read.
+
+### flags/
+
+A flag is a guess a builder made instead of waiting.
+
+```
+FLAG: F0031
+BY: <version path>
+ASSUMED: <what was assumed>
+POINT: <the point opened for it>
+STATE: held | confirmed | overturned | superseded
+```
+
+Held flags are shown to the owner with the assembled application.
+
+### requests/
+
+A change request to the platform.
+
+```
+REQUEST: R0004
+KIND: defect | missing
+WHAT: <the change, in one or two sentences>
+WHERE: <file and member>
+WHY: <which piece needs it, and for what>
+TRIED FIRST: <the rebind and reshape that did not work>
+BREAKS: <existing callers or results that change>
+WAITING: <piece paths that wait on it>
+STATE: open | sent | merged | declined
+```
+
+A defect always becomes a request. It is never worked around in the application.
+
+### evidence/
+
+One folder per comparison, round trip or run. `evidence.md` says what was run, on which
+versions and inputs, and lists the differences sorted three ways: a bug, a measured
+trade-off, or a point for someone to settle. Raw output sits beside it. Specs and
+points cite evidence by id.
+
+### calls/
+
+One folder per role call, numbered in order: `0007-builder-tree-render-layout-codex/`.
+It holds `call.md` (role, target, model, result, seconds), the role text and the task
+given, the reply, the files the role left, the tool's own log, and the role's working
+folder unless it worked in the code folder.
+
+### ledger.md
+
+Append-only, one line per event:
+
+```
+<time> | <role or owner> | <model or person> | <inputs> | <outputs> | <seconds> | <result>
+```
+
+Owner actions are logged too: when a batch was shown and when it was answered. That
+gives attended time, which the pilot could not measure.
+
+### board.md
+
+Generated from the other files and never edited by hand. It lists interrupts, points
+waiting on each role, held flags, requests waiting on the maintainer, and pieces by
+state. The Project's coordinator reads it. The scheduler's dashboard displays it.
+
+## How a change spreads
+
+| What changed | Search for | Then |
+|---|---|---|
+| An answer | `RESTS ON: <point id>` | Mark those specs stale; they are rebuilt |
+| What a system offers | `USES: piece <path>` | Mark stale; raise a point with `INTERRUPT: yes` |
+| A platform member, or a merged request | `USES: platform <member>` | Mark stale, or release the pieces that were waiting |
+
+## What is deliberately not here
+
+- No pass or fail file per task. Evidence comes from comparing versions and from running
+  the assembled application.
+- No state that only a conversation knows.
+
+## Choices made in this layout
+
+Correct these by number.
+
+1. Labeled lines in markdown, not JSON or YAML. The tested roles already write this
+   form, and the local models produced it reliably.
+2. An application keeps its state and its code together, in its own folder. Espalier
+   is a separate folder that holds the method and the program. It is cloned
+   once, any number of applications point at it, and no run writes to it.
+3. Ids are `P` for points, `F` for flags, `R` for requests and `E` for evidence. Pieces
+   are named by path.
+4. STATE is stored in each spec and point, not worked out from other files.
+5. `board.md` is generated.
+6. The tree has no depth limit. A branch ends at the stop rule: a plan that is a short
+   table of platform calls.
+7. Owner actions are logged in the ledger.
+
+## Changed from version 0
+
+8. `app.md` and `description.md` are new. `app.md` is where an application says where
+   its code goes.
+9. The application has a spec of its own at the root of the tree, so assembling the
+   systems is a build like any other.
+10. Roles read the state and do not write into it. They leave their files where they
+    work, and Espalier moves them into place, sets every STATE, and gives
+    every id.
+11. `roles.md` has a fixed form, with seats for audiences, a `builder small` seat, and a
+    `hold` line.
+12. A point carries its route and the rule in force. An answer carries a status.
+13. Every role call leaves a folder under `calls/`.
+14. `machine.md`, `run/` and `project/` are new at the top level.
+
+## Changed from version 1
+
+15. State moved out of Espalier and into each application, under `.espalier/`.
+    Version 1 kept every application's state in `apps/` inside Espalier, so a run
+    left Espalier changed.
+16. Packs moved out of Espalier too, because the surveyor writes to them.
+17. A command no longer names the application. It is the folder the command is run in.

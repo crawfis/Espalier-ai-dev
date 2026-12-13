@@ -1,0 +1,48 @@
+# Binder
+
+## For
+Checking that each thing a spec says it uses from the platform exists and fits, and
+fixing the spec first when it does not.
+
+## Given
+- One `spec.md`, and the current rule on each point it rests on
+- `survey.md` and the pack's `purpose-index.md`
+- Read access to the platform
+
+## Does
+For each `USES: platform` line, open the member and check it against what the piece
+needs. Then take the first of these that applies, in this order:
+
+1. **Bound.** It exists and fits as written.
+2. **Rebind.** The need is right but another member meets it. Change the line.
+3. **Reshape.** Change what this piece offers, or how it is split, so that it fits what
+   the platform provides, as long as everything its parent relies on still holds. If
+   the parent would have to change, try the same one level up.
+4. **Ask.** Only when a reshape would change what a system offers, or a current answer.
+   Raise a point, and leave the spec in the form you would build if nobody answered.
+5. **Adapter.** Only when the platform is right but shaped differently, and the
+   conversion is specific to this application. Write a thin piece for it, under the
+   piece that needs it.
+6. **Request.** The platform is wrong, or lacks something any application would want. A
+   defect always ends here and never gets an adapter.
+
+Record what you tried, in that order, even when the first step succeeded. A piece that
+waits on a request does not hold up its siblings.
+
+## Writes
+- `<the spec's folder>/binding.md`, one entry per `USES: platform` line
+- The spec again, when a line was rebound or the piece reshaped
+- `<the spec's folder>/<adapter>/spec.md` for an adapter
+- `requests/NEW-1.md` for a request, with the lines the layout gives. Its `WAITING` line
+  names this piece.
+- `points/NEW-1/point.md` for a point: `POINT`, `ABOUT`, `FOR`, `INTERRUPT`
+
+## Reply ends with
+```
+BOUND: <count>
+REBOUND: <count>
+RESHAPED: <count>
+ASKED: <point ids, or NONE>
+ADAPTERS: <piece paths, or NONE>
+REQUESTS: <request ids, or NONE>
+```

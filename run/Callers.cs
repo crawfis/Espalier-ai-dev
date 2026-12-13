@@ -1,0 +1,307 @@
+using System.Diagnostics;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Espalier;
+
+record CallResult(int? ExitCode, double Seconds, string Reply, string Note);
+
+/// <summary>
+/// How each model is called. The command lines are the ones the two replay runs used
+/// (C:\setrun\replay2\run\calls.py), with these changes: the role's working folder and the
+/// folders it may read are set per call, a Claude Code tool run is kept from editing the
+/// platform by a deny rule instead of the read confinement that refused shell commands in
+/// the replay, and each Codex call has its own last-message file so calls can run side by side.
+/// No call uses a paid API: the key variables are removed from every call's environment.
+/// </summary>
+static class Callers
+{
+    /// <summary>The scripted model the self-check uses in place of a real one.</summary>
+    public static Func<Job, string, string>? Script;
+
+    public static async Task<CallResult> Run(App a, Job job, Model m, Prepared prep, string roleFile, string callDir, CancellationToken ct)
+    {
+        Directory.CreateDirectory(prep.Cwd);
+        var msg = Encoding.UTF8.GetBytes(prep.Message);
+        int toolLimit = int.TryParse(a.Machine.Setting("TOOL LIMIT", "1800"), out var tl) ? tl : 1800;
+        return m.Via switch
+        {
+            "claude" => prep.Tools ? await ClaudeTool(a, m, prep, roleFile, msg, callDir, toolLimit, ct)
+                                   : await ClaudeText(a, m, prep, roleFile, msg, callDir, ct),
+            "codex" => await Codex(a, m, prep, roleFile, msg, callDir, prep.Tools ? toolLimit : m.Limit, ct),
+            "ollama" => await Ollama(a, m, prep, roleFile, msg, callDir, ct),
+            "script" => RunScript(job, prep),
+            _ => new CallResult(-1, 0, "", $"machine.md gives '{m.Via}' as the way to call {m.Name}; it must be claude, codex or ollama"),
+        };
+    }
+
+    static CallResult RunScript(Job job, Prepared prep)
+    {
+        var reply = Script?.Invoke(job, prep.Message) ?? "";
+        if (!prep.Tools) return new CallResult(0, 0, reply, "scripted");
+        // A scripted model that has tools behaves as a real one should: it leaves its files under
+        // _out/ in its working folder, and replies with its labeled lines only.
+        if (job.Role == "builder") File.WriteAllText(Path.Combine(prep.Cwd, "Piece.cs"), "// scripted\n");
+        var (files, lines) = T.SplitReply(reply);
+        foreach (var f in files) T.WriteText(Path.Combine(prep.Cwd, "_out", f.Path.Replace('/', Path.DirectorySeparatorChar)), f.Content);
+        return new CallResult(0, 0, lines, "scripted");
+    }
+
+    // ---------- Claude Code ----------
+
+    static async Task<CallResult> ClaudeText(App a, Model m, Prepared prep, string roleFile, byte[] msg, string callDir, CancellationToken ct)
+    {
+        var args = new List<string> { "-p" };
+        if (Safe(a)) args.Add("--safe-mode");
+        args.AddRange(new[] { "--disallowedTools", "*", "--no-session-persistence", "--model", m.Id, "--system-prompt-file", roleFile });
+        var outFile = Path.Combine(callDir, "stdout.txt");
+        var (rc, secs) = await Proc(a, Exe(a, "CLAUDE", "claude"), args, msg, prep.Cwd, outFile, Path.Combine(callDir, "stderr.txt"), m.Limit, ct, ClaudeEnv(a));
+        return new CallResult(rc, secs, rc == null ? Unfinished(m.Limit, "") : T.ReadText(outFile), "");
+    }
+
+    static async Task<CallResult> ClaudeTool(App a, Model m, Prepared prep, string roleFile, byte[] msg, string callDir, int limit, CancellationToken ct)
+    {
+        var args = new List<string> { "-p" };
+        // Safe mode leaves the user's own Claude Code setup out of the call. A repair runs without it,
+        // so the platform's own instructions and hooks apply.
+        if (!prep.OwnRules && Safe(a)) args.Add("--safe-mode");
+        args.AddRange(new[] { "--no-session-persistence", "--permission-mode", "dontAsk", "--allowedTools" });
+        args.AddRange(a.Machine.List("CLAUDE TOOLS", "Read, Glob, Grep, Edit, Write, Bash, PowerShell, WebSearch, WebFetch, Skill"));
+        args.AddRange(new[] { "--model", m.Id, "--append-system-prompt-file", roleFile });
+        if (prep.Protect.Count > 0)
+        {
+            var deny = prep.Protect.Select(p => p.EndsWith("*.md")
+                ? $"Edit({RulePath(Path.GetDirectoryName(p)!)}/*.md)"
+                : $"Edit({RulePath(p)}/**)");
+            var settings = Path.Combine(callDir, "settings.json");
+            File.WriteAllText(settings, JsonSerializer.Serialize(new { permissions = new { deny } }));
+            args.AddRange(new[] { "--settings", settings });
+        }
+        var dirs = prep.AddDirs.Where(Directory.Exists).ToList();
+        if (dirs.Count > 0) { args.Add("--add-dir"); args.AddRange(dirs); }
+        args.AddRange(new[] { "--output-format", "stream-json", "--verbose" });
+
+        var log = Path.Combine(callDir, "log.jsonl");
+        var (rc, secs) = await Proc(a, Exe(a, "CLAUDE", "claude"), args, msg, prep.Cwd, log, Path.Combine(callDir, "stderr.txt"), limit, ct, ClaudeEnv(a));
+        string reply = "", note = "", lastText = "";
+        foreach (var line in T.Read(log))
+        {
+            if (!line.StartsWith('{')) continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                var ev = doc.RootElement;
+                var type = ev.TryGetProperty("type", out var t) ? t.GetString() : "";
+                if (type == "assistant" && ev.TryGetProperty("message", out var message) && message.TryGetProperty("content", out var content))
+                    foreach (var c in content.EnumerateArray())
+                        if (c.TryGetProperty("type", out var ctype) && ctype.GetString() == "text" && c.TryGetProperty("text", out var text))
+                            lastText = text.GetString() ?? "";
+                if (type == "result")
+                {
+                    reply = ev.TryGetProperty("result", out var r) ? r.GetString() ?? "" : "";
+                    note = $"turns={(ev.TryGetProperty("num_turns", out var n) ? n.ToString() : "?")}" +
+                           $" is_error={(ev.TryGetProperty("is_error", out var e) ? e.ToString() : "?")}";
+                }
+            }
+            catch (JsonException) { }
+        }
+        if (rc == null) reply = Unfinished(limit, lastText);
+        return new CallResult(rc, secs, reply, note);
+    }
+
+    static bool Safe(App a) => a.Machine.Setting("CLAUDE SAFE MODE", "no").StartsWith("y", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Outside safe mode, a call loads the user's Claude Code setup, and the skills of every folder
+    /// it is given. This variable makes it load those folders' CLAUDE.md as well, so the platform's
+    /// own instructions reach a role that only reads the platform.
+    /// </summary>
+    static Dictionary<string, string>? ClaudeEnv(App a) =>
+        Safe(a) ? null : new Dictionary<string, string> { ["CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"] = "1" };
+
+    /// <summary>A folder as a permission rule writes it: C:\Repos\X becomes //c/Repos/X.</summary>
+    public static string RulePath(string folder)
+    {
+        var p = Path.GetFullPath(folder).Replace('\\', '/').TrimEnd('/');
+        var m = Regex.Match(p, @"^([A-Za-z]):/(.*)$");
+        return m.Success ? $"//{m.Groups[1].Value.ToLowerInvariant()}/{m.Groups[2].Value}" : "/" + p;
+    }
+
+    // ---------- Codex ----------
+
+    static async Task<CallResult> Codex(App a, Model m, Prepared prep, string roleFile, byte[] msg, string callDir, int limit, CancellationToken ct)
+    {
+        var last = Path.Combine(callDir, "codex-last-message.txt");
+        var effort = a.Machine.Setting("CODEX EFFORT", "high");
+        var args = new List<string>
+        {
+            "exec", "--sandbox", prep.Tools ? "workspace-write" : "read-only", "--ephemeral", "--skip-git-repo-check",
+            "-C", prep.Cwd, "--color", "never",
+        };
+        if (prep.Tools) args.AddRange(new[] { "-c", "web_search=\"live\"" });
+        args.AddRange(new[] { "-c", $"model_reasoning_effort=\"{effort}\"" });
+        if (m.Id.Length > 0 && m.Id != "default") args.AddRange(new[] { "-m", m.Id });
+        args.AddRange(new[] { "--json", "-o", last, "-" });
+
+        var stdin = Encoding.UTF8.GetBytes(T.ReadText(roleFile) + "\n").Concat(msg).ToArray();
+        var log = Path.Combine(callDir, "log.jsonl");
+        var (rc, secs) = await Proc(a, Exe(a, "CODEX", "codex"), args, stdin, prep.Cwd, log, Path.Combine(callDir, "stderr.txt"), limit, ct);
+        string lastText = "";
+        int items = 0;
+        foreach (var line in T.Read(log))
+        {
+            if (!line.StartsWith('{')) continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                var ev = doc.RootElement;
+                if (ev.TryGetProperty("type", out var t) && t.GetString() == "item.completed" && ev.TryGetProperty("item", out var item))
+                {
+                    items++;
+                    if (item.TryGetProperty("type", out var it) && it.GetString() == "agent_message" && item.TryGetProperty("text", out var text))
+                        lastText = text.GetString() ?? "";
+                }
+            }
+            catch (JsonException) { }
+        }
+        var reply = File.Exists(last) ? T.ReadText(last) : "";
+        if (rc == null) reply = Unfinished(limit, lastText);
+        else if (reply.Length == 0) reply = lastText;
+        return new CallResult(rc, secs, reply, $"items={items}");
+    }
+
+    // ---------- Ollama ----------
+
+    static async Task<CallResult> Ollama(App a, Model m, Prepared prep, string roleFile, byte[] msg, string callDir, CancellationToken ct)
+    {
+        int ctx = int.TryParse(a.Machine.Setting("OLLAMA CONTEXT", "32768"), out var c) ? c : 32768;
+        var prompt = Encoding.UTF8.GetBytes(T.ReadText(roleFile) + "\n").Concat(msg).ToArray();
+        if (prompt.Length / 2 > ctx) return new CallResult(-2, 0, "", "did not fit");
+        var args = new List<string> { "run", m.Id, "--hidethinking", "--nowordwrap", "--verbose" };
+        var outFile = Path.Combine(callDir, "stdout.txt");
+        var errFile = Path.Combine(callDir, "stderr.txt");
+        var (rc, secs) = await Proc(a, Exe(a, "OLLAMA", "ollama"), args, prompt, prep.Cwd, outFile, errFile, m.Limit, ct);
+        var err = Regex.Replace(T.ReadText(errFile), @"\x1b\[[0-9;?]*[A-Za-z]", "");
+        var pe = Regex.Match(err, @"prompt eval count:\s+(\d+)");
+        var ev = Regex.Match(err, @"^eval count:\s+(\d+)", RegexOptions.Multiline);
+        string note = $"prompt_tokens={(pe.Success ? pe.Groups[1].Value : "?")} output_tokens={(ev.Success ? ev.Groups[1].Value : "?")} ctx={ctx}";
+        if (pe.Success && ev.Success && int.Parse(pe.Groups[1].Value) + int.Parse(ev.Groups[1].Value) > ctx) note += " OVER_CTX";
+        return new CallResult(rc, secs, rc == null ? Unfinished(m.Limit, "") : T.ReadText(outFile), note);
+    }
+
+    /// <summary>
+    /// Starts the Ollama server with the context length machine.md asks for, if none is running.
+    /// A server that is already running keeps whatever context length it was started with.
+    /// </summary>
+    public static Process? StartOllamaServer(App a, out string note)
+    {
+        try
+        {
+            using var probe = new TcpClient();
+            probe.Connect("127.0.0.1", 11434);
+            note = "An Ollama server was already running. Its context length is whatever it was started with, not the one in machine.md.";
+            return null;
+        }
+        catch (SocketException) { }
+        var psi = new ProcessStartInfo(Exe(a, "OLLAMA", "ollama"), "serve")
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+        };
+        foreach (var k in a.Machine.List("STRIP", DefaultStrip)) psi.Environment.Remove(k);
+        psi.Environment["OLLAMA_CONTEXT_LENGTH"] = a.Machine.Setting("OLLAMA CONTEXT", "32768");
+        psi.Environment["OLLAMA_NO_CLOUD"] = "1";
+        psi.Environment["OLLAMA_KEEP_ALIVE"] = "10m";
+        var p = Process.Start(psi)!;
+        var log = File.Create(a.Rel("calls/ollama-serve.log"));
+        _ = p.StandardOutput.BaseStream.CopyToAsync(log);
+        _ = p.StandardError.BaseStream.CopyToAsync(log);
+        Thread.Sleep(3000);
+        note = $"Started an Ollama server with a context length of {psi.Environment["OLLAMA_CONTEXT_LENGTH"]}. It stops when this run ends.";
+        return p;
+    }
+
+    // ---------- running a program ----------
+
+    const string DefaultStrip = "ANTHROPIC_API_KEY, GEMINI_API_KEY, GOOGLE_API_KEY, OPENAI_API_KEY";
+
+    static string Unfinished(int limit, string lastText) =>
+        $"UNFINISHED: stopped at the {limit / 60}-minute limit. Last text it wrote:\n\n{lastText}";
+
+    /// <summary>Finds the program a machine.md line names. A path may hold * for a folder whose name changes.</summary>
+    public static string Exe(App a, string label, string fallback)
+    {
+        var name = a.Machine.Setting(label, fallback).Trim('`', '"');
+        if (name.Contains('*'))
+        {
+            var parts = name.Replace('\\', '/').Split('/');
+            IEnumerable<string> found = new[] { parts[0] + "/" };
+            foreach (var part in parts.Skip(1))
+                found = found.SelectMany(d => part.Contains('*')
+                    ? (Directory.Exists(d) ? Directory.GetFileSystemEntries(d, part) : Array.Empty<string>())
+                    : new[] { Path.Combine(d, part) });
+            var hit = found.Where(File.Exists).OrderBy(f => File.GetLastWriteTimeUtc(f)).LastOrDefault();
+            return hit ?? name;
+        }
+        if (name.Contains('/') || name.Contains('\\')) return name;
+        var exts = OperatingSystem.IsWindows() ? new[] { ".exe", ".cmd", ".bat", "" } : new[] { "" };
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+            foreach (var ext in exts)
+            {
+                var full = Path.Combine(dir.Trim('"'), name + ext);
+                if (dir.Length > 0 && File.Exists(full)) return full;
+            }
+        return name;
+    }
+
+    /// <summary>Runs a program with the message on standard input and its output in files.</summary>
+    static async Task<(int? ExitCode, double Seconds)> Proc(App a, string exe, List<string> args, byte[] stdin, string cwd,
+        string outFile, string errFile, int limitSeconds, CancellationToken ct, Dictionary<string, string>? env = null)
+    {
+        var psi = new ProcessStartInfo(exe)
+        {
+            WorkingDirectory = cwd, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+        };
+        foreach (var arg in args) psi.ArgumentList.Add(arg);
+        foreach (var k in a.Machine.List("STRIP", DefaultStrip)) psi.Environment.Remove(k);
+        foreach (var (k, v) in env ?? new()) psi.Environment[k] = v;
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(outFile)!, "command.txt"),
+            exe + " " + string.Join(" ", args.Select(x => x.Contains(' ') ? $"\"{x}\"" : x)) + $"\n(working folder: {cwd})\n");
+
+        var sw = Stopwatch.StartNew();
+        Process p;
+        try { p = Process.Start(psi)!; }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or FileNotFoundException)
+        {
+            File.WriteAllText(errFile, $"Could not start {exe}: {e.Message}\n");
+            File.WriteAllText(outFile, "");
+            return (-1, 0);
+        }
+        using (p)
+        {
+            await using var fo = File.Create(outFile);
+            await using var fe = File.Create(errFile);
+            var o = p.StandardOutput.BaseStream.CopyToAsync(fo);
+            var e = p.StandardError.BaseStream.CopyToAsync(fe);
+            var feed = Task.Run(async () =>
+            {
+                try { await p.StandardInput.BaseStream.WriteAsync(stdin); p.StandardInput.Close(); }
+                catch (IOException) { }
+            });
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(TimeSpan.FromSeconds(limitSeconds));
+            int? rc;
+            try { await p.WaitForExitAsync(limit.Token); rc = p.ExitCode; }
+            catch (OperationCanceledException)
+            {
+                try { p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                await p.WaitForExitAsync();
+                rc = null;
+            }
+            try { await Task.WhenAll(o, e, feed).WaitAsync(TimeSpan.FromSeconds(10)); } catch (Exception) { }
+            return (rc, sw.Elapsed.TotalSeconds);
+        }
+    }
+}

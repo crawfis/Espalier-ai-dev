@@ -1,0 +1,355 @@
+namespace Espalier;
+
+/// <summary>One role call that could run now.</summary>
+record Job(string Role, string Target, string Model, string Variant = "")
+{
+    public string Key => $"{Role}|{Target}|{Model}|{Variant}";
+    public override string ToString() => $"{Role} {Target}{(Variant.Length > 0 ? " " + Variant : "")} [{Model}]";
+}
+
+/// <summary>
+/// What is ready, worked out from the state files alone. method/orchestration.md states these
+/// rules in words. Nothing here waits on a person: a point that is open is built on at its
+/// current rule, and only a part that is not built yet holds up its assembly.
+/// </summary>
+static class Flow
+{
+    public static readonly string[] NeedTools = { "surveyor", "binder", "question-writer", "comparer", "repair" };
+
+    /// <summary>
+    /// Tries of this call that came to nothing since it last worked. A call that could not run at
+    /// all (the tool was missing, signed out or over its limit) is not counted: that is the
+    /// tool's trouble, not the call's, and the scheduler stops using that tool for the run instead.
+    /// </summary>
+    public static int Failures(List<CallRecord> calls, string key)
+    {
+        int n = 0;
+        foreach (var c in calls.Where(c => c.Key == key))
+            n = c.Result.StartsWith("ok") ? 0
+                : c.Result == "running" || c.Result.StartsWith("failed") ? n
+                : c.Result.StartsWith("did not fit") ? n + 2          // trying again cannot help
+                : n + 1;
+        return n;
+    }
+
+    static bool Stuck(List<CallRecord> calls, Job job) => Failures(calls, job.Key) >= 2;
+
+    /// <summary>The model that pushes back on a rule taken from the briefs: one that wrote neither brief.</summary>
+    public static Model? SettlePusher(App a, Point p)
+    {
+        var writers = p.Briefs().Select(b => b.Writer).ToList();
+        var seat = a.SeatModels("pushback");
+        return seat.FirstOrDefault(m => !writers.Contains(m.Name)) ?? seat.FirstOrDefault();
+    }
+
+    /// <summary>The rules no collision check has read yet, and a name for that batch.</summary>
+    public static (string Key, List<string> Entries) CollisionBatch(App a)
+    {
+        var covered = T.Read(a.Rel("points/collisions/covered.txt")).ToHashSet();
+        var entries = new List<string>();
+        foreach (var p in a.Points())
+        {
+            var last = p.Answers.LastOrDefault(x => x.Status is "read back" or "current");
+            if (last != null && !covered.Contains($"{p.Id}#{last.N}")) entries.Add($"{p.Id}#{last.N}");
+        }
+        uint h = 2166136261;
+        foreach (char c in string.Join(",", entries)) h = (h ^ c) * 16777619;
+        return ($"b{h:x8}", entries);
+    }
+
+    static void Choose(Node n, IEnumerable<Node> alts, string version)
+    {
+        T.Set(n.L, "CHOSEN", version);
+        n.Set("STATE", "chosen");
+        foreach (var x in alts) x.Set("STATE", "chosen");
+    }
+
+    public static void Choose(App a, Node n, string version) =>
+        Choose(n, a.Nodes().Where(k => k.ParentKey == n.Key && k.IsAlt), version);
+
+    /// <summary>A rule changed: every spec that rests on the point is stale and is written again.</summary>
+    public static void Spread(App a, string pointId, string why)
+    {
+        foreach (var n in a.Nodes())
+        {
+            if (!n.RestsOn.Contains(pointId) || n.State == "stale") continue;
+            n.Supersede($"{pointId} changed");
+            T.Set(n.L, "STALE BECAUSE", $"{pointId} {why}");
+            n.Set("STATE", "stale");
+        }
+    }
+
+    /// <summary>
+    /// What a piece offers changed: every spec that uses it is stale and is written again. A spec
+    /// that has already been written again three times is left alone and a held guess says so,
+    /// so two pieces that keep changing what they offer each other cannot go round for ever.
+    /// </summary>
+    public static void SpreadOffer(App a, string piece, List<string> alreadyWritten)
+    {
+        foreach (var n in a.Nodes())
+        {
+            if (!n.UsesPieces.Contains(piece) || n.State == "stale" || alreadyWritten.Contains(n.Key + "/spec.md")) continue;
+            if (int.TryParse(T.Get(n.L, "REVISED"), out var times) && times >= 3)
+            {
+                var id = a.NewId("F");
+                T.Write(a.Rel($"flags/{id}.md"), new[]
+                {
+                    $"FLAG: {id}", "BY: Espalier",
+                    $"ASSUMED: {n.Piece} still fits, although what {piece} offers changed again. It has been written again {times} times and was left as it is.",
+                    "STATE: held",
+                });
+                continue;
+            }
+            n.Supersede($"what {piece} offers changed");
+            T.Set(n.L, "STALE BECAUSE", $"what {piece} offers changed");
+            n.Set("STATE", "stale");
+        }
+    }
+
+    /// <summary>The steps that need no model: state that follows from other state.</summary>
+    public static void Tidy(App a)
+    {
+        var calls = a.Calls();
+        for (int round = 0; round < 20; round++)
+        {
+            bool changed = false;
+            var nodes = a.Nodes();
+            List<Node> Kids(Node n) => nodes.Where(k => k.ParentKey == n.Key && !k.IsAlt).ToList();
+            List<Node> Alts(Node n) => nodes.Where(k => k.ParentKey == n.Key && k.IsAlt).ToList();
+
+            foreach (var n in nodes)
+            {
+                var kids = Kids(n);
+                // Nothing to check against the platform.
+                if (n.State == "draft" && (n.Plan > 0 || kids.Count > 0) && n.UsesPlatform.Count == 0)
+                {
+                    n.Set("STATE", "bound");
+                    changed = true;
+                }
+                // A part changed under an assembly.
+                else if (kids.Count > 0 && n.State is "building" or "compared" or "chosen" && kids.Any(k => k.State != "chosen")
+                         && (n.Live().Count > 0 || n.State != "building"))
+                {
+                    n.Supersede("a part changed");
+                    n.Set("STATE", "bound");
+                    changed = true;
+                }
+                // The only version asked for is in.
+                else if (!n.IsAlt && n.State is "bound" or "building")
+                {
+                    var alts = Alts(n);
+                    var live = n.Live();
+                    bool complete = live.Count >= n.Sets && alts.All(x => x.Live().Count >= x.Sets);
+                    if (complete && alts.Count == 0 && live.Count == 1)
+                    {
+                        Choose(n, alts, $"{n.Piece}/{live[0].Name}");
+                        changed = true;
+                    }
+                }
+            }
+
+            var writers = a.SeatModels("question-writer").Where(m => m.Tools).ToList();
+            var pushers = a.SeatModels("pushback");
+            var reader = a.SeatModels("answer-writer").FirstOrDefault();
+            foreach (var p in a.Points())
+            {
+                if (p.State != "open") continue;
+                var last = p.Last;
+
+                // A person's answer has been read back and pushed back on.
+                if (last != null && last.Status == "new")
+                {
+                    string v = $"a{last.N}";
+                    bool read = last.Get("RULE AS READ").Length > 0 || reader == null
+                                || Stuck(calls, new Job("answer-writer", p.Id, reader.Name, v));
+                    bool pushed = pushers.All(m => last.PushedBy(m.Name) || Stuck(calls, new Job("pushback", p.Id, m.Name, v)));
+                    if (!read || !pushed) continue;
+                    if (last.SentBack) last.Put("STATUS", "sent back");
+                    else
+                    {
+                        last.Put("STATUS", "read back");
+                        foreach (var old in p.Answers.Where(x => x != last && !x.Status.StartsWith("superseded")))
+                            old.Put("STATUS", $"superseded by {last.N}");
+                        var rule = last.Get("RULE AS READ");
+                        T.Set(p.L, "RULE NOW", rule.Length > 0 ? rule : last.Get("AS TYPED"));
+                        Spread(a, p.Id, $"answer {last.N}");
+                    }
+                    T.Set(p.L, "ROUTE", "ask");
+                    p.Save();
+                    p.SaveAnswers();
+                    changed = true;
+                    continue;
+                }
+
+                // The rule taken from the briefs could not be pushed back on: it goes to a person.
+                if (p.Route == "settle" && last is { Status: "proposed" } && last.Pushbacks.Count == 0)
+                {
+                    var m = SettlePusher(a, p);
+                    if (m == null || Stuck(calls, new Job("pushback", p.Id, m.Name, $"a{last.N}")))
+                    {
+                        p.Set("ROUTE", "ask");
+                        changed = true;
+                    }
+                    continue;
+                }
+
+                // Both question writers are in: decide who settles the point.
+                if (p.Route != "") continue;
+                var briefs = p.Briefs();
+                if (writers.Any(w => briefs.All(b => b.Writer != w.Name) && !Stuck(calls, new Job("question-writer", p.Id, w.Name))))
+                    continue;
+                var kinds = briefs.Select(b => (T.Label(b.Text, "KIND") ?? "").Trim().ToUpperInvariant().Split(' ')[0]).ToList();
+                var first = briefs.Select(b => T.OneLine(T.Label(b.Text, "RULE"))).FirstOrDefault(r => r.Length > 0) ?? "";
+                if (first.Length > 0 && p.RuleNow.Length == 0) T.Set(p.L, "RULE NOW", first);
+                bool agree = briefs.Count >= 2 && kinds.Distinct().Count() == 1 && kinds[0] is "DEFECT" or "SETTLED";
+                if (first.Length > 0 && (agree || a.ModelsOnly(p.For)))
+                {
+                    T.Set(p.L, "ROUTE", "settle");
+                    var ans = p.NewAnswer($"method ({string.Join(", ", briefs.Select(b => b.Writer))})", first, "proposed");
+                    ans.Put("RULE AS READ", first);
+                    p.SaveAnswers();
+                }
+                else T.Set(p.L, "ROUTE", "ask");
+                p.Save();
+                changed = true;
+            }
+
+            // Every collision model has read the batch.
+            var (key, entries) = CollisionBatch(a);
+            var checkers = a.SeatModels("collision");
+            if (entries.Count > 0 && checkers.Count > 0 && checkers.All(m =>
+                    File.Exists(a.Rel($"points/collisions/{key}-{m.Name}.md")) || Stuck(calls, new Job("collision", "app", m.Name, key))))
+            {
+                foreach (var e in entries) T.Append(a.Rel("points/collisions/covered.txt"), e);
+                changed = true;
+            }
+
+            if (!changed) break;
+        }
+    }
+
+    /// <summary>The role calls that are ready now. Notes say what is not running and why.</summary>
+    public static List<Job> Ready(App a, List<string> notes)
+    {
+        var jobs = new List<Job>();
+        var calls = a.Calls();
+
+        void Add(string role, string target, Model? m, string variant = "")
+        {
+            string v = variant.Length > 0 ? $" --variant {variant}" : "";
+            if (m == null) { notes.Add($"No model holds the {role} seat in roles.md, so {role} on {target} cannot run."); return; }
+            if (NeedTools.Contains(role) && !m.Tools) { notes.Add($"{m.Name} has no tools and {role} needs them, so {role} on {target} cannot run."); return; }
+            var job = new Job(role, target, m.Name, variant);
+            if (Stuck(calls, job)) notes.Add($"Stopped after two tries: {job}. To try again: espalier call {role} {target}{v} --model {m.Name}");
+            else jobs.Add(job);
+        }
+        Model? First(string role) => a.SeatModels(role).FirstOrDefault();
+
+        // ---- the application ----
+        if (!a.Has("frame.md"))
+        {
+            bool described = T.Read(a.Rel("description.md")).Any(l => l.Trim().Length > 0 && !l.StartsWith('>') && !l.StartsWith('#'));
+            if (described) Add("framer", "app", First("framer"));
+            else notes.Add($"Nothing to start from. Write what you want built, in your own words, in {a.Rel("description.md")}");
+        }
+        else if (!a.Has("survey.md"))
+        {
+            if (Directory.Exists(a.Platform)) Add("surveyor", "app", First("surveyor"));
+            else notes.Add($"The pack names no platform folder that exists ({Path.Combine(a.PackDir, "pack.md")}, PLATFORM), so there is nothing to survey.");
+        }
+
+        // ---- the tree ----
+        var nodes = a.Nodes();
+        if (a.Has("frame.md") && a.Has("survey.md") && nodes.All(n => n.Key != "tree"))
+            Add("decomposer", "tree", First("decomposer"));
+
+        var waiting = new HashSet<string>();
+        foreach (var r in a.Items("requests", "R"))
+            if ((T.Get(r.L, "STATE") ?? "open") is "open" or "sent")
+                foreach (var w in (T.Get(r.L, "WAITING") ?? "").Split(',', ' ').Where(x => x.Trim().Length > 0))
+                    waiting.Add(w.Trim());
+
+        foreach (var n in nodes)
+        {
+            var kids = nodes.Where(k => k.ParentKey == n.Key && !k.IsAlt).ToList();
+            var alts = nodes.Where(k => k.ParentKey == n.Key && k.IsAlt).ToList();
+            if (n.State == "stale") { Add("decomposer", n.Key, First("decomposer"), "revise"); continue; }
+            if (n.State == "draft")
+            {
+                if (n.Plan == 0 && kids.Count == 0) Add("decomposer", n.Key, First("decomposer"));
+                else if (n.UsesPlatform.Count > 0) Add("binder", n.Key, First("binder"));
+                continue;
+            }
+            if (n.State is not ("bound" or "building")) continue;
+            if (waiting.Contains(n.Piece)) { notes.Add($"{n.Piece} waits on a request to the platform."); continue; }
+            if (kids.Any(k => k.State != "chosen")) continue;          // its parts are not built yet
+
+            var live = n.Live();
+            int from = n.Versions().Where(v => T.Get(v.L, "SUPERSEDED") != null).Select(v => Node.VersionNumber(v.Name)).DefaultIfEmpty(0).Max();
+            for (int k = from + 1; k <= from + n.Sets; k++)
+                if (live.All(v => v.Name != $"v{k}"))
+                    Add("builder", n.Key, PickBuilder(a, n, k, calls), $"v{k}");
+
+            if (n.IsAlt) continue;
+            bool complete = live.Count >= n.Sets && alts.All(x => x.Live().Count >= x.Sets);
+            if (complete && live.Count + alts.Sum(x => x.Live().Count) > 1) Add("comparer", n.Key, First("comparer"));
+        }
+
+        // ---- points ----
+        var writers = a.SeatModels("question-writer");
+        foreach (var w in writers.Where(w => !w.Tools))
+            notes.Add($"{w.Name} holds the question-writer seat but has no tools, so it writes no briefs.");
+        foreach (var p in a.Points())
+        {
+            if (p.State != "open") continue;
+            var last = p.Last;
+            if (last != null && last.Status == "new")
+            {
+                string v = $"a{last.N}";
+                if (last.Get("RULE AS READ").Length == 0) Add("answer-writer", p.Id, First("answer-writer"), v);
+                foreach (var m in a.SeatModels("pushback"))
+                    if (!last.PushedBy(m.Name)) Add("pushback", p.Id, m, v);
+            }
+            else if (p.Route == "")
+            {
+                foreach (var w in writers.Where(w => w.Tools))
+                    if (!File.Exists(p.BriefFile(w.Name))) Add("question-writer", p.Id, w);
+            }
+            else if (p.Route == "settle" && last is { Status: "proposed" } && last.Pushbacks.Count == 0)
+                Add("pushback", p.Id, SettlePusher(a, p), $"a{last.N}");
+        }
+
+        // ---- collisions ----
+        var (key, entries) = CollisionBatch(a);
+        if (entries.Count > 0 && a.Points().Count(p => p.RuleNow.Length > 0) >= 2)
+            foreach (var m in a.SeatModels("collision"))
+                if (!File.Exists(a.Rel($"points/collisions/{key}-{m.Name}.md"))) Add("collision", "app", m, key);
+
+        // ---- requests to the platform ----
+        foreach (var r in a.Items("requests", "R"))
+        {
+            if ((T.Get(r.L, "STATE") ?? "open") != "open") continue;
+            if (a.Hold("repair")) notes.Add($"{r.Id} is for the platform maintainer to start: espalier call repair {r.Id}");
+            else Add("repair", r.Id, First("repair"));
+        }
+
+        notes.RemoveAll(string.IsNullOrWhiteSpace);
+        var distinct = notes.Distinct().ToList();
+        notes.Clear();
+        notes.AddRange(distinct);
+        return jobs;
+    }
+
+    /// <summary>
+    /// Which model builds version k. Versions of one spec go to different models in turn. A leaf
+    /// with a short plan goes to the "builder small" seat. A model the message did not fit is skipped.
+    /// </summary>
+    public static Model? PickBuilder(App a, Node n, int k, List<CallRecord> calls)
+    {
+        var small = a.SeatModels("builder small");
+        var seat = n.Plan > 0 && n.Plan <= a.SmallPlan && small.Count > 0 ? small.Concat(a.SeatModels("builder")).ToList() : a.SeatModels("builder");
+        var tooBig = calls.Where(c => c.Role == "builder" && c.Target == n.Key && c.Result.StartsWith("did not fit")).Select(c => c.Model).ToHashSet();
+        seat = seat.Where(m => !tooBig.Contains(m.Name)).DistinctBy(m => m.Name).ToList();
+        return seat.Count == 0 ? null : seat[(k - 1) % seat.Count];
+    }
+}

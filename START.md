@@ -1,0 +1,181 @@
+# Espalier
+
+An espalier is a fruit tree trained to grow in flat tiers along a frame, and pruned as
+it grows. Espalier builds software the same way. An application grows tier by tier, as
+systems and then pieces, on the frame of a platform library that already exists. It is
+cut back and regrown whenever an answer changes, because rebuilding is cheap.
+
+The method is set-based structured design. The breakdown into systems, pieces and
+mini-specs comes from Yourdon and DeMarco's structured analysis. Building several
+versions of a piece and narrowing them by evidence comes from Toyota's set-based
+concurrent engineering. It is not waterfall, since nothing is frozen and nothing waits
+on an answer, and it is not agile, since it works breadth-first across systems and
+does not cut vertical slices.
+
+`method\orchestration.md` says how it runs, and `method\layout.md` where everything is
+kept. This file says how to start.
+
+## What lives where
+
+| Thing | Holds | Written by a run |
+|---|---|---|
+| Espalier | The method and the program. This repository | Never |
+| An application | Its state under `.espalier\`, and its code under `code\`. A folder of its own | Yes: everything a run produces |
+| A pack | What one platform provides: where it is, how to work on it, its purpose index and vocabulary. A folder of its own, shared by the applications built on that platform | Only by the surveyor |
+| The platform | The library the applications are built on | Only by a repair you start |
+
+Clone Espalier once. Any number of applications point at it, and no run writes to
+it, so there is nothing in it to clean up and `git pull` brings it up to date. The one
+thing made inside it is the built program, in `run\out`, which git ignores.
+
+Scratch stays with the application. Each role call works in a folder of its own,
+`.espalier\calls\<call>\work\`, which git ignores. A builder works in the folder of the
+version it is building, under `code\`.
+
+Below, `<espalier>` is the folder this repository is in, for example
+`C:\Repos\Github\Espalier-ai-dev`.
+
+## Once on this machine
+
+1. **Check the program.** `<espalier>\espalier selfcheck` builds the program on first
+   use, then runs a made-up application from a description to an assembled build, with
+   scripted replies in place of models. Its last lines say how many checks passed; all
+   should. It calls no model.
+2. **Check the models.** `<espalier>\espalier models --try` sends each model in
+   `machine.md` one line and shows whether it answered. Where one does not, the line
+   names a folder with the command that was run and what came back. Correct
+   `machine.md` and try again.
+
+In Git Bash, and in Claude Code's Bash tool, the program is `<espalier>/espalier.sh`.
+After a change to the program's source in `run\`, delete the folder `run\out`. The next
+command builds it again.
+
+## Start an application
+
+Make a folder for the application, or use an existing repository, and run this in it:
+
+```
+<espalier>\espalier init --pack <the pack's folder>
+```
+
+It writes `.espalier\` with the application's state, a section in `CLAUDE.md`, and
+`.claude\settings.local.json`. Two of the files in `.espalier\` are the application's
+own way in to Espalier: `espalier.cmd`, and `espalier.sh` for a Bash shell. From then
+on every command is run in the application's folder, or anywhere under it, as
+`.espalier\espalier <command>`. `.espalier\espalier help` lists them.
+
+Then:
+
+1. Write what you want built in `.espalier\description.md`, in your own words. What it
+   is for and who will use it matter most.
+2. Read `.espalier\roles.md`. It says which model holds each role and who answers which
+   kind of question. `method\layout.md` explains its lines.
+
+For a platform with no pack yet, add `--platform <its folder>`. A pack is started at the
+`--pack` folder, with blanks to fill in. A pack cannot be inside Espalier's folder.
+
+After moving Espalier, or on another machine, run `init` in the application again.
+It leaves the state alone and writes the two way-in files again.
+
+## Run it without a Project
+
+```
+.espalier\espalier run
+```
+
+It reads what is ready from the state, starts those role calls side by side, turns each
+reply into state, and goes round again. It prints one line when a call starts and one
+when it ends, and stops when nothing is ready. It never stops to wait for you.
+
+Then, as often as you like:
+
+```
+.espalier\espalier board                     what is waiting on whom
+.espalier\espalier answer P0003 your answer  it is read back, never taken as final
+.espalier\espalier run                       reads it back, pushes back, rebuilds what rests on it
+.espalier\espalier confirm P0003             the read-back is right
+```
+
+Useful while this is new:
+
+- `ready` says what would run and starts nothing.
+- `run --only framer` runs one role and stops. Read what it wrote, then let the next
+  role go. Eight of the eleven roles have never run on a model, so the first
+  application is best taken one role at a time.
+- `run --under tree/render` works one system only.
+- Ctrl+C ends the calls that are running. Nothing from them is applied, and the next
+  run offers them again.
+- Every call leaves a folder under `.espalier\calls\` with the task given, the reply,
+  the files the role left, the command line and the tool's own log.
+
+Local models: the run starts the Ollama server itself, with the context length in
+`machine.md`, and stops it at the end. If a server is already running, quit it first.
+
+## Run it on a Claude Project
+
+The Project does not replace the program. Its threads ask the program what is ready, do
+the role work as Claude Code sessions, and hand their work to the program. You talk to
+the project conversation in place of reading the board.
+
+It needs Projects on your account, and this computer awake with the Claude desktop app
+open or `claude remote-control` running. Every thread runs on this computer, in the
+application's folder, because the state, Codex and the local models are here.
+
+1. **Let Projects start sessions here.** In the Claude desktop app, open Settings, then
+   Code or Claude Code. Turn on "Let your phone and claude.ai start sessions here" and
+   add the application's folder. Add the platform's folder too if you want repairs to
+   run. From a terminal, the same thing is `claude remote-control`, run in the
+   application's folder and left running.
+2. **Create the project.** At claude.ai/code or in the desktop app's Code tab, choose
+   Projects, then New project. Give it a name and a one-line goal. Add no repository.
+   Leave "Project coordinator" on. On your first project Claude takes a turn of its own
+   as soon as the project exists, unless you write first. Ignore what it recommends.
+3. **Give it the instructions.** Open Project settings from the gear, then General, then
+   Project instructions. Paste `<espalier>\project\instructions.md`, with APP filled in.
+4. **Allow the folder.** In Project settings, under Environment, add the application's
+   folder to "Folders Claude can use without asking".
+5. **Pick models.** In Project settings, under General, set the model for Threads and
+   for the Coordinator. A thread only directs subagents and runs commands, so it does
+   not need the largest model. Each subagent runs on the model its role's seat names.
+6. **Start.** Write "Start." in the project conversation. Answer its questions there.
+   If a thread is under "Waiting on you" in the Overview pane, it has a permission
+   prompt that can only be answered inside that thread.
+
+A project uses your plan faster than the scheduler does. Each thread is a full session,
+and the coordinator spends tokens on every report.
+
+## Where to start Claude Code
+
+The folder a session starts in decides which `CLAUDE.md`, hooks, MCP servers and
+permission rules apply. A folder that is added afterward gives access to its files and
+nothing else. So start in the folder whose own rules must hold.
+
+| What you are doing | Start in | Why |
+|---|---|---|
+| Anything on an application: its state, its code, running Espalier | The application's folder | Its `CLAUDE.md` says how Espalier is used there. Its settings let the session read the platform, the pack and the method |
+| Changing the platform | The platform's folder | Its own rules, hooks and MCP servers apply only to a session started there |
+| Changing Espalier itself | Espalier's folder | Its `CLAUDE.md` says how |
+| A role call the scheduler makes | You do not start it | It starts in its own working folder inside the application, and is given the folders it may read |
+
+## Keeping it in git
+
+- **Espalier** is one repository, and stays clean.
+- **An application** is one repository. Commit `.espalier\` with the code: a decision
+  and the code built on it then share a history. The `.gitignore` that `init` writes
+  inside `.espalier\` leaves out each call's scratch, the tools' own logs, and the two
+  way-in files, which name a folder on this machine.
+- **A pack** goes with its platform, or in a repository of its own.
+
+## What has been run
+
+- **The program:** the self-check, 45 checks, on Linux with .NET 8. It has not been run
+  on Windows or with the .NET 11 SDK this machine has.
+- **The model calls:** against stand-in programs, on Linux. The command lines are the
+  ones the second replay ran here, with the four changes `machine.md` lists.
+- **Not run:** any model under the program; the Project; anything on this machine.
+
+`method\orchestration.md` has the rules the program follows and the choices made in it.
+
+Sources for the Project steps and the folder rules: the Claude Code pages
+[Let Claude coordinate ongoing work with Projects](https://code.claude.com/docs/en/claude-projects.md)
+and [Configure permissions](https://code.claude.com/docs/en/permissions.md), read on 2026-12-13.

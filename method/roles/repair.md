@@ -1,0 +1,30 @@
+# Repair
+
+## For
+Making one requested change in the platform, at its source.
+
+## Given
+- One request, and the briefs on the point behind it where there is one
+- `pack.md`, which says how to work in the platform: its branch and review rules, and
+  how to build and run it
+- Write access to the platform, under those rules. You are working in the platform's
+  own folder, so its own instructions apply to you.
+
+## Does
+1. Make the platform right where it is wrong. Change the existing member. Do not add a
+   second one beside it.
+2. Follow the platform's own rules for branches, reviews and compatibility notes.
+3. Find the existing callers the change affects and say what happens to each.
+4. Correct the documentation where it now disagrees with the source.
+5. Open the change for review. The maintainer merges it. You never do.
+
+## Writes
+Nothing in the state folder. The change goes on a branch in the platform.
+
+## Reply ends with
+```
+REQUEST: <id>
+CHANGE: <branch or review link>
+BREAKS: <existing callers or results that change, with counts; or NOTHING>
+DOCS: <documentation corrected, or NONE>
+```

@@ -1,0 +1,435 @@
+using System.Text.RegularExpressions;
+
+namespace Espalier;
+
+static class Program
+{
+    const string Usage = """
+        espalier: keeps the state of an application under its .espalier folder, and runs what is ready.
+
+        Run these in the application's own folder (or add --app <folder>). After "init", the application
+        has its own way in: .espalier\espalier.cmd, and .espalier/espalier.sh for a Bash shell.
+
+          espalier init --pack <folder> [--platform <folder>] [--code <folder>] [--name <n>] [--owner <n>]
+                                                     set this folder up as an application, or point it at Espalier again
+          espalier run [--max <n>] [--only <role,role>] [--under <part>]
+                                                     run everything that is ready, until nothing is
+          espalier ready [--under <part>]            say what would run now, and write the board
+                                                     <part> is a system (tree/render), or 'app' for the rest
+          espalier board                             print what is waiting on whom
+
+          espalier show <point>                      a point, its briefs and its answers
+          espalier answer <point> <your answer>      answer a point; it is read back, not taken as final
+          espalier confirm <point>                   the read-back is right
+          espalier flag <flag> confirmed|overturned  a guess a builder made
+          espalier request <request> merged|declined what the platform maintainer decided
+          espalier stale <piece>                     have a piece specified and built again
+
+          espalier call <role> <target> [--model <m>] [--variant <v>]    run one role call by hand
+          espalier begin <role> <target> [--model <m>] [--variant <v>]   open a call for someone else to do: it makes
+                                                     the call's folder and says what to read
+          espalier apply --call <folder>             hand that call in: its reply.md and the files it left
+
+          espalier models [--try]                    the models in machine.md; --try sends each one line
+          espalier selfcheck                         run a scripted application end to end, with no model
+
+        Espalier's own folder is never written to by a run.
+        """;
+
+    static async Task<int> Main(string[] argv)
+    {
+        try { return await Go(argv); }
+        catch (EspalierError e) { Console.Error.WriteLine(e.Message); return 2; }
+    }
+
+    static async Task<int> Go(string[] argv)
+    {
+        var pos = new List<string>();
+        var opt = new Dictionary<string, string>();
+        for (int i = 0; i < argv.Length; i++)
+        {
+            if (!argv[i].StartsWith("--")) { pos.Add(argv[i]); continue; }
+            bool flag = argv[i] is "--try" or "--dry" || i + 1 >= argv.Length;
+            opt[argv[i][2..]] = flag ? "yes" : argv[++i];
+        }
+        if (pos.Count == 0 || pos[0] is "help" or "-h") { Console.WriteLine(Usage); return 0; }
+        string cmd = pos[0];
+        string root = FindRoot(opt.GetValueOrDefault("root"));
+        if (cmd == "selfcheck") return await SelfCheck.Run(root);
+        if (cmd == "models") return await Models(root, opt.ContainsKey("try"));
+        if (cmd == "init") return Init(root, Path.GetFullPath(opt.GetValueOrDefault("app") ?? Directory.GetCurrentDirectory()), opt);
+
+        var a = new App(root, FindHome(opt.GetValueOrDefault("app")));
+        string Arg(int i, string what) => pos.Count > i ? pos[i] : throw new EspalierError($"'{cmd}' needs {what}.");
+        switch (cmd)
+        {
+            case "run":
+                return await Scheduler.Run(a, int.TryParse(opt.GetValueOrDefault("max"), out var mx) ? mx : 6,
+                    opt.TryGetValue("only", out var o) ? o.Split(',').Select(x => x.Trim()).ToHashSet() : null,
+                    opt.ContainsKey("dry"), Console.Out, opt.GetValueOrDefault("under"));
+
+            case "ready":
+                return await Scheduler.Run(a, 99, null, true, Console.Out, opt.GetValueOrDefault("under"));
+
+            case "board":
+            {
+                var notes = new List<string>();
+                using (a.Lock()) { Flow.Tidy(a); Console.Write(Board.Write(a, Flow.Ready(a, notes), Array.Empty<Job>(), notes)); }
+                return 0;
+            }
+
+            case "show":
+            {
+                var p = FindPoint(a, Arg(1, "a point id"));
+                Console.WriteLine(string.Join("\n", p.L));
+                foreach (var b in p.Briefs()) Console.WriteLine($"\n--- brief by {b.Writer} ---\n{b.Text}");
+                Console.WriteLine("\n--- answers ---\n" + T.ReadText(p.AnswersFile));
+                return 0;
+            }
+
+            case "answer":
+            {
+                var p = FindPoint(a, Arg(1, "a point id"));
+                var text = string.Join(" ", pos.Skip(2));
+                if (text.Trim().Length == 0) throw new EspalierError("Give the answer after the point id.");
+                string by = opt.GetValueOrDefault("by") ?? a.PeopleFor(p.For).FirstOrDefault() ?? Environment.UserName;
+                using (a.Lock())
+                {
+                    foreach (var old in p.Answers.Where(x => x.Status == "new")) old.Put("STATUS", $"superseded by {p.Answers.Count + 1}");
+                    var ans = p.NewAnswer(by, text, "new");
+                    p.SaveAnswers();
+                    p.Set("STATE", "open");
+                    a.Ledger("owner", by, p.Id, $"answer {ans.N}", 0, "answered");
+                }
+                Console.WriteLine($"{p.Id}: recorded as answer {p.Answers.Count}. It will be read back and pushed back on at the next run; nothing is final yet.");
+                return 0;
+            }
+
+            case "confirm":
+            {
+                var p = FindPoint(a, Arg(1, "a point id"));
+                var ans = p.Last;
+                if (ans == null || ans.Status is not ("read back" or "current" or "proposed"))
+                    throw new EspalierError($"{p.Id} has no read-back to confirm{(ans != null ? $" (its last answer is '{ans.Status}')" : "")}.");
+                string by = opt.GetValueOrDefault("by") ?? a.PeopleFor(p.For).FirstOrDefault() ?? Environment.UserName;
+                using (a.Lock())
+                {
+                    ans.Put("STATUS", "current");
+                    ans.AddLine("CONFIRMED", $"{by} {DateTime.Now:yyyy-MM-dd}");
+                    p.SaveAnswers();
+                    p.Set("STATE", "answered");
+                    a.Ledger("owner", by, p.Id, $"answer {ans.N}", 0, "confirmed");
+                }
+                Console.WriteLine($"{p.Id}: confirmed. Rule: {p.RuleNow}");
+                return 0;
+            }
+
+            case "flag":
+            case "request":
+            {
+                bool flag = cmd == "flag";
+                string id = Arg(1, flag ? "a flag id" : "a request id").ToUpperInvariant();
+                string decided = Arg(2, flag ? "confirmed or overturned" : "merged or declined").ToLowerInvariant();
+                if (!(flag ? decided is "confirmed" or "overturned" : decided is "merged" or "declined"))
+                    throw new EspalierError(flag ? "A flag is confirmed or overturned." : "A request is merged or declined.");
+                var file = a.Rel($"{(flag ? "flags" : "requests")}/{id}.md");
+                if (!File.Exists(file)) throw new EspalierError($"No {cmd} {id}.");
+                using (a.Lock())
+                {
+                    var l = T.Read(file);
+                    if (flag && T.Get(l, "STATE") is { } was && was != "held")
+                        throw new EspalierError($"{id} is no longer held (it is '{was}'), so there is nothing to decide.");
+                    T.Set(l, "STATE", decided);
+                    T.Write(file, l);
+                    // An overturned guess: the piece that made it is specified and built again.
+                    if (decided == "overturned" && T.Get(l, "BY") is { } by && a.FindNode(Regex.Replace(by, @"/v\d+$", "")) is { } n)
+                    {
+                        n.Supersede($"{id} was overturned");
+                        T.Set(n.L, "STALE BECAUSE", $"{id} was overturned: {T.Get(l, "ASSUMED")}");
+                        n.Set("STATE", "stale");
+                    }
+                    a.Ledger(flag ? "owner" : "platform-maintainer", opt.GetValueOrDefault("by") ?? Environment.UserName, id, "", 0, decided);
+                }
+                Console.WriteLine($"{id}: {decided}.");
+                return 0;
+            }
+
+            case "stale":
+            {
+                var n = a.FindNode(Arg(1, "a piece")) ?? throw new EspalierError($"No piece {pos[1]}.");
+                using (a.Lock())
+                {
+                    n.Supersede("marked stale by hand");
+                    T.Set(n.L, "STALE BECAUSE", opt.GetValueOrDefault("because") ?? "marked by hand");
+                    n.Set("STATE", "stale");
+                }
+                Console.WriteLine($"{n.Piece}: stale. It is specified and built again at the next run.");
+                return 0;
+            }
+
+            case "call":
+            {
+                var job = JobFor(a, Arg(1, "a role"), Arg(2, "a target"), opt);
+                Console.WriteLine($"start   {job}");
+                var (callDir, result) = await Scheduler.Start(a, job, CancellationToken.None);
+                Console.WriteLine($"done    {result.Seconds:0}s  {Scheduler.Finish(a, job, callDir, result)}\n        {callDir}");
+                return 0;
+            }
+
+            case "begin":
+            case "message":
+            {
+                // Opens a call for someone else to do: a subagent in a Project's thread, or a person.
+                var job = JobFor(a, Arg(1, "a role"), Arg(2, "a target"), opt);
+                var (callDir, _) = Scheduler.Open(a, job);
+                string dir = callDir.Replace('\\', '/'), sh = a.Rel("espalier.sh").Replace('\\', '/'), bat = a.Rel("espalier.cmd").Replace('\\', '/');
+                Console.WriteLine(
+                    $"CALL: {dir}\n" +
+                    $"1. Read {dir}/role.md. It is your role for this call.\n" +
+                    $"2. Read {dir}/task.md. It says what to read, where to work and where to write.\n" +
+                    $"3. Do the role's work. Then write your reply, the labeled lines your role lists, to {dir}/reply.md\n" +
+                    "4. Run one of these, and report the one line it prints:\n" +
+                    $"     Bash:        \"{sh}\" apply --call \"{dir}\"\n" +
+                    $"     PowerShell:  & \"{bat}\" apply --call \"{dir}\"");
+                return 0;
+            }
+
+            case "apply" when opt.ContainsKey("call"):
+            {
+                // Hands in a call opened with "begin": its reply.md, and the files left under _out/ where it worked.
+                var callDir = Path.GetFullPath(opt["call"]);
+                var c = T.Read(Path.Combine(callDir, "call.md"));
+                if (T.Get(c, "ROLE") is not { Length: > 0 } role) throw new EspalierError($"{callDir} is not a call folder.");
+                if (T.Get(c, "RESULT") is { } done && done != "running") throw new EspalierError($"This call was already handed in: {done}");
+                var job = new Job(role, T.Get(c, "TARGET") ?? "", T.Get(c, "MODEL") ?? "", T.Get(c, "VARIANT") ?? "");
+                var replyFile = Path.Combine(callDir, "reply.md");
+                if (!File.Exists(replyFile)) throw new EspalierError($"Write your reply to {replyFile} first.");
+                var reply = T.ReadText(replyFile);
+                var outDir = Path.Combine(T.Get(c, "WORK") ?? "", "_out");
+                if (job.Role != "repair" && (T.Get(c, "WORK") ?? "").Length > 0 && Directory.Exists(outDir)) reply = Scheduler.TakeOut(outDir, callDir) + reply;
+                double took = DateTimeOffset.TryParse(T.Get(c, "STARTED"), out var t0) ? (DateTimeOffset.Now - t0).TotalSeconds : 0;
+                Console.WriteLine(Scheduler.Finish(a, job, callDir, new CallResult(0, took, reply, "handed in")));
+                return 0;
+            }
+
+            case "apply":
+            {
+                var job = JobFor(a, Arg(1, "a role"), Arg(2, "a target"), opt);
+                if (opt.TryGetValue("by", out var by)) job = job with { Model = by };
+                var file = opt.GetValueOrDefault("reply") ?? throw new EspalierError("'apply' needs --reply <file>.");
+                if (!File.Exists(file)) throw new EspalierError($"No reply file {file}.");
+                string callDir;
+                using (a.Lock()) callDir = a.NewCallDir(job.Role, job.Target, job.Model);
+                var reply = T.ReadText(file);
+                if (opt.TryGetValue("out", out var outDir) && Directory.Exists(outDir)) reply = Scheduler.TakeOut(outDir, callDir) + reply;
+                T.WriteText(Path.Combine(callDir, "reply.md"), reply);
+                double secs = double.TryParse(opt.GetValueOrDefault("seconds"), out var s) ? s : 0;
+                Console.WriteLine(Scheduler.Finish(a, job, callDir, new CallResult(0, secs, reply, "applied by hand or by a thread")));
+                return 0;
+            }
+        }
+        throw new EspalierError($"Unknown command '{cmd}'.\n\n{Usage}");
+    }
+
+    /// <summary>The job a hand-run command means, with the model and variant the scheduler would have picked.</summary>
+    static Job JobFor(App a, string role, string target, Dictionary<string, string> opt)
+    {
+        if (!Roles.All.Contains(role)) throw new EspalierError($"Unknown role '{role}'. Roles: {string.Join(", ", Roles.All)}");
+        var node = role is "decomposer" or "binder" or "builder" or "comparer" ? a.FindNode(target) : null;
+        if (node != null) target = node.Key;
+        if (role is "question-writer" or "pushback" or "answer-writer" or "repair") target = target.ToUpperInvariant();
+        string variant = opt.GetValueOrDefault("variant") ?? "";
+        if (variant.Length == 0)
+            variant = role switch
+            {
+                "builder" when node != null => "v" + (node.Versions().Select(v => Node.VersionNumber(v.Name)).DefaultIfEmpty(0).Max() + 1),
+                "decomposer" when node is { State: "stale" } => "revise",
+                "pushback" or "answer-writer" => $"a{FindPoint(a, target).Last?.N ?? 0}",
+                "collision" => Flow.CollisionBatch(a).Key,
+                _ => "",
+            };
+        string? model = opt.GetValueOrDefault("model") ?? opt.GetValueOrDefault("by");
+        model ??= role switch
+        {
+            "builder" when node != null => Flow.PickBuilder(a, node, Node.VersionNumber(variant), a.Calls())?.Name,
+            "pushback" when FindPoint(a, target).Last is { ByMethod: true } => Flow.SettlePusher(a, FindPoint(a, target))?.Name,
+            _ => a.SeatModels(role).FirstOrDefault()?.Name,
+        };
+        return new Job(role, target, model ?? throw new EspalierError($"No model holds the {role} seat in roles.md; name one with --model."), variant);
+    }
+
+    static Point FindPoint(App a, string id)
+    {
+        var p = new Point(a, id.ToUpperInvariant());
+        return p.L.Count > 0 ? p : throw new EspalierError($"No point {id} in {a.Name}.");
+    }
+
+    /// <summary>The application's folder: the one given, or the nearest folder at or above this one that holds .espalier.</summary>
+    static string FindHome(string? given)
+    {
+        if (!string.IsNullOrWhiteSpace(given)) return Path.GetFullPath(given);
+        if (Environment.GetEnvironmentVariable("ESPALIER_APP") is { Length: > 0 } env) return Path.GetFullPath(env);
+        for (var d = new DirectoryInfo(Directory.GetCurrentDirectory()); d != null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, App.StateFolder, "app.md"))) return d.FullName;
+        throw new EspalierError("This folder is not inside an application. Go to the application's folder, or add --app <its folder>.\n" +
+                               "To set a folder up as an application, run in it: espalier init --pack <the pack's folder>");
+    }
+
+    static string FindRoot(string? given)
+    {
+        var starts = new[] { given, Environment.GetEnvironmentVariable("ESPALIER_ROOT"), AppContext.BaseDirectory, Directory.GetCurrentDirectory() };
+        foreach (var start in starts.Where(s => !string.IsNullOrWhiteSpace(s)))
+            for (var d = new DirectoryInfo(start!); d != null; d = d.Parent)
+                if (File.Exists(Path.Combine(d.FullName, "method", "layout.md"))) return d.FullName;
+        throw new EspalierError("Cannot find Espalier's folder (the one holding method/layout.md). Run from inside it, or set ESPALIER_ROOT.");
+    }
+
+    /// <summary>
+    /// Sets a folder up as an application, or points one that already is at this espalier again.
+    /// Everything it writes goes into the application's folder. Nothing is written to Espalier.
+    /// </summary>
+    static int Init(string root, string home, Dictionary<string, string> opt)
+    {
+        if ((home + Path.DirectorySeparatorChar).StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new EspalierError("An application lives in its own folder, outside Espalier. Go to that folder and run init there.");
+        var dir = Path.Combine(home, App.StateFolder);
+        string name = opt.GetValueOrDefault("name") ?? Path.GetFileName(home);
+        string owner = opt.GetValueOrDefault("owner") ?? Environment.UserName;
+        static string Slash(string p) => p.Replace('\\', '/');
+
+        if (!File.Exists(Path.Combine(dir, "app.md")))
+        {
+            string pack = Path.GetFullPath(opt.GetValueOrDefault("pack") ?? throw new EspalierError(
+                "'init' needs --pack <folder>: the pack that describes the platform this application is built on.\n" +
+                "For a platform with no pack yet, add --platform <its folder> and the pack is started for you."));
+            if ((pack + Path.DirectorySeparatorChar).StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new EspalierError("A pack is written to as the platform is surveyed, so it cannot live inside Espalier's folder.");
+            var packFile = Path.Combine(pack, "pack.md");
+            if (!File.Exists(packFile))
+            {
+                string platform = opt.GetValueOrDefault("platform") ?? throw new EspalierError($"There is no pack at {pack}. Add --platform <the platform's folder> to start one there.");
+                T.Write(packFile, new[]
+                {
+                    $"PACK: {Path.GetFileName(pack)}", $"PLATFORM: {Slash(Path.GetFullPath(platform))}", $"MAINTAINER: {owner}",
+                    "RULES: <the file in the platform that says how to work in it, if it has one>",
+                    "BUILD: <how to build it>", "", "Anything else a role should know before it touches this platform goes here.",
+                });
+                Console.WriteLine($"Started a pack at {packFile}. Fill in RULES and BUILD.");
+            }
+            T.Write(Path.Combine(dir, "app.md"), new[] { $"APP: {name}", $"PACK: {Slash(pack)}", $"CODE: {opt.GetValueOrDefault("code") ?? "code"}" });
+            T.Write(Path.Combine(dir, "description.md"), new[]
+            {
+                "> Write what you want built, in your own words, below these lines. What it is for and who will use",
+                "> it matter most. Leave out how to build it. Lines that start with > are ignored.", "",
+            });
+            var m = new Machine(root).Models;
+            string Pick(params string[] wanted) => string.Join(", ", wanted.Where(m.ContainsKey).DefaultIfEmpty(m.Keys.FirstOrDefault() ?? "<a model from machine.md>"));
+            T.Write(Path.Combine(dir, "roles.md"), new[]
+            {
+                $"owner: {owner}", $"platform-maintainer: {owner}", "",
+                $"framer: {Pick("claude-opus")}", $"surveyor: {Pick("claude-opus")}", $"decomposer: {Pick("claude-opus")}",
+                $"binder: {Pick("claude-sonnet")}", $"question-writer: {Pick("claude-opus", "codex")}",
+                $"pushback: {Pick("claude-sonnet", "codex", "qwen3.6-27b")}", $"collision: {Pick("claude-sonnet", "codex")}",
+                $"answer-writer: {Pick("claude-sonnet")}", $"builder: {Pick("claude-sonnet", "codex")}",
+                $"builder small: {Pick("qwen3.6-27b")}", "small plan: 5", $"comparer: {Pick("claude-sonnet")}",
+                $"repair: {Pick("claude-opus")}", "hold: repair", "",
+                "A seat holds models from Espalier's machine.md, people, or both. A point marked FOR a seat that holds a",
+                "person waits for that person, and is built on meanwhile. A point for a seat that holds only models is",
+                "settled without anyone. Add seats as the application needs them, for example:   database-designer: claude-opus",
+                "Roles named after 'hold:' are never started by the scheduler; someone starts them by hand.",
+            });
+            foreach (var d in new[] { "tree", "points", "flags", "requests", "evidence", "calls" }) Directory.CreateDirectory(Path.Combine(dir, d));
+            T.Write(Path.Combine(dir, ".gitignore"), new[]
+            {
+                "# Written by \"espalier init\". The record of each call is kept. Its scratch, the tools' own logs,",
+                "# and the two files that say where Espalier is on this machine are not.",
+                ".lock", "espalier.cmd", "espalier.sh", "calls/scratch/", "calls/ollama-serve.log",
+                "calls/*/work/", "calls/*/log.jsonl", "calls/*/stdout.txt", "calls/*/stderr.txt", "calls/*/settings.json",
+            });
+        }
+
+        // The application's own way in. These two files are the pointer to Espalier on this machine.
+        var a = new App(root, home);
+        File.WriteAllText(a.Rel("espalier.cmd"),
+            "@echo off\r\nrem Points this application at Espalier on this machine. Written by \"espalier init\"; not kept in git.\r\n" +
+            $"call \"{Path.Combine(root, "espalier.cmd")}\" --app \"%~dp0..\" %*\r\n");
+        File.WriteAllText(a.Rel("espalier.sh"),
+            "#!/usr/bin/env bash\n# Points this application at Espalier on this machine. Written by \"espalier init\"; not kept in git.\n" +
+            $"exec \"{Slash(Path.Combine(root, "espalier.sh"))}\" --app \"$(cd \"$(dirname \"$0\")/..\" && (pwd -W 2>/dev/null || pwd))\" \"$@\"\n");
+
+        // A Claude Code session started in the application's folder can read the platform, the pack and the method.
+        AlsoReach(Path.Combine(home, ".claude", "settings.local.json"), a.Platform, a.PackDir, root);
+        var claudeMd = Path.Combine(home, "CLAUDE.md");
+        var had = T.ReadText(claudeMd);
+        if (!had.Contains("<!-- espalier -->"))
+            T.WriteText(claudeMd, (had.Trim().Length > 0 ? had.TrimEnd() + "\n\n" : $"# {a.Name}\n\n") + string.Join("\n", new[]
+            {
+                "<!-- espalier -->",
+                "## Built with Espalier",
+                "",
+                "**If your task names a ROLE and a WORKING FOLDER, you are a role call.** Your role text and your task",
+                "govern, and the rest of this section is not for you.",
+                "",
+                "This application is built by a fixed method. What to build and why is in `.espalier/`: the frame, the spec",
+                $"tree, the points and their answers. The code is in `{Slash(Path.GetRelativePath(home, a.Code))}/`, one folder per piece and one per version inside it.",
+                "",
+                "- Read anything. Change `.espalier/` only through Espalier: `.espalier\\espalier.cmd <command>` in",
+                "  PowerShell, `./.espalier/espalier.sh <command>` in a Bash shell. `help` lists the commands. Never edit a",
+                "  spec, a point, an answer, a version or the board by hand.",
+                "- To do a role's work, run `begin <role> <target>` and follow the steps it prints.",
+                "- Record an owner's answer word for word with `answer`. Never reword it, and never treat it as final:",
+                "  it is read back and pushed back on.",
+                "- A version is not edited after it is built. A change means a new version, asked for through Espalier.",
+                $"- The platform is at `{Slash(a.Platform)}`. Use it. Do not copy from it or write beside it. If it is",
+                "  wrong, say so. Never change it from here.",
+                "<!-- /espalier -->",
+            }));
+
+        Console.WriteLine($"{a.Name} is set up in {home}\n  state: {dir}\n  code:  {a.Code}\n  pack:  {a.PackDir}\n" +
+                          $"Next: write {a.Rel("description.md")}, check {a.Rel("roles.md")}, then run here: .espalier\\espalier run");
+        return 0;
+    }
+
+    /// <summary>Adds folders to permissions.additionalDirectories in a Claude Code settings file, keeping what is there.</summary>
+    static void AlsoReach(string settingsFile, params string[] folders)
+    {
+        var json = File.Exists(settingsFile) ? System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(settingsFile)) as System.Text.Json.Nodes.JsonObject : null;
+        json ??= new System.Text.Json.Nodes.JsonObject();
+        var perms = json["permissions"] as System.Text.Json.Nodes.JsonObject ?? new System.Text.Json.Nodes.JsonObject();
+        json["permissions"] = perms;
+        var dirs = perms["additionalDirectories"] as System.Text.Json.Nodes.JsonArray ?? new System.Text.Json.Nodes.JsonArray();
+        perms["additionalDirectories"] = dirs;
+        foreach (var f in folders.Where(Directory.Exists).Select(Path.GetFullPath))
+            if (!dirs.Any(d => string.Equals(d?.ToString(), f, StringComparison.OrdinalIgnoreCase))) dirs.Add(f);
+        Directory.CreateDirectory(Path.GetDirectoryName(settingsFile)!);
+        var indented = new System.Text.Json.JsonSerializerOptions
+        {
+            WriteIndented = true, TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver(),
+        };
+        File.WriteAllText(settingsFile, json.ToJsonString(indented) + "\n");
+    }
+
+    static async Task<int> Models(string root, bool tryThem)
+    {
+        var machine = new Machine(root);
+        if (machine.Models.Count == 0) throw new EspalierError($"No models listed in {Path.Combine(root, "machine.md")}.");
+        var tmp = Path.Combine(Path.GetTempPath(), "espalier-models-" + Guid.NewGuid().ToString("N")[..8]);
+        foreach (var m in machine.Models.Values)
+        {
+            Console.Write($"{m.Name,-18} {m.Via,-7} {m.Id,-52} tools={(m.Tools ? "yes" : "no"),-3} limit={m.Limit}s");
+            if (!tryThem || m.Via == "script") { Console.WriteLine(); continue; }
+            var dir = Path.Combine(tmp, m.Name);
+            T.Write(Path.Combine(dir, App.StateFolder, "app.md"), new[] { "APP: try" });
+            var a = new App(root, dir);
+            var callDir = a.NewCallDir("try", "app", m.Name);
+            var role = Path.Combine(callDir, "role.md");
+            T.WriteText(role, "Reply with the single word READY and nothing else.");
+            var prep = new Prepared("Are you there?\n", Path.Combine(callDir, "work"), new(), new(), false, false);
+            var r = await Callers.Run(a, new Job("try", "app", m.Name), m, prep, role, callDir, CancellationToken.None);
+            var said = T.OneLine(T.Clean(r.Reply));
+            Console.WriteLine($"   -> {(r.ExitCode == 0 && said.Length > 0 ? "answered" : "NO ANSWER")} in {r.Seconds:0}s: {(said.Length > 60 ? said[..60] : said)} {r.Note}" +
+                              (r.ExitCode == 0 && said.Length > 0 ? "" : $"\n      see {callDir}"));
+        }
+        return 0;
+    }
+}

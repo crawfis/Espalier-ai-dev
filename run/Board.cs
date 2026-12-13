@@ -40,6 +40,23 @@ static class Board
             L($"Built as `{chosen}`, in `{root.CodeDir(chosen.Split('/')[^1])}`. Held guesses to look at with it: {held.Count}.");
         }
 
+        // ---- the platform's catalog ----
+        var pack = a.Pack();
+        if (pack.Parts.Count > 0)
+        {
+            var unread = pack.Parts.Where(p => p.ReadAt.Length == 0).Select(p => p.Name).ToList();
+            string at = a.PlatformAt();
+            var behind = at.Length == 0 ? new List<string>() : pack.Parts.Where(p => p.ReadAt.Length > 0 && p.ReadAt != at).Select(p => p.Name).ToList();
+            if (unread.Count > 0 || behind.Count > 0 || pack.Drafted != null)
+            {
+                H("The platform's catalog");
+                L($"{pack.Parts.Count - unread.Count} of {pack.Parts.Count} parts of the platform have been read.");
+                if (unread.Count > 0) L($"- Not read yet: {string.Join(", ", unread)}");
+                if (behind.Count > 0) L($"- Changed in the platform since they were read: {string.Join(", ", behind)}");
+                if (pack.Drafted is { } drafted) L($"- `{pack.PackFile}` holds a draft by {drafted}");
+            }
+        }
+
         // ---- questions, by who answers them ----
         var asking = points.Where(p => p.State == "open" && p.Route == "ask" && p.Last?.Status != "new" && p.Last?.Status != "read back").ToList();
         foreach (var group in asking.GroupBy(p => Who(a, p.For)))
@@ -129,12 +146,39 @@ static class Board
         if (requests.Count > 0)
         {
             H($"Requests to the platform, for {Who(a, "platform-maintainer")}");
+            // A request about documents says, place by place, which side is believed wrong.
+            static int[] Believed(List<string> l)
+            {
+                var n = new int[3];
+                foreach (var line in l.Where(x => x.TrimStart().StartsWith('-')))
+                {
+                    var m = System.Text.RegularExpressions.Regex.Match(line, @"Wrong:\s*(document|source|cannot tell)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    if (m.Success) n[m.Groups[1].Value.ToLowerInvariant() switch { "document" => 0, "source" => 1, _ => 2 }]++;
+                }
+                return n;
+            }
+            var aboutDocs = requests.Where(r => (T.Get(r.L, "KIND") ?? "").Trim().StartsWith("doc", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (aboutDocs.Count > 1)
+            {
+                var all = aboutDocs.Select(r => Believed(r.L)).ToList();
+                L($"{aboutDocs.Count} requests are about documents that disagree with the source. Believed wrong: the document in {all.Sum(x => x[0])} places, " +
+                  $"the source in {all.Sum(x => x[1])}, and in {all.Sum(x => x[2])} it could not be told.");
+                L();
+            }
+            if (requests.Any(r => T.Get(r.L, "STATE") is "open" or "sent"))
+            {
+                L("When one is decided: `espalier request <request> merged` or `declined`.");
+                L();
+            }
             foreach (var r in requests)
             {
-                L($"- {r.Id} [{T.Get(r.L, "STATE")}] {T.Get(r.L, "KIND")}: {T.Get(r.L, "WHAT")}");
-                if (T.Get(r.L, "WAITING") is { Length: > 0 } w && T.Get(r.L, "STATE") is "open" or "sent") L($"    - Waiting on it: {w}");
+                string believed = "";
+                if (aboutDocs.Any(d => d.Id == r.Id) && Believed(r.L) is var b && b.Sum() > 0)
+                    believed = $" (believed wrong: document {b[0]}, source {b[1]}, cannot tell {b[2]})";
+                L($"- {r.Id} [{T.Get(r.L, "STATE")}] {T.Get(r.L, "KIND")}: {T.Get(r.L, "WHAT")}{believed}");
+                if (T.Get(r.L, "SOURCE WRONG") is { Length: > 0 } sw) L($"    - The source, not the document, is wrong here: {sw}");
+                if (T.Get(r.L, "WAITING") is { Length: > 0 } w && w.Trim().ToUpperInvariant() != "NONE" && T.Get(r.L, "STATE") is "open" or "sent") L($"    - Waiting on it: {w}");
                 if (T.Get(r.L, "CHANGE") is { Length: > 0 } c) L($"    - Change: {c}");
-                if (T.Get(r.L, "STATE") is "open" or "sent") L($"    - When it is decided: `espalier request {r.Id} merged` or `declined`");
             }
         }
 

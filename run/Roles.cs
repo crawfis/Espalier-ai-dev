@@ -14,7 +14,7 @@ static class Roles
 {
     public static readonly string[] All =
     {
-        "framer", "surveyor", "decomposer", "binder", "question-writer", "pushback", "collision",
+        "cataloger", "framer", "surveyor", "decomposer", "binder", "question-writer", "pushback", "collision",
         "answer-writer", "builder", "comparer", "repair",
     };
 
@@ -60,6 +60,13 @@ static class Roles
             GivePack("purpose-index.md", "what the platform provides, one line per purpose");
             GivePack("vocabulary.md", "the platform's own words for things");
         }
+        // A request about the platform's documents that is still open. A role that finds such things is shown it.
+        void DocumentRequests()
+        {
+            foreach (var r in a.Items("requests", "R"))
+                if ((T.Get(r.L, "STATE") ?? "open") is "open" or "sent" && (T.Get(r.L, "KIND") ?? "").Trim().StartsWith("doc", StringComparison.OrdinalIgnoreCase))
+                    Give($"requests/{r.Id}.md", "a request already made about the platform's documents. Do not list again what it lists");
+        }
         const string Frame = "what is being built and why";
         const string Survey = "what the platform provides for each need. It is long: search it, do not read it whole";
 
@@ -88,6 +95,67 @@ static class Roles
 
         switch (job.Role)
         {
+            case "cataloger":
+            {
+                Reach(code: false);
+                var pack = a.Pack();
+                bool refresh = job.Variant == "refresh";
+                string at = a.PlatformAt();
+                string Changes(string since, Func<string, bool> mine)
+                {
+                    if (since == at && at.Length > 0) return "None. The platform has not changed since then. This call was started by hand: read the files again.";
+                    var all = since.Length == 0 || since == Espalier.Pack.Unversioned || at.Length == 0 ? null : a.Changed(since, at);
+                    if (all == null) return "No list could be made. Read the files again.";
+                    var list = all.Where(mine).ToList();
+                    if (list.Count == 0) return "None of them.";
+                    return string.Join("\n", list.Take(300)) + (list.Count > 300 ? $"\n... and {list.Count - 300} more" : "");
+                }
+                GivePack("pack.md", "where the platform is and how to work on it");
+                if (job.Target == "pack")
+                {
+                    GivePack("parts.md", "the parts as they are listed now");
+                    var blank = pack.Blank();
+                    string draft = blank.Count > 0
+                        ? $"pack.md does not say yet: {string.Join(", ", blank)}. Write _out/pack/pack.md with those filled in. Lines that are already filled in are kept as they are, whatever you write for them."
+                        : "pack.md is filled in. Do not write it.";
+                    if (refresh)
+                    {
+                        Body("files that changed in the platform since the parts were listed", Changes(pack.PartsAt, _ => true));
+                        Body("what to write",
+                            "The platform has changed since its parts were listed. If the list in pack/parts.md still holds, write\n" +
+                            "nothing and reply PARTS: UNCHANGED. If a part was added, removed, renamed or split, or a changed file\n" +
+                            "belongs to no part and was not left out, write _out/pack/parts.md again in full.\n" + draft);
+                    }
+                    else if (pack.Parts.Count > 0)
+                        Body("what to write",
+                            "The parts are listed already, in pack/parts.md. List them again under your role as it reads now, and\n" +
+                            "write _out/pack/parts.md in full. Keep a part exactly as it is (name, kind and files) wherever it still\n" +
+                            "follows your role. A part that does not change is not read again, and one that changes is.\n" + draft);
+                    else Body("what to write", "Write _out/pack/parts.md: the platform's parts, one block each.\n" + draft);
+                }
+                else
+                {
+                    var part = pack.Find(job.Target["pack/".Length..]) ?? throw new EspalierError($"No part {job.Target} in {pack.PartsFile}");
+                    Body("THE PART", string.Join("\n", part.L.Where(l => !l.StartsWith("READ AT:"))));
+                    foreach (var name in new[] { "purpose-index.md", "vocabulary.md" })
+                        if (pack.Section(name, part.Name) is { Count: > 0 } has)
+                            Body($"its section of pack/{name} as it stands", $"## {part.Name}\n\n" + string.Join("\n", has));
+                    DocumentRequests();
+                    if (refresh) Body("files of this part that changed in the platform since it was read", Changes(part.ReadAt, part.Owns));
+                    string kind = part.Examples
+                        ? "This part is EXAMPLES. Do what your role says for an examples part: one line for each sample, and none of a\n" +
+                          "sample's own types listed as something to call.\n"
+                        : "This part is a LIBRARY. Do what your role says for a library part.\n";
+                    Body("what to write", kind + (refresh
+                        ? $"Write _out/pack/purpose-index.md and _out/pack/vocabulary.md, each holding this part's section in full,\n" +
+                          $"starting with the line \"## {part.Name}\". If a section does not change, leave its file out. If neither\n" +
+                          "changes, reply PROVIDES: UNCHANGED."
+                        : $"Write _out/pack/purpose-index.md and _out/pack/vocabulary.md, each holding only this part's section,\n" +
+                          $"starting with the line \"## {part.Name}\". They are put into the pack's files, in place of the section that is there."));
+                }
+                break;
+            }
+
             case "framer":
                 Give("description.md", "what the owner wants, in their own words");
                 Pack();
@@ -97,6 +165,8 @@ static class Roles
                 Reach(code: false);
                 Give("frame.md", Frame);
                 Pack();
+                GivePack("parts.md", "the platform's parts. Each has a section in the purpose index and the vocabulary, under \"## <part>\"");
+                DocumentRequests();
                 break;
 
             case "decomposer":
@@ -270,6 +340,7 @@ static class Roles
             {
                 "builder" => "_out/flags/NEW-1.md, _out/points/NEW-1/point.md. The code itself goes in the working folder, not under _out/",
                 "comparer" => "_out/evidence/NEW-1/evidence.md, with raw output beside it, and _out/points/NEW-2/point.md",
+                "cataloger" => "_out/pack/parts.md, _out/pack/purpose-index.md, _out/requests/NEW-1.md",
                 _ => "_out/frame.md, _out/tree/<system>/spec.md, _out/points/NEW-1/point.md, _out/pack/vocabulary.md",
             };
             text.Append($"WRITE the files your role names under {Slash(Path.Combine(cwd, "_out"))}/ , each at its own path. For example:\n" +
@@ -343,6 +414,7 @@ static class Roles
         var written = new List<string>();
         var refused = new List<string>();
         var offersChanged = new List<string>();
+        var forPack = new Dictionary<string, string>();      // what a role hands in for the pack; put in place below
         static string Plain(string? x) => Regex.Replace((x ?? "").ToLowerInvariant(), @"[^a-z0-9]+", " ").Trim();
         foreach (var f in files)
         {
@@ -352,6 +424,7 @@ static class Roles
             bool raised = mine && (PointFile.IsMatch(f.Path) || FlagFile.IsMatch(f.Path) || RequestFile.IsMatch(f.Path));
             bool ok = !bad && job.Role switch
             {
+                "cataloger" => (job.Target == "pack" ? f.Path is "pack/parts.md" or "pack/pack.md" : f.Path is "pack/purpose-index.md" or "pack/vocabulary.md") || raised,
                 "framer" => f.Path == "frame.md" || raised,
                 "surveyor" => f.Path is "survey.md" or "pack/purpose-index.md" or "pack/vocabulary.md" || raised,
                 "decomposer" => spec || raised,
@@ -367,8 +440,14 @@ static class Roles
                 T.WriteText(Path.Combine(callDir, "not-applied", T.Slug(f.Path) + ".txt"), f.Content);
                 continue;
             }
-            string dest = f.Path.StartsWith("pack/") ? Path.Combine(a.PackDir, f.Path["pack/".Length..])
-                : f.Path.StartsWith("code/") ? Path.Combine(a.FindNode(job.Target)!.CodeDir(job.Variant), f.Path["code/".Length..].Replace('/', Path.DirectorySeparatorChar))
+            // A role never replaces a file of the pack. It hands in a section or some lines.
+            if (f.Path.StartsWith("pack/"))
+            {
+                forPack[f.Path["pack/".Length..]] = f.Content;
+                written.Add(f.Path);
+                continue;
+            }
+            string dest = f.Path.StartsWith("code/") ? Path.Combine(a.FindNode(job.Target)!.CodeDir(job.Variant), f.Path["code/".Length..].Replace('/', Path.DirectorySeparatorChar))
                 : a.Rel(f.Path);
             string? offered = f.Path.EndsWith("/spec.md") && File.Exists(dest) ? T.Get(T.Read(dest), "OFFERS") : null;
             T.WriteText(dest, f.Content);
@@ -420,11 +499,61 @@ static class Roles
 
         switch (job.Role)
         {
+            case "cataloger":
+            {
+                // The commit the platform was at when the call began is the one its reading is good for.
+                string at = T.Get(T.Read(Path.Combine(callDir, "call.md")), "PLATFORM AT") is { Length: > 0 } began ? began
+                    : a.PlatformAt() is { Length: > 0 } now ? now : Pack.Unversioned;
+                using var packLock = a.PackLock();
+                var pack = a.Pack();
+                if (job.Target == "pack")
+                {
+                    bool same = One("PARTS").ToUpperInvariant().StartsWith("UNCHANGED") && pack.Parts.Count > 0;
+                    if (forPack.TryGetValue("parts.md", out var list))
+                    {
+                        bool InPlatform(string p) => File.Exists(Path.Combine(a.Platform, p)) || Directory.Exists(Path.Combine(a.Platform, p));
+                        if (pack.TakeParts(list, InPlatform) == null) return "unusable: parts.md lists no part with a name and files that exist" + extra;
+                    }
+                    else if (!same) return "unusable: no parts.md in the reply" + extra;
+                    pack.PartsAt = at;
+                    pack.Save();
+                    var took = forPack.TryGetValue("pack.md", out var draft) ? pack.TakeDraft(draft, job.Model) : new List<string>();
+                    // What the list leaves undone is said in the result. Nothing is held up for it.
+                    var said = new List<string> { pack.Parts.Count == 1 ? "1 part" : pack.Parts.Count + " parts" };
+                    if (pack.Parts.Count(p => p.Examples) is > 0 and var examples) said.Add($"{examples} of them examples");
+                    if (took.Count > 0) said.Add("drafted in pack.md: " + string.Join(", ", took));
+                    if (pack.NotPaths.Count > 0) said.Add("dropped, not a folder or file of the platform: " + string.Join(", ", pack.NotPaths.Take(6)) + (pack.NotPaths.Count > 6 ? " and more" : ""));
+                    if (a.Tracked() is { } tracked && pack.Uncovered(tracked) is > 0 and var loose) said.Add(loose == 1 ? "1 tracked file is in no part and was not left out" : $"{loose} tracked files are in no part and were not left out");
+                    return $"ok ({string.Join("; ", said)})" + extra;
+                }
+                var part = pack.Find(job.Target["pack/".Length..]);
+                if (part == null) return $"unusable: {job.Target} is no longer a part" + extra;
+                bool unchanged = One("PROVIDES").ToUpperInvariant().StartsWith("UNCHANGED") && part.ReadAt.Length > 0;
+                if (!forPack.ContainsKey("purpose-index.md") && !forPack.ContainsKey("vocabulary.md") && !unchanged)
+                    return "unusable: no section for the purpose index in the reply" + extra;
+                int lines = 0;
+                foreach (var name in new[] { "purpose-index.md", "vocabulary.md" })
+                    if (forPack.TryGetValue(name, out var section)) lines += pack.PutSection(name, part, section);
+                part.ReadAt = at;
+                pack.Save();
+                return $"ok ({(forPack.Count == 0 ? "unchanged" : lines == 1 ? "1 line" : lines + " lines")})" + extra;
+            }
+
             case "framer":
                 return a.Has("frame.md") ? "ok" + extra : "unusable: no frame.md in the reply" + extra;
 
             case "surveyor":
-                return a.Has("survey.md") ? "ok" + extra : "unusable: no survey.md in the reply" + extra;
+            {
+                int added = 0;
+                if (forPack.Count > 0)
+                {
+                    using var packLock = a.PackLock();
+                    var pack = a.Pack();
+                    foreach (var name in new[] { "purpose-index.md", "vocabulary.md" })
+                        if (forPack.TryGetValue(name, out var lines)) added += pack.AddLines(name, lines);
+                }
+                return a.Has("survey.md") ? $"ok ({(added == 1 ? "1 line" : added + " lines")} added to the pack)" + extra : "unusable: no survey.md in the reply" + extra;
+            }
 
             case "decomposer":
             {
@@ -570,6 +699,7 @@ static class Roles
                 if (Val("CHANGE") == null) return "unusable: no CHANGE line";
                 var l = T.Read(file);
                 T.Set(l, "CHANGE", One("CHANGE"));
+                if (!None(One("SOURCE WRONG"))) T.Set(l, "SOURCE WRONG", One("SOURCE WRONG"));
                 T.Set(l, "STATE", "sent");
                 T.Write(file, l);
                 return "ok";

@@ -26,7 +26,9 @@ static class Scheduler
         Directory.CreateDirectory(prep.Cwd);
         T.WriteText(Path.Combine(callDir, "role.md"), Roles.RoleText(a, job.Role));
         T.WriteText(Path.Combine(callDir, "task.md"), prep.Message);
-        WriteCall(callDir, job, "running", 0, "", prep.Cwd);
+        // A reading of the platform is good for the commit the platform was at when it began.
+        string? platformAt = job.Role == "cataloger" ? (a.PlatformAt() is { Length: > 0 } at ? at : Pack.Unversioned) : null;
+        WriteCall(callDir, job, "running", 0, "", prep.Cwd, platformAt);
         return (callDir, prep);
     }
 
@@ -79,23 +81,32 @@ static class Scheduler
         return outcome;
     }
 
-    static void WriteCall(string callDir, Job job, string result, double seconds, string note, string? work = null)
+    static void WriteCall(string callDir, Job job, string result, double seconds, string note, string? work = null, string? platformAt = null)
     {
         var file = Path.Combine(callDir, "call.md");
         var was = T.Read(file);
-        T.Write(file, new[]
+        var lines = new List<string>
         {
             $"ROLE: {job.Role}", $"TARGET: {job.Target}", $"MODEL: {job.Model}", $"VARIANT: {job.Variant}",
             $"WORK: {work ?? T.Get(was, "WORK") ?? ""}", $"STARTED: {T.Get(was, "STARTED") ?? T.Now()}",
             $"RESULT: {T.OneLine(result)}", $"SECONDS: {seconds:0}", $"NOTE: {T.OneLine(note)}", $"WRITTEN: {T.Now()}",
-        });
+        };
+        if ((platformAt ?? T.Get(was, "PLATFORM AT")) is { Length: > 0 } at) lines.Add($"PLATFORM AT: {at}");
+        T.Write(file, lines);
     }
 
-    /// <param name="under">Only calls in one part: "app" for everything outside the systems, or a system such as "tree/render".</param>
+    /// <param name="under">
+    /// Only calls in one part of the work: "pack" for reading the platform, a system such as
+    /// "tree/render", or "app" for everything else.
+    /// </param>
     public static async Task<int> Run(App a, int max, HashSet<string>? only, bool dry, TextWriter log, string? under = null)
     {
-        if (under != null && under != "app" && !under.StartsWith("tree")) under = "tree/" + under;
-        bool InScope(Job j) => under == null || (under == "app" ? !j.Target.StartsWith("tree/") : j.Target == under || j.Target.StartsWith(under + "/"));
+        if (under != null && under is not ("app" or "pack") && !under.StartsWith("tree")) under = "tree/" + under;
+        static bool OfPack(Job j) => j.Target == "pack" || j.Target.StartsWith("pack/");
+        bool InScope(Job j) => under == null
+            || (under == "pack" ? OfPack(j)
+                : under == "app" ? !j.Target.StartsWith("tree/") && !OfPack(j)
+                : j.Target == under || j.Target.StartsWith(under + "/"));
         var running = new Dictionary<Task<(string, CallResult)>, Job>();
         using var cts = new CancellationTokenSource();
         ConsoleCancelEventHandler onCancel = (_, e) =>

@@ -15,7 +15,8 @@ static class Program
           espalier run [--max <n>] [--only <role,role>] [--under <part>]
                                                      run everything that is ready, until nothing is
           espalier ready [--under <part>]            say what would run now, and write the board
-                                                     <part> is a system (tree/render), or 'app' for the rest
+                                                     <part> is 'pack' (reading the platform), a system
+                                                     (tree/render), or 'app' for the rest
           espalier board                             print what is waiting on whom
 
           espalier show <point>                      a point, its briefs and its answers
@@ -24,6 +25,7 @@ static class Program
           espalier flag <flag> confirmed|overturned  a guess a builder made
           espalier request <request> merged|declined what the platform maintainer decided
           espalier stale <piece>                     have a piece specified and built again
+          espalier stale pack | pack/<part>          have the platform's parts, or one of them, read again
 
           espalier call <role> <target> [--model <m>] [--variant <v>]    run one role call by hand
           espalier begin <role> <target> [--model <m>] [--variant <v>]   open a call for someone else to do: it makes
@@ -156,7 +158,26 @@ static class Program
 
             case "stale":
             {
-                var n = a.FindNode(Arg(1, "a piece")) ?? throw new EspalierError($"No piece {pos[1]}.");
+                string what = Arg(1, "a piece, 'pack', or 'pack/<part>'");
+                if (a.FindNode(what) is not { } n)
+                {
+                    // The platform's parts, or one of them: read again at the next run.
+                    bool all = what.Equals("pack", StringComparison.OrdinalIgnoreCase);
+                    if (!all && !what.StartsWith("pack/", StringComparison.OrdinalIgnoreCase)) throw new EspalierError($"No piece {what}.");
+                    using (a.Lock())
+                    using (a.PackLock())
+                    {
+                        var pack = a.Pack();
+                        var again = all ? pack.Parts : pack.Parts.Where(p => p.Name.Equals(what["pack/".Length..], StringComparison.OrdinalIgnoreCase)).ToList();
+                        if (again.Count == 0)
+                            throw new EspalierError(all ? "The platform's parts have not been listed yet. The next run lists them."
+                                : $"No part {what}. Parts: {string.Join(", ", pack.Parts.Select(p => p.Name))}");
+                        foreach (var p in again) p.ReadAt = "";
+                        pack.Save();
+                        Console.WriteLine($"{string.Join(", ", again.Select(p => p.Name))}: to be read again at the next run.");
+                    }
+                    return 0;
+                }
                 using (a.Lock())
                 {
                     n.Supersede("marked stale by hand");
@@ -238,10 +259,26 @@ static class Program
         var node = role is "decomposer" or "binder" or "builder" or "comparer" ? a.FindNode(target) : null;
         if (node != null) target = node.Key;
         if (role is "question-writer" or "pushback" or "answer-writer" or "repair") target = target.ToUpperInvariant();
+        // The cataloger's target is the pack, or one part of the platform by name.
+        var pack = role == "cataloger" ? a.Pack() : null;
+        PackPart? part = null;
+        if (pack != null)
+        {
+            if (target.StartsWith("pack/", StringComparison.OrdinalIgnoreCase)) target = target["pack/".Length..];
+            if (target.Equals("pack", StringComparison.OrdinalIgnoreCase)) target = "pack";
+            else
+            {
+                part = pack.Find(target) ?? throw new EspalierError(
+                    $"No part '{target}' in {pack.PartsFile}. Parts: {string.Join(", ", pack.Parts.Select(p => p.Name).DefaultIfEmpty("none listed yet; the target 'pack' lists them"))}");
+                target = part.Target;
+            }
+        }
         string variant = opt.GetValueOrDefault("variant") ?? "";
         if (variant.Length == 0)
             variant = role switch
             {
+                "cataloger" when part != null => part.ReadAt.Length > 0 ? "refresh" : "",
+                "cataloger" => pack!.Parts.Count > 0 ? "refresh" : "",
                 "builder" when node != null => "v" + (node.Versions().Select(v => Node.VersionNumber(v.Name)).DefaultIfEmpty(0).Max() + 1),
                 "decomposer" when node is { State: "stale" } => "revise",
                 "pushback" or "answer-writer" => $"a{FindPoint(a, target).Last?.N ?? 0}",
@@ -253,6 +290,7 @@ static class Program
         {
             "builder" when node != null => Flow.PickBuilder(a, node, Node.VersionNumber(variant), a.Calls())?.Name,
             "pushback" when FindPoint(a, target).Last is { ByMethod: true } => Flow.SettlePusher(a, FindPoint(a, target))?.Name,
+            "cataloger" => Flow.PickCataloger(a, part == null ? 0 : pack!.Parts.IndexOf(part))?.Name,
             _ => a.SeatModels(role).FirstOrDefault()?.Name,
         };
         return new Job(role, target, model ?? throw new EspalierError($"No model holds the {role} seat in roles.md; name one with --model."), variant);
@@ -314,7 +352,7 @@ static class Program
                     "RULES: <the file in the platform that says how to work in it, if it has one>",
                     "BUILD: <how to build it>", "", "Anything else a role should know before it touches this platform goes here.",
                 });
-                Console.WriteLine($"Started a pack at {packFile}. Fill in RULES and BUILD.");
+                Console.WriteLine($"Started a pack at {packFile}. The cataloger drafts RULES, BUILD and the notes at the first run. Read them afterward.");
             }
             T.Write(Path.Combine(dir, "app.md"), new[] { $"APP: {name}", $"PACK: {Slash(pack)}", $"CODE: {opt.GetValueOrDefault("code") ?? "code"}" });
             T.Write(Path.Combine(dir, "description.md"), new[]
@@ -327,6 +365,7 @@ static class Program
             T.Write(Path.Combine(dir, "roles.md"), new[]
             {
                 $"owner: {owner}", $"platform-maintainer: {owner}", "",
+                $"cataloger: {Pick("claude-sonnet", "codex")}",
                 $"framer: {Pick("claude-opus")}", $"surveyor: {Pick("claude-opus")}", $"decomposer: {Pick("claude-opus")}",
                 $"binder: {Pick("claude-sonnet")}", $"question-writer: {Pick("claude-opus", "codex")}",
                 $"pushback: {Pick("claude-sonnet", "codex", "qwen3.6-27b")}", $"collision: {Pick("claude-sonnet", "codex")}",
@@ -337,6 +376,7 @@ static class Program
                 "person waits for that person, and is built on meanwhile. A point for a seat that holds only models is",
                 "settled without anyone. Add seats as the application needs them, for example:   database-designer: claude-opus",
                 "Roles named after 'hold:' are never started by the scheduler; someone starts them by hand.",
+                "The cataloger reads the platform part by part, and the parts are shared out among the models in its seat.",
             });
             foreach (var d in new[] { "tree", "points", "flags", "requests", "evidence", "calls" }) Directory.CreateDirectory(Path.Combine(dir, d));
             T.Write(Path.Combine(dir, ".gitignore"), new[]

@@ -1,8 +1,9 @@
 # Orchestration
 
-Version 1, 2026-12-13. The program has been run end to end with scripted replies in
+Version 2, 2026-12-13. The program has been run end to end with scripted replies in
 place of models, and its calls to Claude Code, Codex and Ollama have been run against
-stand-ins. No model has run under it yet.
+stand-ins. Version 2 adds the cataloger and requests about documents. The cataloger is
+the one role that has run on models under the program: 44 calls on one platform.
 
 ## What it is
 
@@ -59,8 +60,12 @@ Read from the state alone, every time. Nothing is remembered between runs.
 
 | When the state shows | This runs | And leaves |
 |---|---|---|
+| A pack with no list of the platform's parts | cataloger on `pack` | `parts.md`, and a draft of what `pack.md` lacks |
+| A part that has not been read | cataloger on that part | Its section of the purpose index and the vocabulary; one request for the documents that disagree with the source |
+| The platform at a new commit, and a file of a part changed | cataloger on that part, as a refresh | Its section, written again |
+| The platform at a new commit, and a changed file that belongs to no part | cataloger on `pack`, as a refresh | The list of parts, made again if it no longer holds |
 | `description.md` written, no `frame.md` | framer | The frame and the first points |
-| A frame, no `survey.md` | surveyor | The survey; the pack's purpose index and vocabulary |
+| A frame, no `survey.md`, and no part still to be read | surveyor | The survey; lines added to the pack's purpose index and vocabulary; one request for the documents that disagree with the source |
 | A frame and a survey, no tree | decomposer, first level | The application's spec and one per system, all `draft` |
 | A `draft` node with no plan and no pieces | decomposer on that node | Its pieces, or its plan |
 | A `draft` node that names platform members | binder | `binding.md`; the node is `bound` |
@@ -77,7 +82,18 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | An open request | repair, unless `hold: repair` | The request is `sent` |
 
 Models come from the seats in `roles.md`. Versions of one spec go to the builder seat's
-models in turn. A leaf with a short plan goes to the `builder small` seat first.
+models in turn. A leaf with a short plan goes to the `builder small` seat first. The
+platform's parts are shared out among the cataloger seat's models, so they are read
+side by side on more than one tool. An application with no cataloger seat uses its
+surveyor's.
+
+The cataloger needs no frame. It starts with the first run, beside the framer, and
+before a description is written if `run` is started that early. Its commands treat
+the pack as a part of the work of its own: `run --under pack`.
+
+`espalier call cataloger pack --variant list` has the parts listed again when the
+platform has not changed, for instance after the role's text has. A part that comes
+back with the same name, kind and files is not read again.
 
 ## What waits, and what never does
 
@@ -85,8 +101,11 @@ Nothing waits on a person. A point with no answer is built on at the first write
 rule. An answer is built on as soon as it has been read back and no pushback sent it
 back. Confirming it comes after, and overturning it later costs a rebuild.
 
-Three things do wait, and none of them on an answer:
+Four things do wait, and none of them on an answer:
 
+- The survey waits until the platform's parts have been read, because it starts from
+  what they found. With `hold: cataloger` in `roles.md` nothing of the platform is read
+  unless someone starts it, and the survey does not wait.
 - An assembly waits for its parts to be built.
 - A piece named on a request's WAITING line waits for the maintainer to say `merged`
   or `declined`. Its siblings go on.
@@ -103,6 +122,7 @@ Three things do wait, and none of them on an answer:
 | A piece that is no longer `chosen` | Every assembly above it: its versions are superseded, and it is built again when its parts are chosen |
 | A request, merged or declined | Nothing. The pieces that waited are released |
 | A guess, overturned | The piece that made it |
+| The platform, at a new commit | No spec. The parts whose files changed are read again, and the pack is brought up to date |
 
 A stale spec is written again by the decomposer, then bound and built as if new. Its
 old versions are kept and marked superseded. A spec that has been written again three
@@ -150,3 +170,17 @@ Correct these by number.
 12. Each role call works in a folder of its own inside the application,
     `.espalier/calls/<call>/work/`, which git ignores. A builder works in the version's
     folder under the code. Neither is in Espalier or in the platform.
+13. The cataloger runs from whichever application is run first on a pack, and the record
+    of its calls is kept in that application. A pack keeps no call records of its own.
+14. One request about documents per part read and per survey, not one per disagreement.
+    It is kept in the application that found it. A second application on the same pack
+    can find the same disagreement again until the first request is merged.
+15. When the platform changes, the pack is brought up to date and nothing else. A spec
+    that uses a member that changed is not marked stale.
+16. The survey waits for the catalog. `hold: cataloger` turns that off.
+17. A pack's `pack.md` is drafted by a model where it is blank, and built on at once.
+    The board shows the draft as unread until someone deletes its `DRAFTED BY` line.
+18. Samples are listed for what they show and are never offered as members to call.
+    Logic that only a sample holds becomes a request to move it into a library.
+19. What a list of parts leaves undone is said in the call's result: names that are not
+    paths, and how many tracked files it placed nowhere. Nothing is held up for it.

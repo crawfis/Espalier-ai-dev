@@ -21,7 +21,7 @@ kept. This file says how to start.
 |---|---|---|
 | Espalier | The method and the program. This repository | Never |
 | An application | Its state under `.espalier\`, and its code under `code\`. A folder of its own | Yes: everything a run produces |
-| A pack | What one platform provides: where it is, how to work on it, its purpose index and vocabulary. A folder of its own, shared by the applications built on that platform | Only by the surveyor |
+| A pack | What one platform provides: where it is, how to work on it, its parts, its purpose index and vocabulary. A folder of its own, shared by the applications built on that platform | By the cataloger and the surveyor |
 | The platform | The library the applications are built on | Only by a repair you start |
 
 Clone Espalier once. Any number of applications point at it, and no run writes to
@@ -72,7 +72,14 @@ Then:
    kind of question. `method\layout.md` explains its lines.
 
 For a platform with no pack yet, add `--platform <its folder>`. A pack is started at the
-`--pack` folder, with blanks to fill in. A pack cannot be inside Espalier's folder.
+`--pack` folder. The first run lists the platform's parts in the pack's `parts.md`,
+reads each part, and drafts what `pack.md` lacks: the platform's rule file, its build
+command and notes on its guides. Read that draft, correct it, and delete its
+`DRAFTED BY` line. A pack cannot be inside Espalier's folder.
+
+The catalog is made once for a platform. Later applications on the same pack start
+from it. When the platform is under git and moves to a new commit, the next run reads
+again only the parts whose files changed.
 
 After moving Espalier, or on another machine, run `init` in the application again.
 It leaves the state alone and writes the two way-in files again.
@@ -99,10 +106,15 @@ Then, as often as you like:
 Useful while this is new:
 
 - `ready` says what would run and starts nothing.
+- `run --only cataloger` reads the platform and does nothing else. It needs no
+  description, so it can run while you write one.
 - `run --only framer` runs one role and stops. Read what it wrote, then let the next
-  role go. Eight of the eleven roles have never run on a model, so the first
+  role go. Eight of the twelve roles have never run on a model, so the first
   application is best taken one role at a time.
-- `run --under tree/render` works one system only.
+- A call's log, `log.jsonl` in its folder under `.espalier\calls\`, can be read while
+  the call is still running.
+- `run --under tree/render` works one system only, and `run --under pack` only the
+  reading of the platform.
 - Ctrl+C ends the calls that are running. Nothing from them is applied, and the next
   run offers them again.
 - Every call leaves a folder under `.espalier\calls\` with the task given, the reply,
@@ -168,11 +180,21 @@ nothing else. So start in the folder whose own rules must hold.
 
 ## What has been run
 
-- **The program:** the self-check, 45 checks, on Linux with .NET 8. It has not been run
-  on Windows or with the .NET 11 SDK this machine has.
-- **The model calls:** against stand-in programs, on Linux. The command lines are the
-  ones the second replay ran here, with the four changes `machine.md` lists.
-- **Not run:** any model under the program; the Project; anything on this machine.
+- **The program:** the self-check, 62 checks, on Linux with .NET 8. An earlier version
+  of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
+- **The cataloger, on this machine:** once, on PCGTools, 2026-12-13. One call listed 43
+  parts and 43 calls read them, 22 on Claude Sonnet and 21 on Codex, five at a time, in
+  24 minutes. No call failed. Nothing was written into the platform. In nine Claude
+  calls the edit rule refused a shell command, most of them `sed -n` reading a platform
+  file, and the role went on another way. That run read samples as if they were
+  libraries. The role's text has changed since, and the changed text has not been run.
+- **The cataloger's use of git:** by hand, on Linux, with replies typed in place of a
+  model: a first listing, a commit that changes one part, a commit that adds a folder,
+  and a platform that is not under git.
+- **The other model calls:** against stand-in programs, on Linux. The command lines are
+  the ones the second replay ran here, with the four changes `machine.md` lists.
+- **Not run:** the eight roles after the cataloger, under the program; Ollama under the
+  program; the Project.
 
 `method\orchestration.md` has the rules the program follows and the choices made in it.
 

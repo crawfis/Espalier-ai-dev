@@ -8,6 +8,7 @@ environment of every call.
 CLAUDE: claude
 CODEX: C:/Users/roger/.vscode/extensions/openai.chatgpt-*/bin/windows-x86_64/codex.exe
 OLLAMA: ollama
+GIT: git
 STRIP: ANTHROPIC_API_KEY, GEMINI_API_KEY, GOOGLE_API_KEY, OPENAI_API_KEY
 PARALLEL: claude 3, codex 2, ollama 1
 TOOL LIMIT: 1800
@@ -37,6 +38,8 @@ OLLAMA CONTEXT: 32768
   the code.
 - **CODEX** holds a `*` because the folder's name changes when the VS Code extension
   updates. The newest match is used.
+- **GIT** is used only to ask which commit a platform is at and which of its files
+  changed between two commits. Nothing is written with it.
 - **PARALLEL** is how many calls may run at once through each tool.
 - **CLAUDE SAFE MODE: no** lets a Claude Code role call load what any session of yours
   loads: your own `CLAUDE.md`, skills, hooks, plugins and MCP servers. A call that is

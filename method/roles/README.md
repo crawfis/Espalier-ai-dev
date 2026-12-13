@@ -23,9 +23,9 @@ what its reply holds.
 | decomposer | no | |
 | binder | read the platform | |
 | question-writer | read, run, web search | Run on two models from different vendors. Where their KINDs differ, the point goes to its owner |
-| pushback | none needed when a brief is attached | Small local models did this well from a brief. Under the program, judging the typed answer alone, the three models sent back 7 of 10 answers, often asking what the read-back had settled. It now judges the read-back |
-| collision | no | Run on two or three models and take the union. Under the program it found the collisions the test was chosen for. Its notes ran into each other and were listed under every point they named, so each is now a question of its own |
-| answer-writer | no | Under the program it spelled out what a short answer implied, which is what the collision check then caught. It read "unsure" back as a rule, so it now marks a choice left open |
+| pushback | none needed when a brief is attached | Small local models did this well from a brief. Under the program, judging the typed answer alone, the three models sent back 7 of 10 answers, often asking what the read-back had settled. It now judges the read-back. Under that text it sent back two of four answers, each on one model's objection |
+| collision | no | Run on two or three models and take the union. Under the program it found the collisions the test was chosen for. Its notes ran into each other and were listed under every point they named, so each is now a question of its own. Of five findings in the next run, two were folded into another's point for lying between the same answers, and lost their case and choices. A finding is now folded only when it repeats a question word for word |
+| answer-writer | no | Under the program it spelled out what a short answer implied, which is what the collision check then caught. It read "unsure" back as a rule, so it now marks a choice left open, and did so on the one answer that left it open. It is now also given the person's replies |
 | builder | write and run in one folder | A model without tools can build a small leaf by replying with its code |
 | comparer | run | |
 | repair | write in the platform, under its own rules | The maintainer merges, never the role |
@@ -33,4 +33,4 @@ what its reply holds.
 The notes record what was seen in runs. They are not rules. Three roles were run in the
 two replays: question-writer, pushback and collision. Five have been run under the
 program: the cataloger, the framer, the answer writer, pushback and collision. The
-other six, and the changes made to those five since, have not been run on a model.
+other six have not been run on a model. Neither has an answer that carries replies.

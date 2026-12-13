@@ -275,8 +275,7 @@ KIND: <writer> defect | settled | choice      one line per question writer
 ROUTE: settle | ask                           kept by Espalier, once both briefs are in
 RULE NOW: <the rule being built on>           kept by Espalier
 TOUCHES: <point ids>                          on a question the collision check raised
-FOUND BY: <model>                             the same
-ALSO: <a second finding between the same points>
+FOUND BY: <model>, <model>                    the same: each model that reported it
 STATE: open | answered | closed
 ```
 
@@ -323,7 +322,18 @@ STATUS: current
 STATUS runs: `new` (just typed), then `read back` (restated and pushed back on, and
 being built on) or `sent back` (a pushback objected), then `current` once confirmed. A
 question from a pushback model is recorded on its PUSHBACK line and shown beside the
-read-back. It does not send the answer back. An answer with `DEFERS: yes` left the
+read-back. It does not send the answer back. The person can reply to it, or to what a
+read-back added, without giving the answer again. A reply makes a new answer. Its AS
+TYPED is carried over word for word, and under it is one line for each reply, the
+earlier ones included, so that every answer can be read by itself:
+
+```
+REPLY: codex asked: Which grey, for example the grey of the floor? | The floor's grey.
+REPLY: the read-back added: (1) Doors are grey too. (2) ... | Strike (1).
+REPLY: unasked | Corners are drawn once.
+```
+
+An answer with `DEFERS: yes` left the
 choice open: what was proposed stands, it is `current` at once, and nobody pushes back
 on it. A rule taken from the briefs is `proposed`, then `current`. An older answer is
 `superseded by <n>`.
@@ -485,3 +495,11 @@ Correct these by number.
 26. Only an objection sends an answer back. Before, one question from any pushback
     model did, and 7 of the first 10 real answers were sent back.
 27. An answer can leave the choice open, and then what was proposed stands.
+28. Every collision found is a point of its own, unless it repeats a raised question
+    word for word. Before, a second finding between the same points became an `ALSO`
+    line on the first. The first check under that rule made five findings: two were
+    folded into another's point, and lost their case and choices. Points raised then
+    may still carry `ALSO` lines, and the answering page shows them.
+29. An answer can carry replies. Added after the first use of the answering page, which
+    put an earlier answer back in its box: four of five were sent again unchanged, and
+    what the models had asked about them went unanswered.

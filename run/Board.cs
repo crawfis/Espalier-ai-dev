@@ -40,23 +40,76 @@ static class Board
         return lines.Count > 0 ? lines : p.Text();
     }
 
+    /// <summary>Each pushback line of an answer, taken apart: who, the verdict, what changes, and what was asked.</summary>
+    static IEnumerable<(string Model, string Verdict, string Changes, string FollowUp)> Parsed(Answer ans)
+    {
+        foreach (var pb in ans.Pushbacks)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(pb, @"^(\S+)\s+(\w+)(.*)$");
+            string tail = m.Groups[3].Value;
+            string Part(string name) => System.Text.RegularExpressions.Regex.Match(tail, @"\|\s*" + name + @":\s*([^|]*)").Groups[1].Value.Trim();
+            yield return (m.Groups[1].Value, m.Groups[2].Value, Part("changes"), Part("follow-up"));
+        }
+    }
+
     /// <summary>What the pushback models said about an answer, one line each, with who accepted it last.</summary>
     public static List<string> Pushes(Answer ans)
     {
         var lines = new List<string>();
         var accepted = new List<string>();
-        foreach (var pb in ans.Pushbacks)
+        foreach (var (model, verdict, changes, followUp) in Parsed(ans))
         {
-            var m = System.Text.RegularExpressions.Regex.Match(pb, @"^(\S+)\s+(\w+)(.*)$");
-            string model = m.Groups[1].Value, verdict = m.Groups[2].Value, tail = m.Groups[3].Value;
-            string Part(string name) => System.Text.RegularExpressions.Regex.Match(tail, @"\|\s*" + name + @":\s*([^|]*)").Groups[1].Value.Trim();
             if (verdict == "ACCEPT") { accepted.Add(model); continue; }
-            if (Part("follow-up").Length > 0) lines.Add($"{model} {(verdict == "OBJECT" ? "objects" : "asks")}: {Part("follow-up")}");
-            if (verdict is "NOTICE" or "OBJECT" && Part("changes").Length > 0) lines.Add($"{model} notes what changes: {Part("changes")}");
-            if (Part("follow-up").Length == 0 && Part("changes").Length == 0) lines.Add($"{model}: {verdict.ToLowerInvariant()}");
+            if (followUp.Length > 0) lines.Add($"{model} {(verdict == "OBJECT" ? "objects" : "asks")}: {followUp}");
+            if (verdict is "NOTICE" or "OBJECT" && changes.Length > 0) lines.Add($"{model} notes what changes: {changes}");
+            if (followUp.Length == 0 && changes.Length == 0) lines.Add($"{model}: {verdict.ToLowerInvariant()}");
         }
         if (accepted.Count > 0) lines.Add($"Accepted as read by {string.Join(", ", accepted)}");
         return lines;
+    }
+
+    /// <summary>
+    /// Something a pushback model put to the person about an answer: a question, or an objection.
+    /// Reasons is what the model wrote before its labeled lines, which for an objection says what is wrong.
+    /// </summary>
+    public record Asked(string Model, bool Objects, string Text, string Reasons);
+
+    /// <summary>True when a model asked something about the answer, or objected to it.</summary>
+    public static bool HasAsks(Answer ans) => Parsed(ans).Any(x => x.FollowUp.Length > 0 || x.Verdict == "OBJECT");
+
+    public static List<Asked> Asks(Point p, Answer ans)
+    {
+        var asks = new List<Asked>();
+        foreach (var (model, verdict, _, followUp) in Parsed(ans))
+        {
+            if (followUp.Length == 0 && verdict != "OBJECT") continue;
+            string file = Path.Combine(p.Dir, $"pushback-a{ans.N}-{model}.md");
+            var reasons = !File.Exists(file) ? new List<string>()
+                : T.Read(file).TakeWhile(l => !System.Text.RegularExpressions.Regex.IsMatch(l, @"^\s*(```|RULE AS READ:|VERDICT:)")).ToList();
+            asks.Add(new Asked(model, verdict == "OBJECT", followUp, string.Join("\n", reasons).Trim()));
+        }
+        return asks;
+    }
+
+    /// <summary>What changes if the answer stands, as each model noted it, and who accepted the answer as read.</summary>
+    public static (List<(string Model, string Text)> Changes, List<string> Accepted) Notes(Answer ans) =>
+        (Parsed(ans).Where(x => x.Verdict != "ACCEPT" && x.Changes.Length > 0).Select(x => (x.Model, x.Changes)).ToList(),
+         Parsed(ans).Where(x => x.Verdict == "ACCEPT").Select(x => x.Model).ToList());
+
+    /// <summary>
+    /// Where a point stands for the person it is for: "asked" (something was put to them about their
+    /// answer), "confirm" (read back, and nobody asked anything), "question" (not answered yet),
+    /// "reading" (their answer is being read back), "preparing" (no question is ready), or "settled".
+    /// </summary>
+    public static string Stage(Point p)
+    {
+        if (p.State != "open") return "settled";
+        var last = p.Last;
+        if (last is { ByMethod: false, Status: "new" or "read back" or "sent back" } && last.Get("RULE AS READ").Length > 0 && HasAsks(last)) return "asked";
+        if (last?.Status == "read back") return "confirm";
+        if (last?.Status == "new") return "reading";
+        if (p.Route == "ask" || (p.Route == "" && last == null && (p.Text().Count > 0 || p.RaisedByRole == "collision"))) return "question";
+        return "preparing";
     }
 
     static string Build(App a, List<Job> ready, List<Job> running, List<string> notes)
@@ -122,11 +175,13 @@ static class Board
                 if (p.Last is { Status: "sent back" } back)
                 {
                     L($"- Your answer \"{back.Get("AS TYPED")}\" was read as: {back.Get("RULE AS READ")}");
+                    foreach (var r in back.Replies) L($"    - You replied ({r.To}): {r.Text}");
                     L("- It was sent back, and is not built on:");
                     foreach (var pb in Pushes(back)) L($"    - {pb}");
                 }
                 if (p.RuleNow.Length > 0) L($"- Being built on meanwhile: {p.RuleNow}");
-                L($"- To answer: `espalier answer {p.Id} \"<your answer>\"`");
+                if (p.Last is { Status: "sent back" } && HasAsks(p.Last)) L($"- To reply to what was asked, keeping your answer: `espalier reply {p.Id} \"<your reply>\"`");
+                L($"- To answer{(p.Last is { Status: "sent back" } ? " afresh" : "")}: `espalier answer {p.Id} \"<your answer>\"`");
                 L();
             }
         }
@@ -141,11 +196,12 @@ static class Board
                 L($"### {p.Id}: {p.About}");
                 L();
                 L($"- You typed: \"{ans.Get("AS TYPED")}\"");
+                foreach (var r in ans.Replies) L($"    - You replied ({r.To}): {r.Text}");
                 L($"- Read as: {ans.Get("RULE AS READ")}");
                 L($"- Added to make it buildable: {ans.Get("ADDED")}");
                 if (ans.Get("CONSEQUENCE").Length > 0) L($"- Least obvious consequence: {ans.Get("CONSEQUENCE")}");
                 foreach (var pb in Pushes(ans)) L($"- {pb}");
-                L($"- It is being built on now. If it is right: `espalier confirm {p.Id}`. If not, answer again.");
+                L($"- It is being built on now. If it is right: `espalier confirm {p.Id}`. To add to it or reply to what was asked: `espalier reply {p.Id} \"<your reply>\"`. To replace it, answer again.");
                 L();
             }
         }

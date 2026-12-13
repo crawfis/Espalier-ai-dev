@@ -141,7 +141,7 @@ static class SelfCheck
         var clashes = a.Points().Where(p => p.RaisedByRole == "collision").ToList();
         var clash = clashes.FirstOrDefault() ?? P("none");
         Check(clashes.Count == 1 && clash.Touches.SequenceEqual(new[] { "P0001", "P0002" }) && clash.About.StartsWith("How big is a block") && clash.Text().Contains("(b) Draw one block.")
-              && T.All(clash.L, "ALSO").Count == 1 && T.All(P("P0001").L, "COLLISION").Count == 0,
+              && T.Get(clash.L, "FOUND BY") == "s-opus, s-codex" && T.All(P("P0001").L, "COLLISION").Count == 0,
             "the collision became one question of its own, with its case and choices, though both models reported it");
         // One check ran on the first rules, in step 1, and one on this batch: two models each time.
         var batch = Directory.GetDirectories(a.Rel("calls"), "*-collision-*").OrderBy(d => d).ToList();
@@ -150,6 +150,13 @@ static class SelfCheck
             "the collision models ran one after the other, once for the batch, and the second was shown what the first had raised");
         Check(P("P0002").State == "answered" && clash.State == "open" && clash.Route == "ask" && T.ReadText(a.Rel("board.md")).Contains("It arises between your answers to P0001, P0002"),
             "the answers it arises between stayed as they were, and the new question waits for the owner");
+        // A different question between the same two answers is a question of its own, and keeps its case and choices.
+        string another = Roles.Apply(a, new Job("collision", "app", "s-codex", "extra"), "COLLISION: P0001, P0002\nQUESTION: What color is a block in an empty maze?\nCASE: Nothing says.\nCHOICES:\n(a) Black.\n(b) None.\n", a.NewCallDir("collision", "app", "s-codex"));
+        var other = a.Points().Where(p => p.RaisedByRole == "collision" && p.Id != clash.Id).ToList();
+        Check(another == "ok (1 question raised)" && other.Count == 1 && other[0].Touches.SequenceEqual(clash.Touches) && other[0].Text().Contains("(b) None.") && T.All(P(clash.Id).L, "ALSO").Count == 0,
+            "a second, different question between the same answers became a question of its own");
+        foreach (var extra in other) Directory.Delete(extra.Dir, true);
+        File.Delete(a.Rel("points/collisions/extra-s-codex.md"));
         Check(ans.Status == "read back", "the owner's answer is built on, and still waits to be confirmed");
         Check(a.Calls().Count(c => c.Role == "framer") == 2 && a.Calls().Last(c => c.Role == "framer").Variant == "revise"
               && T.ReadText(a.Rel("frame.md")).Contains("2. ANSWERED (P0001): Walls are drawn as filled blocks.") && a.FrameStale().Count == 0,
@@ -215,15 +222,17 @@ static class SelfCheck
             "the board puts a framer's question, with its choices, before any brief is written");
 
         // The answering page: the same question as boxes to tick, and an answer sent to it over a socket.
-        string page = Ask.Page(a, "tok", true);
-        Check(page.Contains("id=\"P0009\"") && page.Contains("name=\"choice\" value=\"b\"") && page.Contains("Built on until you answer:</b> One unit.") && page.Contains($"id=\"{clash.Id}\""),
-            "the answering page shows each question, with a box to tick for every choice");
+        string page = Ask.Page(a, "tok", true, "P0009");
+        Check(page.Contains("<h1><span class=\"id\">P0009</span>") && page.Contains("name=\"choice\" value=\"b\"") && page.Contains("Built on until you answer:</b> One unit.")
+              && page.Contains($"<a href=\"/{clash.Id}\">") && page.Contains("<a href=\"/P0009\" class=\"cur\">") && !page.Contains($"<h1><span class=\"id\">{clash.Id}</span>"),
+            "the answering page shows one question, with a box to tick for every choice, and lists the others beside it");
         using var closePage = new CancellationTokenSource();
         string? url = null;
         var serving = Ask.Run(a, false, null, 0, false, closePage.Token, u => url = u);
         for (int i = 0; i < 200 && url == null; i++) await Task.Delay(25);
         using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
-        string served = await http.GetStringAsync(url);
+        var front = await http.GetAsync(url);
+        string served = await http.GetStringAsync(url + "P0009");
         string token = Regex.Match(served, "name=\"token\" value=\"([0-9a-f]+)\"").Groups[1].Value;
         var sent = await http.PostAsync(url + "answer", new FormUrlEncodedContent(new[]
         {
@@ -232,8 +241,10 @@ static class SelfCheck
         var refused = await http.PostAsync(url + "answer", new FormUrlEncodedContent(new[] { new KeyValuePair<string, string>("token", "stale"), new("id", "P0009"), new("text", "no") }));
         closePage.Cancel();
         await serving;
-        Check((int)sent.StatusCode == 303 && sent.Headers.Location?.ToString() == "/#P0009" && P("P0009").Answers.Count == 1 && P("P0009").Last!.Get("AS TYPED") == "b. unsure, really & truly",
-            "an answer sent from the page over a socket was recorded as ticked and typed");
+        Check((int)front.StatusCode == 303 && Regex.IsMatch(front.Headers.Location?.ToString() ?? "", @"^/[PF]\d+$"), "the page's front address leads to the first point that waits on the person");
+        Check((int)sent.StatusCode == 303 && Regex.IsMatch(sent.Headers.Location?.ToString() ?? "", @"^/[PF]\d+\?done=P0009\.answered$") && !sent.Headers.Location!.ToString().StartsWith("/P0009?")
+              && P("P0009").Answers.Count == 1 && P("P0009").Last!.Get("AS TYPED") == "b. unsure, really & truly",
+            "an answer sent from the page over a socket was recorded as ticked and typed, and the page went on to the next point");
         Check((int)refused.StatusCode == 200 && (await refused.Content.ReadAsStringAsync()).Contains("out of date") && P("P0009").Answers.Count == 1, "a page that is out of date records nothing");
 
         // The owner left the choice open: what was proposed stands, and nobody is asked again.
@@ -267,8 +278,42 @@ static class SelfCheck
         Flow.Tidy(a);
         Check(P("P0011").Last!.Status == "read back" && P("P0011").RuleNow == "Walls are grey." && P("P0012").Last!.Status == "sent back" && P("P0012").RuleNow == "Black.",
             "a question from a pushback model does not hold an answer back, and an objection does");
-        Check(Ask.Page(a, "tok", true).Contains(">grey</textarea>"), "the page puts an answer that was sent back in the box again, to change or send as it is");
         Check(string.Join("|", Board.Pushes(P("P0011").Last!)) == "s-codex asks: Which grey, for example the grey of the floor?|Accepted as read by s-small", "the board gives the question a model asked, and who accepted the answer");
+
+        // What a model asks about an answer is what its page leads with, with a box for the reply. The earlier answer is not put in any box.
+        T.WriteText(Path.Combine(P("P0012").Dir, "pushback-a1-s-codex.md"), "Grey was never offered, and the floor is grey too.\n\nRULE AS READ: Walls are grey.\nVERDICT: OBJECT\n");
+        string asked = Ask.Page(a, "tok", true, "P0011"), objected = Ask.Page(a, "tok", true, "P0012");
+        Check(Board.Stage(P("P0011")) == "asked" && asked.Contains("<h2>Asked about your answer</h2>") && asked.Contains("name=\"reply-s-codex\"") && asked.Contains("Which grey, for example the grey of the floor?")
+              && asked.Contains("it is right as read") && !Regex.IsMatch(asked, @"<textarea[^>]*>[^<]") && asked.IndexOf("Asked about your answer") < asked.IndexOf("The question, as it was asked"),
+            "a point's page leads with what a model asked about the answer, each with a box for the reply, and no box is filled in beforehand");
+        Check(Board.Stage(P("P0012")) == "asked" && objected.Contains("s-codex objects") && objected.Contains("Grey was never offered") && !objected.Contains("it is right as read") && objected.Contains("It is not built on yet."),
+            "an objection is shown with its reasons, and cannot be confirmed past");
+        var replied = Ask.Respond(a, "POST", "/reply", "token=tok&id=P0011&n=1&reply-s-codex=The+floor%27s+grey&more=", "tok", true);
+        var eleventh = P("P0011").Last!;
+        Check(replied.Status.StartsWith("303") && replied.Location == "/P0012?done=P0011.replied" && eleventh.N == 2 && eleventh.Status == "new" && eleventh.Get("AS TYPED") == "grey"
+              && eleventh.Replies.SequenceEqual(new[] { ("s-codex asked: Which grey, for example the grey of the floor?", "The floor's grey") }),
+            "a reply is recorded as a new answer: the answer as it was typed, with the question and the reply under it");
+        Check(Ask.Respond(a, "POST", "/reply", "token=tok&id=P0012&n=1&reply-s-codex=&more=", "tok", true).Content.Contains("write a reply in at least one box") && P("P0012").Answers.Count == 1
+              && Ask.Respond(a, "POST", "/reply", "token=tok&id=P0011&n=1&more=late", "tok", true).Content.Contains("a newer answer was recorded") && P("P0011").Answers.Count == 2,
+            "an empty reply records nothing, and neither does a reply to an answer that has since been replaced");
+        // What the read-back added is struck part by part, by ticking.
+        var twelfth = P("P0012");
+        twelfth.Last!.Put("ADDED", "You may strike these. (1) Doors are grey too. (2) Grey means the floor's grey.");
+        twelfth.SaveAnswers();
+        string parts = Ask.Page(a, "tok", true, "P0012");
+        var struck = Ask.Respond(a, "POST", "/reply", "token=tok&id=P0012&n=1&reply-s-codex=&strike=%281%29&reply-added=&more=", "tok", true);
+        Check(parts.Contains("name=\"strike\" value=\"(1)\"") && parts.Contains("name=\"strike\" value=\"(2)\"") && parts.Contains("<p class=\"q\">You may strike these.</p>") && struck.Status.StartsWith("303")
+              && P("P0012").Last is { N: 2 } second && second.Replies.Count == 1 && second.Replies[0].To.StartsWith("the read-back added: You may strike these.") && second.Replies[0].Text == "Strike (1).",
+            "where the read-back numbers what it added, each part has a box to tick, and a tick is recorded as a reply in words");
+        var undo = P("P0012");
+        undo.Answers.RemoveAt(1);
+        undo.SaveAnswers();
+
+        await Scheduler.Run(a, 8, new HashSet<string> { "answer-writer", "pushback" }, false, log);
+        string readTask = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-answer-writer-P0011-*").OrderBy(d => d).Last(), "task.md"));
+        Check(readTask.Contains("Put to the person (s-codex asked: Which grey, for example the grey of the floor?)") && readTask.Contains("The person replied: The floor's grey")
+              && P("P0011").Last is { N: 2, Status: "read back" } && P("P0011").RuleNow == "Walls are the grey of the floor." && P("P0011").Answers[0].Status == "superseded by 2" && Board.Stage(P("P0011")) == "confirm",
+            "the reply is read back as part of the answer, and with nothing more asked the point waits only to be confirmed");
         File.Delete(a.Rel("frame-stale.md"));
 
         // 8. The cataloger on hold: nothing of the platform is read unless someone starts it.
@@ -429,6 +474,9 @@ static class SelfCheck
                 return message.Contains("GIVEN BY: nobody yet")
                     ? "It can be built.\nRULE AS READ: A maze with no cells draws nothing.\nVERDICT: ACCEPT\nCHANGES: NOTHING\nFOLLOW-UP: NONE\nEVIDENCE: NONE\n"
                     : "It can be built and the picture changes.\nRULE AS READ: Walls are drawn as filled blocks.\nVERDICT: NOTICE\nCHANGES: every picture drawn so far\nFOLLOW-UP: NONE\nEVIDENCE: NONE\n";
+
+            case "answer-writer" when message.Contains("The person replied: The floor's grey"):
+                return "AS TYPED: grey\nRULE AS READ: Walls are the grey of the floor.\nADDED: NONE\nDEFERS: no\nCONSEQUENCE: A wall cannot be told from the floor by its color.\nWHY IT CHANGED: You said which grey.\nRESTS: NONE\n";
 
             case "answer-writer" when message.Contains("unsure"):
                 return "AS TYPED: b. unsure, really & truly\nRULE AS READ: One unit.\nADDED: NONE\nDEFERS: yes\nCONSEQUENCE: None.\nWHY IT CHANGED: FIRST ANSWER\nRESTS: NONE\n";

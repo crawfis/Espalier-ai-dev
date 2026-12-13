@@ -146,7 +146,7 @@ instead, so two pieces cannot keep changing each other for ever.
 | Decides what runs next | The program | The program: threads ask it |
 | Does the role work | A process per call: Claude Code, Codex or Ollama | A subagent in a thread for a Claude model. The program's own call for any other model |
 | Works in parallel | Up to the PARALLEL line in `machine.md` | One thread per system, several subagents in each |
-| Talks to the owner | The answering page, `espalier ask`. Also `board.md`, and the `answer` and `confirm` commands | The project conversation; a desk thread runs those commands |
+| Talks to the owner | The answering page, `espalier ask`. Also `board.md`, and the `answer`, `reply` and `confirm` commands | The project conversation; a desk thread runs those commands |
 | Role calls load your Claude Code setup | Yes, unless `machine.md` turns safe mode on | Yes: a thread is a full session in the application's folder |
 | Role calls load the application's `CLAUDE.md` | Yes | Yes |
 | Role calls load the platform's skills and `CLAUDE.md` | Yes, when the call is given the platform's folder | No. A folder listed in settings gives a thread its files and nothing else |
@@ -207,3 +207,9 @@ Correct these by number.
     is shown what the first raised.
 25. One scheduler at a time in an application. The answering page runs the roles that
     deal with an answer while it is open, and a second `espalier run` is refused.
+26. The answering page shows one point at a time and leads with what is asked of the
+    person now. Once they have answered, that is what a model asked about the answer,
+    with a box for each reply; the question and the read-back are beside it or folded
+    away. No box is filled in beforehand.
+27. A reply is kept with the answer it is about, and the two are read back together.
+    The person can reply as soon as a model has asked, before the others are done.

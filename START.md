@@ -100,12 +100,20 @@ To answer its questions, open the answering page:
 .espalier\espalier ask
 ```
 
-It opens in your browser and is served from this machine only. Each question has a box
-to tick for every choice and a box for your own words. While the page is open, an
-answer is read back and pushed back on within a minute or two, and the page shows the
-read-back for you to confirm or correct. Leave its console window open. Ctrl+C closes
-it. `ask --run all` runs every role while the page is open, and `ask --run none` only
-records.
+It opens in your browser and is served from this machine only. It shows one point at a
+time, with a list of all of them on the left, grouped by what is needed from you:
+
+- **Questions for you.** A box to tick for every choice, and a box for your own words.
+- **Asked about your answers.** Your answer has been read back, and a model asked
+  something about it or objected. Each has a box for your reply. Where the read-back
+  added something you did not say, each part has a box to tick to strike it. Your
+  answer is kept, and is read back again with your replies under it.
+- **Read back to confirm.** Nobody asked anything. Confirm it or correct it.
+
+After each one the page moves to the next of the same kind. While the page is open, an
+answer is read back within about a minute, and the page shows what each model asks as
+it comes in. Leave the console window open. Ctrl+C closes it. `ask --run all` runs
+every role while the page is open, and `ask --run none` only records.
 
 The same can be done from the console:
 
@@ -113,6 +121,7 @@ The same can be done from the console:
 .espalier\espalier board                     what is waiting on whom, and the framer's questions
 .espalier\espalier answer P0003 your answer  it is read back, never taken as final
 .espalier\espalier run                       reads it back, pushes back, rebuilds what rests on it
+.espalier\espalier reply P0003 your reply    to what was asked about it; the answer is kept
 .espalier\espalier confirm P0003             the read-back is right
 ```
 
@@ -194,10 +203,21 @@ nothing else. So start in the folder whose own rules must hold.
 
 ## What has been run
 
-- **The program:** the self-check, 75 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 82 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
-- **The answering page:** served and drawn on Linux, with an answer sent to it over a
-  socket. It has not been opened on this machine.
+- **The answering page, on this machine:** once, 2026-12-13, in its first layout. Two
+  read-backs were confirmed and five answers recorded from it, and the roles it runs
+  made 20 calls, none of which failed. That layout listed every point on one page and
+  put an earlier answer back in its box: four of the five were sent again unchanged,
+  and what the models had asked about them went unanswered. The layout since, with one
+  point at a time and replies, has been served and drawn on Linux, with a reply sent to
+  it over a socket. It has not been opened on this machine.
+- **Answer checking, on this machine:** the same five answers, under the rule that only
+  an objection sends an answer back. One left the choice open and was settled as
+  proposed, with no pushback. Two were read back and built on, one of them with a
+  question beside it. Two were sent back, each by one model's objection. One collision
+  check ran for the batch, its two models one after the other, and made five findings.
+  The frame was written again once.
 - **The cataloger, on this machine:** once, on PCGTools, 2026-12-13. One call listed 43
   parts and 43 calls read them, 22 on Claude Sonnet and 21 on Codex, five at a time, in
   24 minutes. No call failed. Nothing was written into the platform. In nine Claude

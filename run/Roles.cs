@@ -250,7 +250,7 @@ static class Roles
                 var ans = AnswerFor(p, job.Variant) ?? throw new EspalierError($"{p.Id} has no answer to push back on");
                 Body($"points/{p.Id}/point.md", T.ReadText(p.File));
                 foreach (var b in p.Briefs()) Body($"brief by {b.Writer}", b.Text);
-                Body("THE ANSWER, AS TYPED", ans.Get("AS TYPED") + "\n\nGIVEN BY: " +
+                Body("THE ANSWER, AS TYPED", Typed(ans) + "\n\nGIVEN BY: " +
                     (ans.ByMethod ? "nobody yet. It is the RULE the briefs recommend, and it will be built on if you accept it." : ans.By));
                 // A person's answer is judged as it was read back to them, with what the read-back added.
                 if (!ans.ByMethod && ans.Get("RULE AS READ").Length > 0)
@@ -279,7 +279,7 @@ static class Roles
                 foreach (var b in p.Briefs()) Body($"brief by {b.Writer}", b.Text);
                 var earlier = p.Answers.Where(x => x.N < ans.N).SelectMany(x => x.L.Append("")).ToList();
                 if (earlier.Count > 0) Body("earlier answers", string.Join("\n", earlier));
-                Body("THE ANSWER, AS TYPED", ans.Get("AS TYPED") + "\n\nGIVEN BY: " + ans.By);
+                Body("THE ANSWER, AS TYPED", Typed(ans) + "\n\nGIVEN BY: " + ans.By);
                 Body("what was proposed when the point was raised, which stands if the person leaves the choice open",
                     T.Get(p.L, "PROPOSED") is { Length: > 0 } proposal ? proposal : p.RuleNow.Length > 0 ? p.RuleNow : "Nothing was proposed.");
                 var rests = a.Nodes().Where(n => n.RestsOn.Contains(p.Id)).Take(12)
@@ -384,6 +384,11 @@ static class Roles
 
         return new Prepared(text.ToString(), cwd, add.Distinct().ToList(), protect.Distinct().ToList(), files, ownRules);
     }
+
+    /// <summary>An answer as its giver gave it: what they typed, and under it what they replied when asked about an earlier reading of it.</summary>
+    static string Typed(Answer ans) => ans.Get("AS TYPED") + (ans.Replies.Count == 0 ? "" :
+        "\n\nREPLIES, WHICH ARE PART OF THE ANSWER. The person gave them when asked about an earlier reading of it:\n" +
+        string.Join("\n", ans.Replies.Select(r => r.To == "unasked" ? $"- Added without being asked: {r.Text}" : $"- Put to the person ({r.To})\n  The person replied: {r.Text}")));
 
     static Answer? AnswerFor(Point p, string variant)
     {
@@ -676,7 +681,7 @@ static class Roles
             {
                 T.WriteText(a.Rel($"points/collisions/{job.Variant}-{job.Model}.md"), reply);
                 // Each collision is a question of its own. The answers it arises between stay in force
-                // until it is answered. A second finding between the same points is added to the first.
+                // until it is answered.
                 var known = a.Points().ToDictionary(p => p.Id);
                 var found = new List<(string Ids, string Question, string Case, string Choices)>();
                 foreach (var (label, value) in T.Labels(rest))
@@ -694,10 +699,12 @@ static class Roles
                     string question = c.Question.Length > 0 ? c.Question : T.OneLine(Regex.Replace(c.Ids, @"^[P\d,\s]+(and\s+P\d+)?\s*:?\s*", ""));
                     if (hit.Count == 0 || question.Length == 0) continue;
                     string touches = string.Join(", ", hit);
-                    if (a.Points().FirstOrDefault(q => q.RaisedByRole == "collision" && q.State == "open" && string.Join(", ", q.Touches.OrderBy(x => x)) == touches) is { } same)
+                    // The same question, word for word, between the same points is the same finding by another model.
+                    // Any other finding is a question of its own, with its own case and choices.
+                    if (a.Points().FirstOrDefault(q => q.RaisedByRole == "collision" && string.Join(", ", q.Touches.OrderBy(x => x)) == touches && Plain(q.About) == Plain(question)) is { } same)
                     {
-                        T.Add(same.L, "ALSO", $"{question} (found by {job.Model})");
-                        same.Save();
+                        var finders = (T.Get(same.L, "FOUND BY") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+                        if (!finders.Contains(job.Model)) same.Set("FOUND BY", string.Join(", ", finders.Append(job.Model)));
                         continue;
                     }
                     var seats = hit.Select(h => known[h].For).Distinct().ToList();

@@ -21,11 +21,14 @@ static class Program
           espalier board                             print what is waiting on whom
 
           espalier ask [--run <roles>|all|none] [--port <n>] [--no-open]
-                                                     open the answering page in your browser: the questions with
-                                                     their choices, the read-backs, and a box for your own words.
+                                                     open the answering page in your browser: one question at a
+                                                     time, with its choices, then what was asked about your answer.
                                                      While it is open, answers are read back and pushed back on
           espalier show <point>                      a point, its briefs and its answers
           espalier answer <point> <your answer>      answer a point; it is read back, not taken as final
+          espalier reply <point> <your reply> [--to <model>|added]
+                                                     reply to what was asked about your answer, or add to it.
+                                                     The answer is kept, and is read back again with the reply
           espalier confirm <point>                   the read-back is right
           espalier flag <flag> confirmed|overturned  a guess a builder made
           espalier request <request> merged|declined what the platform maintainer decided
@@ -96,6 +99,11 @@ static class Program
 
             case "answer":
                 Console.WriteLine(Owner.Answer(a, FindPoint(a, Arg(1, "a point id")), string.Join(" ", pos.Skip(2)), opt.GetValueOrDefault("by")));
+                return 0;
+
+            case "reply":
+                // --to names the pushback model replied to, or "added" for what the read-back added.
+                Console.WriteLine(Owner.Reply(a, FindPoint(a, Arg(1, "a point id")), new[] { (opt.GetValueOrDefault("to") ?? "", string.Join(" ", pos.Skip(2))) }, opt.GetValueOrDefault("by")));
                 return 0;
 
             case "confirm":

@@ -7,13 +7,16 @@ person's words and the code gets filled in silently.
 
 ## Given
 - The point, with its question and choices, and its briefs where there are any
-- The answer as typed, and any earlier answers to the same point
+- The answer as typed, with any replies the person gave when asked about an earlier
+  reading of it, and any earlier answers to the same point
 - What was proposed when the point was raised
 - The pieces that rest on the point
 
 ## Does
 1. Write the rule the answer states, and nothing more. Where the answer names a choice
-   by its letter, write that choice out.
+   by its letter, write that choice out. Replies are part of the answer. Where a reply
+   strikes or changes what an earlier read-back added, that part is settled: do not add
+   it again.
 2. If the rule cannot be built without something the answer does not say, write that
    part separately as ADDED.
 3. Find the least obvious consequence: the concrete case where this rule does something

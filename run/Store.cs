@@ -135,6 +135,13 @@ class Answer
     public bool Deferred => Get("DEFERS").StartsWith("y", StringComparison.OrdinalIgnoreCase);
     public bool PushedBy(string model) => Pushbacks.Any(p => p.StartsWith(model + " ", StringComparison.Ordinal));
 
+    /// <summary>
+    /// What the person replied when something was put to them about an earlier reading of this answer.
+    /// The replies are part of the answer. To is what was put to them, or "unasked".
+    /// </summary>
+    public List<(string To, string Text)> Replies => T.All(L, "REPLY").Select(r => r.Split(" | ", 2))
+        .Select(x => x.Length == 2 ? (x[0].Trim(), x[1].Trim()) : ("unasked", x[0].Trim())).ToList();
+
     /// <summary>Sets a labeled line, keeping STATUS last.</summary>
     public void Put(string label, string value)
     {
@@ -240,7 +247,7 @@ class Point
     }
 
     static readonly string[] Order =
-        { "ANSWER", "BY", "AS TYPED", "RULE AS READ", "ADDED", "DEFERS", "CONSEQUENCE", "WHY IT CHANGED", "PUSHBACK", "CONFIRMED", "STATUS" };
+        { "ANSWER", "BY", "AS TYPED", "REPLY", "RULE AS READ", "ADDED", "DEFERS", "CONSEQUENCE", "WHY IT CHANGED", "PUSHBACK", "CONFIRMED", "STATUS" };
 
     public void SaveAnswers()
     {

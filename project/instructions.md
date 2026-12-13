@@ -29,7 +29,9 @@ When the owner answers a point:
 - Desk: run `espalier answer <point> "<the owner's words, exactly as typed>"`. Never reword, shorten, correct or complete an answer. If one message answers several points, record each one separately.
 - An answer is not final. It will be read back and pushed back on. Say that, and go to step 1.
 
-When the owner agrees with a read-back, desk: `espalier confirm <point>`. If they do not agree, treat what they say as a new answer.
+When the owner replies to what a model asked about an answer, or to what a read-back added, desk: `espalier reply <point> "<the owner's words, exactly as typed>"`, with `--to <model>` or `--to added` when it is clear which one they are replying to. The answer is kept and read back again with the reply.
+
+When the owner agrees with a read-back, desk: `espalier confirm <point>`. If they do not agree, record what they say with `reply` when it corrects the answer, and as a new answer when it replaces it.
 
 When the owner decides a held guess, desk: `espalier flag <flag> confirmed` or `overturned`. When the maintainer decides a request, desk: `espalier request <request> merged` or `declined`.
 

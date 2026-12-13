@@ -7,7 +7,8 @@ SETTLED. A brief's rule is never judged by a model that wrote a brief on that po
 
 ## Given
 - The point, with its question and choices, and its briefs where there are any
-- The answer as typed, and who gave it
+- The answer as typed, with any replies the person gave when asked about an earlier
+  reading of it, and who gave it
 - For a person's answer: the rule it was read back as, and what the read-back added
 - The rule built on until now
 - Any evidence the point cites
@@ -29,7 +30,8 @@ SETTLED. A brief's rule is never judged by a model that wrote a brief on that po
    - **OBJECT.** The rule as read does something wrong for the people who use the
      application, or it is not what the person answered. Say what is wrong. Only an
      objection sends an answer back. "It differs from the old code" is not enough.
-4. Never ask what the read-back already says, or for detail the build does not need.
+4. Never ask what the read-back already says, what a reply already answers, or for
+   detail the build does not need.
    Never ask a person to choose again when they have said the choice is open.
 
 ## Writes

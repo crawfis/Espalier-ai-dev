@@ -70,6 +70,8 @@ static class Flow
     /// <summary>A rule changed: every spec that rests on the point is stale and is written again.</summary>
     public static void Spread(App a, string pointId, string why)
     {
+        // A point raised on the frame: the frame states the old rule, so it is written again too.
+        if (a.Has("frame.md") && new Point(a, pointId).RaisedByRole == "framer") T.Append(a.Rel("frame-stale.md"), $"{pointId} {why}");
         foreach (var n in a.Nodes())
         {
             if (!n.RestsOn.Contains(pointId) || n.State == "stale") continue;
@@ -326,12 +328,22 @@ static class Flow
             if (described) Add("framer", "app", First("framer"));
             else notes.Add($"Nothing to start from. Write what you want built, in your own words, in {a.Rel("description.md")}");
         }
-        else if (!a.Has("survey.md"))
+        else
         {
-            if (!Directory.Exists(a.Platform))
-                notes.Add($"The pack names no platform folder that exists ({Path.Combine(a.PackDir, "pack.md")}, PLATFORM), so there is nothing to survey.");
-            else if (cataloging) notes.Add("The survey starts when the platform's parts have been read.");
-            else Add("surveyor", "app", First("surveyor"));
+            // An answer changed a rule the frame states: the framer writes the frame again.
+            int before = jobs.Count;
+            if (a.FrameStale().Count > 0) Add("framer", "app", First("framer"), "revise");
+            bool reframing = jobs.Count > before;
+            if (!a.Has("survey.md"))
+            {
+                if (!Directory.Exists(a.Platform))
+                    notes.Add($"The pack names no platform folder that exists ({Path.Combine(a.PackDir, "pack.md")}, PLATFORM), so there is nothing to survey.");
+                else if (cataloging) notes.Add("The survey starts when the platform's parts have been read.");
+                else if (reframing) notes.Add("The survey starts when the frame has been written again.");
+                else Add("surveyor", "app", First("surveyor"));
+            }
+            else if (File.GetLastWriteTimeUtc(a.Rel("frame.md")) > File.GetLastWriteTimeUtc(a.Rel("survey.md")))
+                notes.Add("The frame was written again after the survey was made. To survey again: espalier call surveyor app");
         }
 
         // ---- the tree ----

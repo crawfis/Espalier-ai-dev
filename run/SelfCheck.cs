@@ -106,7 +106,9 @@ static class SelfCheck
         Check(P("P0002").State == "answered" && P("P0002").Last is { ByMethod: true, Status: "current" }, "P0002: both writers said settled, a third model accepted, nobody was asked");
         Check(P("P0002").Last!.PushedBy("s-small"), "the model that pushed back on P0002 wrote neither brief");
         Check(P("P0001").State == "open" && P("P0001").Route == "ask", "P0001: the writers disagreed on its kind, so it waits for the owner");
-        Check(P("P0001").RuleNow.Contains("lines"), "P0001 is built on at the first brief's rule meanwhile");
+        Check(P("P0001").RuleNow == "Walls are thin lines." && T.ReadText(a.Rel("frame.md")).Contains("2. PROPOSED (P0001)"),
+            "P0001 is built on at what the framer proposed, and the frame names the point on that statement");
+        Check(T.ReadText(Path.Combine(surveyCall, "task.md")).Contains("/method/layout.md : how every state file is laid out"), "a role's task points it at the layout of the state files");
         Check(N("tree/draw").State == "bound" && N("tree/draw").Live().Count == 0, $"draw is bound and not built: it waits on request {missing}");
         Check(N("tree/grid").State == "chosen" && T.ReadText(a.Rel("board.md")).Contains("R0001 [open] documents"), "the request about documents holds no piece, and the board lists it for the maintainer");
         Check(N("tree").State is "bound" or "draft" && N("tree").Live().Count == 0, "the application is not assembled while a system is unbuilt");
@@ -135,6 +137,9 @@ static class SelfCheck
         Check(T.All(P("P0001").L, "COLLISION").Count == 1 && T.All(P("P0002").L, "COLLISION").Count == 1, "the collision check ran on the batch and marked both points, once each");
         Check(P("P0002").State == "open" && P("P0002").Route == "ask", "a settled point that collides is open again and goes to the owner");
         Check(ans.Status == "read back", "the owner's answer is built on, and still waits to be confirmed");
+        Check(a.Calls().Count(c => c.Role == "framer") == 2 && a.Calls().Last(c => c.Role == "framer").Variant == "revise"
+              && T.ReadText(a.Rel("frame.md")).Contains("2. ANSWERED (P0001): Walls are drawn as filled blocks.") && a.FrameStale().Count == 0,
+            "the answer was to a point raised on the frame, so the frame was written again, once, with the answer in it");
 
         // 4. The owner confirms.
         await Decide("confirm", a, "P0001", "");
@@ -183,6 +188,27 @@ static class SelfCheck
         Check(asLibrary.Contains("Demo.Main") && Part("Samples").Examples && Part("Samples").ReadAt == "c3" && Index("Samples").Count == 1 && Index("Samples")[0].Contains("See how")
               && !samples.Contains("Demo.Main") && samples.Contains("## Samples (examples to read, not members to call: samples)"),
             "a part the new list calls examples lost its library section, was read again as examples, and its heading says it cannot be called");
+
+        // 7b. A point on the frame that the owner has not been asked through briefs yet, and a rule
+        //     settled without the owner that differs from what the framer proposed.
+        T.Write(a.Rel("points/P0003/point.md"), new[]
+        {
+            "POINT: P0003", "ABOUT: How thick is a wall?", "FOR: owner", "INTERRUPT: no", "PROPOSED: One unit.", "RAISED BY: framer on app", "RULE NOW: One unit.", "STATE: open",
+            "", "(a) One unit, which the frame builds on.", "(b) Two units.",
+        });
+        var early = new List<string>();
+        string boardNow = Board.Write(a, Flow.Ready(a, early), Array.Empty<Job>(), early);
+        Check(boardNow.Contains("Asked of Tester (owner), with fuller briefs still to come") && boardNow.Contains("(b) Two units.") && boardNow.Contains("espalier answer P0003"),
+            "the board puts a framer's question, with its choices, before any brief is written");
+        var third = P("P0003");
+        var settled = third.NewAnswer("method (s-opus, s-codex)", "Two units.", "proposed");
+        settled.Put("RULE AS READ", "Two units.");
+        third.SaveAnswers();
+        third.Set("ROUTE", "settle");
+        string accept = Roles.Apply(a, new Job("pushback", "P0003", "s-small", "a1"), "RULE AS READ: Two units.\nVERDICT: ACCEPT\nCHANGES: NOTHING\nFOLLOW-UP: NONE\n", a.NewCallDir("pushback", "P0003", "s-small"));
+        Check(accept == "ok" && P("P0003").RuleNow == "Two units." && P("P0003").State == "answered" && a.FrameStale().Any(l => l.StartsWith("P0003")),
+            "a rule settled without the owner replaced the framer's proposal, and the frame is to be written again for it");
+        File.Delete(a.Rel("frame-stale.md"));
 
         // 8. The cataloger on hold: nothing of the platform is read unless someone starts it.
         using (a.PackLock()) { var pk = a.Pack(); pk.Find("Sound")!.ReadAt = ""; pk.Save(); }
@@ -252,11 +278,21 @@ static class SelfCheck
         bool blocks = message.Contains("blocks");
         switch (job.Role)
         {
+            case "framer" when job.Variant == "revise":
+                // The owner answered a point raised on the frame: the frame is written again, and raises nothing new.
+                bool told = message.Contains("THE FRAME AS IT STANDS") && message.Contains("The rule changed on: P0001") && message.Contains("P0001 (answered, being read back)");
+                return File_("frame.md", "# Frame", "1. STATED: It draws a maze so a player can see the walls.",
+                           told ? "2. ANSWERED (P0001): Walls are drawn as filled blocks." : "2. the framer was not told what changed", "3. PROPOSED (P0002): A maze with no cells draws nothing.")
+                     + "STATEMENTS: 1 stated, 1 proposed, 1 answered\nPOINTS: NONE\n";
+
             case "framer":
-                return File_("frame.md", "# Frame", "1. STATED: It draws a maze so a player can see the walls.", "2. PROPOSED: Walls are drawn as lines. (P0001)")
-                     + File_("points/NEW-1/point.md", "POINT: NEW-1", "ABOUT: Are walls drawn as lines or as filled blocks?", "FOR: owner", "INTERRUPT: no")
-                     + File_("points/NEW-2/point.md", "POINT: NEW-2", "ABOUT: What is drawn for a maze with no cells?", "FOR: owner", "INTERRUPT: no")
-                     + "STATEMENTS: 1 stated, 1 proposed\nPOINTS: NEW-1, NEW-2\n";
+                // Each proposal the owner could want otherwise has a point, and the point says what is built on meanwhile.
+                return File_("frame.md", "# Frame", "1. STATED: It draws a maze so a player can see the walls.", "2. PROPOSED (NEW-1): Walls are thin lines.",
+                           "3. PROPOSED (NEW-2): A maze with no cells draws nothing.")
+                     + File_("points/NEW-1/point.md", "POINT: NEW-1", "ABOUT: Are walls drawn as lines or as filled blocks?", "FOR: owner", "INTERRUPT: no", "PROPOSED: Walls are thin lines.",
+                           "", "(a) Thin lines, which the frame builds on.", "(b) Filled blocks, which read better when the maze is small.")
+                     + File_("points/NEW-2/point.md", "POINT: NEW-2", "ABOUT: What is drawn for a maze with no cells?", "FOR: owner", "INTERRUPT: no", "PROPOSED: A maze with no cells draws nothing.")
+                     + "STATEMENTS: 1 stated, 2 proposed, 0 answered\nPOINTS: NEW-1, NEW-2\n";
 
             case "cataloger" when job.Target == "pack":
                 // The first listing drafts pack.md too, and names two things that are not paths. The refresh adds a

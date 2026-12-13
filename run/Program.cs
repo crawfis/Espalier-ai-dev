@@ -281,6 +281,7 @@ static class Program
                 "cataloger" => pack!.Parts.Count > 0 ? "refresh" : "",
                 "builder" when node != null => "v" + (node.Versions().Select(v => Node.VersionNumber(v.Name)).DefaultIfEmpty(0).Max() + 1),
                 "decomposer" when node is { State: "stale" } => "revise",
+                "framer" when a.Has("frame.md") => "revise",
                 "pushback" or "answer-writer" => $"a{FindPoint(a, target).Last?.N ?? 0}",
                 "collision" => Flow.CollisionBatch(a).Key,
                 _ => "",

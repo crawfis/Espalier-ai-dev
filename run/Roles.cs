@@ -77,6 +77,12 @@ static class Roles
         bool ownRules = false;
         if (files)
         {
+            // The form of every state file is in the method. A role is pointed at it, so that it
+            // does not go looking for the form of what it writes.
+            var method = Path.Combine(a.Root, "method");
+            toRead.Add($"- {Slash(Path.Combine(method, "layout.md"))} : how every state file is laid out. Read the part for each file you write");
+            add.Add(method);
+            protect.Add(method);
             // The role may read all of the state. It may not edit it. Its own working folder sits
             // under calls/, so the state is named part by part and calls/ is left out.
             add.Add(a.Dir);
@@ -158,7 +164,22 @@ static class Roles
 
             case "framer":
                 Give("description.md", "what the owner wants, in their own words");
+                GivePack("parts.md", "the platform's parts, with one line on what each is for. Start here, then search the purpose index");
                 Pack();
+                if (job.Variant == "revise")
+                {
+                    Give("frame.md", "THE FRAME AS IT STANDS");
+                    var raised = a.Points().Where(p => p.RaisedByRole == "framer").Select(p => p.Id).ToList();
+                    Body("the points already raised on the frame, and the rule in force for each", raised.Count > 0 ? a.RulesText(raised) : "None.");
+                    var why = a.FrameStale();
+                    T.Write(Path.Combine(callDir, "frame-stale-given.txt"), why);
+                    Body("why the frame is written again", why.Count > 0
+                        ? "The rule changed on: " + string.Join("; ", why)
+                        : "It was started by hand. Bring the frame in line with your role as it reads now.");
+                    Body("what to write",
+                        "Write _out/frame.md again in full, as your role says for a frame that already exists. Raise a point only\n" +
+                        "for a proposal that has none. Never raise again a point that is listed above: name it in the frame by its id.");
+                }
                 break;
 
             case "surveyor":
@@ -416,6 +437,7 @@ static class Roles
         var offersChanged = new List<string>();
         var forPack = new Dictionary<string, string>();      // what a role hands in for the pack; put in place below
         static string Plain(string? x) => Regex.Replace((x ?? "").ToLowerInvariant(), @"[^a-z0-9]+", " ").Trim();
+        static bool None(string s) => s.Trim().Length == 0 || s.Trim().TrimEnd('.').ToUpperInvariant() is "NONE" or "NOTHING";
         foreach (var f in files)
         {
             bool bad = f.Path.Contains("..") || f.Path.Contains(':') || f.Path.StartsWith('/');
@@ -469,6 +491,8 @@ static class Roles
                 T.Set(p.L, "POINT", p.Id);
                 if (T.Get(p.L, "RAISED BY") == null) T.Set(p.L, "RAISED BY", $"{job.Role} on {piece}");
                 if (T.Get(p.L, "FOR") == null) T.Set(p.L, "FOR", "owner");
+                // What the role proposes is built on from now, until the point is answered.
+                if (T.Get(p.L, "PROPOSED") is { Length: > 0 } proposed && !None(proposed)) T.Set(p.L, "RULE NOW", T.OneLine(proposed));
                 p.Set("STATE", "open");
             }
             else if (FlagFile.IsMatch(f.Path) || RequestFile.IsMatch(f.Path))
@@ -495,7 +519,6 @@ static class Roles
 
         string? Val(string label) => T.Label(rest, label);
         string One(string label) => T.OneLine(Val(label));
-        bool None(string s) => s.Length == 0 || s.TrimEnd('.').ToUpperInvariant() is "NONE" or "NOTHING";
 
         switch (job.Role)
         {
@@ -540,7 +563,20 @@ static class Roles
             }
 
             case "framer":
-                return a.Has("frame.md") ? "ok" + extra : "unusable: no frame.md in the reply" + extra;
+            {
+                if (!a.Has("frame.md")) return "unusable: no frame.md in the reply" + extra;
+                if (job.Variant == "revise")
+                {
+                    if (!written.Contains("frame.md")) return "unusable: the frame was not written again" + extra;
+                    // The changes this call was told of are dealt with. Any that came in meanwhile stay.
+                    var told = T.Read(Path.Combine(callDir, "frame-stale-given.txt")).ToHashSet();
+                    var left = a.FrameStale().Where(l => !told.Contains(l)).ToList();
+                    if (left.Count > 0) T.Write(a.Rel("frame-stale.md"), left);
+                    else File.Delete(a.Rel("frame-stale.md"));
+                }
+                int raisedNow = created.Count(i => i[0] == 'P');
+                return $"ok ({(raisedNow == 1 ? "1 point" : raisedNow + " points")} raised)" + extra;
+            }
 
             case "surveyor":
             {
@@ -607,13 +643,22 @@ static class Roles
                 if (!None(One("CHANGES"))) line += $" | changes: {One("CHANGES")}";
                 if (!None(One("FOLLOW-UP"))) line += $" | follow-up: {One("FOLLOW-UP")}";
                 ans.AddLine("PUSHBACK", line);
+                bool newRule = false;
                 if (ans.ByMethod && ans.Status == "proposed")
                 {
-                    if (verdict is "ACCEPT" or "NOTICE") { ans.Put("STATUS", "current"); T.Set(p.L, "STATE", "answered"); }
+                    if (verdict is "ACCEPT" or "NOTICE")
+                    {
+                        ans.Put("STATUS", "current");
+                        T.Set(p.L, "STATE", "answered");
+                        // The rule the writers agreed on now stands in place of what was proposed when the point was raised.
+                        var agreed = ans.Get("RULE AS READ");
+                        if (agreed.Length > 0 && Plain(agreed) != Plain(p.RuleNow)) { T.Set(p.L, "RULE NOW", agreed); newRule = true; }
+                    }
                     else { ans.Put("STATUS", "sent back"); T.Set(p.L, "ROUTE", "ask"); }
                     p.Save();
                 }
                 p.SaveAnswers();
+                if (newRule) Flow.Spread(a, p.Id, $"answer {ans.N}");
                 return "ok";
             }
 

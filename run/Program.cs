@@ -12,13 +12,18 @@ static class Program
 
           espalier init --pack <folder> [--platform <folder>] [--code <folder>] [--name <n>] [--owner <n>]
                                                      set this folder up as an application, or point it at Espalier again
-          espalier run [--max <n>] [--only <role,role>] [--under <part>]
-                                                     run everything that is ready, until nothing is
+          espalier run [--max <n>] [--only <role,role>] [--under <part>] [--watch]
+                                                     run everything that is ready, until nothing is.
+                                                     --watch keeps going and picks up new answers
           espalier ready [--under <part>]            say what would run now, and write the board
                                                      <part> is 'pack' (reading the platform), a system
                                                      (tree/render), or 'app' for the rest
           espalier board                             print what is waiting on whom
 
+          espalier ask [--run <roles>|all|none] [--port <n>] [--no-open]
+                                                     open the answering page in your browser: the questions with
+                                                     their choices, the read-backs, and a box for your own words.
+                                                     While it is open, answers are read back and pushed back on
           espalier show <point>                      a point, its briefs and its answers
           espalier answer <point> <your answer>      answer a point; it is read back, not taken as final
           espalier confirm <point>                   the read-back is right
@@ -51,7 +56,7 @@ static class Program
         for (int i = 0; i < argv.Length; i++)
         {
             if (!argv[i].StartsWith("--")) { pos.Add(argv[i]); continue; }
-            bool flag = argv[i] is "--try" or "--dry" || i + 1 >= argv.Length;
+            bool flag = argv[i] is "--try" or "--dry" or "--watch" or "--no-open" || i + 1 >= argv.Length;
             opt[argv[i][2..]] = flag ? "yes" : argv[++i];
         }
         if (pos.Count == 0 || pos[0] is "help" or "-h") { Console.WriteLine(Usage); return 0; }
@@ -68,7 +73,7 @@ static class Program
             case "run":
                 return await Scheduler.Run(a, int.TryParse(opt.GetValueOrDefault("max"), out var mx) ? mx : 6,
                     opt.TryGetValue("only", out var o) ? o.Split(',').Select(x => x.Trim()).ToHashSet() : null,
-                    opt.ContainsKey("dry"), Console.Out, opt.GetValueOrDefault("under"));
+                    opt.ContainsKey("dry"), Console.Out, opt.GetValueOrDefault("under"), opt.ContainsKey("watch"));
 
             case "ready":
                 return await Scheduler.Run(a, 99, null, true, Console.Out, opt.GetValueOrDefault("under"));
@@ -90,70 +95,26 @@ static class Program
             }
 
             case "answer":
-            {
-                var p = FindPoint(a, Arg(1, "a point id"));
-                var text = string.Join(" ", pos.Skip(2));
-                if (text.Trim().Length == 0) throw new EspalierError("Give the answer after the point id.");
-                string by = opt.GetValueOrDefault("by") ?? a.PeopleFor(p.For).FirstOrDefault() ?? Environment.UserName;
-                using (a.Lock())
-                {
-                    foreach (var old in p.Answers.Where(x => x.Status == "new")) old.Put("STATUS", $"superseded by {p.Answers.Count + 1}");
-                    var ans = p.NewAnswer(by, text, "new");
-                    p.SaveAnswers();
-                    p.Set("STATE", "open");
-                    a.Ledger("owner", by, p.Id, $"answer {ans.N}", 0, "answered");
-                }
-                Console.WriteLine($"{p.Id}: recorded as answer {p.Answers.Count}. It will be read back and pushed back on at the next run; nothing is final yet.");
+                Console.WriteLine(Owner.Answer(a, FindPoint(a, Arg(1, "a point id")), string.Join(" ", pos.Skip(2)), opt.GetValueOrDefault("by")));
                 return 0;
-            }
 
             case "confirm":
-            {
-                var p = FindPoint(a, Arg(1, "a point id"));
-                var ans = p.Last;
-                if (ans == null || ans.Status is not ("read back" or "current" or "proposed"))
-                    throw new EspalierError($"{p.Id} has no read-back to confirm{(ans != null ? $" (its last answer is '{ans.Status}')" : "")}.");
-                string by = opt.GetValueOrDefault("by") ?? a.PeopleFor(p.For).FirstOrDefault() ?? Environment.UserName;
-                using (a.Lock())
-                {
-                    ans.Put("STATUS", "current");
-                    ans.AddLine("CONFIRMED", $"{by} {DateTime.Now:yyyy-MM-dd}");
-                    p.SaveAnswers();
-                    p.Set("STATE", "answered");
-                    a.Ledger("owner", by, p.Id, $"answer {ans.N}", 0, "confirmed");
-                }
-                Console.WriteLine($"{p.Id}: confirmed. Rule: {p.RuleNow}");
+                Console.WriteLine(Owner.Confirm(a, FindPoint(a, Arg(1, "a point id")), opt.GetValueOrDefault("by")));
                 return 0;
-            }
 
             case "flag":
             case "request":
-            {
-                bool flag = cmd == "flag";
-                string id = Arg(1, flag ? "a flag id" : "a request id").ToUpperInvariant();
-                string decided = Arg(2, flag ? "confirmed or overturned" : "merged or declined").ToLowerInvariant();
-                if (!(flag ? decided is "confirmed" or "overturned" : decided is "merged" or "declined"))
-                    throw new EspalierError(flag ? "A flag is confirmed or overturned." : "A request is merged or declined.");
-                var file = a.Rel($"{(flag ? "flags" : "requests")}/{id}.md");
-                if (!File.Exists(file)) throw new EspalierError($"No {cmd} {id}.");
-                using (a.Lock())
-                {
-                    var l = T.Read(file);
-                    if (flag && T.Get(l, "STATE") is { } was && was != "held")
-                        throw new EspalierError($"{id} is no longer held (it is '{was}'), so there is nothing to decide.");
-                    T.Set(l, "STATE", decided);
-                    T.Write(file, l);
-                    // An overturned guess: the piece that made it is specified and built again.
-                    if (decided == "overturned" && T.Get(l, "BY") is { } by && a.FindNode(Regex.Replace(by, @"/v\d+$", "")) is { } n)
-                    {
-                        n.Supersede($"{id} was overturned");
-                        T.Set(n.L, "STALE BECAUSE", $"{id} was overturned: {T.Get(l, "ASSUMED")}");
-                        n.Set("STATE", "stale");
-                    }
-                    a.Ledger(flag ? "owner" : "platform-maintainer", opt.GetValueOrDefault("by") ?? Environment.UserName, id, "", 0, decided);
-                }
-                Console.WriteLine($"{id}: {decided}.");
+                Console.WriteLine(Owner.Decide(a, cmd == "flag", Arg(1, cmd == "flag" ? "a flag id" : "a request id"),
+                    Arg(2, cmd == "flag" ? "confirmed or overturned" : "merged or declined"), opt.GetValueOrDefault("by")));
                 return 0;
+
+            case "ask":
+            {
+                // The answering page. While it is open it also runs the roles that deal with an answer,
+                // unless told otherwise, so a read-back appears on the page soon after the answer.
+                string runs = opt.GetValueOrDefault("run") ?? "answer-writer,pushback,collision,framer";
+                HashSet<string>? roles = runs == "none" ? null : runs == "all" ? new HashSet<string>() : runs.Split(',').Select(x => x.Trim()).ToHashSet();
+                return await Ask.Run(a, runs != "none", roles, int.TryParse(opt.GetValueOrDefault("port"), out var port) ? port : 0, !opt.ContainsKey("no-open"), CancellationToken.None);
             }
 
             case "stale":
@@ -384,7 +345,7 @@ static class Program
             {
                 "# Written by \"espalier init\". The record of each call is kept. Its scratch, the tools' own logs,",
                 "# and the two files that say where Espalier is on this machine are not.",
-                ".lock", "espalier.cmd", "espalier.sh", "calls/scratch/", "calls/ollama-serve.log",
+                ".lock", ".running", "espalier.cmd", "espalier.sh", "calls/scratch/", "calls/ollama-serve.log",
                 "calls/*/work/", "calls/*/log.jsonl", "calls/*/stdout.txt", "calls/*/stderr.txt", "calls/*/settings.json",
             });
         }

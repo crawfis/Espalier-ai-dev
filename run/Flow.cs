@@ -70,11 +70,15 @@ static class Flow
     /// <summary>A rule changed: every spec that rests on the point is stale and is written again.</summary>
     public static void Spread(App a, string pointId, string why)
     {
-        // A point raised on the frame: the frame states the old rule, so it is written again too.
-        if (a.Has("frame.md") && new Point(a, pointId).RaisedByRole == "framer") T.Append(a.Rel("frame-stale.md"), $"{pointId} {why}");
+        // A point raised on the frame, or between answers to such points: the frame states the old
+        // rule, so it is written again too.
+        var point = new Point(a, pointId);
+        if (a.Has("frame.md") && point.RaisedByRole is "framer" or "collision") T.Append(a.Rel("frame-stale.md"), $"{pointId} {why}");
+        // A question that arose between other answers changes what rests on those answers as well.
+        var ids = point.Touches.Append(pointId).ToHashSet();
         foreach (var n in a.Nodes())
         {
-            if (!n.RestsOn.Contains(pointId) || n.State == "stale") continue;
+            if (!n.RestsOn.Any(ids.Contains) || n.State == "stale") continue;
             n.Supersede($"{pointId} changed");
             T.Set(n.L, "STALE BECAUSE", $"{pointId} {why}");
             n.Set("STATE", "stale");
@@ -149,6 +153,11 @@ static class Flow
         if (changed) pack.Save();
     }
 
+    static string Plain(string? x) => System.Text.RegularExpressions.Regex.Replace((x ?? "").ToLowerInvariant(), @"[^a-z0-9]+", " ").Trim();
+
+    /// <summary>True while a person's answer is still being read back or pushed back on.</summary>
+    static bool Reading(App a) => a.Points().Any(p => p.State == "open" && p.Last is { Status: "new" });
+
     /// <summary>The steps that need no model: state that follows from other state.</summary>
     public static void Tidy(App a)
     {
@@ -206,17 +215,23 @@ static class Flow
                     string v = $"a{last.N}";
                     bool read = last.Get("RULE AS READ").Length > 0 || reader == null
                                 || Stuck(calls, new Job("answer-writer", p.Id, reader.Name, v));
-                    bool pushed = pushers.All(m => last.PushedBy(m.Name) || Stuck(calls, new Job("pushback", p.Id, m.Name, v)));
+                    // Left to the application: what was proposed stands, and there is nothing to push back on.
+                    bool pushed = last.Deferred || pushers.All(m => last.PushedBy(m.Name) || Stuck(calls, new Job("pushback", p.Id, m.Name, v)));
                     if (!read || !pushed) continue;
                     if (last.SentBack) last.Put("STATUS", "sent back");
                     else
                     {
-                        last.Put("STATUS", "read back");
                         foreach (var old in p.Answers.Where(x => x != last && !x.Status.StartsWith("superseded")))
                             old.Put("STATUS", $"superseded by {last.N}");
                         var rule = last.Get("RULE AS READ");
-                        T.Set(p.L, "RULE NOW", rule.Length > 0 ? rule : last.Get("AS TYPED"));
-                        Spread(a, p.Id, $"answer {last.N}");
+                        // Left open by the person: what was proposed when the point was raised stands.
+                        string proposed = T.Get(p.L, "PROPOSED") is { Length: > 0 } was ? T.OneLine(was) : p.RuleNow;
+                        string now = last.Deferred && proposed.Length > 0 ? proposed : rule.Length > 0 ? rule : last.Get("AS TYPED");
+                        bool differs = Plain(now) != Plain(p.RuleNow);
+                        T.Set(p.L, "RULE NOW", now);
+                        if (last.Deferred) { last.Put("STATUS", "current"); T.Set(p.L, "STATE", "answered"); }
+                        else last.Put("STATUS", "read back");
+                        if (differs) Spread(a, p.Id, $"answer {last.N}");
                     }
                     T.Set(p.L, "ROUTE", "ask");
                     p.Save();
@@ -277,6 +292,7 @@ static class Flow
     {
         var jobs = new List<Job>();
         var calls = a.Calls();
+        bool reading = Reading(a);
 
         void Add(string role, string target, Model? m, string variant = "")
         {
@@ -331,9 +347,12 @@ static class Flow
         else
         {
             // An answer changed a rule the frame states: the framer writes the frame again.
+            // It waits for every answer to be read back, so that one rewrite takes them all in.
             int before = jobs.Count;
-            if (a.FrameStale().Count > 0) Add("framer", "app", First("framer"), "revise");
-            bool reframing = jobs.Count > before;
+            bool stale = a.FrameStale().Count > 0;
+            if (stale && reading) notes.Add("The frame is written again once every answer has been read back.");
+            else if (stale) Add("framer", "app", First("framer"), "revise");
+            bool reframing = stale && (reading || jobs.Count > before);
             if (!a.Has("survey.md"))
             {
                 if (!Directory.Exists(a.Platform))
@@ -394,9 +413,13 @@ static class Flow
             if (last != null && last.Status == "new")
             {
                 string v = $"a{last.N}";
-                if (last.Get("RULE AS READ").Length == 0) Add("answer-writer", p.Id, First("answer-writer"), v);
-                foreach (var m in a.SeatModels("pushback"))
-                    if (!last.PushedBy(m.Name)) Add("pushback", p.Id, m, v);
+                var reader = First("answer-writer");
+                bool readBack = last.Get("RULE AS READ").Length > 0;
+                if (!readBack) Add("answer-writer", p.Id, reader, v);
+                // Pushback judges the answer as it was read back, so it comes after the read-back.
+                if ((readBack || reader == null || Stuck(calls, new Job("answer-writer", p.Id, reader.Name, v))) && !last.Deferred)
+                    foreach (var m in a.SeatModels("pushback"))
+                        if (!last.PushedBy(m.Name)) Add("pushback", p.Id, m, v);
             }
             else if (p.Route == "")
             {
@@ -408,10 +431,21 @@ static class Flow
         }
 
         // ---- collisions ----
+        // One check per batch of answers, once they have all been read back. The seat's models go
+        // one after another, so each is shown what the ones before it raised.
         var (key, entries) = CollisionBatch(a);
         if (entries.Count > 0 && a.Points().Count(p => p.RuleNow.Length > 0) >= 2)
-            foreach (var m in a.SeatModels("collision"))
-                if (!File.Exists(a.Rel($"points/collisions/{key}-{m.Name}.md"))) Add("collision", "app", m, key);
+        {
+            if (reading) notes.Add("The collision check runs once every answer has been read back.");
+            else
+                foreach (var m in a.SeatModels("collision"))
+                {
+                    if (File.Exists(a.Rel($"points/collisions/{key}-{m.Name}.md"))) continue;
+                    int before = jobs.Count;
+                    Add("collision", "app", m, key);
+                    if (jobs.Count > before) break;
+                }
+        }
 
         // ---- requests to the platform ----
         var forMaintainer = new List<string>();

@@ -128,7 +128,11 @@ class Answer
     public string By => Regex.Replace(Get("BY"), @"\s+ON:.*$", "").Trim();
     public bool ByMethod => By.StartsWith("method", StringComparison.OrdinalIgnoreCase);
     public List<string> Pushbacks => T.All(L, "PUSHBACK");
-    public bool SentBack => Pushbacks.Any(p => Regex.IsMatch(p, @"^\S+ (CLARIFY|OBJECT)\b"));
+    /// <summary>An objection sends an answer back. A question alone does not: it is shown beside the read-back.</summary>
+    public bool SentBack => Pushbacks.Any(p => Regex.IsMatch(p, @"^\S+ OBJECT\b"));
+
+    /// <summary>The person left the choice to the application ("unsure", "either"): what was proposed stands.</summary>
+    public bool Deferred => Get("DEFERS").StartsWith("y", StringComparison.OrdinalIgnoreCase);
     public bool PushedBy(string model) => Pushbacks.Any(p => p.StartsWith(model + " ", StringComparison.Ordinal));
 
     /// <summary>Sets a labeled line, keeping STATUS last.</summary>
@@ -194,7 +198,10 @@ class Point
         return text;
     }
 
-    static readonly Regex PointLabel = new(@"^(POINT|RAISED BY|ABOUT|FOR|INTERRUPT|PROPOSED|KIND|ROUTE|RULE NOW|COLLISION|STATE):");
+    static readonly Regex PointLabel = new(@"^(POINT|RAISED BY|ABOUT|FOR|INTERRUPT|PROPOSED|KIND|ROUTE|RULE NOW|COLLISION|TOUCHES|FOUND BY|ALSO|STATE):");
+
+    /// <summary>For a question the collision check raised: the points whose answers it arises between.</summary>
+    public List<string> Touches => Regex.Matches(T.Get(L, "TOUCHES") ?? "", @"P\d+").Select(m => m.Value).ToList();
 
     /// <summary>The piece that raised the point, from "RAISED BY: role on piece".</summary>
     public string RaisedOn
@@ -233,7 +240,7 @@ class Point
     }
 
     static readonly string[] Order =
-        { "ANSWER", "BY", "AS TYPED", "RULE AS READ", "ADDED", "CONSEQUENCE", "WHY IT CHANGED", "PUSHBACK", "CONFIRMED", "STATUS" };
+        { "ANSWER", "BY", "AS TYPED", "RULE AS READ", "ADDED", "DEFERS", "CONSEQUENCE", "WHY IT CHANGED", "PUSHBACK", "CONFIRMED", "STATUS" };
 
     public void SaveAnswers()
     {
@@ -418,6 +425,20 @@ class App
 
     /// <summary>One writer at a time. The scheduler, and each thread of a Project, takes this before it changes state.</summary>
     public IDisposable Lock() => LockFile(Rel(".lock"));
+
+    /// <summary>
+    /// One scheduler at a time in an application. Two would each start the same calls. Held for
+    /// as long as a run, or the answering page's own run, is going.
+    /// </summary>
+    public IDisposable Running()
+    {
+        try { return new FileStream(Rel(".running"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
+        catch (IOException)
+        {
+            throw new EspalierError("A run is already going in this application: another 'espalier run', or the answering page, which runs the answer roles itself.\n" +
+                                   "Stop that one first, or open the page with: espalier ask --run none");
+        }
+    }
 
     /// <summary>
     /// One writer of the pack at a time. Several applications share a pack, so this is a lock of

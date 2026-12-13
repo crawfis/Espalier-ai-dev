@@ -66,7 +66,7 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | The platform at a new commit, and a file of a part changed | cataloger on that part, as a refresh | Its section, written again |
 | The platform at a new commit, and a changed file that belongs to no part | cataloger on `pack`, as a refresh | The list of parts, made again if it no longer holds |
 | `description.md` written, no `frame.md` | framer | The frame, and a point for each proposal the owner could want otherwise |
-| A point raised on the frame has a new rule | framer, to write the frame again | The frame with the answer in it, and any point the answer opens |
+| A point raised on the frame, or between answers, has a new rule, and no answer is still being read back | framer, to write the frame again | The frame with the answer in it, and any point the answer opens |
 | A frame that is not waiting to be written again, no `survey.md`, and no part still to be read | surveyor | The survey; lines added to the pack's purpose index and vocabulary; one request for the documents that disagree with the source |
 | A frame and a survey, no tree | decomposer, first level | The application's spec and one per system, all `draft` |
 | A `draft` node with no plan and no pieces | decomposer on that node | Its pieces, or its plan |
@@ -79,8 +79,10 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | An open point with a brief missing | question-writer, once per model in the seat | A brief and its KIND |
 | Every brief in | no call | The route: `settle` if the KINDs agree on defect or settled, or if only models hold the point's seat. Otherwise `ask` |
 | Route `settle` | pushback, by a model that wrote no brief on it | ACCEPT or NOTICE: answered, and listed for its owner. CLARIFY or OBJECT: the route becomes `ask` |
-| A person's answer, just typed | answer-writer, and every model in the pushback seat | `read back`, and built on; or `sent back` with the follow-up |
-| Rules in force that no collision check has read, when there are two or more | collision, once per model in the seat | Each point a collision names is open again, on route `ask` |
+| A person's answer, just typed | answer-writer | The rule as read, what was added, and whether the person left the choice open |
+| That answer, read back | pushback, by every model in the seat, on the rule as read | `read back`, and built on, with any question a model asked beside it; or `sent back` if a model objected |
+| An answer that left the choice open | no call | What was proposed stands, and the point is answered |
+| Rules in force that no collision check has read, when there are two or more and no answer is still being read back | collision, by the seat's models one after another | A point for each collision, with its case and choices. The answers it arises between stay in force |
 | An open request | repair, unless `hold: repair` | The request is `sent` |
 
 Models come from the seats in `roles.md`. Versions of one spec go to the builder seat's
@@ -144,7 +146,7 @@ instead, so two pieces cannot keep changing each other for ever.
 | Decides what runs next | The program | The program: threads ask it |
 | Does the role work | A process per call: Claude Code, Codex or Ollama | A subagent in a thread for a Claude model. The program's own call for any other model |
 | Works in parallel | Up to the PARALLEL line in `machine.md` | One thread per system, several subagents in each |
-| Talks to the owner | `board.md`, and the `answer` and `confirm` commands | The project conversation; a desk thread runs those commands |
+| Talks to the owner | The answering page, `espalier ask`. Also `board.md`, and the `answer` and `confirm` commands | The project conversation; a desk thread runs those commands |
 | Role calls load your Claude Code setup | Yes, unless `machine.md` turns safe mode on | Yes: a thread is a full session in the application's folder |
 | Role calls load the application's `CLAUDE.md` | Yes | Yes |
 | Role calls load the platform's skills and `CLAUDE.md` | Yes, when the call is given the platform's folder | No. A folder listed in settings gives a thread its files and nothing else |
@@ -163,7 +165,8 @@ Correct these by number.
    the question-writer seat decides which is first.
 3. An owner's answer is built on once read back, before it is confirmed.
 4. A rule the two writers agree on needs one pushback, from a model that wrote neither
-   brief. An owner's answer gets a pushback from every model in the seat.
+   brief. An owner's answer gets a pushback from every model in the seat, after it has
+   been read back, on the rule as read. Only an objection sends it back.
 5. The collision check reads rules that are only being built on, not just answers.
 6. Two tries, then the call stops and waits for someone to start it again.
 7. When there is one version, it is chosen with no comparison. When there are several,
@@ -198,3 +201,9 @@ Correct these by number.
 21. A frame that is written again does not have the survey made again. The board says
     the frame is the newer of the two, and someone starts the surveyor.
 22. Every task for a role with file tools names `method/layout.md`.
+23. The collision check and the rewriting of the frame wait until every answer given so
+    far has been read back, so that each runs once for a batch of answers.
+24. The collision models run one after another, not side by side, so that the second
+    is shown what the first raised.
+25. One scheduler at a time in an application. The answering page runs the roles that
+    deal with an answer while it is open, and a second `espalier run` is refused.

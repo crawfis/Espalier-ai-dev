@@ -94,7 +94,20 @@ It reads what is ready from the state, starts those role calls side by side, tur
 reply into state, and goes round again. It prints one line when a call starts and one
 when it ends, and stops when nothing is ready. It never stops to wait for you.
 
-Then, as often as you like:
+To answer its questions, open the answering page:
+
+```
+.espalier\espalier ask
+```
+
+It opens in your browser and is served from this machine only. Each question has a box
+to tick for every choice and a box for your own words. While the page is open, an
+answer is read back and pushed back on within a minute or two, and the page shows the
+read-back for you to confirm or correct. Leave its console window open. Ctrl+C closes
+it. `ask --run all` runs every role while the page is open, and `ask --run none` only
+records.
+
+The same can be done from the console:
 
 ```
 .espalier\espalier board                     what is waiting on whom, and the framer's questions
@@ -109,7 +122,7 @@ Useful while this is new:
 - `run --only cataloger` reads the platform and does nothing else. It needs no
   description, so it can run while you write one.
 - `run --only framer` runs one role and stops. Read what it wrote, then let the next
-  role go. Seven of the twelve roles have never run on a model, so the first
+  role go. Six of the twelve roles have never run on a model, so the first
   application is best taken one role at a time.
 - `call framer app` writes the frame again by hand. It keeps the points already raised.
 - A call's log, `log.jsonl` in its folder under `.espalier\calls\`, can be read while
@@ -181,8 +194,10 @@ nothing else. So start in the folder whose own rules must hold.
 
 ## What has been run
 
-- **The program:** the self-check, 66 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 75 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
+- **The answering page:** served and drawn on Linux, with an answer sent to it over a
+  socket. It has not been opened on this machine.
 - **The cataloger, on this machine:** once, on PCGTools, 2026-12-13. One call listed 43
   parts and 43 calls read them, 22 on Claude Sonnet and 21 on Codex, five at a time, in
   24 minutes. No call failed. Nothing was written into the platform. In nine Claude
@@ -198,8 +213,12 @@ nothing else. So start in the folder whose own rules must hold.
   and a platform that is not under git.
 - **The other model calls:** against stand-in programs, on Linux. The command lines are
   the ones the second replay ran here, with the four changes `machine.md` lists.
-- **Not run:** the seven roles after the framer, under the program; Ollama under the
-  program; the Project.
+- **The answer roles, on this machine:** once, on ten answers: 10 read-backs, 30
+  pushbacks on Claude Sonnet, Codex and a local model through Ollama, and 6 collision
+  calls. None failed. How answers are checked has changed since, and the changed way
+  has not been run.
+- **Not run:** the surveyor, decomposer, binder, builder, comparer and repair; the
+  question writer under the program; the Project.
 
 `method\orchestration.md` has the rules the program follows and the choices made in it.
 

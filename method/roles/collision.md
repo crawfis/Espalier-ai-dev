@@ -2,24 +2,35 @@
 
 ## For
 Finding answers that collide. Answers are given one at a time, and one given alone can
-quietly limit another. This role is run on two or three models every time a batch of
-answers is recorded, and the findings are pooled.
+quietly limit another. This role runs when a batch of answers has been read back, on
+each model in its seat in turn, and each model is shown what the ones before it raised.
 
 ## Given
 - The application's frame
 - Every point's id, what it is about, and the answer now in force on it
+- The collisions already raised
 
 ## Does
-List every pair or group of answers that cannot all be built as stated, or where one
-answer limits how another can be built. For each, give one concrete case that shows it
-and the one question you would send back. List nothing that is merely related. If there
-is none, write NONE.
+1. Find every pair or group of answers that cannot all be built as stated, or where one
+   answer limits how another can be built. List nothing that is merely related.
+2. Each collision becomes a question of its own for the person who gave those answers.
+   Write it so that they can answer without having seen anything else: one concrete
+   case that shows the collision, in everyday words, then the choices.
+3. Report a collision once. Leave out any that is already raised, and any that is the
+   same collision between a larger or smaller group of the same answers.
+4. If there is none, write NONE.
 
 ## Writes
-Nothing. Espalier keeps your reply, and each collision reopens the points it names.
+Nothing. Espalier raises a point for each collision. The answers it arises between
+stay in force until that point is answered.
 
 ## Reply
-End each item with exactly one line:
+For each collision, exactly these four labeled parts, and nothing between them:
 ```
-COLLISION: <point ids>: <one sentence>
+COLLISION: <the ids of the points whose answers collide, separated by commas>
+QUESTION: <what the person is asked to decide, in one sentence>
+CASE: <one concrete case that shows the collision, in a few sentences>
+CHOICES:
+(a) <a choice, with what follows from it>
+(b) <another>
 ```

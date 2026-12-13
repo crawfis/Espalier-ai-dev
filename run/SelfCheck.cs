@@ -116,7 +116,7 @@ static class SelfCheck
         Check(T.ReadText(a.Rel("board.md")).Contains("Waiting on Tester (owner)"), "the board lists what waits on the owner");
 
         // 2. The maintainer merges the request: draw is released, then the application assembles.
-        await Decide("request", a, missing, "merged");
+        Owner.Decide(a, false, missing, "merged", "Tester");
         await Scheduler.Run(a, 8, null, false, log);
         Check(N("tree/draw").State == "chosen" && N("tree/draw").Live().Count == 2, "draw was built twice by two different models and one was chosen: " + N("tree/draw").Chosen);
         Check(N("tree/draw").Live().Select(v => T.Get(v.L, "BUILT BY")).Distinct().Count() == 2, "the two versions came from two models");
@@ -124,25 +124,39 @@ static class SelfCheck
         Check(a.Items("flags", "F").Count == 1, "one builder guessed and wrote a flag");
 
         // 3. The owner answers P0001 differently from what was built on.
-        await Decide("answer", a, "P0001", "blocks");
+        Owner.Answer(a, P("P0001"), "blocks", "Tester");
         await Scheduler.Run(a, 8, null, false, log);
         var ans = P("P0001").Last!;
         Check(ans.Get("RULE AS READ").Contains("blocks") && ans.Get("ADDED") == "NONE", "the answer was read back as a rule");
         Check(ans.PushedBy("s-small") && ans.PushedBy("s-codex"), "both pushback models judged the owner's answer");
+        int Number(string role, string model) => CallNumber(Directory.GetDirectories(a.Rel("calls"), $"*-{role}-P0001-{model}").OrderBy(d => d).Last());
+        string pushTask = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-pushback-P0001-s-codex").OrderBy(d => d).Last(), "task.md"));
+        Check(Number("answer-writer", "s-small") < Math.Min(Number("pushback", "s-small"), Number("pushback", "s-codex")) && pushTask.Contains("AS READ BACK TO THE PERSON") && pushTask.Contains("RULE AS READ: Walls are drawn as filled blocks."),
+            "the pushback came after the read-back, and was given the answer as read back");
         Check(P("P0001").RuleNow.Contains("blocks"), "the rule in force is now the owner's");
         Check(N("tree/draw").Versions().Count == 4 && N("tree/draw").Live().Count == 2, "draw rests on P0001: its old versions are superseded and two new ones built");
         Check(T.ReadText(N("tree/draw").SpecPath).Contains("blocks"), "draw's spec was written again for the new rule");
         Check(N("tree/grid/cells").Versions().Count == 1, "cells does not rest on P0001 and was not rebuilt");
         Check(N("tree").State == "chosen" && N("tree").Versions().Count == 2, "the application was assembled again");
-        Check(T.All(P("P0001").L, "COLLISION").Count == 1 && T.All(P("P0002").L, "COLLISION").Count == 1, "the collision check ran on the batch and marked both points, once each");
-        Check(P("P0002").State == "open" && P("P0002").Route == "ask", "a settled point that collides is open again and goes to the owner");
+        var clashes = a.Points().Where(p => p.RaisedByRole == "collision").ToList();
+        var clash = clashes.FirstOrDefault() ?? P("none");
+        Check(clashes.Count == 1 && clash.Touches.SequenceEqual(new[] { "P0001", "P0002" }) && clash.About.StartsWith("How big is a block") && clash.Text().Contains("(b) Draw one block.")
+              && T.All(clash.L, "ALSO").Count == 1 && T.All(P("P0001").L, "COLLISION").Count == 0,
+            "the collision became one question of its own, with its case and choices, though both models reported it");
+        // One check ran on the first rules, in step 1, and one on this batch: two models each time.
+        var batch = Directory.GetDirectories(a.Rel("calls"), "*-collision-*").OrderBy(d => d).ToList();
+        Check(batch.Count == 4 && !T.ReadText(Path.Combine(batch[2], "task.md")).Contains(clash.Id) && T.ReadText(Path.Combine(batch[3], "task.md")).Contains($"{clash.Id} (between P0001, P0002)")
+              && T.Get(T.Read(Path.Combine(batch[2], "call.md")), "VARIANT") == T.Get(T.Read(Path.Combine(batch[3], "call.md")), "VARIANT"),
+            "the collision models ran one after the other, once for the batch, and the second was shown what the first had raised");
+        Check(P("P0002").State == "answered" && clash.State == "open" && clash.Route == "ask" && T.ReadText(a.Rel("board.md")).Contains("It arises between your answers to P0001, P0002"),
+            "the answers it arises between stayed as they were, and the new question waits for the owner");
         Check(ans.Status == "read back", "the owner's answer is built on, and still waits to be confirmed");
         Check(a.Calls().Count(c => c.Role == "framer") == 2 && a.Calls().Last(c => c.Role == "framer").Variant == "revise"
               && T.ReadText(a.Rel("frame.md")).Contains("2. ANSWERED (P0001): Walls are drawn as filled blocks.") && a.FrameStale().Count == 0,
             "the answer was to a point raised on the frame, so the frame was written again, once, with the answer in it");
 
         // 4. The owner confirms.
-        await Decide("confirm", a, "P0001", "");
+        Owner.Confirm(a, P("P0001"), "Tester");
         Check(P("P0001").State == "answered" && P("P0001").Last!.Status == "current", "confirming makes it the current answer");
         var again = new List<string>();
         Flow.Tidy(a);
@@ -189,25 +203,72 @@ static class SelfCheck
               && !samples.Contains("Demo.Main") && samples.Contains("## Samples (examples to read, not members to call: samples)"),
             "a part the new list calls examples lost its library section, was read again as examples, and its heading says it cannot be called");
 
-        // 7b. A point on the frame that the owner has not been asked through briefs yet, and a rule
-        //     settled without the owner that differs from what the framer proposed.
-        T.Write(a.Rel("points/P0003/point.md"), new[]
+        // 7b. Points made by hand, to try the rest without depending on the order the scheduler works in.
+        T.Write(a.Rel("points/P0009/point.md"), new[]
         {
-            "POINT: P0003", "ABOUT: How thick is a wall?", "FOR: owner", "INTERRUPT: no", "PROPOSED: One unit.", "RAISED BY: framer on app", "RULE NOW: One unit.", "STATE: open",
+            "POINT: P0009", "ABOUT: How thick is a wall?", "FOR: owner", "INTERRUPT: no", "PROPOSED: One unit.", "RAISED BY: framer on app", "RULE NOW: One unit.", "STATE: open",
             "", "(a) One unit, which the frame builds on.", "(b) Two units.",
         });
         var early = new List<string>();
         string boardNow = Board.Write(a, Flow.Ready(a, early), Array.Empty<Job>(), early);
-        Check(boardNow.Contains("Asked of Tester (owner), with fuller briefs still to come") && boardNow.Contains("(b) Two units.") && boardNow.Contains("espalier answer P0003"),
+        Check(boardNow.Contains("Asked of Tester (owner), with fuller briefs still to come") && boardNow.Contains("(b) Two units.") && boardNow.Contains("espalier answer P0009"),
             "the board puts a framer's question, with its choices, before any brief is written");
-        var third = P("P0003");
-        var settled = third.NewAnswer("method (s-opus, s-codex)", "Two units.", "proposed");
+
+        // The answering page: the same question as boxes to tick, and an answer sent to it over a socket.
+        string page = Ask.Page(a, "tok", true);
+        Check(page.Contains("id=\"P0009\"") && page.Contains("name=\"choice\" value=\"b\"") && page.Contains("Built on until you answer:</b> One unit.") && page.Contains($"id=\"{clash.Id}\""),
+            "the answering page shows each question, with a box to tick for every choice");
+        using var closePage = new CancellationTokenSource();
+        string? url = null;
+        var serving = Ask.Run(a, false, null, 0, false, closePage.Token, u => url = u);
+        for (int i = 0; i < 200 && url == null; i++) await Task.Delay(25);
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        string served = await http.GetStringAsync(url);
+        string token = Regex.Match(served, "name=\"token\" value=\"([0-9a-f]+)\"").Groups[1].Value;
+        var sent = await http.PostAsync(url + "answer", new FormUrlEncodedContent(new[]
+        {
+            new KeyValuePair<string, string>("token", token), new("id", "P0009"), new("choice", "b"), new("text", "unsure, really & truly"),
+        }));
+        var refused = await http.PostAsync(url + "answer", new FormUrlEncodedContent(new[] { new KeyValuePair<string, string>("token", "stale"), new("id", "P0009"), new("text", "no") }));
+        closePage.Cancel();
+        await serving;
+        Check((int)sent.StatusCode == 303 && sent.Headers.Location?.ToString() == "/#P0009" && P("P0009").Answers.Count == 1 && P("P0009").Last!.Get("AS TYPED") == "b. unsure, really & truly",
+            "an answer sent from the page over a socket was recorded as ticked and typed");
+        Check((int)refused.StatusCode == 200 && (await refused.Content.ReadAsStringAsync()).Contains("out of date") && P("P0009").Answers.Count == 1, "a page that is out of date records nothing");
+
+        // The owner left the choice open: what was proposed stands, and nobody is asked again.
+        await Scheduler.Run(a, 8, new HashSet<string> { "answer-writer", "pushback" }, false, log);
+        Check(P("P0009").State == "answered" && P("P0009").Last is { Deferred: true, Status: "current" } && P("P0009").RuleNow == "One unit."
+              && a.Calls().All(c => !(c.Role == "pushback" && c.Target == "P0009")) && a.FrameStale().Count == 0,
+            "an answer that leaves the choice open keeps what was proposed, with no pushback and nothing built again");
+
+        // A rule settled without the owner that differs from what the framer proposed.
+        T.Write(a.Rel("points/P0010/point.md"), new[] { "POINT: P0010", "ABOUT: How tall is a wall?", "FOR: owner", "INTERRUPT: no", "PROPOSED: One unit.", "RAISED BY: framer on app", "RULE NOW: One unit.", "STATE: open" });
+        var tenth = P("P0010");
+        var settled = tenth.NewAnswer("method (s-opus, s-codex)", "Two units.", "proposed");
         settled.Put("RULE AS READ", "Two units.");
-        third.SaveAnswers();
-        third.Set("ROUTE", "settle");
-        string accept = Roles.Apply(a, new Job("pushback", "P0003", "s-small", "a1"), "RULE AS READ: Two units.\nVERDICT: ACCEPT\nCHANGES: NOTHING\nFOLLOW-UP: NONE\n", a.NewCallDir("pushback", "P0003", "s-small"));
-        Check(accept == "ok" && P("P0003").RuleNow == "Two units." && P("P0003").State == "answered" && a.FrameStale().Any(l => l.StartsWith("P0003")),
+        tenth.SaveAnswers();
+        tenth.Set("ROUTE", "settle");
+        string accept = Roles.Apply(a, new Job("pushback", "P0010", "s-small", "a1"), "RULE AS READ: Two units.\nVERDICT: ACCEPT\nCHANGES: NOTHING\nFOLLOW-UP: NONE\n", a.NewCallDir("pushback", "P0010", "s-small"));
+        Check(accept == "ok" && P("P0010").RuleNow == "Two units." && P("P0010").State == "answered" && a.FrameStale().Any(l => l.StartsWith("P0010")),
             "a rule settled without the owner replaced the framer's proposal, and the frame is to be written again for it");
+        File.Delete(a.Rel("frame-stale.md"));
+
+        // A question from a pushback model is shown beside the read-back and holds nothing back. An objection sends the answer back.
+        foreach (var (id, verdict) in new[] { ("P0011", "CLARIFY"), ("P0012", "OBJECT") })
+        {
+            T.Write(a.Rel($"points/{id}/point.md"), new[] { $"POINT: {id}", "ABOUT: What color is a wall?", "FOR: owner", "INTERRUPT: no", "RAISED BY: framer on app", "RULE NOW: Black.", "ROUTE: ask", "STATE: open" });
+            T.Write(a.Rel($"points/{id}/answers.md"), new[]
+            {
+                "ANSWER 1", "BY: Tester    ON: 2026-12-13", "AS TYPED: grey", "RULE AS READ: Walls are grey.", "ADDED: NONE",
+                $"PUSHBACK: s-small ACCEPT", $"PUSHBACK: s-codex {verdict} | follow-up: Which grey, for example the grey of the floor?", "STATUS: new",
+            });
+        }
+        Flow.Tidy(a);
+        Check(P("P0011").Last!.Status == "read back" && P("P0011").RuleNow == "Walls are grey." && P("P0012").Last!.Status == "sent back" && P("P0012").RuleNow == "Black.",
+            "a question from a pushback model does not hold an answer back, and an objection does");
+        Check(Ask.Page(a, "tok", true).Contains(">grey</textarea>"), "the page puts an answer that was sent back in the box again, to change or send as it is");
+        Check(string.Join("|", Board.Pushes(P("P0011").Last!)) == "s-codex asks: Which grey, for example the grey of the floor?|Accepted as read by s-small", "the board gives the question a model asked, and who accepted the answer");
         File.Delete(a.Rel("frame-stale.md"));
 
         // 8. The cataloger on hold: nothing of the platform is read unless someone starts it.
@@ -231,36 +292,6 @@ static class SelfCheck
         Console.WriteLine($"\n{checks.Count - failed} of {checks.Count} checks passed. State kept in {tmp}");
         Console.WriteLine("This checks the orchestration with scripted replies. No model was called.");
         return failed == 0 ? 0 : 1;
-    }
-
-    // The owner's and maintainer's commands, as the command line runs them.
-    static Task Decide(string cmd, App a, string id, string arg)
-    {
-        switch (cmd)
-        {
-            case "request":
-                var file = a.Rel($"requests/{id}.md");
-                var l = T.Read(file);
-                T.Set(l, "STATE", arg);
-                T.Write(file, l);
-                a.Ledger("platform-maintainer", "Tester", id, "", 0, arg);
-                break;
-            case "answer":
-                var p = new Point(a, id);
-                var ans = p.NewAnswer("Tester", arg, "new");
-                p.SaveAnswers();
-                p.Set("STATE", "open");
-                a.Ledger("owner", "Tester", id, $"answer {ans.N}", 0, "answered");
-                break;
-            case "confirm":
-                var q = new Point(a, id);
-                q.Last!.Put("STATUS", "current");
-                q.SaveAnswers();
-                q.Set("STATE", "answered");
-                a.Ledger("owner", "Tester", id, $"answer {q.Last!.N}", 0, "confirmed");
-                break;
-        }
-        return Task.CompletedTask;
     }
 
     static void CopyDir(string from, string to)
@@ -388,7 +419,8 @@ static class SelfCheck
                      + $"BOUND: 1\nREBOUND: 0\nRESHAPED: 0\nASKED: NONE\nADAPTERS: NONE\nREQUESTS: {(thick ? "NEW-1" : "NONE")}\n";
 
             case "question-writer":
-                string kind = job.Target == "P0001" && job.Model == "s-opus" ? "CHOICE" : "SETTLED";
+                // P0003 is the question the collision check raises. The writers disagree on it, as on P0001, so it waits for the owner.
+                string kind = job.Target is "P0001" or "P0003" && job.Model == "s-opus" ? "CHOICE" : "SETTLED";
                 string rule = job.Target == "P0001" ? "Walls are drawn as lines." : "A maze with no cells draws nothing.";
                 return $"KIND: {kind}\nFOR THE OWNER\nHow should a wall look?\nA: a thin line\nB: a filled block\nIf you do not answer I will draw lines.\n" +
                        $"RULE: {rule}\nBREAKS: NOTHING\nTOUCHES: NONE\nCHECKS\nEvidence: read the frame\nOutside practice: none found\nAgainst: blocks read better when small\nDOUBTS: none\n";
@@ -398,13 +430,17 @@ static class SelfCheck
                     ? "It can be built.\nRULE AS READ: A maze with no cells draws nothing.\nVERDICT: ACCEPT\nCHANGES: NOTHING\nFOLLOW-UP: NONE\nEVIDENCE: NONE\n"
                     : "It can be built and the picture changes.\nRULE AS READ: Walls are drawn as filled blocks.\nVERDICT: NOTICE\nCHANGES: every picture drawn so far\nFOLLOW-UP: NONE\nEVIDENCE: NONE\n";
 
+            case "answer-writer" when message.Contains("unsure"):
+                return "AS TYPED: b. unsure, really & truly\nRULE AS READ: One unit.\nADDED: NONE\nDEFERS: yes\nCONSEQUENCE: None.\nWHY IT CHANGED: FIRST ANSWER\nRESTS: NONE\n";
+
             case "answer-writer":
-                return "AS TYPED: blocks\nRULE AS READ: Walls are drawn as filled blocks.\nADDED: NONE\n" +
+                return "AS TYPED: blocks\nRULE AS READ: Walls are drawn as filled blocks.\nADDED: NONE\nDEFERS: no\n" +
                        "CONSEQUENCE: Two walls that meet at a corner overlap, so the corner is drawn twice.\nWHY IT CHANGED: FIRST ANSWER\nRESTS: draw\n";
 
             case "collision":
                 return message.Contains("ANSWER: Walls are drawn as filled blocks")
-                    ? "Blocks need a size, and an empty maze gives none.\nCOLLISION: P0001, P0002: a block's size comes from the cells, and an empty maze has none.\n"
+                    ? "Blocks need a size, and an empty maze gives none.\n\nCOLLISION: P0001, P0002\nQUESTION: How big is a block when the maze has no cells?\n" +
+                      "CASE: A block's size comes from the cells.\nAn empty maze has none.\nCHOICES:\n(a) Draw nothing.\n(b) Draw one block.\n"
                     : "NONE\n";
 
             case "builder":

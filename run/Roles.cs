@@ -169,7 +169,7 @@ static class Roles
                 if (job.Variant == "revise")
                 {
                     Give("frame.md", "THE FRAME AS IT STANDS");
-                    var raised = a.Points().Where(p => p.RaisedByRole == "framer").Select(p => p.Id).ToList();
+                    var raised = a.Points().Where(p => p.RaisedByRole is "framer" or "collision").Select(p => p.Id).ToList();
                     Body("the points already raised on the frame, and the rule in force for each", raised.Count > 0 ? a.RulesText(raised) : "None.");
                     var why = a.FrameStale();
                     T.Write(Path.Combine(callDir, "frame-stale-given.txt"), why);
@@ -252,6 +252,12 @@ static class Roles
                 foreach (var b in p.Briefs()) Body($"brief by {b.Writer}", b.Text);
                 Body("THE ANSWER, AS TYPED", ans.Get("AS TYPED") + "\n\nGIVEN BY: " +
                     (ans.ByMethod ? "nobody yet. It is the RULE the briefs recommend, and it will be built on if you accept it." : ans.By));
+                // A person's answer is judged as it was read back to them, with what the read-back added.
+                if (!ans.ByMethod && ans.Get("RULE AS READ").Length > 0)
+                    Body("THE ANSWER, AS READ BACK TO THE PERSON WHO GAVE IT",
+                        $"RULE AS READ: {ans.Get("RULE AS READ")}\nADDED: {(ans.Get("ADDED").Length > 0 ? ans.Get("ADDED") : "NONE")}" +
+                        (ans.Get("CONSEQUENCE").Length > 0 ? $"\nCONSEQUENCE: {ans.Get("CONSEQUENCE")}" : ""));
+                if (p.RuleNow.Length > 0) Body("the rule built on until now", p.RuleNow);
                 break;
             }
 
@@ -260,6 +266,8 @@ static class Roles
                 Body("frame.md", T.ReadText(a.Rel("frame.md")));
                 var lines = a.Points().Where(p => p.RuleNow.Length > 0).Select(p => $"{p.Id}: {p.About}\n    ANSWER: {p.RuleNow}");
                 Body("every current answer", string.Join("\n", lines));
+                var raised = a.Points().Where(p => p.RaisedByRole == "collision").Select(p => $"{p.Id} (between {string.Join(", ", p.Touches)}): {p.About}").ToList();
+                Body("collisions already raised. Do not report any of these again", raised.Count > 0 ? string.Join("\n", raised) : "None.");
                 break;
             }
 
@@ -272,6 +280,8 @@ static class Roles
                 var earlier = p.Answers.Where(x => x.N < ans.N).SelectMany(x => x.L.Append("")).ToList();
                 if (earlier.Count > 0) Body("earlier answers", string.Join("\n", earlier));
                 Body("THE ANSWER, AS TYPED", ans.Get("AS TYPED") + "\n\nGIVEN BY: " + ans.By);
+                Body("what was proposed when the point was raised, which stands if the person leaves the choice open",
+                    T.Get(p.L, "PROPOSED") is { Length: > 0 } proposal ? proposal : p.RuleNow.Length > 0 ? p.RuleNow : "Nothing was proposed.");
                 var rests = a.Nodes().Where(n => n.RestsOn.Contains(p.Id)).Take(12)
                     .Select(n => $"{n.Piece}: {T.Get(n.L, "PURPOSE")}\n    " + string.Join("\n    ", T.All(n.L, "RESTS ON").Where(r => r.StartsWith(p.Id))));
                 Body("the pieces that rest on this point", string.Join("\n", rests.DefaultIfEmpty("None yet.")));
@@ -665,23 +675,44 @@ static class Roles
             case "collision":
             {
                 T.WriteText(a.Rel($"points/collisions/{job.Variant}-{job.Model}.md"), reply);
+                // Each collision is a question of its own. The answers it arises between stay in force
+                // until it is answered. A second finding between the same points is added to the first.
                 var known = a.Points().ToDictionary(p => p.Id);
-                foreach (var c in T.LabelAll(rest, "COLLISION"))
+                var found = new List<(string Ids, string Question, string Case, string Choices)>();
+                foreach (var (label, value) in T.Labels(rest))
                 {
-                    var hit = Regex.Matches(c, @"P\d{4}").Select(m => m.Value).Distinct().Where(known.ContainsKey).OrderBy(x => x).ToList();
-                    if (hit.Count == 0) continue;
-                    string tag = $"[{string.Join(", ", hit)}]";
-                    string text = T.OneLine(Regex.Replace(c, @"^[P\d,\s]+(and\s+P\d+)?\s*:\s*", ""));
-                    foreach (var id in hit)
-                    {
-                        var p = known[id];
-                        if (T.All(p.L, "COLLISION").Any(x => x.StartsWith(tag))) continue;
-                        T.Add(p.L, "COLLISION", $"{tag} {text} (found by {job.Model})");
-                        T.Set(p.L, "ROUTE", "ask");
-                        p.Set("STATE", "open");
-                    }
+                    if (label == "COLLISION") found.Add((value.Split('\n')[0], "", "", ""));
+                    else if (found.Count > 0 && label == "QUESTION" && found[^1].Question.Length == 0) found[^1] = found[^1] with { Question = T.OneLine(value) };
+                    else if (found.Count > 0 && label == "CASE" && found[^1].Case.Length == 0) found[^1] = found[^1] with { Case = value.Trim() };
+                    else if (found.Count > 0 && label == "CHOICES" && found[^1].Choices.Length == 0) found[^1] = found[^1] with { Choices = value.Trim() };
                 }
-                return "ok";
+                int raisedNow = 0;
+                foreach (var c in found)
+                {
+                    var hit = Regex.Matches(c.Ids, @"P\d{4}").Select(m => m.Value).Distinct().Where(known.ContainsKey).OrderBy(x => x).ToList();
+                    // The older form put the sentence on the same line, after the ids.
+                    string question = c.Question.Length > 0 ? c.Question : T.OneLine(Regex.Replace(c.Ids, @"^[P\d,\s]+(and\s+P\d+)?\s*:?\s*", ""));
+                    if (hit.Count == 0 || question.Length == 0) continue;
+                    string touches = string.Join(", ", hit);
+                    if (a.Points().FirstOrDefault(q => q.RaisedByRole == "collision" && q.State == "open" && string.Join(", ", q.Touches.OrderBy(x => x)) == touches) is { } same)
+                    {
+                        T.Add(same.L, "ALSO", $"{question} (found by {job.Model})");
+                        same.Save();
+                        continue;
+                    }
+                    var seats = hit.Select(h => known[h].For).Distinct().ToList();
+                    string id = a.NewId("P");
+                    var lines = new List<string>
+                    {
+                        $"POINT: {id}", "RAISED BY: collision on app", $"ABOUT: {question}", $"FOR: {(seats.Count == 1 ? seats[0] : "owner")}", "INTERRUPT: no",
+                        $"TOUCHES: {touches}", $"FOUND BY: {job.Model}", "STATE: open",
+                    };
+                    if (c.Case.Length > 0) { lines.Add(""); lines.AddRange(c.Case.Split('\n')); }
+                    if (c.Choices.Length > 0) { lines.Add(""); lines.AddRange(c.Choices.Split('\n')); }
+                    T.Write(a.Rel($"points/{id}/point.md"), lines);
+                    raisedNow++;
+                }
+                return $"ok ({(raisedNow == 1 ? "1 question" : raisedNow + " questions")} raised)";
             }
 
             case "answer-writer":
@@ -693,6 +724,7 @@ static class Roles
                 if (ans == null) return "unusable: the answer is gone";
                 ans.Put("RULE AS READ", rule);
                 ans.Put("ADDED", None(One("ADDED")) ? "NONE" : One("ADDED"));
+                if (One("DEFERS").StartsWith("y", StringComparison.OrdinalIgnoreCase)) ans.Put("DEFERS", "yes");
                 if (One("CONSEQUENCE").Length > 0) ans.Put("CONSEQUENCE", One("CONSEQUENCE"));
                 if (One("WHY IT CHANGED").Length > 0) ans.Put("WHY IT CHANGED", One("WHY IT CHANGED"));
                 p.SaveAnswers();

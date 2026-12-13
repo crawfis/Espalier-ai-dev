@@ -14,7 +14,7 @@ record Job(string Role, string Target, string Model, string Variant = "")
 /// </summary>
 static class Flow
 {
-    public static readonly string[] NeedTools = { "surveyor", "binder", "question-writer", "comparer", "repair" };
+    public static readonly string[] NeedTools = { "cataloger", "surveyor", "binder", "question-writer", "comparer", "repair" };
 
     /// <summary>
     /// Tries of this call that came to nothing since it last worked. A call that could not run at
@@ -106,9 +106,51 @@ static class Flow
         }
     }
 
+    /// <summary>The models that read the platform's parts: the cataloger seat, or the surveyor's where an application has none.</summary>
+    public static List<Model> CatalogSeat(App a) => a.SeatModels("cataloger") is { Count: > 0 } seat ? seat : a.SeatModels("surveyor");
+
+    /// <summary>Which model reads part number i. The parts are shared out among the seat's models that have tools.</summary>
+    public static Model? PickCataloger(App a, int i)
+    {
+        var seat = CatalogSeat(a);
+        var able = seat.Where(m => m.Tools).ToList();
+        return able.Count > 0 ? able[i % able.Count] : seat.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The platform moved to a new commit. A part none of whose files changed is still read, and so
+    /// is the list of parts when every changed file belongs to a part or was left out on purpose.
+    /// Those are marked as read at the new commit with no call. The rest are left for the cataloger.
+    /// </summary>
+    static void TidyPack(App a)
+    {
+        if (!Directory.Exists(a.Platform)) return;
+        string at = a.PlatformAt();
+        if (at.Length == 0) return;
+        bool Behind(string was) => was.Length > 0 && was != at;
+        if (a.Pack() is var seen && !Behind(seen.PartsAt) && !seen.Parts.Any(p => Behind(p.ReadAt))) return;
+        using var _ = a.PackLock();
+        var pack = a.Pack();
+        bool changed = false;
+        List<string>? Since(string was) => was == Pack.Unversioned ? new() : a.Changed(was, at);
+        if (Behind(pack.PartsAt) && Since(pack.PartsAt) is { } files && files.All(pack.Covers))
+        {
+            pack.PartsAt = at;
+            changed = true;
+        }
+        foreach (var p in pack.Parts.Where(p => Behind(p.ReadAt)))
+            if (Since(p.ReadAt) is { } theirs && !theirs.Any(p.Owns))
+            {
+                p.ReadAt = at;
+                changed = true;
+            }
+        if (changed) pack.Save();
+    }
+
     /// <summary>The steps that need no model: state that follows from other state.</summary>
     public static void Tidy(App a)
     {
+        TidyPack(a);
         var calls = a.Calls();
         for (int round = 0; round < 20; round++)
         {
@@ -245,6 +287,38 @@ static class Flow
         }
         Model? First(string role) => a.SeatModels(role).FirstOrDefault();
 
+        // ---- the platform's catalog ----
+        // It needs no frame, so it starts with the first run and goes on beside the framing.
+        bool cataloging = false;
+        if (Directory.Exists(a.Platform))
+        {
+            var pack = a.Pack();
+            string at = a.PlatformAt();
+            bool Behind(string was) => at.Length > 0 && was.Length > 0 && was != at;
+            var wanted = new List<(string Target, Model? Model, string Variant)>();
+            if (pack.Parts.Count == 0) wanted.Add(("pack", PickCataloger(a, 0), ""));
+            else
+            {
+                if (Behind(pack.PartsAt)) wanted.Add(("pack", PickCataloger(a, 0), "refresh"));
+                for (int i = 0; i < pack.Parts.Count; i++)
+                {
+                    var p = pack.Parts[i];
+                    if (p.ReadAt.Length == 0) wanted.Add((p.Target, PickCataloger(a, i), ""));
+                    else if (Behind(p.ReadAt)) wanted.Add((p.Target, PickCataloger(a, i), "refresh"));
+                }
+            }
+            if (wanted.Count > 0 && a.Hold("cataloger"))
+                notes.Add($"The cataloger is on hold, so the platform is surveyed without it. Not read: {string.Join(", ", wanted.Select(w => w.Target))}. To read one: espalier call cataloger <target>");
+            else
+            {
+                int before = jobs.Count;
+                foreach (var w in wanted) Add("cataloger", w.Target, w.Model, w.Variant);
+                cataloging = jobs.Count > before;
+            }
+            if (at.Length == 0 && Directory.Exists(Path.Combine(a.Platform, ".git")))
+                notes.Add($"git could not say which commit {a.Platform} is at, so the catalog is not brought up to date when the platform changes.");
+        }
+
         // ---- the application ----
         if (!a.Has("frame.md"))
         {
@@ -254,8 +328,10 @@ static class Flow
         }
         else if (!a.Has("survey.md"))
         {
-            if (Directory.Exists(a.Platform)) Add("surveyor", "app", First("surveyor"));
-            else notes.Add($"The pack names no platform folder that exists ({Path.Combine(a.PackDir, "pack.md")}, PLATFORM), so there is nothing to survey.");
+            if (!Directory.Exists(a.Platform))
+                notes.Add($"The pack names no platform folder that exists ({Path.Combine(a.PackDir, "pack.md")}, PLATFORM), so there is nothing to survey.");
+            else if (cataloging) notes.Add("The survey starts when the platform's parts have been read.");
+            else Add("surveyor", "app", First("surveyor"));
         }
 
         // ---- the tree ----
@@ -266,7 +342,7 @@ static class Flow
         var waiting = new HashSet<string>();
         foreach (var r in a.Items("requests", "R"))
             if ((T.Get(r.L, "STATE") ?? "open") is "open" or "sent")
-                foreach (var w in (T.Get(r.L, "WAITING") ?? "").Split(',', ' ').Where(x => x.Trim().Length > 0))
+                foreach (var w in (T.Get(r.L, "WAITING") ?? "").Split(',', ' ').Where(x => x.Trim().Length > 0 && x.Trim().ToUpperInvariant() != "NONE"))
                     waiting.Add(w.Trim());
 
         foreach (var n in nodes)
@@ -326,12 +402,17 @@ static class Flow
                 if (!File.Exists(a.Rel($"points/collisions/{key}-{m.Name}.md"))) Add("collision", "app", m, key);
 
         // ---- requests to the platform ----
+        var forMaintainer = new List<string>();
         foreach (var r in a.Items("requests", "R"))
         {
             if ((T.Get(r.L, "STATE") ?? "open") != "open") continue;
-            if (a.Hold("repair")) notes.Add($"{r.Id} is for the platform maintainer to start: espalier call repair {r.Id}");
+            if (a.Hold("repair")) forMaintainer.Add(r.Id);
             else Add("repair", r.Id, First("repair"));
         }
+        if (forMaintainer.Count is > 0 and <= 3)
+            notes.Add($"{string.Join(", ", forMaintainer)}: for the platform maintainer to start, with: espalier call repair <request>");
+        else if (forMaintainer.Count > 3)
+            notes.Add($"{forMaintainer.Count} requests, {forMaintainer[0]} to {forMaintainer[^1]}, are for the platform maintainer to start, one at a time: espalier call repair <request>");
 
         notes.RemoveAll(string.IsNullOrWhiteSpace);
         var distinct = notes.Distinct().ToList();

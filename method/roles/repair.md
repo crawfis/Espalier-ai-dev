@@ -5,8 +5,8 @@ Making one requested change in the platform, at its source.
 
 ## Given
 - One request, and the briefs on the point behind it where there is one
-- `pack.md`, which says how to work in the platform: its branch and review rules, and
-  how to build and run it
+- `pack.md`, which says how to work in the platform: its branch and review rules, how
+  to build and run it, and how its documents are changed
 - Write access to the platform, under those rules. You are working in the platform's
   own folder, so its own instructions apply to you.
 
@@ -16,7 +16,14 @@ Making one requested change in the platform, at its source.
 2. Follow the platform's own rules for branches, reviews and compatibility notes.
 3. Find the existing callers the change affects and say what happens to each.
 4. Correct the documentation where it now disagrees with the source.
-5. Open the change for review. The maintainer merges it. You never do.
+5. A request of KIND documents lists places where a document and the source disagree.
+   Check each against the source and its tests. Where the document is wrong, correct
+   the document. The platform's documents include what it writes for agents: its rule
+   files, skills and indexes. Change each the way `pack.md` and the platform's own
+   rules say, and generate again whatever the platform generates. Where the source is
+   what is wrong, leave it alone and name the place on the SOURCE WRONG line. A change
+   to code needs a request of its own.
+6. Open the change for review. The maintainer merges it. You never do.
 
 ## Writes
 Nothing in the state folder. The change goes on a branch in the platform.
@@ -24,7 +31,8 @@ Nothing in the state folder. The change goes on a branch in the platform.
 ## Reply ends with
 ```
 REQUEST: <id>
-CHANGE: <branch or review link>
+CHANGE: <branch or review link, or NONE>
 BREAKS: <existing callers or results that change, with counts; or NOTHING>
 DOCS: <documentation corrected, or NONE>
+SOURCE WRONG: <places a documents request lists where the source is wrong, or NONE>
 ```

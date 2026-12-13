@@ -1,8 +1,8 @@
 # State layout
 
-Version 2, 2026-12-13. Changed twice already: to fit the orchestration, and to move each
-application's state out of Espalier and into the application. The changes are
-listed at the end.
+Version 3, 2026-12-13. Changed three times already: to fit the orchestration, to move
+each application's state out of Espalier and into the application, and to have the
+platform cataloged part by part. The changes are listed at the end.
 
 ## What this is
 
@@ -31,7 +31,7 @@ Four things, in four places:
 |---|---|---|
 | Espalier | The method and the program. Cloned once | Never |
 | An application | Its state under `.espalier/`, and its code | Yes: everything a run produces |
-| A pack | What one platform provides, for every application built on it | Only by the surveyor |
+| A pack | What one platform provides, for every application built on it | By the cataloger and the surveyor, through Espalier |
 | The platform | The library | Only by a repair someone starts |
 
 Espalier's own folder:
@@ -55,8 +55,9 @@ this layout it writes, and the labeled lines its output must end with.
 
 | Role | Job |
 |---|---|
+| cataloger | Lists the platform's parts and records what each provides, before any application is framed |
 | framer | Proposes the frame for the owner to correct |
-| surveyor | Surveys the platform by purpose before any point is raised |
+| surveyor | Surveys the platform by purpose, for one application's needs, before any point is raised |
 | decomposer | Breaks a system into pieces, down to mini-specs |
 | binder | Checks each named use against the platform; fixes the spec first |
 | question-writer | Prepares a point for whoever must answer it. Always run twice, on models from two vendors |
@@ -74,12 +75,44 @@ it. It can live in the platform's own repository or in one of its own.
 
 | File | Holds |
 |---|---|
-| `pack.md` | Labeled lines: `PACK`, `PLATFORM` (the library's folder), `MAINTAINER`, `RULES` (the library's own file on how to work in it), `BUILD`. Then anything else a role should know |
-| `purpose-index.md` | Each capability as a purpose in plain words, then the member and where it is documented |
-| `vocabulary.md` | Our word for a thing and the library's word for it, plus words that collide |
+| `pack.md` | Labeled lines: `PACK`, `PLATFORM` (the library's folder), `MAINTAINER`, `RULES` (the library's own file on how to work in it), `BUILD`. Then notes: anything else a role should know |
+| `parts.md` | The platform's parts, one block each, and what was left out |
+| `purpose-index.md` | Each capability as a purpose in plain words, then the member and where it is documented. One `## <part>` section per part |
+| `vocabulary.md` | The library's word for a thing and what it means, our word for it where an application has one, and words that collide. One `## <part>` section per part |
 
-The surveyor keeps the last two current. Nothing in `method/` may assume a particular
-platform.
+`parts.md`:
+
+```
+PARTS AT: <commit>                       kept by Espalier
+LEFT OUT: <folders and files that hold nothing an application would call>
+
+PART: <name, one word>
+KIND: library | examples
+FILES: <its folders and files, relative to the platform's folder>
+FOR: <what an application would use it for>
+READ AT: <commit>                        kept by Espalier
+```
+
+- The cataloger lists the parts, then reads each one and writes its section of the
+  purpose index and the vocabulary. A survey adds lines to a section.
+- A `library` part is code an application calls, so every member it offers is opened and
+  listed. An `examples` part is samples: each is listed once, for what it shows and
+  which library members it calls, and none of its own types is listed as something to
+  call. Its heading in the purpose index says so. A part with no KIND line is a library.
+- A name in FILES or LEFT OUT that is not a folder or file of the platform is dropped
+  when the list is taken in, and the call's result says which.
+- No role writes a file of the pack. A role hands in one section, or the lines it adds,
+  and Espalier puts them in place. A line that is there changes only when the cataloger
+  reads that part again.
+- READ AT is the platform commit a part was read at, from git. PARTS AT is the commit the
+  list was made at. When the platform is at a new commit, a part is read again only if
+  one of its FILES changed, and the list is made again only if a changed file belongs to
+  no part and was not left out. Work that is not committed is not seen. A platform that
+  is not under git is cataloged once, and `espalier stale pack` has it read again.
+- `pack.md` belongs to the maintainer. The cataloger fills in RULES, BUILD and the notes
+  where they are blank, and nothing else. It then adds a `DRAFTED BY` line, and the
+  board shows the draft as unread until someone deletes that line.
+- Nothing in `method/` may assume a particular platform.
 
 ## An application: .espalier/
 
@@ -298,7 +331,7 @@ A change request to the platform.
 
 ```
 REQUEST: R0004
-KIND: defect | missing
+KIND: defect | missing | documents
 WHAT: <the change, in one or two sentences>
 WHERE: <file and member>
 WHY: <which piece needs it, and for what>
@@ -310,6 +343,16 @@ STATE: open | sent | merged | declined
 
 A defect always becomes a request. It is never worked around in the application.
 
+Reading an examples part can leave two more requests: one of KIND missing, for logic an
+application would need that only a sample holds, and one of KIND defect, for what a
+sample builds again although a library provides it. Neither holds a piece.
+
+A request of KIND documents lists the places where a document and the source disagree,
+one line each, with which of the two is believed wrong. Guides written for agents count
+as documents. The cataloger writes one such request per part and the surveyor one per
+survey. It holds no piece, so its WAITING line is NONE. Where repair finds that the
+source is what is wrong, it leaves the source alone and adds a `SOURCE WRONG` line.
+
 ### evidence/
 
 One folder per comparison, round trip or run. `evidence.md` says what was run, on which
@@ -320,8 +363,8 @@ points cite evidence by id.
 ### calls/
 
 One folder per role call, numbered in order: `0007-builder-tree-render-layout-codex/`.
-It holds `call.md` (role, target, model, result, seconds), the role text and the task
-given, the reply, the files the role left, the tool's own log, and the role's working
+It holds `call.md` (role, target, model, result, seconds, and for a cataloger the
+platform commit it began at), the role text and the task given, the reply, the files the role left, the tool's own log, and the role's working
 folder unless it worked in the code folder.
 
 ### ledger.md
@@ -348,6 +391,7 @@ state. The Project's coordinator reads it. The scheduler's dashboard displays it
 | An answer | `RESTS ON: <point id>` | Mark those specs stale; they are rebuilt |
 | What a system offers | `USES: piece <path>` | Mark stale; raise a point with `INTERRUPT: yes` |
 | A platform member, or a merged request | `USES: platform <member>` | Mark stale, or release the pieces that were waiting |
+| The platform, to a new commit | The FILES lines in the pack's `parts.md` | Read again the parts whose files changed |
 
 ## What is deliberately not here
 
@@ -394,3 +438,15 @@ Correct these by number.
     left Espalier changed.
 16. Packs moved out of Espalier too, because the surveyor writes to them.
 17. A command no longer names the application. It is the folder the command is run in.
+
+## Changed from version 2
+
+18. A pack lists the platform's parts, and its purpose index and vocabulary have one
+    section per part. A new role, the cataloger, fills them before any application is
+    framed. In version 2 the pack held only what some application's survey had found.
+19. A role hands in a section or lines for the pack, and Espalier puts them in place, as
+    it does for the state. Version 2 had the surveyor write each file again whole.
+20. A part records the platform commit it was read at.
+21. A request has a third kind, documents.
+22. A part has a kind, library or examples. Added after the first run on a real platform
+    read twelve parts of samples member by member, as if an application could call them.

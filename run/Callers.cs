@@ -281,8 +281,9 @@ static class Callers
         }
         using (p)
         {
-            await using var fo = File.Create(outFile);
-            await using var fe = File.Create(errFile);
+            // Opened so that the log can be read while the call is still running.
+            await using var fo = new FileStream(outFile, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            await using var fe = new FileStream(errFile, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
             var o = p.StandardOutput.BaseStream.CopyToAsync(fo);
             var e = p.StandardError.BaseStream.CopyToAsync(fe);
             var feed = Task.Run(async () =>

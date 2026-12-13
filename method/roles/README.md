@@ -17,6 +17,7 @@ what its reply holds.
 
 | Role | Needs tools | Notes from the two replay runs |
 |---|---|---|
+| cataloger | read the platform | Run once, on a platform of 26 libraries: 44 calls. Until its text said otherwise it split a large sample into four parts and listed the sample's types beside library members |
 | framer | no | |
 | surveyor | read the platform | Searching by guessed names missed what the platform had, twice |
 | decomposer | no | |
@@ -29,6 +30,7 @@ what its reply holds.
 | comparer | run | |
 | repair | write in the platform, under its own rules | The maintainer merges, never the role |
 
-The notes record what was seen in two runs. They are not rules. Three roles were run
-there: question-writer, pushback and collision. The other eight, and the changes made to
-those three since, have not been run on a model.
+The notes record what was seen in runs. They are not rules. Three roles were run in the
+two replays: question-writer, pushback and collision. The cataloger has been run once
+under the program. The other eight, and the changes made to those four since, have not
+been run on a model.

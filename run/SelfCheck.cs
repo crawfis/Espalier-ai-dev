@@ -22,16 +22,28 @@ static class SelfCheck
             "| s-opus | script | - | yes | 60 |", "| s-codex | script | - | yes | 60 |", "| s-small | script | - | no | 60 |",
         });
         var platform = Path.Combine(tmp, "platform");
-        Directory.CreateDirectory(platform);
-        File.WriteAllText(Path.Combine(platform, "Lib.cs"), "// the platform\n");
-        T.Write(Path.Combine(tmp, "pack", "pack.md"), new[] { "PACK: demo", $"PLATFORM: {platform}", "MAINTAINER: Tester" });
+        var platformFiles = new List<string> { "Draw/Draw.cs", "Grid/Grid.cs", "docs/draw.md", "tests/T.cs", "samples/Demo.cs", "README.md" };
+        foreach (var f in platformFiles)
+            T.WriteText(Path.Combine(platform, f.Replace('/', Path.DirectorySeparatorChar)), "// the platform\n");
+        // A pack as "init --platform" starts it: RULES, BUILD and the notes are still blank.
+        T.Write(Path.Combine(tmp, "pack", "pack.md"), new[]
+        {
+            "PACK: demo", $"PLATFORM: {platform}", "MAINTAINER: Tester", "RULES: <the file in the platform that says how to work in it, if it has one>",
+            "BUILD: <how to build it>", "", "Anything else a role should know before it touches this platform goes here.",
+        });
+        // The platform is not under git here. These stand in for its commit and for what changed between two.
+        string commit = "c1";
+        var changedFiles = new List<string>();
+        App.CommitOf = _ => commit;
+        App.ChangedFiles = (_, _, _) => changedFiles;
+        App.TrackedFiles = _ => platformFiles;
         var home = Path.Combine(tmp, "maze");
         var dir = Path.Combine(home, App.StateFolder);
         T.Write(Path.Combine(dir, "app.md"), new[] { "APP: maze", "PACK: ../pack", "CODE: code" });
         T.Write(Path.Combine(dir, "description.md"), new[] { "> ignored", "A tool that draws a maze so a player can see where the walls are." });
         T.Write(Path.Combine(dir, "roles.md"), new[]
         {
-            "owner: Tester", "platform-maintainer: Tester",
+            "owner: Tester", "platform-maintainer: Tester", "cataloger: s-opus, s-codex",
             "framer: s-opus", "surveyor: s-opus", "decomposer: s-opus", "binder: s-codex",
             "question-writer: s-opus, s-codex", "pushback: s-small, s-codex", "collision: s-opus, s-codex",
             "answer-writer: s-small", "builder: s-opus, s-codex", "builder small: s-small", "small plan: 5",
@@ -51,9 +63,34 @@ static class SelfCheck
 
         // 1. From a description to everything that can be built without the platform request.
         await Scheduler.Run(a, 8, null, false, log);
+        int CallNumber(string dir) => int.Parse(Path.GetFileName(dir)[..4]);
+        List<string> Catalogings() => Directory.GetDirectories(a.Rel("calls"), "*-cataloger-*").OrderBy(d => d).ToList();
+        string CallBy(string target) => a.Calls().Last(c => c.Role == "cataloger" && c.Target == target).Model;
+        PackPart Part(string name) => a.Pack().Find(name) ?? new PackPart();
+        List<string> Index(string part) => a.Pack().Section("purpose-index.md", part);
+        var packMd = T.Read(Path.Combine(a.PackDir, "pack.md"));
+        string listing = a.Calls().First(c => c.Role == "cataloger" && c.Target == "pack").Result;
+        Check(a.Pack().Parts.Select(p => p.Name).SequenceEqual(new[] { "Draw", "Grid", "Samples" }) && a.Pack().LeftOut.SequenceEqual(new[] { "tests" }),
+            "the cataloger listed the platform's parts, and what it left out");
+        Check(listing.Contains("bin and obj folders") && listing.Contains("NoSuchFolder") && Part("Draw").Files.SequenceEqual(new[] { "Draw", "docs/draw.md" }),
+            "what the list named that is not a folder or file of the platform was dropped, and the result says so");
+        Check(listing.Contains("1 tracked file is in no part"), "the result says how many of the platform's files the list placed nowhere");
+        Check(Part("Draw").ReadAt == "c1" && Part("Grid").ReadAt == "c1" && Part("Samples").ReadAt == "c1" && a.Pack().PartsAt == "c1" && Index("Grid").Count == 1,
+            "each part was read, has its section of the purpose index, and records the commit it was read at");
+        Check(CallBy("pack/Draw") != CallBy("pack/Grid"), "the two parts were read by two models");
+        Check(T.Get(packMd, "RULES") == "README.md" && T.Get(packMd, "BUILD") == "make" && packMd.Contains("Guides are in docs/.") && T.Get(packMd, "DRAFTED BY")!.StartsWith("s-opus"),
+            "what pack.md lacked was drafted, and the draft is marked as unread");
+        Check(T.Get(packMd, "MAINTAINER") == "Tester" && T.Get(packMd, "PLATFORM") == platform, "the lines a person wrote in pack.md were kept, whatever the draft said");
         Check(a.Has("frame.md") && a.Has("survey.md"), "the frame and the survey are written");
-        Check(File.Exists(Path.Combine(a.PackDir, "purpose-index.md")), "the surveyor's purpose index went to the pack");
         var surveyCall = Directory.GetDirectories(a.Rel("calls"), "*-surveyor-*").First();
+        Check(Catalogings().Count == 4 && Catalogings().All(c => CallNumber(c) < CallNumber(surveyCall)), "the survey began only after every part had been read");
+        Check(Index("Draw").Count == 2 && Index("Draw")[0].Contains("`Lib.Draw.Line`") && Index("Draw")[1] == "- Draw a wall as a run of lines: Lib.Draw.Path" && Index("Grid").Count == 1,
+            "the survey's new line was added to its part's section; lines the pack already had were not added twice, and none was replaced");
+        var aboutDocs = a.Items("requests", "R").Where(r => T.Get(r.L, "KIND") == "documents").ToList();
+        (string Id, string File, List<string> L) docs = aboutDocs.Count > 0 ? aboutDocs[0] : ("none", "", new List<string>());
+        Check(docs.Id == "R0001" && T.Get(docs.L, "STATE") == "open" && docs.L.Any(l => l.StartsWith("- docs/draw.md:3")) && aboutDocs.Count == 1,
+            "the cataloger wrote one request for the documents that disagree with the source");
+        string missing = a.Items("requests", "R").First(r => T.Get(r.L, "KIND") == "missing").Id;
         Check(File.Exists(Path.Combine(surveyCall, "out", "survey.md")) && !Directory.Exists(Path.Combine(surveyCall, "work", "_out")),
             "a role with tools left its files in its working folder, and they were moved into place");
         Check(T.ReadText(Path.Combine(surveyCall, "task.md")).Contains("/frame.md : frame.md") && !T.ReadText(Path.Combine(surveyCall, "task.md")).Contains("STATED:"),
@@ -70,13 +107,14 @@ static class SelfCheck
         Check(P("P0002").Last!.PushedBy("s-small"), "the model that pushed back on P0002 wrote neither brief");
         Check(P("P0001").State == "open" && P("P0001").Route == "ask", "P0001: the writers disagreed on its kind, so it waits for the owner");
         Check(P("P0001").RuleNow.Contains("lines"), "P0001 is built on at the first brief's rule meanwhile");
-        Check(N("tree/draw").State == "bound" && N("tree/draw").Live().Count == 0, "draw is bound and not built: it waits on request R0001");
+        Check(N("tree/draw").State == "bound" && N("tree/draw").Live().Count == 0, $"draw is bound and not built: it waits on request {missing}");
+        Check(N("tree/grid").State == "chosen" && T.ReadText(a.Rel("board.md")).Contains("R0001 [open] documents"), "the request about documents holds no piece, and the board lists it for the maintainer");
         Check(N("tree").State is "bound" or "draft" && N("tree").Live().Count == 0, "the application is not assembled while a system is unbuilt");
         Check(!Lines().Contains("start   repair"), "repair is on hold and was not started");
         Check(T.ReadText(a.Rel("board.md")).Contains("Waiting on Tester (owner)"), "the board lists what waits on the owner");
 
         // 2. The maintainer merges the request: draw is released, then the application assembles.
-        await Decide("request", a, "R0001", "merged");
+        await Decide("request", a, missing, "merged");
         await Scheduler.Run(a, 8, null, false, log);
         Check(N("tree/draw").State == "chosen" && N("tree/draw").Live().Count == 2, "draw was built twice by two different models and one was chosen: " + N("tree/draw").Chosen);
         Check(N("tree/draw").Live().Select(v => T.Get(v.L, "BUILT BY")).Distinct().Count() == 2, "the two versions came from two models");
@@ -119,6 +157,39 @@ static class SelfCheck
         Check(N("tree").State == "chosen" && N("tree").Versions().Count == 3, "the application was assembled a third time");
         Flow.Tidy(a);
         Check(Flow.Ready(a, new List<string>()).Count == 0, "nothing is ready after that either");
+
+        // 6. The platform moves on. One file of Draw changed, and one that was left out.
+        commit = "c2";
+        changedFiles = new List<string> { "Draw/Draw.cs", "tests/T.cs" };
+        await Scheduler.Run(a, 8, null, false, log);
+        Check(Catalogings().Count == 5 && a.Calls().Last() is { Role: "cataloger", Target: "pack/Draw", Variant: "refresh" }, "the platform moved: the one part whose file changed was read again, and nothing else ran");
+        Check(Part("Grid").ReadAt == "c2" && a.Pack().PartsAt == "c2" && Part("Draw").ReadAt == "c2", "the part that did not change, and the list of parts, moved to the new commit with no call");
+        Check(Index("Draw").Count == 2 && Index("Draw")[0].Contains("of a given width") && Index("Draw")[1].Contains("Lib.Draw.Path"),
+            "Draw's section was written again in full, and it kept the line a survey had added");
+
+        // 7. A file appears that belongs to no part: the list of parts is made again, and the new part is read.
+        //    The new list also says that Samples is examples, where the first list had it as a library.
+        string asLibrary = string.Join(" ", Index("Samples"));
+        T.WriteText(Path.Combine(platform, "Sound", "Sound.cs"), "// the platform\n");
+        platformFiles.Add("Sound/Sound.cs");
+        commit = "c3";
+        changedFiles = new List<string> { "Sound/Sound.cs" };
+        await Scheduler.Run(a, 8, null, false, log);
+        Check(a.Pack().Parts.Count == 4 && Part("Sound").ReadAt == "c3" && Index("Sound").Count == 1 && Catalogings().Count == 8,
+            "a file outside every part had the list of parts made again, and the new part was read");
+        Check(Part("Draw").ReadAt == "c3" && Index("Draw").Count == 2 && a.Calls().Count(c => c.Target == "pack/Draw") == 2 && a.Calls().Count(c => c.Target == "pack/Grid") == 1,
+            "the parts that were already read kept their sections and were not read again");
+        string samples = T.ReadText(Path.Combine(a.PackDir, "purpose-index.md"));
+        Check(asLibrary.Contains("Demo.Main") && Part("Samples").Examples && Part("Samples").ReadAt == "c3" && Index("Samples").Count == 1 && Index("Samples")[0].Contains("See how")
+              && !samples.Contains("Demo.Main") && samples.Contains("## Samples (examples to read, not members to call: samples)"),
+            "a part the new list calls examples lost its library section, was read again as examples, and its heading says it cannot be called");
+
+        // 8. The cataloger on hold: nothing of the platform is read unless someone starts it.
+        using (a.PackLock()) { var pk = a.Pack(); pk.Find("Sound")!.ReadAt = ""; pk.Save(); }
+        a.Seats.Add("hold: cataloger");
+        a.Seats.RemoveAll(l => l == "hold: repair");
+        var held = new List<string>();
+        Check(Flow.Ready(a, held).All(j => j.Role != "cataloger") && held.Any(n => n.Contains("on hold") && n.Contains("pack/Sound")), "with the cataloger on hold, an unread part is noted and not read");
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
@@ -187,9 +258,50 @@ static class SelfCheck
                      + File_("points/NEW-2/point.md", "POINT: NEW-2", "ABOUT: What is drawn for a maze with no cells?", "FOR: owner", "INTERRUPT: no")
                      + "STATEMENTS: 1 stated, 1 proposed\nPOINTS: NEW-1, NEW-2\n";
 
+            case "cataloger" when job.Target == "pack":
+                // The first listing drafts pack.md too, and names two things that are not paths. The refresh adds a
+                // part, keeps Draw and Grid as they were, and says that Samples is examples.
+                bool again = job.Variant == "refresh";
+                return File_("pack/parts.md", new[]
+                           {
+                               "LEFT OUT: tests, bin and obj folders", "", "PART: Draw", "KIND: library", "FILES: Draw, docs/draw.md, NoSuchFolder", "FOR: Drawing lines.",
+                               "", "PART: Grid", "FILES: Grid/", "FOR: Holding cells.",
+                               "", "PART: Samples", again ? "KIND: examples" : "KIND: library", "FILES: samples", "FOR: Seeing how a maze is drawn.",
+                           }
+                           .Concat(again ? new[] { "", "PART: Sound", "FILES: Sound", "FOR: Playing a note." } : Array.Empty<string>()).ToArray())
+                     + (again ? "" : File_("pack/pack.md", "PACK: other", "PLATFORM: /elsewhere", "MAINTAINER: Somebody else", "RULES: README.md", "BUILD: make", "", "Guides are in docs/."))
+                     + $"PARTS: {(again ? 4 : 3)}\nPACK: {(again ? "LEFT AS IT IS" : "RULES, BUILD and the notes")}\nNOT READ: NONE\n";
+
+            case "cataloger" when job.Target == "pack/Samples":
+                // Read as a library the first time. Read as examples once the list says so: one line for the sample, none of its types.
+                bool examples = message.Contains("KIND: examples") && message.Contains("This part is EXAMPLES") && !message.Contains("Demo.Main");
+                return File_("pack/purpose-index.md", "## Samples", examples ? "- See how a maze is drawn: `samples/Demo.cs`. Calls `Lib.Draw.Line`." : "- Run the demo: `Demo.Main`. no guide")
+                     + "PART: Samples\nPROVIDES: 1\nDISAGREEMENTS: 0\nREQUESTS: NONE\nNOT READ: NONE\n";
+
+            case "cataloger" when job.Target == "pack/Draw" && job.Variant == "":
+                return File_("pack/purpose-index.md", "## Draw", "", "- Draw a line between two points: `Lib.Draw.Line`. docs/draw.md")
+                     + File_("pack/vocabulary.md", "## Draw", "- stroke: a line that has a width")
+                     + File_("requests/NEW-1.md", "REQUEST: NEW-1", "KIND: documents", "WHAT: 1 place where the Draw guide and the source disagree", "WHERE: docs/draw.md",
+                           "WAITING: NONE", "", "- docs/draw.md:3 says Line takes a width. Draw/Draw.cs:1 takes none. Wrong: document")
+                     + "PART: Draw\nPROVIDES: 1\nDISAGREEMENTS: 1\nREQUESTS: NEW-1\nNOT READ: NONE\n";
+
+            case "cataloger" when job.Target == "pack/Draw":
+                // The refresh is given the section as it stands, with the line a survey added, and writes it again in full.
+                bool given = message.Contains("its section of pack/purpose-index.md as it stands") && message.Contains("Lib.Draw.Path") && message.Contains("Draw/Draw.cs") && !message.Contains("tests/T.cs");
+                return File_("pack/purpose-index.md", "## Draw", "- Draw a line of a given width between two points: `Lib.Draw.Line`. docs/draw.md",
+                           given ? "- Draw a wall as a run of lines: Lib.Draw.Path" : "- the refresh was not given what it needs")
+                     + "PART: Draw\nPROVIDES: 2\nDISAGREEMENTS: 0\nREQUESTS: NONE\nNOT READ: NONE\n";
+
+            case "cataloger":
+                string part = job.Target["pack/".Length..];
+                return File_("pack/purpose-index.md", $"## {part}", part == "Grid" ? "- Hold a grid of cells: `Lib.Grid`. no guide" : "- Play one note: `Lib.Sound.Note`. no guide")
+                     + $"PART: {part}\nPROVIDES: 1\nDISAGREEMENTS: 0\nREQUESTS: NONE\nNOT READ: NONE\n";
+
             case "surveyor":
+                // It hands in only what it adds. Two of these three lines are in the pack already.
                 return File_("survey.md", "Draw a wall: EXISTS, Lib.Draw", "Hold the cells: EXISTS, Lib.Grid", "Thick walls: MISSING")
-                     + File_("pack/purpose-index.md", "Draw a line between two points: Lib.Draw.Line", "Hold a grid of cells: Lib.Grid")
+                     + File_("pack/purpose-index.md", "## Draw", "Draw a line between two points: Lib.Draw.Line. docs/draw.md", "Draw a wall as a run of lines: Lib.Draw.Path",
+                           "## Grid", "- Hold a grid of cells: `Lib.Grid`. No guide.")
                      + "NEEDS: 2 exist, 0 partial, 1 missing\nAGAINST THE FRAME: 0\nDISAGREEMENTS: 0\nNOT READ: NONE\n";
 
             case "decomposer" when job.Target == "tree" && job.Variant == "":

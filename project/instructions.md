@@ -15,12 +15,12 @@ You are the desk between the owner and the work. You do no role work, write no s
 Keep these threads:
 
 - One **desk** thread, reused for everything below marked "desk".
-- One **work** thread for each part that has something ready: `app` for everything outside the systems, and one per system, such as `tree/render`. Reuse a part's thread when that part has work again.
+- One **work** thread for each part that has something ready: `pack` for reading the platform, one per system, such as `tree/render`, and `app` for everything else. Reuse a part's thread when that part has work again.
 
 Each time the owner writes, and each time a thread reports back:
 
 1. Desk: run `espalier ready` and `espalier board`, and report both outputs word for word.
-2. For each part that has a line starting "would start", start or reuse its work thread with this task and nothing more: "Work the part <part> until nothing in it is ready." A target that begins `tree/<system>` belongs to that system. Every other target belongs to `app`.
+2. For each part that has a line starting "would start", start or reuse its work thread with this task and nothing more: "Work the part <part> until nothing in it is ready." A target that is `pack` or begins `pack/` belongs to `pack`. A target that begins `tree/<system>` belongs to that system. Every other target belongs to `app`.
 3. Tell the owner what is waiting on them, from the board, in this order: interrupts, then answers sent back, then read-backs to confirm, then new questions. Put a question to the owner in the board's own words, with its choices. Add nothing and leave out nothing. Say what is being built on meanwhile.
 4. If nothing is ready and nothing is running, say so in one line, and list what is waiting on whom.
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 
 namespace Espalier;
@@ -393,13 +394,88 @@ class App
         T.Append(Rel("ledger.md"), $"{T.Now()} | {who} | {by} | {inputs} | {outputs} | {seconds:0} | {T.OneLine(result)}");
 
     /// <summary>One writer at a time. The scheduler, and each thread of a Project, takes this before it changes state.</summary>
-    public IDisposable Lock()
+    public IDisposable Lock() => LockFile(Rel(".lock"));
+
+    /// <summary>
+    /// One writer of the pack at a time. Several applications share a pack, so this is a lock of
+    /// its own. It is always taken after the application's lock and held only for the write.
+    /// </summary>
+    public IDisposable PackLock() => LockFile(Path.Combine(PackDir, ".lock"));
+
+    static IDisposable LockFile(string path)
     {
-        var path = Rel(".lock");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         for (int i = 0; ; i++)
         {
             try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
             catch (IOException) when (i < 600) { Thread.Sleep(100); }
+        }
+    }
+
+    // ---------- the pack, and where the platform stands ----------
+
+    public Pack Pack() => new(PackDir);
+
+    /// <summary>The self-check puts its own answers here in place of git.</summary>
+    public static Func<string, string>? CommitOf;
+    public static Func<string, string, string, List<string>?>? ChangedFiles;
+    public static Func<string, List<string>?>? TrackedFiles;
+
+    string? _at;
+    DateTime _atRead;
+    readonly Dictionary<string, List<string>?> _changed = new();
+
+    /// <summary>
+    /// The commit the platform's folder is at, from git. Empty when the platform is not under git
+    /// or git cannot be run: the catalog is then made once and never brought up to date by itself.
+    /// Work that is not committed is not seen.
+    /// </summary>
+    public string PlatformAt()
+    {
+        if (CommitOf != null) return CommitOf(Platform);
+        if (_at != null && (DateTime.UtcNow - _atRead).TotalSeconds < 5) return _at;
+        _at = Directory.Exists(Platform) ? (Git("rev-parse", "--short=12", "HEAD") ?? "").Trim() : "";
+        _atRead = DateTime.UtcNow;
+        return _at;
+    }
+
+    /// <summary>The platform's files that differ between two commits, relative to its folder. Null when that cannot be worked out.</summary>
+    public List<string>? Changed(string from, string to)
+    {
+        if (from == to) return new();
+        if (ChangedFiles != null) return ChangedFiles(Platform, from, to);
+        string key = from + ".." + to;
+        if (_changed.TryGetValue(key, out var known)) return known;
+        var text = Git("diff", "--name-only", "--relative", from, to);
+        var files = text?.Split('\n').Select(x => x.Trim().Trim('"')).Where(x => x.Length > 0).ToList();
+        _changed[key] = files;
+        return files;
+    }
+
+    /// <summary>Every file of the platform that git tracks, relative to its folder. Null when that cannot be worked out.</summary>
+    public List<string>? Tracked() => TrackedFiles != null ? TrackedFiles(Platform)
+        : Git("ls-files")?.Split('\n').Select(x => x.Trim().Trim('"')).Where(x => x.Length > 0).ToList();
+
+    /// <summary>Asks git about the platform, and changes nothing there. Null when git is missing or says no.</summary>
+    string? Git(params string[] args)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo(Machine.Setting("GIT", "git").Trim('`', '"'))
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            };
+            foreach (var x in new[] { "--no-optional-locks", "-c", "core.quotepath=off", "-C", Platform }.Concat(args)) psi.ArgumentList.Add(x);
+            using var p = Process.Start(psi);
+            if (p == null) return null;
+            var stdout = p.StandardOutput.ReadToEndAsync();
+            var stderr = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(20000)) { try { p.Kill(true); } catch (InvalidOperationException) { } return null; }
+            return p.ExitCode == 0 && stdout.Wait(5000) && stderr.Wait(5000) ? stdout.Result : null;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or FileNotFoundException or InvalidOperationException)
+        {
+            return null;
         }
     }
 }

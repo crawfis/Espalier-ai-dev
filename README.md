@@ -13,9 +13,8 @@ on an answer, and it is not agile, since it works breadth-first across systems a
 does not cut vertical slices.
 
 **Where it stands.** The catalog of a platform, the whole question phase, the survey and
-the first level of the breakdown have run on real models, on one application. The
-breakdown below its first level, binding, building and comparing have run only with
-scripted replies. `RUNS.md` says what has been run, on what,
+the breakdown have run on real models, on one application. Binding, building and
+comparing have run only with scripted replies. `RUNS.md` says what has been run, on what,
 and what it showed.
 
 ## Tenets

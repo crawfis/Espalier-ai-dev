@@ -106,7 +106,19 @@ are on one platform and one application, and nothing in the method depends on ei
   in 503 seconds. It wrote the application's spec and five systems, 6,499 words in all,
   and raised two points, both decided as details. Each system names the platform
   members it would use and repeats what the survey found partial or missing, leaving it
-  to the binder. Nothing below the systems has been written.
+  to the binder.
+- **The decomposer below the first level, on this machine:** six calls, the same day, on
+  Claude Opus. One system was broken down alone, in 686 seconds. Then the other four,
+  and the one piece of the first that needed splitting again, went side by side, five at
+  once, in 358 to 621 seconds each. No call failed, and the run stopped by itself when
+  nothing was left to break down. The tree is 40 specs and 36,623 words: the
+  application, five systems, one piece split a second time, and 33 leaves with plans of
+  2 to 7 calls. These six calls raised nine points, every one a detail decided at what
+  was proposed, so the owner was asked nothing. Seven leaves are to be built in two
+  versions: five once for each answer to a point the decomposer had raised, and two
+  where a spec leaves a choice open. Nine leaves name no platform member and were bound
+  as written. The other 24 wait for the binder, and 13 of them carry a line marked
+  missing or partial. Nothing has been bound or built.
 - **The requests a first reading of a platform left:** 63, with 510 items, from the
   cataloger and the survey. 52 are about documents that disagree with the source: the
   document believed wrong in 339 items, the source in 64, and 61 where it could not be
@@ -123,7 +135,12 @@ are on one platform and one application, and nothing in the method depends on ei
   were added for that. They have been run with scripted replies, and on Linux on a copy
   of that state beside a folder holding only the platform's file names: 48 items had a
   name written in full, and 104 notes said which file a name was taken to be or that it
-  was not clear. They have not been run on this machine, and no hand-over has been given
-  to a session in the platform yet.
-- **Not run:** the decomposer below the first level, the binder, builder, comparer and
-  repair; the question writer under the program; the Project.
+  was not clear. The new build then wrote the file on this machine, with the same 510
+  items and 104 notes. What a session in the platform makes of it is not recorded yet.
+- **A call another console has running:** with scripted replies, and with two processes
+  on Linux, on a copy of that state, with a record written by hand that named a live
+  process. The listing of what was ready left that call out and said why, a call by hand
+  for it was refused and opened no folder, and it was offered again once the process had
+  ended. It has not come up on this machine.
+- **Not run:** the binder, builder, comparer and repair; the question writer under the
+  program; the Project.

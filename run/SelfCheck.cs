@@ -366,9 +366,31 @@ static class SelfCheck
               && described.TrimEnd().EndsWith("I only want the picture.") && a.FrameStale().Count(l => l.StartsWith(Owner.Said)) == 1,
             "what an answer says about the whole application is not made a rule of the point: it goes into the description, and the frame is to be written again");
         var saidOnPage = Ask.Respond(a, "POST", "/say", "token=tok&id=P0011&whole=No+sound+at+all.", "tok", true);
-        Check(saidOnPage.Location == "/P0011?done=APP.said" && T.ReadText(a.Rel("description.md")).TrimEnd().EndsWith("No sound at all.") && a.FrameStale().Count(l => l.StartsWith(Owner.Said)) == 2
+        Check(saidOnPage.Location == "/?done=APP.said" && T.ReadText(a.Rel("description.md")).TrimEnd().EndsWith("No sound at all.") && a.FrameStale().Count(l => l.StartsWith(Owner.Said)) == 2
               && Owner.Say(a, "no sound at all", "Tester").Contains("already") && Ask.Page(a, "tok", true, "P0011").Contains("action=\"/say\""),
             "the page has a box for saying something about the whole application, and the same words are not recorded twice");
+        // While the frame is written again for it, the page says so and asks for nothing.
+        var waitingPage = Ask.Respond(a, "GET", "/?done=APP.said", "", "tok", true);
+        string heldPage = Ask.Page(a, "tok", true, "P0011");
+        Check(waitingPage.Location == null && waitingPage.Content.Contains("The questions are being rethought. You do not need to answer anything now.")
+              && waitingPage.Content.Contains("Nothing is needed from you right now") && waitingPage.Content.Contains("It is about to start.") && waitingPage.Content.Contains("<body data-hold=\"1\"")
+              && heldPage.Contains("<nav class=\"held\">") && heldPage.Contains("<li class=\"onhold\"><a href=\"/P0011\"") && heldPage.Contains("<details class=\"onhold\"><summary>Show it anyway</summary>")
+              && heldPage.IndexOf("<details class=\"onhold\">") < heldPage.IndexOf("<form method=\"post\" action=\"/confirm\""),
+            "while the questions are rethought the front address leads to no question, and a question that waits is dimmed in the list and folded away on its page");
+        string earlier = a.NewCallDir("framer", "app", "s-opus");
+        T.Write(Path.Combine(earlier, "call.md"), new[] { "ROLE: framer", "TARGET: app", "MODEL: s-opus", "VARIANT: revise", $"STARTED: {T.Now()}", "RESULT: ok (0 points raised)", "SECONDS: 481" });
+        string busy = a.NewCallDir("framer", "app", "s-opus");
+        T.Write(Path.Combine(busy, "call.md"), new[] { "ROLE: framer", "TARGET: app", "MODEL: s-opus", "VARIANT: revise", $"STARTED: {T.Now()}", "RESULT: running" });
+        string runningPage = Ask.Page(a, "tok", true);
+        var staleWas = T.Read(a.Rel("frame-stale.md"));
+        File.Delete(a.Rel("frame-stale.md"));
+        string stripPage = Ask.Page(a, "tok", true, "P0011");
+        Directory.Delete(busy, true);
+        Directory.Delete(earlier, true);
+        T.Write(a.Rel("frame-stale.md"), staleWas);
+        Check(Regex.IsMatch(runningPage, @"It has been running for <span data-since=""[^""]+"">\d+ s</span>\. The last time it took about 8 minutes\.")
+              && stripPage.Contains("<b>Working now:</b> writing the frame again, <span data-since=") && !stripPage.Contains("class=\"onhold\"") && !stripPage.Contains("data-hold"),
+            "the page says how long the rethinking has been running and how long it took the last time, and any other call that is running is named in a strip under the header");
         await Scheduler.Run(a, 8, new HashSet<string> { "framer" }, false, log);
         var pivot = a.Points().FirstOrDefault(p => p.ReadsBack) ?? P("none");
         var margin = a.Points().FirstOrDefault(p => p.About == "How wide is the margin?") ?? P("none");
@@ -381,6 +403,12 @@ static class SelfCheck
         Check(pivot.State == "open" && pivot.Route == "ask" && pivot.RuleNow == "You want only the picture of the maze, with no sound." && pivot.Text().Contains("- P0014: What sound does a wall make? Dropped because: sound is no longer wanted.")
               && pivot.Text().Contains("(a) Yes, that is what I want now.") && Ask.Respond(a, "GET", "/", "", "tok", true).Location == "/" + pivot.Id,
             "what the owner's words were taken to mean is read back to them as the first question, with what was dropped");
+        // The owner says more before answering it: that read-back will be replaced, so it is on hold too.
+        T.Append(a.Rel("frame-stale.md"), Owner.Said + " And no margin.");
+        bool heldBack = Ask.Respond(a, "GET", "/", "", "tok", true).Location == null && Ask.Page(a, "tok", true, pivot.Id).Contains("You have said more since this was written");
+        File.Delete(a.Rel("frame-stale.md"));
+        Check(heldBack && !Ask.Page(a, "tok", true, pivot.Id).Contains("class=\"onhold\"") && Ask.Page(a, "tok", true, "P0011").Contains($"<a href=\"/{pivot.Id}\">{pivot.Id}</a> reads something back to you. Answer it first"),
+            "a read-back of what the owner said is on hold while the frame is written again for something said after it; otherwise it is answered before any look over the questions");
         // Answering that read-back takes no model: yes settles it, and anything else is the owner saying it again.
         int callsBefore = a.Calls().Count;
         Ask.Respond(a, "POST", "/answer", $"token=tok&id={pivot.Id}&choice=b&text=I+want+the+sound+back.", "tok", true);
@@ -447,8 +475,10 @@ static class SelfCheck
         bool waits = Flow.Ready(a, waitNotes).All(j => j.Role != "overseer") && waitNotes.Any(n => n.Contains("The questions are looked over once"));
         File.Delete(a.Rel("frame-stale.md"));
         var look = Flow.Ready(a, new List<string>()).FirstOrDefault(j => j.Role == "overseer");
-        Check(Regex.IsMatch(withButton, @"action=""/oversee"".*Have the \d+ questions looked over together") && askedFor.Location == $"/{gate}?done=APP.oversee" && a.Has("oversee.md")
-              && Ask.Page(a, "tok", true, gate).Contains("are being looked over together") && waits && look is { Target: "app", Model: "s-opus" },
+        var lookWait = Ask.Respond(a, "GET", "/", "", "tok", true);
+        Check(Regex.IsMatch(withButton, @"action=""/oversee"".*Have the \d+ questions looked over together") && askedFor.Location == "/?done=APP.oversee" && a.Has("oversee.md")
+              && lookWait.Location == null && lookWait.Content.Contains("The questions are being looked over together. You do not need to answer anything now.")
+              && Ask.Page(a, "tok", true, gate).Contains("<details class=\"onhold\">") && !Ask.Page(a, "tok", true, gate).Contains("action=\"/oversee\"") && waits && look is { Target: "app", Model: "s-opus" },
             "the page has a button to have the questions looked over together; the look waits for the frame, and goes to the framer's model where no overseer is seated");
         int beforeLook = a.Calls().Count;
         await Scheduler.Run(a, 8, new HashSet<string> { "overseer" }, false, log);

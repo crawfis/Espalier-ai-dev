@@ -317,6 +317,10 @@ class Point
 record CallRecord(string Role, string Target, string Model, string Variant, string Result)
 {
     public string Key => $"{Role}|{Target}|{Model}|{Variant}";
+    /// <summary>When the call started, as written in its call.md.</summary>
+    public string Started { get; init; } = "";
+    /// <summary>How long it took, once it has finished.</summary>
+    public int Seconds { get; init; }
 }
 
 /// <summary>
@@ -463,7 +467,8 @@ class App
         return Directory.GetDirectories(dir).OrderBy(d => d)
             .Select(d => T.Read(Path.Combine(d, "call.md"))).Where(l => l.Count > 0)
             .Select(l => new CallRecord(T.Get(l, "ROLE") ?? "", T.Get(l, "TARGET") ?? "", T.Get(l, "MODEL") ?? "",
-                T.Get(l, "VARIANT") ?? "", T.Get(l, "RESULT") ?? "")).ToList();
+                T.Get(l, "VARIANT") ?? "", T.Get(l, "RESULT") ?? "")
+                { Started = T.Get(l, "STARTED") ?? "", Seconds = int.TryParse(T.Get(l, "SECONDS"), out var s) ? s : 0 }).ToList();
     }
 
     public string NewCallDir(string role, string target, string model)

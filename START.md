@@ -134,6 +134,14 @@ What was done is read back to you as the first question, a few minutes later. Ti
 words. Everything it dropped is under Dropped and everything it decided is under
 Decided for you, so each can be undone on its own.
 
+While the frame is being written again from something you said, or the questions are
+being looked over, a band at the top of the page says so, with how long it has been
+running and how long it took the last time. The questions in the list are dimmed, each
+is folded away on its own page, and the front page asks for nothing. Nothing needs an
+answer then. When it has finished, the page goes to the read-back by itself. At any
+other time, a strip under the header names each call that is running and for how long.
+A read-back that waits for you is answered before the questions are looked over.
+
 After each one the page moves to the next of the same kind. While the page is open, an
 answer is read back within about a minute, and the page shows what each model asks as
 it comes in. Leave the console window open. Ctrl+C closes it. `ask --run all` runs
@@ -230,7 +238,7 @@ nothing else. So start in the folder whose own rules must hold.
 
 ## What has been run
 
-- **The program:** the self-check, 107 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 110 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
 - **The answering page, on this machine:** in two layouts, 2026-12-13 and 14. The first
   listed every point on one page and put an earlier answer back in its box: four of
@@ -255,6 +263,17 @@ nothing else. So start in the folder whose own rules must hold.
   the framer. The owner's words went into the description, the framer's task carried
   them with all 33 points, three points were dropped, a detail was decided, and what
   was understood came back as the first question.
+- **Changing course, on this machine:** 2026-12-14, on that run. The answer writer, on
+  Claude Sonnet, read the 32nd answer again and handed all of it on as said about the
+  whole application. The framer, on Claude Opus, wrote the frame again in 481 seconds:
+  600 words where there had been 10,949, 15 of the 33 questions dropped with a reason
+  each, one detail decided, and what the owner's words were taken to mean read back as
+  the first question. No collision check started beside it. The owner said more while
+  it ran, which a second rewriting took up. During both the page still showed the open
+  questions as if they wanted answers, with one line at the top right to say a call was
+  running. The band and the hold described above were added for that, and have been
+  drawn on Linux from a copy of the run at that moment. They have not been opened on
+  this machine.
 - **Looking the questions over together:** on Linux, on a copy of that run, with a
   reply typed in place of the overseer. Its task held the 21 answers in force, what
   the owner typed for each, and the 12 open questions with what had been put to the

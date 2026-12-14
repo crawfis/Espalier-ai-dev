@@ -272,3 +272,10 @@ Correct these by number.
     are not taken as said about the whole application: there is a box for that.
 37. A rule the overseer changes makes the frame stale like any other change of rule,
     so a look can be followed by a rewriting of the frame.
+38. While the frame is written again for what the owner said, or the questions are
+    looked over, the page asks for no answers. The questions that wait are on hold:
+    dimmed, folded away, and not led to. So is a read-back that the same work will
+    replace. An answer given anyway is kept. In the first run of a change of course
+    the page went on showing the open questions for the eight minutes it took.
+39. A read-back that waits for the owner comes before a look over the questions. The
+    page offers the look once it is answered.

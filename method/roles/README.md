@@ -35,5 +35,8 @@ The notes record what was seen in runs. They are not rules. Three roles were run
 two replays: question-writer, pushback and collision. Five have been run under the
 program: the cataloger, the framer, the answer writer, pushback and collision. The
 other seven have not been run on a model. The texts of the framer, pushback, collision
-and the answer writer have changed since they ran, and the changed texts have not been
-run.
+and the answer writer have changed since they ran. Of the changed texts, the answer
+writer's and the framer's have each run on one change of course, where the answer
+writer handed the owner's words on and the framer dropped 15 of 33 points and kept the
+frame to 600 words. Pushback's has run on one answer, which all three models accepted,
+so no objection has yet said what it is against. Collision's has not run.

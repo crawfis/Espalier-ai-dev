@@ -326,3 +326,7 @@ Correct these by number.
     see it, and the check is made under the application's lock when the call is opened.
     A run used to know only its own calls: with one system's breakdown started by hand,
     a run started beside it would have started that system again.
+51. A piece waits on a request however the request names it: by its path, or with
+    `tree/` before it. The first binder to raise a request that a piece waits on wrote
+    the second form, the program read only the first, and the piece's builder was
+    listed as ready.

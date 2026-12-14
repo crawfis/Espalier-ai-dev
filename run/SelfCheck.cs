@@ -131,6 +131,10 @@ static class SelfCheck
             "P0001 is built on at what the framer proposed, and the frame names the point on that statement");
         Check(T.ReadText(Path.Combine(surveyCall, "task.md")).Contains("/method/layout.md : how every state file is laid out"), "a role's task points it at the layout of the state files");
         Check(N("tree/draw").State == "bound" && N("tree/draw").Live().Count == 0, $"draw is bound and not built: it waits on request {missing}");
+        Check(T.Get(a.Items("requests", "R").First(r => r.Id == missing).L, "WAITING") == "tree/draw"
+              && Requests.WaitingPieces(new[] { "WAITING: draw, `tree/grid/cells`." }).SequenceEqual(new[] { "draw", "grid/cells" })
+              && Requests.WaitingPieces(new[] { "WAITING: NONE" }).Count == 0,
+            "a piece waits on a request whether the request names it as its path or with tree/ before it, as a model did");
         Check(N("tree/grid").State == "chosen" && T.ReadText(a.Rel("board.md")).Contains("R0001 [open] documents"), "the request about documents holds no piece, and the board lists it for the maintainer");
         string handOver = T.ReadText(a.Rel(Requests.FileName));
         int At(string text) => handOver.IndexOf(text, StringComparison.Ordinal);
@@ -830,7 +834,7 @@ static class SelfCheck
                 bool thick = T.ReadText(a.FindNode(job.Target)!.SpecPath).Contains("Lib.Draw.Thick");   // a role with tools opens the file itself
                 return File_($"{job.Target}/binding.md", "USES: platform (each line): bound as written")
                      + (thick ? File_("requests/NEW-1.md", "REQUEST: NEW-1", "KIND: missing", "WHAT: a way to draw a thick wall", "WHERE: Lib.Draw",
-                                      "WHY: draw needs it", "TRIED FIRST: Line twice; it leaves gaps", "BREAKS: NOTHING", "WAITING: draw") : "")
+                                      "WHY: draw needs it", "TRIED FIRST: Line twice; it leaves gaps", "BREAKS: NOTHING", "WAITING: tree/draw") : "")
                      + $"BOUND: 1\nREBOUND: 0\nRESHAPED: 0\nASKED: NONE\nADAPTERS: NONE\nREQUESTS: {(thick ? "NEW-1" : "NONE")}\n";
 
             case "question-writer":

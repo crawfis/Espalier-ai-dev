@@ -412,8 +412,8 @@ static class Flow
         var waiting = new HashSet<string>();
         foreach (var r in a.Items("requests", "R"))
             if ((T.Get(r.L, "STATE") ?? "open") is "open" or "sent")
-                foreach (var w in (T.Get(r.L, "WAITING") ?? "").Split(',', ' ').Where(x => x.Trim().Length > 0 && x.Trim().ToUpperInvariant() != "NONE"))
-                    waiting.Add(w.Trim());
+                foreach (var w in Requests.WaitingPieces(r.L))
+                    waiting.Add(w);
 
         foreach (var n in nodes)
         {

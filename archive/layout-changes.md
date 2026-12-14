@@ -107,3 +107,10 @@ who had raised it, or which commit its line numbers were read at.
     numbered items and shortened file names written in full where only one tracked file
     fits. A request carries `RAISED BY` and `PLATFORM AT`. An item names every file by
     its full path from the platform's folder, with its line and member.
+
+After the first binding on a model. A request named the piece that waits on it as
+`tree/label/apply`, the way the binder's task names the spec. The program compared
+that with `label/apply`, so the piece was not held and its builder was listed as ready.
+
+41. A piece on a request's `WAITING` line is read the same with or without `tree/`
+    before it.

@@ -34,7 +34,8 @@ waits on a request does not hold up its siblings.
 - The spec again, when a line was rebound or the piece reshaped
 - `<the spec's folder>/<adapter>/spec.md` for an adapter
 - `requests/NEW-1.md` for a request, with the lines the layout gives. Its `WAITING` line
-  names this piece.
+  names this piece by its path, such as `label/apply`, when the piece cannot be built
+  until the request is decided, and is `NONE` when it can.
 - `points/NEW-1/point.md` for a point: `POINT`, `ABOUT`, `FOR`, `INTERRUPT`
 
 ## Reply ends with

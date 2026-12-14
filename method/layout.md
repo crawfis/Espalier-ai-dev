@@ -461,13 +461,15 @@ WHERE: <file and member>
 WHY: <which piece needs it, and for what>
 TRIED FIRST: <the rebind and reshape that did not work>
 BREAKS: <existing callers or results that change>
-WAITING: <piece paths that wait on it>
+WAITING: <the pieces that wait on it, each by its path, such as label/apply; or NONE>
 STATE: open | sent | merged | declined
 RAISED BY: <role> on <its target>
 PLATFORM AT: <the commit the platform was at when its files and lines were read>
 ```
 
-Espalier writes the last two lines. Below the labeled lines a request holds a list, one
+Espalier writes the last two lines. A piece on the WAITING line is not built until the
+request is merged or declined. It is named by its path below `tree/`; `tree/label/apply`
+is read as `label/apply`. Below the labeled lines a request holds a list, one
 item for each thing asked. Each item names every file by its full path from the
 platform's folder, with the line and the member, every time: an item is read on its own
 by someone who has not seen the rest. No path is shortened, and no letter stands in for

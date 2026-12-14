@@ -12,7 +12,8 @@ correct, and putting to the owner the few questions that change what is built.
   exist. `parts.md` says in one line what each part of the platform is for. Start there
   and search the purpose index for what the description touches. Do not read it whole.
 - When the frame exists already: the frame as it stands, the points raised on it with
-  the rule in force for each, and why it is being written again.
+  the rule in force for each, and why it is being written again. Also what was set
+  aside at an earlier change of course, with what had been answered.
 
 ## Does
 1. Find the purpose first: who will use the application, and what for. Everything else
@@ -57,6 +58,9 @@ correct, and putting to the owner the few questions that change what is built.
 3. An answer can open a new question. Raise a point for it, as above, with its level.
 4. Give a point to each PROPOSED statement that should have one and has none.
 5. Never raise again a point your task lists. Name it by its id.
+6. You drop nothing in an ordinary rewriting. Where the frame has come to rest on an
+   answer that was set aside, name that point on a RESTORE line and it is a rule
+   again. Never raise a new point for what a set-aside point answered.
 
 ## Does, when the owner has said something about the whole application
 Your task gives their words. They may have changed what they want, or said that the
@@ -66,14 +70,28 @@ they said before, and every answer given before.
    their words set aside.
 2. Say in two or three sentences what you now take them to want: the NOW line. It is
    read back to them, so write it to them, in everyday words.
-3. Go through every point your task lists. A point whose question no longer arises, or
-   no longer matters to what they now want, is dropped: one DROP line for each, with
-   why in a few words. An answer that still holds is kept. Where they say the
-   questions are too detailed, drop every one they need not decide. A point dropped
-   earlier that arises again goes on the RESTORE line.
-4. Where they now describe two separate things to build, the frame covers both, as two
+3. Go through every point your task lists. Each was answered or asked about the
+   application as it was before, so it stands only where the frame you have just
+   written rests on it.
+   - **Keep** a point the new frame rests on: name it in the frame, or on the KEEP
+     line. An answer that settled a detail of the earlier design is not kept just
+     because it does not contradict the new one.
+   - **Drop** a point whose question no longer arises: one DROP line, with why in a
+     few words.
+   - Every other point is **set aside**, and you write nothing for it. It stays on
+     file with its answer, it is no longer a rule, the owner is shown the list, and
+     they can bring any of it back.
+
+   For a small change of course, keep nearly everything. Where what they now want is
+   a different or a much smaller application, keep little. Where they say the
+   questions are too detailed, keep only what they must decide.
+4. Your task may list what was set aside at an earlier change of course. Where the
+   new frame rests on one of those answers, name it on the RESTORE line. So does a
+   point dropped earlier that arises again.
+5. Where they now describe two separate things to build, the frame covers both, as two
    main parts that do not depend on each other.
-5. Raise a new point only where their words open a question of shape.
+6. Raise a new point only where their words open a question of shape. Never raise one
+   for what a set-aside point answered.
 
 ## Writes
 - `frame.md`. A statement takes one of these forms:
@@ -105,7 +123,10 @@ POINTS: <ids of the points raised in this call, or NONE>
 and, when the owner has said something about the whole application, also with
 ```
 NOW: <what you take the owner to want now, in two or three sentences, written to them>
+KEEP: <ids of the earlier points the new frame rests on, or NONE>
 DROP: <a point's id> | <why its question no longer arises, in a few words>
 DROP: <one line for each point dropped>
-RESTORE: <ids of points dropped earlier that arise again, or NONE>
+RESTORE: <ids of points set aside or dropped earlier that the frame now rests on, or NONE>
 ```
+A RESTORE line may end any rewriting of the frame. KEEP and DROP are read only when the
+owner has said something about the whole application.

@@ -18,7 +18,7 @@ what its reply holds.
 | Role | Needs tools | Notes from the two replay runs |
 |---|---|---|
 | cataloger | read the platform | Run once, on a platform of 26 libraries: 44 calls. Until its text said otherwise it split a large sample into four parts and listed the sample's types beside library members |
-| framer | no | Run once, on three sentences: 23 proposals and 2 points, because its text then asked for a point only on a contradiction. A third of its tool calls went to finding the form of the files it writes. Told to raise a point for each proposal, it raised 10, then 7 more over seven rewrites, and the frame grew to 10,949 words. It now marks details, keeps the frame to 600 words, and drops points when the owner changes course |
+| framer | no | Run once, on three sentences: 23 proposals and 2 points, because its text then asked for a point only on a contradiction. A third of its tool calls went to finding the form of the files it writes. Told to raise a point for each proposal, it raised 10, then 7 more over seven rewrites, and the frame grew to 10,949 words. It now marks details, keeps the frame to 600 words, and drops points when the owner changes course. On its first change of course it kept 15 earlier answers as rules and named 6 of them in the new frame, and the frames after it ran to 602, 709 and 685 words. It now sets aside what the new frame does not rest on |
 | surveyor | read the platform | Searching by guessed names missed what the platform had, twice |
 | decomposer | no | |
 | binder | read the platform | |

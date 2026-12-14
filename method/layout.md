@@ -306,6 +306,7 @@ READS BACK: <what>                            on a point that reads back what th
 REPLACES: <point ids>                         on a wider question the overseer asked in place of these
 DECIDED: <why> (<model>, <date>)              on a point the overseer decided
 DROPPED: <why> (<date>)                       on a dropped point
+SET ASIDE: <date>                             on a dropped point that was set aside at a change of course
 STATE: open | answered | dropped | closed
 ```
 
@@ -319,6 +320,15 @@ STATE: open | answered | dropped | closed
   drops one that asks what another asks, one that no longer arises, and the narrower
   ones a wider question replaces. Nothing is built on a dropped point, and every spec
   that rested on it is written again. `espalier restore`, or the page, brings it back.
+- A point is `set aside` when the owner has changed course and the new frame does not
+  rest on it. What was answered before was answered about the application as it was
+  then, so it stays a rule only where the framer names it in the new frame or on its
+  KEEP line. Every other point raised on the frame, answered or not, is set aside: it
+  is a dropped point with a `SET ASIDE` line. It keeps its answers, it is no rule, the
+  owner is shown the list, and restoring it makes it a rule again. The framer, the
+  collision check and the overseer are shown what was set aside, with what the owner
+  had answered, so that the same question is settled at that answer and not asked
+  twice.
 - The overseer can also decide a point: at the rule an answer already settles, or as a
   detail. Its route becomes `decided`, as for a detail raised with a proposal, and it
   keeps any answer the owner gave it. Answering it makes it the owner's again.
@@ -328,8 +338,10 @@ STATE: open | answered | dropped | closed
   (`AFTER:`) and holds the words. That point states no rule of the application.
 - What the owner said about the whole application is read back to them as a point of
   its own, which Espalier writes from the framer's NOW line: what their words were
-  taken to mean, and which points were dropped. Answering it takes no model. Yes
-  settles it. Anything else is taken as said about the whole application again.
+  taken to mean, which points were dropped, which were set aside, and which answers
+  still stand. Answering it takes no model. Yes settles it. Anything else is taken as
+  said about the whole application again. A newer one replaces an older one, even
+  where the owner had said yes to the older.
 
 - `INTERRUPT: yes` only when a system's OFFERS must change and another system uses it.
 - If the two writers give the same KIND and it is defect or settled, the route is
@@ -607,3 +619,8 @@ leaving that point's choice open, and the rest was lost.
     frame started in the same second and raised the same question twice, twice over.
 38. A point the overseer decides carries `DECIDED`, and may have an owner's answer. A
     wider question carries `REPLACES`. A second kind of `READS BACK` point.
+39. `SET ASIDE`, for what the owner answered before a change of course and the new
+    frame does not rest on. After the first real change of course 15 earlier answers
+    were still rules. The new frame named 6 of them. They held about 1,200 words of
+    rules beside a frame of 685, and 8 of the next 10 collision questions arose from
+    at least one of them.

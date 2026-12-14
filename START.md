@@ -115,14 +115,18 @@ time, with a list of all of them on the left, grouped by what is needed from you
   listed there, and you are not asked about it.
 - **Decided for you.** Details that were not asked, and questions settled when they
   were looked over together, each built on as listed. Answer one to overturn it.
+- **Set aside.** What you answered, or were asked, before you changed course, where
+  what you now want does not rest on it. It is kept and is no longer a rule. Any of it
+  can be brought back, and it is used to settle the same question if it comes up again.
 - **Dropped.** Questions that no longer arise. Any of them can be brought back.
 
 At the top of every page is **Say something about the whole thing**. Use it when the
 questions are going the wrong way or are too detailed, or when what you want has
 changed. Your words go into the description, the frame is written again from it,
 questions that no longer arise are dropped, and what your words were taken to mean is
-read back to you as the first question. Saying the same in the middle of an answer
-works too.
+read back to you as the first question. Your earlier answers stay as rules only where
+what you now want rests on them. The read-back lists the ones that still stand and the
+ones that were set aside. Saying the same in the middle of an answer works too.
 
 Beside it, when two or more questions wait, is **Have the questions looked over
 together**. Questions are raised one at a time and can overlap. One model then reads
@@ -238,7 +242,7 @@ nothing else. So start in the folder whose own rules must hold.
 
 ## What has been run
 
-- **The program:** the self-check, 110 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 114 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
 - **The answering page, on this machine:** in two layouts, 2026-12-13 and 14. The first
   listed every point on one page and put an earlier answer back in its box: four of
@@ -274,6 +278,15 @@ nothing else. So start in the folder whose own rules must hold.
   running. The band and the hold described above were added for that, and have been
   drawn on Linux from a copy of the run at that moment. They have not been opened on
   this machine.
+- **Earlier answers after a change of course, on this machine:** the same day. The
+  framer had been told to drop what no longer arose and keep the rest. 15 answers from
+  before still stood. The new frame named 6 of them, and the other 9 were rules that
+  the frame did not mention. Together they held about 1,200 words of rules, most of it
+  read-back wording, beside a frame of 685. Of the next 10 collision questions, 8
+  arose from at least one of them, and one answer the frame did not name was behind 5.
+  Setting aside what the new frame does not rest on was added for that. It has been
+  run with scripted replies, and on Linux on a copy of that run with a reply typed in
+  place of the framer. No model has run it.
 - **Looking the questions over together:** on Linux, on a copy of that run, with a
   reply typed in place of the overseer. Its task held the 21 answers in force, what
   the owner typed for each, and the 12 open questions with what had been put to the

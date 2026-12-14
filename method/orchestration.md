@@ -69,7 +69,7 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | The platform at a new commit, and a file of a part changed | cataloger on that part, as a refresh | Its section, written again |
 | The platform at a new commit, and a changed file that belongs to no part | cataloger on `pack`, as a refresh | The list of parts, made again if it no longer holds |
 | `description.md` written, no `frame.md` | framer | The frame, in 600 words, and a point for each proposal the owner could want otherwise. A point of shape is asked. A detail is decided at what was proposed |
-| The owner said something about the whole application, and no answer is still being read back | framer, to write the frame again from the description, before any collision check | The frame; the points that no longer arise, dropped; and a point that reads back to the owner what their words were taken to mean |
+| The owner said something about the whole application, and no answer is still being read back | framer, to write the frame again from the description, before any collision check | The frame; the points that no longer arise, dropped; the earlier points the new frame does not rest on, set aside; and a point that reads back to the owner what their words were taken to mean |
 | A point raised on the frame, or between answers, has a new rule, no answer is still being read back, and the collision check has read every answer so far | framer, to write the frame again | The frame with the answer in it, and any point the answer opens |
 | A frame that is not waiting to be written again, no `survey.md`, and no part still to be read | surveyor | The survey; lines added to the pack's purpose index and vocabulary; one request for the documents that disagree with the source |
 | A frame and a survey, no tree | decomposer, first level | The application's spec and one per system, all `draft` |
@@ -132,7 +132,10 @@ read back to them, and they can say it is wrong.
 The owner can change course at any time, by saying so in their own words: in the box
 on the answering page, with `espalier say`, or in the middle of an answer. The words
 go into the description, the frame is written again from it, the points that no
-longer arise are dropped, and what was understood is read back to them.
+longer arise are dropped, and what was understood is read back to them. What they
+answered before was answered about the application as it was then. It stays a rule
+only where the new frame rests on it. The rest is set aside: kept, listed for them,
+brought back by a click, and used to settle the same question if it comes up again.
 
 A point raised on the frame can be answered before its briefs are written. The board
 shows the framer's own question and choices as soon as the framer has finished, and the
@@ -279,3 +282,15 @@ Correct these by number.
     the page went on showing the open questions for the eight minutes it took.
 39. A read-back that waits for the owner comes before a look over the questions. The
     page offers the look once it is answered.
+40. On a change of course the default is turned round. Before, an earlier answer stayed
+    a rule unless the framer dropped it. Now it is set aside unless the framer keeps
+    it, by naming it in the new frame or on its KEEP line. A point the framer forgets
+    is then one rule fewer, shown to the owner in the read-back, and not one rule more
+    that nobody sees.
+41. What was set aside is not thrown away and is not asked again. The framer may bring
+    it back in any rewriting, the collision check takes it as its choice, and the
+    overseer settles an open question at it.
+42. What the owner now wants replaces what they wanted before, even where they had
+    said yes to the earlier read-back. Two such statements were otherwise both rules.
+43. An answer the framer brings back does not make the frame stale: the frame was just
+    written with it.

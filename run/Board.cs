@@ -138,7 +138,7 @@ static class Board
     /// </summary>
     public static string Stage(Point p)
     {
-        if (p.Dropped) return "dropped";
+        if (p.Dropped) return p.Aside ? "aside" : "dropped";
         if (p.State != "open") return "settled";
         if (p.Decided) return "decided";
         var last = p.Last;
@@ -302,7 +302,16 @@ static class Board
             }
         }
 
-        var gone = points.Where(p => p.Dropped).ToList();
+        var aside = points.Where(p => p.Aside).ToList();
+        if (aside.Count > 0)
+        {
+            H("Set aside");
+            L("Answered or asked before the owner changed course, and not something the frame now rests on. They are kept, and none is a rule. To bring one back: `espalier restore <point>`");
+            L();
+            foreach (var p in aside) L($"- {p.Id}: {p.About}{(p.RuleNow.Length > 0 ? $" The rule it had: {p.RuleNow}" : "")}");
+        }
+
+        var gone = points.Where(p => p.Dropped && !p.Aside).ToList();
         if (gone.Count > 0)
         {
             H("Dropped");

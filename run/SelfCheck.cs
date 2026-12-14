@@ -400,6 +400,18 @@ static class SelfCheck
         Check(P("P0014").Dropped && T.Get(P("P0014").L, "DROPPED")!.StartsWith("sound is no longer wanted") && Board.Stage(P("P0014")) == "dropped" && !a.RulesText().Contains("P0014")
               && !P("P0001").Dropped && a.Calls().Last(c => c.Role == "framer").Result.Contains("1 dropped"),
             "a question that no longer arises was dropped, nothing is built on it, and a point the framer named that does not exist changed nothing");
+        string asidePage = Ask.Page(a, "tok", true, "P0009");
+        Check(P("P0009").Aside && Board.Stage(P("P0009")) == "aside" && P("P0010").Aside && !P("P0002").Dropped && !P("P0011").Dropped && !P("P0001").Dropped && !P("P0014").Aside
+              && !a.RulesText().Contains("P0009") && a.Calls().Last(c => c.Role == "framer").Result.Contains("1 dropped, 2 set aside")
+              && pivot.Text().Contains("2 earlier answers and questions were set aside, because what you now want does not rest on them. They are kept, they are no longer rules, and any of them can be brought back from the list of what was set aside:")
+              && pivot.Text().Contains("- P0009: How thick is a wall? You had answered: b. unsure, really & truly") && pivot.Text().Contains("- P0010: How tall is a wall?")
+              && pivot.Text().Contains("One answer of yours still stands, because what you now want rests on it:") && pivot.Text().Contains("- P0001"),
+            "on a change of course an earlier answer stays a rule only where the new frame names it or the framer keeps it; the rest are set aside, and the read-back lists them");
+        var ninthBack = Ask.Respond(a, "POST", "/restore", "token=tok&id=P0009", "tok", true);
+        Check(asidePage.Contains("Set aside <span class=\"n\">2</span>") && asidePage.Contains("Set aside when you changed course") && asidePage.Contains("action=\"/restore\"") && asidePage.Contains("b. unsure, really &amp; truly")
+              && ninthBack.Status.StartsWith("303") && P("P0009") is { Aside: false, Dropped: false, State: "answered" } && T.Get(P("P0009").L, "SET ASIDE") == null && a.RulesText().Contains("P0009"),
+            "what was set aside has a list and a page of its own, with what the owner had answered, and bringing it back makes it a rule again");
+        File.Delete(a.Rel("frame-stale.md"));
         Check(pivot.State == "open" && pivot.Route == "ask" && pivot.RuleNow == "You want only the picture of the maze, with no sound." && pivot.Text().Contains("- P0014: What sound does a wall make? Dropped because: sound is no longer wanted.")
               && pivot.Text().Contains("(a) Yes, that is what I want now.") && Ask.Respond(a, "GET", "/", "", "tok", true).Location == "/" + pivot.Id,
             "what the owner's words were taken to mean is read back to them as the first question, with what was dropped");
@@ -431,6 +443,25 @@ static class SelfCheck
               && a.FrameStale().Any(l => l.StartsWith("P0014 was brought back")),
             "a dropped question can be brought back from the page, and the frame is to be written again for it");
         File.Delete(a.Rel("frame-stale.md"));
+
+        // A second change of course. What the owner wanted before is replaced although they had said yes to it, a detail
+        // decided since is set aside, and the framer, shown what was set aside the first time, brings one answer back.
+        Owner.Say(a, "Also draw a margin.", "Tester");
+        await Scheduler.Run(a, 8, new HashSet<string> { "framer" }, false, log);
+        string courseTask = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-framer-*").OrderBy(d => d).Last(), "task.md"));
+        var newest = a.Points().LastOrDefault(p => p.ReadsBack && !p.Dropped) ?? P("none");
+        string scratch = a.NewCallDir("collision", "app", "s-codex");
+        string collisionTask = Roles.Prepare(a, new Job("collision", "app", "s-codex", "x"), scratch).Message;
+        Directory.Delete(scratch, true);
+        Check(courseTask.Contains("SET ASIDE WHEN THE OWNER CHANGED COURSE EARLIER") && courseTask.Contains("P0010: How tall is a wall?") && courseTask.Contains("THE RULE IT HAD: Two units.")
+              && courseTask.Contains("a KEEP line naming every") && P("P0010") is { Aside: false, State: "answered" } && a.FrameStale().Count == 0
+              && a.Calls().Last(c => c.Role == "framer").Result.Contains("1 set aside, 1 brought back"),
+            "the framer is shown what was set aside before, and an answer the new frame rests on is brought back without making the frame stale");
+        Check(newest.Id != pivot.Id && newest.RuleNow == "You want the picture of the maze, with a margin." && P(pivot.Id).Dropped && !P(pivot.Id).Aside
+              && T.Get(P(pivot.Id).L, "DROPPED")!.StartsWith($"replaced by {newest.Id}") && !a.RulesText().Contains("with no sound") && P(margin.Id).Aside
+              && collisionTask.Contains("answered before the owner changed course, and set aside") && collisionTask.Contains($"{margin.Id}: How wide is the margin?"),
+            "what the owner now wants replaces what they wanted before, even where they had said yes to it, and the collision check is shown what was set aside");
+        Ask.Respond(a, "POST", "/answer", $"token=tok&id={newest.Id}&choice=a&text=", "tok", true);
 
         // The collision check and the frame rewrite both raise questions, so they go one after the other.
         string covered = a.Rel("points/collisions/covered.txt");
@@ -483,7 +514,7 @@ static class SelfCheck
         int beforeLook = a.Calls().Count;
         await Scheduler.Run(a, 8, new HashSet<string> { "overseer" }, false, log);
         string lookTask = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-overseer-*").OrderBy(d => d).Last(), "task.md"));
-        Check(lookTask.Contains("EVERY ANSWER IN FORCE") && lookTask.Contains("P0001") && lookTask.Contains($"{gateAgain} [not answered yet]: Which color are gates drawn in?")
+        Check(lookTask.Contains("EVERY ANSWER IN FORCE") && lookTask.Contains("P0001") && lookTask.Contains("answered before the owner changed course, and set aside. None is a rule.") && lookTask.Contains($"{gateAgain} [not answered yet]: Which color are gates drawn in?")
               && lookTask.Contains($"{floor} [the owner answered, a model objected, and it was sent back to them]") && lookTask.Contains("THE OWNER ANSWERED: Grey, like the walls.")
               && lookTask.Contains("PUT TO THE OWNER (s-codex objects)") && lookTask.Contains("BUILT ON MEANWHILE: The floor is white."),
             "the overseer is given every answer in force and every open question, with what the owner answered and what was put to them");
@@ -565,6 +596,12 @@ static class SelfCheck
         bool blocks = message.Contains("blocks");
         switch (job.Role)
         {
+            case "framer" when job.Variant == "revise" && message.Contains("Also draw a margin."):
+                // A second change of course. The frame rests on what it keeps and on one answer that had been set aside.
+                return File_("frame.md", "# Frame", "1. STATED: It draws a maze so a player can see the walls.", "2. ANSWERED (P0001): Walls are drawn as filled blocks.", "3. STATED: It has a margin.")
+                     + "STATEMENTS: 2 stated, 0 proposed, 1 answered\nPOINTS: NONE\nNOW: You want the picture of the maze, with a margin.\n" +
+                       "KEEP: P0002, P0003, P0009, P0011, P0012, P0013, P0014\nDROP: NONE\nRESTORE: P0010\n";
+
             case "framer" when job.Variant == "revise" && message.Contains("THE OWNER HAS SAID THIS"):
                 // The owner said something about the whole application: the frame is written again from the
                 // description, a detail is decided, a point is dropped, and what was understood is read back.
@@ -572,7 +609,7 @@ static class SelfCheck
                      + File_("points/NEW-1/point.md", "POINT: NEW-1", "ABOUT: How wide is the margin?", "FOR: owner", "INTERRUPT: no", "LEVEL: detail", "PROPOSED: One cell wide.",
                            "", "(a) One cell, which is built on.", "(b) None.")
                      + "STATEMENTS: 1 stated, 0 proposed, 1 answered\nPOINTS: NEW-1\nNOW: You want only the picture of the maze, with no sound.\n" +
-                       "DROP: P0014 | sound is no longer wanted\nDROP: P0077 | there is no such point\nRESTORE: NONE\n";
+                       "KEEP: P0002, P0003, P0011, P0012, P0013\nDROP: P0014 | sound is no longer wanted\nDROP: P0077 | there is no such point\nRESTORE: NONE\n";
 
             case "framer" when job.Variant == "revise":
                 // The owner answered a point raised on the frame: the frame is written again, and raises nothing new.

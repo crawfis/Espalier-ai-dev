@@ -34,7 +34,8 @@ static class Program
                                                      questions are going. It goes into the description, the frame
                                                      is written again from it, and questions that no longer
                                                      arise are dropped
-          espalier restore <point>                   bring back a question that was dropped
+          espalier restore <point>                   bring back a question that was dropped, or an answer that was
+                                                     set aside when you changed course
           espalier oversee                           have all the questions looked over together at the next run:
                                                      the same question asked twice, what an answer already
                                                      settles, and details are taken off your list

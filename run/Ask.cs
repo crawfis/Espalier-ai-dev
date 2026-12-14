@@ -270,11 +270,11 @@ static class Ask
     {
         ("asked", "Asked about your answers"), ("confirm", "Read back to confirm"), ("question", "Questions for you"),
         ("guess", "Guesses made while building"), ("working", "Being worked on"), ("decided", "Decided for you"),
-        ("settled", "Settled"), ("dropped", "Dropped"),
+        ("settled", "Settled"), ("aside", "Set aside"), ("dropped", "Dropped"),
     };
 
     /// <summary>The groups shown folded: nothing in them waits on the person.</summary>
-    static readonly string[] Folded = { "decided", "settled", "dropped" };
+    static readonly string[] Folded = { "decided", "settled", "aside", "dropped" };
 
     /// <summary>One line of the list: a point, or a guess a builder made. Waits is true when it needs the person.</summary>
     record Item(string Id, string Title, string Group, string Note)
@@ -402,7 +402,7 @@ static class Ask
         sb.Append("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
         sb.Append($"<title>{E(here != null ? here.Id + ": " : "")}{E(a.Name)}</title>\n<style>{Css}</style></head><body{(hold != null ? " data-hold=\"1\"" : "")} data-first=\"{firstWaiting}\">\n");
         sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a>\n");
-        sb.Append($"<span class=\"counts\">{N("asked")} asked about · {N("confirm")} to confirm · {Count(N("question"), "question")} · {N("working")} being worked on{(N("decided") > 0 ? $" · {N("decided")} decided for you" : "")} · {N("settled")} settled{(N("dropped") > 0 ? $" · {N("dropped")} dropped" : "")}</span>\n");
+        sb.Append($"<span class=\"counts\">{N("asked")} asked about · {N("confirm")} to confirm · {Count(N("question"), "question")} · {N("working")} being worked on{(N("decided") > 0 ? $" · {N("decided")} decided for you" : "")} · {N("settled")} settled{(N("aside") > 0 ? $" · {N("aside")} set aside" : "")}{(N("dropped") > 0 ? $" · {N("dropped")} dropped" : "")}</span>\n");
         sb.Append($"<span class=\"runs\">{(runs ? (running.Count > 0 ? Count(running.Count, "call") + " running" : "nothing running") : "recording only: <code>espalier run</code> takes answers up")}</span></header>\n");
         // What is running, where it can be seen. While the questions are rethought it says so in full, with how long it has been at it.
         if (hold is { } h)
@@ -645,12 +645,17 @@ static class Ask
                 break;
             }
 
+            case "aside":
             case "dropped":
             {
                 var p = point!;
-                sb.Append($"<p class=\"stage\">Dropped: {E(T.Get(p.L, "DROPPED"))}. It is not asked, and nothing is built on it.</p>\n<section class=\"focus\">\n");
+                sb.Append(p.Aside
+                    ? "<p class=\"stage\">Set aside when you changed course. It was answered or asked about the application as it was before, and what you now want does not rest on it. " +
+                      "It is kept, it is not a rule, and nothing is built on it. If it still holds, bring it back.</p>\n<section class=\"focus\">\n"
+                    : $"<p class=\"stage\">Dropped: {E(T.Get(p.L, "DROPPED"))}. It is not asked, and nothing is built on it.</p>\n<section class=\"focus\">\n");
                 sb.Append($"<form method=\"post\" action=\"/restore\">{hidden}<input type=\"hidden\" name=\"id\" value=\"{p.Id}\"><button class=\"quiet\">Bring it back</button></form>\n");
-                if (p.RuleNow.Length > 0) sb.Append($"<dl><dt>The rule it had</dt><dd>{E(p.RuleNow)}</dd></dl>\n");
+                if (p.Aside && p.Answers.LastOrDefault(x => !x.ByMethod) is { } had) sb.Append(Given(had, false));
+                else if (p.RuleNow.Length > 0) sb.Append($"<dl><dt>The rule it had</dt><dd>{E(p.RuleNow)}</dd></dl>\n");
                 sb.Append($"<details><summary>The question, as it was asked</summary><div class=\"question\">\n{QuestionHtml(Board.Question(p), false)}</div></details>\n</section>\n");
                 break;
             }

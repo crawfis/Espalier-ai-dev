@@ -31,7 +31,7 @@ When the owner answers a point:
 
 When the owner replies to what a model asked about an answer, or to what a read-back added, desk: `espalier reply <point> "<the owner's words, exactly as typed>"`, with `--to <model>` or `--to added` when it is clear which one they are replying to. The answer is kept and read back again with the reply.
 
-When the owner says something about the whole application, that the questions are going the wrong way or are too detailed, or that what they want has changed, desk: `espalier say "<the owner's words, exactly as typed>"`. Do not record it as an answer to a point. To bring back a question that was dropped, desk: `espalier restore <point>`. When the owner says the questions overlap, repeat each other, or are too many, desk: `espalier oversee`. Do not thin the questions yourself.
+When the owner says something about the whole application, that the questions are going the wrong way or are too detailed, or that what they want has changed, desk: `espalier say "<the owner's words, exactly as typed>"`. Do not record it as an answer to a point. To bring back a question that was dropped, or an answer that was set aside when they changed course, desk: `espalier restore <point>`. When the owner says the questions overlap, repeat each other, or are too many, desk: `espalier oversee`. Do not thin the questions yourself.
 
 When the owner agrees with a read-back, desk: `espalier confirm <point>`. If they do not agree, record what they say with `reply` when it corrects the answer, and as a new answer when it replaces it.
 

@@ -97,6 +97,7 @@ static class Owner
     public static void BringBack(App a, Point p)
     {
         T.Remove(p.L, "DROPPED");
+        T.Remove(p.L, "SET ASIDE");
         p.Set("STATE", p.Answers.Any(x => x.Status == "current") ? "answered" : "open");
         // What rests on it is written again, and so is the frame.
         Flow.Spread(a, p.Id, "was brought back");

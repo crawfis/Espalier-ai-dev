@@ -14,6 +14,7 @@ runs when the owner asks for it.
   confirmed. Each comes with what the owner answered, how it was read, and what was put
   to them about it
 - The questions that were dropped already
+- What was answered before the owner changed course, and set aside
 
 ## Does
 1. Read the description and every answer first, and what the owner typed before how it
@@ -24,7 +25,9 @@ runs when the owner asks for it.
      side. Keep the one the owner has answered, or else the clearer one. The other is
      dropped.
    - **SETTLED.** Something the owner has already said or answered settles it. Write
-     the rule that follows, and name the answer it follows from. Where the owner has
+     the rule that follows, and name the answer it follows from. An answer that was
+     set aside is no rule, but it is still what the owner answered: where an open
+     question asks the same, it is settled at that answer. Where the owner has
      answered this very question and a model objected or asked more, their own words
      settle it wherever they can: write the rule their words state. Do not send a
      question back to them.

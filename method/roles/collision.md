@@ -9,6 +9,7 @@ each model in its seat in turn, and each model is shown what the ones before it 
 - The application's frame
 - Every point's id, what it is about, and the answer now in force on it
 - The collisions already raised
+- What was answered before the owner changed course, and set aside
 
 ## Does
 1. Find every pair or group of answers that cannot all be built as stated, or where one
@@ -28,7 +29,10 @@ each model in its seat in turn, and each model is shown what the ones before it 
 5. Report a collision once. Leave out any that is already raised, and any that is the
    same collision between a larger or smaller group of the same answers. One that was
    raised and then dropped is not raised again.
-6. If there is none, write NONE.
+6. An answer that was set aside is no rule, and nothing collides with it. Where a
+   collision's question is one the owner answered there, take what they answered then
+   as your choice, and make it a detail.
+7. If there is none, write NONE.
 
 ## Writes
 Nothing. Espalier raises a point for each collision. The answers it arises between

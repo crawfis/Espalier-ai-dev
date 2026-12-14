@@ -224,6 +224,11 @@ class Point
 
     /// <summary>The question no longer arises, since the owner said something about the whole application. It can be brought back.</summary>
     public bool Dropped => State == "dropped";
+    /// <summary>
+    /// Set aside when the owner changed course: answered or asked about the application as it was
+    /// before, and not something the new frame rests on. It is kept, it is no rule, and it can be brought back.
+    /// </summary>
+    public bool Aside => Dropped && T.Get(L, "SET ASIDE") != null;
 
     /// <summary>
     /// The point reads back to the owner what they said about the whole application. Its rule is
@@ -252,7 +257,7 @@ class Point
         return text;
     }
 
-    static readonly Regex PointLabel = new(@"^(POINT|RAISED BY|ABOUT|FOR|INTERRUPT|PROPOSED|KIND|ROUTE|RULE NOW|COLLISION|TOUCHES|FOUND BY|ALSO|LEVEL|DROPPED|DECIDED|REPLACES|READS BACK|STATE):");
+    static readonly Regex PointLabel = new(@"^(POINT|RAISED BY|ABOUT|FOR|INTERRUPT|PROPOSED|KIND|ROUTE|RULE NOW|COLLISION|TOUCHES|FOUND BY|ALSO|LEVEL|DROPPED|SET ASIDE|DECIDED|REPLACES|READS BACK|STATE):");
 
     /// <summary>For a question the collision check raised: the points whose answers it arises between.</summary>
     public List<string> Touches => Regex.Matches(T.Get(L, "TOUCHES") ?? "", @"P\d+").Select(m => m.Value).ToList();

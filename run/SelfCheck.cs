@@ -558,6 +558,61 @@ static class SelfCheck
             "answering yes takes no model, and answering a question that was decided makes it the owner's again");
         foreach (var id in new[] { gate, gateAgain, thick, echo, roof, north, south, floor, wide.Id, looked.Id, lookedAgain.Id }) Directory.Delete(a.Rel($"points/{id}"), true);
 
+        // A call that a run launched and left as running was cut off. The next run says so in its record. One opened for someone else to hand in is left alone.
+        string[] Running(string note) => new[] { "ROLE: framer", "TARGET: app", "MODEL: s-opus", "VARIANT: revise", $"STARTED: {T.Now()}", "RESULT: running", $"NOTE: {note}" };
+        string cutOff = a.NewCallDir("framer", "app", "s-opus");
+        T.Write(Path.Combine(cutOff, "call.md"), Running("launched by process 999999999"));
+        string older = a.NewCallDir("framer", "app", "s-opus");
+        T.Write(Path.Combine(older, "call.md"), Running(""));
+        T.WriteText(Path.Combine(older, "command.txt"), "claude -p\n");
+        string handedOut = a.NewCallDir("framer", "app", "s-opus");
+        T.Write(Path.Combine(handedOut, "call.md"), Running(""));
+        string framerKey = new Job("framer", "app", "s-opus", "revise").Key;
+        int triesBefore = Flow.Failures(a.Calls().Where(c => c.Result != "running").ToList(), framerKey);
+        bool shownAsRunning = Ask.Page(a, "tok", true).Contains("<b>Working now:</b>");
+        await Scheduler.Run(a, 8, new HashSet<string> { "nobody" }, false, log);
+        string Result(string dir) => T.Get(T.Read(Path.Combine(dir, "call.md")), "RESULT") ?? "";
+        Check(shownAsRunning && Result(cutOff).StartsWith("stopped") && Result(older).StartsWith("stopped") && Result(handedOut) == "running"
+              && Flow.Failures(a.Calls(), framerKey) == triesBefore && Regex.Matches(Ask.Page(a, "tok", true), "writing the frame again").Count == 1,
+            "a call left as running by a run that has ended is marked as stopped when the next run starts and is not counted as a try; a call handed out to be done by hand is left running");
+        foreach (var d in new[] { cutOff, older, handedOut }) Directory.Delete(d, true);
+
+        // While a long call runs, what a person records is taken up without waiting for it to end.
+        foreach (var e in Flow.CollisionBatch(a).Entries) T.Append(covered, e);
+        string sky = Raise("Is the sky drawn?", "No sky.");
+        T.Write(a.Rel("frame-stale.md"), new[] { "P0001 was answered slowly" });
+        int ledgerBefore = T.Read(a.Rel("ledger.md")).Count;
+        using (var stopWatching = new CancellationTokenSource())
+        {
+            var watching = Scheduler.Run(a, 8, new HashSet<string> { "framer", "answer-writer" }, false, log, null, watch: true, stop: stopWatching.Token);
+            await Task.Delay(800);
+            bool framing = a.Calls().Any(c => c.Role == "framer" && c.Result == "running");
+            Owner.Answer(a, P(sky), "a", "Tester");
+            for (int i = 0; i < 100 && a.Calls().Any(c => c.Result == "running"); i++) await Task.Delay(200);
+            for (int i = 0; i < 25 && P(sky).Last!.Get("RULE AS READ").Length == 0; i++) await Task.Delay(200);
+            stopWatching.Cancel();
+            await watching;
+            var since = T.Read(a.Rel("ledger.md")).Skip(ledgerBefore).ToList();
+            int readAt = since.FindIndex(l => l.Contains("| answer-writer |") && l.Contains(sky)), framedAt = since.FindIndex(l => l.Contains("| framer |"));
+            Check(framing && readAt >= 0 && framedAt > readAt && P(sky).Last!.Get("RULE AS READ").Length > 0,
+                "an answer recorded while a long call is running is read back before that call ends, not after it");
+        }
+        Directory.Delete(a.Rel($"points/{sky}"), true);
+        File.Delete(a.Rel("frame-stale.md"));
+
+        // The launcher builds the program once. A source file changed after that is found, so that the page and every command can say so.
+        string built = Path.Combine(tmp, "built"), src = Path.Combine(built, "run");
+        Directory.CreateDirectory(src);
+        T.WriteText(Path.Combine(built, "espalier.dll"), "x");
+        T.WriteText(Path.Combine(src, "Old.cs"), "x");
+        T.WriteText(Path.Combine(src, "New.cs"), "x");
+        File.SetLastWriteTimeUtc(Path.Combine(src, "Old.cs"), DateTime.UtcNow.AddHours(-2));
+        File.SetLastWriteTimeUtc(Path.Combine(built, "espalier.dll"), DateTime.UtcNow.AddHours(-1));
+        string? changed = Program.NewerThan(Path.Combine(built, "espalier.dll"), src);
+        File.SetLastWriteTimeUtc(Path.Combine(src, "New.cs"), DateTime.UtcNow.AddHours(-2));
+        Check(changed == "New.cs" && Program.NewerThan(Path.Combine(built, "espalier.dll"), src) == null && Program.NewerSource(root) == null,
+            "a source file changed since the program was built is found, and a program that the launcher did not build is not judged");
+
         // 8. The cataloger on hold: nothing of the platform is read unless someone starts it.
         using (a.PackLock()) { var pk = a.Pack(); pk.Find("Sound")!.ReadAt = ""; pk.Save(); }
         a.Seats.Add("hold: cataloger");
@@ -593,6 +648,8 @@ static class SelfCheck
     /// <summary>What the scripted model says for each call.</summary>
     static string Reply(App a, Job job, string message)
     {
+        // One call that takes a while, to show what the scheduler does meanwhile.
+        if (job.Role == "framer" && message.Contains("was answered slowly")) Thread.Sleep(4500);
         bool blocks = message.Contains("blocks");
         switch (job.Role)
         {

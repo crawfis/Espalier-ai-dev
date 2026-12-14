@@ -38,6 +38,13 @@ static class Scheduler
         if (!a.Machine.Models.TryGetValue(job.Model, out var m))
             throw new EspalierError($"machine.md has no model named '{job.Model}'");
         var (callDir, prep) = Open(a, job);
+        // The record says that a tool was launched for this call, and by which process. A call opened for someone else to do says neither.
+        using (a.Lock())
+        {
+            var record = T.Read(Path.Combine(callDir, "call.md"));
+            T.Set(record, "NOTE", $"{Launched} {Environment.ProcessId}");
+            T.Write(Path.Combine(callDir, "call.md"), record);
+        }
         var result = await Callers.Run(a, job, m, prep, Path.Combine(callDir, "role.md"), callDir, ct);
 
         // A role with file tools may leave state files under _out/ in its working folder instead of
@@ -81,6 +88,42 @@ static class Scheduler
         return outcome;
     }
 
+    const string Launched = "launched by process";
+
+    /// <summary>
+    /// Marks as stopped every call that a run launched, that is still recorded as running, and whose
+    /// run is gone. One scheduler runs at a time, so when one starts, what an earlier one left running
+    /// was cut off: the page was closed, or the console was. Such a call is ready again, and is not
+    /// counted against its two tries. A call opened for someone else to do and hand in is left alone.
+    /// </summary>
+    public static int MarkStopped(App a)
+    {
+        var dir = a.Rel("calls");
+        if (!Directory.Exists(dir)) return 0;
+        int n = 0;
+        foreach (var d in Directory.GetDirectories(dir))
+        {
+            var file = Path.Combine(d, "call.md");
+            var l = T.Read(file);
+            if (T.Get(l, "RESULT") != "running") continue;
+            string note = T.Get(l, "NOTE") ?? "";
+            // Before the record said so, a launched call could be told by the command line kept beside it.
+            if (!note.StartsWith(Launched) && !File.Exists(Path.Combine(d, "command.txt"))) continue;
+            // A single call started from another console in this same moment is still alive.
+            if (note.StartsWith(Launched) && int.TryParse(note[Launched.Length..].Trim(), out int pid) && pid != Environment.ProcessId && Alive(pid)) continue;
+            T.Set(l, "RESULT", "stopped: the run that started it ended before it finished");
+            T.Write(file, l);
+            n++;
+        }
+        return n;
+    }
+
+    static bool Alive(int pid)
+    {
+        try { using var p = System.Diagnostics.Process.GetProcessById(pid); return !p.HasExited && (p.ProcessName.Contains("dotnet", StringComparison.OrdinalIgnoreCase) || p.ProcessName.Contains("espalier", StringComparison.OrdinalIgnoreCase)); }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+    }
+
     static void WriteCall(string callDir, Job job, string result, double seconds, string note, string? work = null, string? platformAt = null)
     {
         var file = Path.Combine(callDir, "call.md");
@@ -104,6 +147,10 @@ static class Scheduler
         bool watch = false, CancellationToken stop = default)
     {
         using var oneRun = dry ? null : a.Running();
+        if (!dry)
+            using (a.Lock())
+                if (MarkStopped(a) is > 0 and var cut)
+                    log.WriteLine($"  note    {(cut == 1 ? "1 call was" : cut + " calls were")} cut off when an earlier run ended. {(cut == 1 ? "It is" : "They are")} marked as stopped, and what {(cut == 1 ? "it was" : "they were")} doing is ready again.");
         if (under != null && under is not ("app" or "pack") && !under.StartsWith("tree")) under = "tree/" + under;
         static bool OfPack(Job j) => j.Target == "pack" || j.Target.StartsWith("pack/");
         bool InScope(Job j) => under == null
@@ -176,6 +223,12 @@ static class Scheduler
                     continue;
                 }
 
+                // A call can run for many minutes. What a person records meanwhile is taken up without waiting for it to end.
+                if (!cts.IsCancellationRequested)
+                {
+                    var tick = Task.Delay(2000);
+                    if (await Task.WhenAny(running.Keys.Cast<Task>().Append(tick)) == tick) continue;
+                }
                 var finished = await Task.WhenAny(running.Keys);
                 var j = running[finished];
                 running.Remove(finished);
@@ -183,7 +236,13 @@ static class Scheduler
                 try
                 {
                     var (callDir, result) = await finished;
-                    outcome = cts.IsCancellationRequested ? "stopped" : Finish(a, j, callDir, result);
+                    // A call that was cut off when the run was closed says so in its record, and is ready again at the next run.
+                    if (cts.IsCancellationRequested)
+                    {
+                        outcome = "stopped";
+                        using (a.Lock()) WriteCall(callDir, j, "stopped: the run was closed before it finished", result.Seconds, "");
+                    }
+                    else outcome = Finish(a, j, callDir, result);
                     log.WriteLine($"  done    {j}  {result.Seconds:0}s  {outcome}");
                     if (outcome.StartsWith("failed") && down.Add(a.Machine.Models[j.Model].Via))
                     {

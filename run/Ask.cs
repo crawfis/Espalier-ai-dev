@@ -433,6 +433,10 @@ static class Ask
                   "<p class=\"hint\">For when the questions are going the wrong way, are too detailed, or what you want has changed. Your words go into the description. " +
                   "The frame is written again from it, questions that no longer arise are dropped, and what it was taken to mean is read back to you.</p>\n" +
                   "<textarea name=\"whole\" rows=\"3\" placeholder=\"In your own words.\"></textarea>\n<button>Send</button>\n</form></details>\n</div>\n");
+        // The program is older than its source, so the roles are already using texts that this program was not written for.
+        if (Program.NewerSource(a.Root) is { } newer)
+            sb.Append($"<div class=\"banner problem\"><p><b>This page is running an older build of Espalier.</b> run/{E(newer)} has changed since it was built, and the roles already use their newer texts. " +
+                      $"Close this page with Ctrl+C in its console, delete <code>{E(Path.Combine(a.Root, "run", "out"))}</code>, and start it again.</p></div>\n");
         sb.Append("<p id=\"stale\" class=\"banner\" hidden>There are new results. <a href=\"\">Show them</a> (what you have typed here is not kept).</p>\n");
         if (said != null) sb.Append($"<p class=\"banner done\">{E(said)}</p>\n");
         if (problem != null)

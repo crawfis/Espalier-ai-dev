@@ -96,3 +96,14 @@ leaving that point's choice open, and the rest was lost.
     were still rules. The new frame named 6 of them. They held about 1,200 words of
     rules beside a frame of 685, and 8 of the next 10 collision questions arose from
     at least one of them.
+
+After the first reading of a whole platform. It left 63 requests with 510 items. The
+board gave each request one line, with no file in it. In the request files 194 of the
+1,203 file names were shortened: a bare file name that 50 files share, a path from a
+sample's own folder, and in one request a letter standing for a folder. No request said
+who had raised it, or which commit its line numbers were read at.
+
+40. `requests.md`, generated: every open request in full, in one file to hand over, with
+    numbered items and shortened file names written in full where only one tracked file
+    fits. A request carries `RAISED BY` and `PLATFORM AT`. An item names every file by
+    its full path from the platform's folder, with its line and member.

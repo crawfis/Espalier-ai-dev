@@ -326,6 +326,10 @@ record CallRecord(string Role, string Target, string Model, string Variant, stri
     public string Started { get; init; } = "";
     /// <summary>How long it took, once it has finished.</summary>
     public int Seconds { get; init; }
+    /// <summary>The record's note. For a call a tool was launched for, it names the process that launched it.</summary>
+    public string Note { get; init; } = "";
+    /// <summary>The name of the call's folder under calls/.</summary>
+    public string Folder { get; init; } = "";
 }
 
 /// <summary>
@@ -470,10 +474,13 @@ class App
         var dir = Rel("calls");
         if (!Directory.Exists(dir)) return new();
         return Directory.GetDirectories(dir).OrderBy(d => d)
-            .Select(d => T.Read(Path.Combine(d, "call.md"))).Where(l => l.Count > 0)
-            .Select(l => new CallRecord(T.Get(l, "ROLE") ?? "", T.Get(l, "TARGET") ?? "", T.Get(l, "MODEL") ?? "",
-                T.Get(l, "VARIANT") ?? "", T.Get(l, "RESULT") ?? "")
-                { Started = T.Get(l, "STARTED") ?? "", Seconds = int.TryParse(T.Get(l, "SECONDS"), out var s) ? s : 0 }).ToList();
+            .Select(d => (Folder: Path.GetFileName(d), L: T.Read(Path.Combine(d, "call.md")))).Where(x => x.L.Count > 0)
+            .Select(x => new CallRecord(T.Get(x.L, "ROLE") ?? "", T.Get(x.L, "TARGET") ?? "", T.Get(x.L, "MODEL") ?? "",
+                T.Get(x.L, "VARIANT") ?? "", T.Get(x.L, "RESULT") ?? "")
+                {
+                    Started = T.Get(x.L, "STARTED") ?? "", Seconds = int.TryParse(T.Get(x.L, "SECONDS"), out var s) ? s : 0,
+                    Note = T.Get(x.L, "NOTE") ?? "", Folder = x.Folder,
+                }).ToList();
     }
 
     public string NewCallDir(string role, string target, string model)
@@ -594,3 +601,6 @@ class App
 }
 
 class EspalierError(string message) : Exception(message);
+
+/// <summary>The call asked for is one another process already has running. Nothing was started.</summary>
+class AlreadyRunning(string message) : EspalierError(message);

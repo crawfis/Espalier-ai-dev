@@ -60,6 +60,10 @@ Your TARGET is `pack`, or one part of the platform: `pack/<part>`.
    have. Put them all in one request of KIND documents, leaving out any that a request
    your task names already lists. For each, say which you believe is wrong: the
    document, the source, or that you cannot tell.
+   Write each file's full path from the platform's folder, with its line and the member,
+   every time you name it. The list is handed to someone who has not seen your task and
+   reads one item at a time, so never shorten a path, drop its folders, or let a letter
+   stand for a folder.
 5. On a refresh you are given each section as it stands. It may hold lines that surveys
    added. Read the changed files, then write the section again in full: keep every line
    that is still true, correct what changed, and drop what is gone. If a section does
@@ -108,11 +112,12 @@ For a part:
   WHERE: <the documents>
   WAITING: NONE
 
-  - <document, file and line>: says <what>. <source, file and line>: does <what>. Wrong: document | source | cannot tell
+  - <document: full path from the platform's folder, and line>: says <what>. <source: full path, line and member>: does <what>. Wrong: document | source | cannot tell
   ```
 - For an examples part, `requests/NEW-2.md` of KIND missing and `requests/NEW-3.md` of
   KIND defect where there is something to list, with the lines `method/layout.md` gives
-  for a request, `WAITING: NONE`, and one list item per piece of logic.
+  for a request, `WAITING: NONE`, and one list item per piece of logic. Each item gives
+  the full path of every file it names, with its line and the member.
 
 ## Reply ends with
 For `pack`:

@@ -316,3 +316,13 @@ Correct these by number.
     of it to begin. For the same reason `method/layout.md`, which every role call
     opens, holds only the layout as it is, and the record of its changes is in
     `archive/layout-changes.md`.
+49. Requests are handed over in one file. The board gives each request one line, and
+    `requests.md` holds every open one in full, ordered by what is waited on. The
+    program does not judge a request. It only writes a shortened file name in full
+    where one tracked file fits, and says so where that is not clear. Sixty-three
+    requests would otherwise have been sixty-three repair calls, each started by hand.
+50. A call that another process has running is not started a second time. Its record
+    names the process that launched it, so a run, the page and a call by hand can each
+    see it, and the check is made under the application's lock when the call is opened.
+    A run used to know only its own calls: with one system's breakdown started by hand,
+    a run started beside it would have started that system again.

@@ -133,6 +133,7 @@ tree/           the spec tree
 points/         open points, briefs, and answers with their history
 flags/          guesses made instead of waiting
 requests/       change requests to the platform
+requests.md     generated: every open request in full, to hand to whoever changes the platform
 evidence/       comparisons, round trips and runs
 calls/          the record of every role call: task, reply, logs, result, scratch
 ledger.md       one line per role call and per owner action
@@ -462,7 +463,15 @@ TRIED FIRST: <the rebind and reshape that did not work>
 BREAKS: <existing callers or results that change>
 WAITING: <piece paths that wait on it>
 STATE: open | sent | merged | declined
+RAISED BY: <role> on <its target>
+PLATFORM AT: <the commit the platform was at when its files and lines were read>
 ```
+
+Espalier writes the last two lines. Below the labeled lines a request holds a list, one
+item for each thing asked. Each item names every file by its full path from the
+platform's folder, with the line and the member, every time: an item is read on its own
+by someone who has not seen the rest. No path is shortened, and no letter stands in for
+a folder.
 
 A defect always becomes a request. It is never worked around in the application.
 
@@ -475,6 +484,17 @@ one line each, with which of the two is believed wrong. Guides written for agent
 as documents. The cataloger writes one such request per part and the surveyor one per
 survey. It holds no piece, so its WAITING line is NONE. Where repair finds that the
 source is what is wrong, it leaves the source alone and adds a `SOURCE WRONG` line.
+
+### requests.md
+
+Generated from `requests/` and never edited by hand: every open request in full, in one
+file that can be handed to whoever makes the changes in the platform. Requests a piece
+waits on come first. Then what documents and source disagree on, grouped by which of
+the two is believed wrong. Last, the defects and missing things that were found while
+the platform was read and that no piece waits on. Each item has a number,
+`R0004.2` for the second item of `R0004`. Where an item shortened a file's name and only
+one file the platform tracks fits, the full path is written in its place; where several
+fit, a line under the item says which it was taken to be, or that it is not clear.
 
 ### evidence/
 
@@ -505,7 +525,8 @@ gives attended time, which the pilot could not measure.
 
 Generated from the other files and never edited by hand. It lists interrupts, points
 waiting on each role, held flags, requests waiting on the maintainer, and pieces by
-state. The Project's coordinator reads it. The scheduler's dashboard displays it.
+state. A request has one line here, with where it applies; its items are in
+`requests.md`. The Project's coordinator reads it. The scheduler's dashboard displays it.
 
 ## How a change spreads
 

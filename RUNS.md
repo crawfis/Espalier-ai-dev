@@ -4,7 +4,7 @@ A record of every run of Espalier so far: what was run, on what, and what it sho
 "This machine" is the Windows machine the method is being developed on. The runs so far
 are on one platform and one application, and nothing in the method depends on either.
 
-- **The program:** the self-check, 117 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 123 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
 - **The answering page, on this machine:** in two layouts, 2026-12-13 and 14. The first
   listed every point on one page and put an earlier answer back in its box: four of
@@ -96,5 +96,34 @@ are on one platform and one application, and nothing in the method depends on ei
   pushbacks on Claude Sonnet, Codex and a local model through Ollama, and 6 collision
   calls. None failed. How answers are checked has changed since, and the changed way
   has not been run.
-- **Not run:** the surveyor, decomposer, binder, builder, comparer and repair; the
-  question writer under the program; the Project.
+- **The surveyor, on this machine:** once, 2026-12-14, on Claude Opus, in 751 seconds.
+  For 17 needs it found 7 provided, 7 partly and 3 missing, listed 14 behaviors that go
+  against the frame, added 23 lines to the pack and raised one request. It compiled
+  and ran a small program of its own in its scratch folder to see what six members do.
+  The role's text neither asks for that nor forbids it. Nothing was written into the
+  platform.
+- **The decomposer, first level, on this machine:** once, the same day, on Claude Opus,
+  in 503 seconds. It wrote the application's spec and five systems, 6,499 words in all,
+  and raised two points, both decided as details. Each system names the platform
+  members it would use and repeats what the survey found partial or missing, leaving it
+  to the binder. Nothing below the systems has been written.
+- **The requests a first reading of a platform left:** 63, with 510 items, from the
+  cataloger and the survey. 52 are about documents that disagree with the source: the
+  document believed wrong in 339 items, the source in 64, and 61 where it could not be
+  told. All 1,129 file-and-line references that could be matched to a tracked file point
+  at a line that exists. Fifteen of the disagreements were read against the source by
+  hand, twelve where the source is believed wrong and three where the document is, and
+  all fifteen were as described. What made the count large: about three quarters of the
+  items are about parts the application's breakdown does not use; one statement is often
+  repeated in several families of documents; 68 places are in notes marked retired and
+  in dated design papers; and 7 requests, with 29 items, ask for something no piece
+  needs yet. What made them hard to hand over: the board gave each request one line and
+  no file, 194 of 1,203 file names in the request files were shortened, and no request
+  said who raised it or at which commit. `requests.md` and the two lines on a request
+  were added for that. They have been run with scripted replies, and on Linux on a copy
+  of that state beside a folder holding only the platform's file names: 48 items had a
+  name written in full, and 104 notes said which file a name was taken to be or that it
+  was not clear. They have not been run on this machine, and no hand-over has been given
+  to a session in the platform yet.
+- **Not run:** the decomposer below the first level, the binder, builder, comparer and
+  repair; the question writer under the program; the Project.

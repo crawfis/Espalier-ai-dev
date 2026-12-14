@@ -41,6 +41,8 @@ static class Program
                                                      settles, and details are taken off your list
           espalier flag <flag> confirmed|overturned  a guess a builder made
           espalier request <request> merged|declined what the platform maintainer decided
+          espalier requests                          write every open request to the platform in full into
+                                                     requests.md: the one file to give to whoever works there
           espalier stale <piece>                     have a piece specified and built again
           espalier stale pack | pack/<part>          have the platform's parts, or one of them, read again
 
@@ -119,6 +121,16 @@ static class Program
             {
                 var notes = new List<string>();
                 using (a.Lock()) { Flow.Tidy(a); Console.Write(Board.Write(a, Flow.Ready(a, notes), Array.Empty<Job>(), notes)); }
+                return 0;
+            }
+
+            case "requests":
+            {
+                // Every open request in one file, with each item's number, files and lines.
+                string? file;
+                using (a.Lock()) file = Requests.Write(a, always: true);
+                Console.WriteLine(Requests.Summary(Requests.All(a).Where(r => r.Open).ToList()));
+                if (file != null) Console.WriteLine($"In full, to give to whoever works on the platform: {file}");
                 return 0;
             }
 
@@ -207,6 +219,10 @@ static class Program
             case "call":
             {
                 var job = JobFor(a, Arg(1, "a role"), Arg(2, "a target"), opt);
+                // The same call may be running already: from another console, or from the page or a run.
+                if (Flow.InHand(a.Calls().Where(Scheduler.RunningElsewhere).ToList(), job) is { } other)
+                    throw new AlreadyRunning($"Not started: {job.Role} on {job.Target} is already running, started from another console, a run or the answering page " +
+                                             $"({other.Folder}, since {other.Started}). Let it finish, or stop it first.");
                 Console.WriteLine($"start   {job}");
                 var (callDir, result) = await Scheduler.Start(a, job, CancellationToken.None);
                 Console.WriteLine($"done    {result.Seconds:0}s  {Scheduler.Finish(a, job, callDir, result)}\n        {callDir}");

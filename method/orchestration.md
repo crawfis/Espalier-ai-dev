@@ -338,3 +338,17 @@ Correct these by number.
     every change of a sentence in one offer cost a rewriting of each spec that used it,
     and each rewriting was likely to change another offer. The cap of three rewritings
     was the only thing that would have ended it.
+53. The pack says how an application on the platform is written and built, and the
+    builder and the comparer are given it. The first piece built on a model came back in
+    a language the platform does not use: nothing the builder was given named one.
+54. A piece is built after the pieces it uses, against their code. A builder without
+    tools is given that code in its task. The first piece built made up its own form for
+    what a piece it used would hand it, because that piece was not built, and half the
+    pieces use that one. Building is mostly one layer at a time as a result. Writing
+    each piece's signatures first, so that everything could be built side by side, was
+    the other way, and was left for when the order proves too slow.
+55. A version from a model without tools is built and run by the comparer before it can
+    be chosen. Such a model writes code it cannot run, and a piece that asked for one
+    version was marked chosen with code nobody had run.
+56. A flag and a point may be given the same number. The builder's text showed `NEW-1`
+    for both, a model did as it showed, and the point was refused.

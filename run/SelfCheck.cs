@@ -688,6 +688,43 @@ static class SelfCheck
         var held = new List<string>();
         Check(Flow.Ready(a, held).All(j => j.Role != "cataloger") && held.Any(n => n.Contains("on hold") && n.Contains("pack/Sound")), "with the cataloger on hold, an unread part is noted and not read");
 
+        // 9. Building in order. A piece is built after the piece it uses, and is given that piece's code. What a model
+        // without tools wrote is built and run by the comparer before it can be chosen. A flag and a point may share a number.
+        void Spec(string key, params string[] lines)
+        {
+            Directory.CreateDirectory(a.Rel(key));
+            T.Write(Path.Combine(a.Rel(key), "spec.md"), lines);
+        }
+        Spec("tree/extra", "PIECE: extra", "STATE: bound", "PURPOSE: Count things.", "OFFERS: a count", "USES: piece extra/first : its number",
+            "USES: piece extra/second : its total", "SETS: 1 version : it is assembled from its pieces");
+        Spec("tree/extra/first", "PIECE: extra/first", "STATE: bound", "PURPOSE: Give a number.", "OFFERS: a number", "SETS: 1 version : a direct table of calls",
+            "PLAN:", "| step | call |", "|---|---|", "| 1 | none |");
+        Spec("tree/extra/second", "PIECE: extra/second", "STATE: bound", "PURPOSE: Add numbers up.", "OFFERS: a total", "USES: piece extra/first : the number to add",
+            "SETS: 1 version : a direct table of calls", "PLAN:", "| step | call |", "|---|---|", "| 1 | none |");
+        var waitsFor = new List<string>();
+        var buildable = Flow.Ready(a, waitsFor);
+        Check(buildable.Any(j => j.Role == "builder" && j.Target == "tree/extra/first") && buildable.All(j => j.Target != "tree/extra/second" && j.Target != "tree/extra")
+              && waitsFor.Any(n => n.Contains("extra/second is built after extra/first, which it uses")),
+            "a piece is not built until the piece it uses has been, and a note says which one it comes after");
+        int pointCount = a.Points().Count, flagCount = a.Items("flags", "F").Count;
+        await Scheduler.Run(a, 8, new HashSet<string> { "builder", "comparer" }, false, log);
+        int Started(string role, string target) => a.Calls().FindIndex(c => c.Role == role && c.Target == target);
+        string usesTask = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-builder-tree-extra-second-*").OrderBy(d => d).Last(), "task.md"));
+        Check(T.Get(T.Read(N("tree/extra/first").VersionFile("v1")), "BUILT BY") == "s-small" && Started("comparer", "tree/extra/first") > Started("builder", "tree/extra/first")
+              && N("tree/extra/first").State == "chosen" && T.Get(N("tree/extra/first").L, "EVIDENCE") != null,
+            "a single version from a model without tools was built and run by the comparer, and only then chosen");
+        Check(Started("builder", "tree/extra/second") > Started("comparer", "tree/extra/first") && usesTask.Contains("the code of extra/first, which this piece is written against")
+              && usesTask.Contains("=== Cells.cs ===") && usesTask.Contains("pack/pack.md, how the platform is worked with, and how an application on it is written and built"),
+            "the piece that uses it was built afterwards, and its builder, which has no tools, was given that piece's code and the pack's file on how an application is built");
+        var total = a.Points().LastOrDefault(p => p.About == "Where does the total start?") ?? P("none");
+        var guessed = a.Items("flags", "F").LastOrDefault(f => (T.Get(f.L, "ASSUMED") ?? "").Contains("the total starts at zero"));
+        Check(a.Points().Count == pointCount + 1 && a.Items("flags", "F").Count == flagCount + 1 && total.Id.StartsWith("P") && T.Get(total.L, "POINT") == total.Id && total.Decided
+              && guessed.Id != null && T.Get(guessed.L, "FLAG") == guessed.Id && T.Get(guessed.L, "BY") == "extra/second/v1"
+              && !a.Calls().Last(c => c.Role == "builder" && c.Target == "tree/extra/second").Result.Contains("not applied"),
+            "a flag and a point that the builder gave the same number each got an id of its own kind, and neither was refused");
+        Check(N("tree/extra").State == "chosen" && a.Calls().Count(c => c.Role == "comparer" && c.Target == "tree/extra") == 0 && N("tree").State == "chosen",
+            "the assembly was built last, by a model that could run it, and was chosen without the comparer");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");
@@ -919,6 +956,12 @@ static class SelfCheck
             case "builder":
                 string v = job.Variant;
                 bool guess = job.Target == "tree/draw" && v == "v1";
+                // As a model did on its first real run: a flag and a question about the same guess, under one number.
+                if (job.Target == "tree/extra/second")
+                    return File_("code/Total.cs", "// the total, by the small model")
+                         + File_("flags/NEW-1.md", "FLAG: NEW-1", "ASSUMED: the total starts at zero")
+                         + File_("points/NEW-1/point.md", "POINT: NEW-1", "ABOUT: Where does the total start?", "LEVEL: detail", "PROPOSED: At zero.")
+                         + $"VERSION: {job.Target}/{v}\nCODE: here\nUSED: NONE\nNOT USED: NONE\nASSUMES: NEW-1=at zero\nFLAGS: NEW-1\nRAN: could not run without tools\n";
                 return (job.Model == "s-small" ? File_("code/Cells.cs", "// cells, by the small model") : "")
                      + (guess ? File_("flags/NEW-1.md", "FLAG: NEW-1", "ASSUMED: walls on the outer edge are drawn too", "STATE: held") : "")
                      + $"VERSION: {job.Target}/{v}\nCODE: here\nUSED: Lib.Grid{(job.Target == "tree/draw" ? ", Lib.Draw.Line" : "")}\nNOT USED: NONE\n" +

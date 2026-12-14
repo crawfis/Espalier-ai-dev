@@ -125,3 +125,10 @@ lost its binding. The run was stopped by hand after eight rewritings.
     `STANDS` line in place of a rewriting. `REVISED` is kept by Espalier across a
     rewriting, where before it was kept only if the role copied the line.
 
+After the first piece was built on a model. It came back in a language the platform does
+not use, written against a form of its own for what a piece it used would hand it, and
+never run.
+
+43. `pack.md` says, under "Building on it", how an application on the platform is
+    written and built. A piece is built after the pieces it uses. A flag and a point may
+    share a `NEW-` number.

@@ -80,7 +80,7 @@ it. It can live in the platform's own repository or in one of its own.
 
 | File | Holds |
 |---|---|
-| `pack.md` | Labeled lines: `PACK`, `PLATFORM` (the library's folder), `MAINTAINER`, `RULES` (the library's own file on how to work in it), `BUILD`. Then notes: anything else a role should know |
+| `pack.md` | Labeled lines: `PACK`, `PLATFORM` (the library's folder), `MAINTAINER`, `RULES` (the library's own file on how to work in it), `BUILD`. Then notes: anything else a role should know. Under "Building on it" they say how an application on the platform is written and built: its language, what it targets, how it refers to the platform, and how a piece is laid out. The builder and the comparer are given the file |
 | `parts.md` | The platform's parts, one block each, and what was left out |
 | `purpose-index.md` | Each capability as a purpose in plain words, then the member and where it is documented. One `## <part>` section per part |
 | `vocabulary.md` | The library's word for a thing and what it means, our word for it where an application has one, and words that collide. One `## <part>` section per part |
@@ -289,6 +289,12 @@ SUPERSEDED: <why>                       only once its spec has been written agai
 
 A version is never deleted. When its spec changes, it is marked superseded and new
 versions take the next numbers.
+
+A piece is built after the pieces its `USES: piece` lines name have a chosen version,
+and its builder is given their code. A piece that could not come first, because it uses
+this one in turn or holds it as a part, is not waited for. A version built by a model
+without tools was never run by its builder: the comparer builds and runs it, and it is
+chosen only if the comparer sends it forward.
 
 ### points/
 
@@ -569,7 +575,9 @@ Correct these by number. The changes made since are numbered on from these, in
    is a separate folder that holds the method and the program. It is cloned
    once, any number of applications point at it, and no run writes to it.
 3. Ids are `P` for points, `F` for flags, `R` for requests and `E` for evidence. Pieces
-   are named by path.
+   are named by path. A role writes a new one as `NEW-1`, `NEW-2`, and Espalier gives it
+   its id. A flag and a point that were given the same number are two things, and each
+   gets an id of its own kind.
 4. STATE is stored in each spec and point, not worked out from other files.
 5. `board.md` is generated.
 6. The tree has no depth limit. A branch ends at the stop rule: a plan that is a short

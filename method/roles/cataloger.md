@@ -38,8 +38,12 @@ Your TARGET is `pack`, or one part of the platform: `pack/<part>`.
 6. Where your task says `pack.md` lacks something, write it. RULES is the platform's own
    file on how to work in it, or NONE. BUILD is the command that builds it. The notes
    say where its guides are, which of them to trust first, and its rules for branches,
-   for reviews and for changing its documents. Take all of this from the platform's own
-   files. Where the platform does not say, write "not stated".
+   for reviews and for changing its documents. They also say how an application on the
+   platform is written and built, under the heading "Building on it": the language, what
+   it targets, how it refers to the platform's libraries, how one piece of it is laid
+   out so that it builds alone, and the commands that build and run it. Take that from
+   the platform's own samples. Take all of this from the platform's own files. Where the
+   platform does not say, write "not stated".
 7. On a refresh, decide whether the list still holds, given the files that changed. If
    it does, write nothing.
 8. When the parts are listed already and your task asks for the list again, keep a part

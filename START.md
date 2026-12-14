@@ -90,6 +90,11 @@ reads each part, and drafts what `pack.md` lacks: the platform's rule file, its 
 command and notes on its guides. Read that draft, correct it, and delete its
 `DRAFTED BY` line. A pack cannot be inside Espalier's folder.
 
+Check that the notes say, under "Building on it", how an application on the platform is
+written and built: its language, what it targets, how it refers to the platform's
+libraries, and how one piece is laid out so that it builds alone. Every builder is given
+`pack.md`, and a builder told nothing of this chooses for itself.
+
 The catalog is made once for a platform. Later applications on the same pack start
 from it. When the platform is under git and moves to a new commit, the next run reads
 again only the parts whose files changed.
@@ -227,7 +232,14 @@ builder, comparer. Read what each one wrote before the next goes:
 | comparer | The comparisons under `.espalier\evidence\`, and the CHOSEN line of each spec |
 
 The surveyor, the decomposer and the binder have run on a model, on one application. The
-builder and comparer have not, so expect to correct their role texts.
+builder has run once, on a local model, and the comparer has not run, so expect to
+correct their role texts.
+
+Pieces are built in order. A piece is built after the pieces it uses, against their
+code, so at first only the pieces that use no other are ready, and the board says how
+many come after. A piece that waits on a request holds back the pieces that use it. A
+version from a model without tools was never run by its builder, so the comparer builds
+and runs it before it can be chosen.
 
 Three kinds of thing can come back to you while pieces are built:
 

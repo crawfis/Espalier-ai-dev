@@ -77,6 +77,40 @@ static class Flow
         foreach (var x in alts) x.Set("STATE", "chosen");
     }
 
+    /// <summary>
+    /// True if the model that built a version could run it. A model without tools writes code that it
+    /// cannot build or run, so what it wrote is run by the comparer before it can be chosen.
+    /// </summary>
+    public static bool WasRun(App a, List<string> version) =>
+        !(T.Get(version, "BUILT BY") is { Length: > 0 } by && a.Machine.Models.TryGetValue(by.Trim(), out var m) && m != null && !m.Tools);
+
+    /// <summary>
+    /// The pieces a spec uses that are not built yet. A piece is built against the code of what it
+    /// uses, so those go first. One that could not be built before this spec, because it uses this
+    /// spec in turn or holds it as one of its parts, is not waited for: this spec is then built
+    /// against what that piece offers.
+    /// </summary>
+    public static List<Node> UnbuiltUses(Node n, List<Node> nodes)
+    {
+        var byPiece = nodes.ToDictionary(x => x.Piece, x => x);
+        List<Node> Needs(Node x) => x.UsesPieces.Where(byPiece.ContainsKey).Select(u => byPiece[u])
+            .Concat(nodes.Where(k => k.ParentKey == x.Key && !k.IsAlt)).Where(y => y.Key != x.Key).DistinctBy(y => y.Key).ToList();
+        bool Reaches(Node from, Node to)
+        {
+            var seen = new HashSet<string>();
+            var todo = new Stack<Node>(new[] { from });
+            while (todo.Count > 0)
+                foreach (var next in Needs(todo.Pop()))
+                {
+                    if (next.Key == to.Key) return true;
+                    if (seen.Add(next.Key)) todo.Push(next);
+                }
+            return false;
+        }
+        return n.UsesPieces.Where(byPiece.ContainsKey).Select(u => byPiece[u])
+            .Where(x => x.Key != n.Key && x.ParentKey != n.Key && x.State != "chosen" && !Reaches(x, n)).DistinctBy(x => x.Key).ToList();
+    }
+
     public static void Choose(App a, Node n, string version) =>
         Choose(n, a.Nodes().Where(k => k.ParentKey == n.Key && k.IsAlt), version);
 
@@ -209,7 +243,8 @@ static class Flow
                     var alts = Alts(n);
                     var live = n.Live();
                     bool complete = live.Count >= n.Sets && alts.All(x => x.Live().Count >= x.Sets);
-                    if (complete && alts.Count == 0 && live.Count == 1)
+                    // A version its builder could not run is run by the comparer first.
+                    if (complete && alts.Count == 0 && live.Count == 1 && WasRun(a, live[0].L))
                     {
                         Choose(n, alts, $"{n.Piece}/{live[0].Name}");
                         changed = true;
@@ -409,6 +444,7 @@ static class Flow
         if (a.Has("frame.md") && a.Has("survey.md") && nodes.All(n => n.Key != "tree"))
             Add("decomposer", "tree", First("decomposer"));
 
+        var afterOthers = new List<(string Piece, string Uses)>();
         var waiting = new HashSet<string>();
         foreach (var r in a.Items("requests", "R"))
             if ((T.Get(r.L, "STATE") ?? "open") is "open" or "sent")
@@ -429,6 +465,8 @@ static class Flow
             if (n.State is not ("bound" or "building")) continue;
             if (waiting.Contains(n.Piece)) { notes.Add($"{n.Piece} waits on a request to the platform."); continue; }
             if (kids.Any(k => k.State != "chosen")) continue;          // its parts are not built yet
+            // It is built against the code of the pieces it uses, so they are built first.
+            if (UnbuiltUses(n, nodes) is { Count: > 0 } first) { afterOthers.Add((n.Piece, first[0].Piece)); continue; }
 
             var live = n.Live();
             int from = n.Versions().Where(v => T.Get(v.L, "SUPERSEDED") != null).Select(v => Node.VersionNumber(v.Name)).DefaultIfEmpty(0).Max();
@@ -439,7 +477,13 @@ static class Flow
             if (n.IsAlt) continue;
             bool complete = live.Count >= n.Sets && alts.All(x => x.Live().Count >= x.Sets);
             if (complete && live.Count + alts.Sum(x => x.Live().Count) > 1) Add("comparer", n.Key, First("comparer"));
+            // One version, from a model that could not run what it wrote: the comparer builds and runs it.
+            else if (complete && live.Count == 1 && alts.Count == 0 && !WasRun(a, live[0].L)) Add("comparer", n.Key, First("comparer"));
         }
+        if (afterOthers.Count is > 0 and <= 3)
+            notes.Add(string.Join("; ", afterOthers.Select(w => $"{w.Piece} is built after {w.Uses}, which it uses")) + ".");
+        else if (afterOthers.Count > 3)
+            notes.Add($"{afterOthers.Count} pieces are built after the pieces they use, which are not built yet. The first is {afterOthers[0].Piece}, after {afterOthers[0].Uses}.");
 
         // ---- points ----
         var writers = a.SeatModels("question-writer");

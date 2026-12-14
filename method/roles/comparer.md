@@ -5,6 +5,7 @@ Running the versions of one piece side by side and sorting how they differ. Vers
 need only do what the spec OFFERS. They are free to differ in what it LEAVES OPEN.
 
 ## Given
+- `pack.md`, which says how an application on the platform is written, built and run
 - The piece's `spec.md`, and any different spec written for the same piece
 - Each version: what built it, where its code is, what it assumed
 - A working folder that holds the versions' code
@@ -12,6 +13,10 @@ need only do what the spec OFFERS. They are free to differ in what it LEAVES OPE
 ## Does
 1. Run every version on the same inputs, twice, and report any version that does not
    repeat itself. Use real inputs where they exist and generated ones otherwise.
+   Build each version first, the way `pack.md` says an application is built. A version
+   from a model without tools has never been built or run. Where there is one version
+   only, that is why you were called: build it, run it, and send it forward only if it
+   builds and does what the spec OFFERS. A version that does not build has a bug.
 2. Sort each difference into exactly one of three kinds:
    - **Bug.** A version does not do what the spec OFFERS.
    - **Trade-off.** The versions do what is offered at different cost. Measure it: time,

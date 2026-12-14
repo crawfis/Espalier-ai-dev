@@ -376,7 +376,9 @@ static class Roles
                 int k = Node.VersionNumber(job.Variant);
                 head.Add($"VERSION: {n.Piece}/{job.Variant}");
                 head.Add($"VERSION INDEX: {(k - 1) % n.Sets + 1} of {n.Sets}. If the SETS line gives each version something different to build, build the one for this index.");
-                if (!files) head.Add("YOU HAVE NO TOOLS. Reply with each code file as a FILE block whose path starts with code/ .");
+                if (!files) head.Add("YOU HAVE NO TOOLS. Reply with each code file as a FILE block whose path starts with code/ . " +
+                                     "What follows code/ is the file's place inside this version's folder: code/Keep.cs, not code/simplify/keep/Keep.cs.");
+                GivePack("pack.md", "how the platform is worked with, and how an application on it is written and built: its language, what it targets, how it refers to the platform");
                 Give($"{n.Key}/spec.md", "THE SPEC TO BUILD");
                 Give($"{n.Key}/binding.md", "how each platform member it names was checked");
                 var uses = new List<string>();
@@ -384,6 +386,11 @@ static class Roles
                     if (a.FindNode(u) is { } x)
                         uses.Add($"{x.Piece}\n    OFFERS: {T.Get(x.L, "OFFERS")}\n    CODE: {(x.Chosen is { } c ? Slash(ChosenCode(a, x, c)) : "not built yet; rely on what it offers")}");
                 if (uses.Count > 0) Body("the pieces it uses", string.Join("\n", uses));
+                // A model without tools cannot open the code of a piece it uses, so it is given that code.
+                if (!files)
+                    foreach (var u in n.UsesPieces.Distinct())
+                        if (a.FindNode(u) is { Chosen: { } c } x && CodeText(ChosenCode(a, x, c)) is { Length: > 0 } code)
+                            Body($"the code of {x.Piece}, which this piece is written against", code);
                 if (files) GivePack("purpose-index.md", "what the platform provides. Search it for the members the spec names");
                 else
                 {
@@ -401,6 +408,7 @@ static class Roles
                 cwd = Path.GetDirectoryName(n.CodeDir("v1"))!;
                 work = "It holds each version's code. Put what you write to run the comparison under compare/ here.";
                 Reach();
+                GivePack("pack.md", "how an application on the platform is written, built and run");
                 Give($"{n.Key}/spec.md", "THE SPEC THE VERSIONS WERE BUILT FROM");
                 foreach (var s in a.Nodes().Where(x => x.Key == n.Key || (x.ParentKey == n.Key && x.IsAlt)))
                 {
@@ -553,6 +561,25 @@ static class Roles
         return T.OneLine(string.Join(" ", text));
     }
 
+    /// <summary>
+    /// The text files of a built version, one after another, for a model that cannot open them. Build
+    /// output is left out, and so is any file that is large or is not text.
+    /// </summary>
+    static string CodeText(string dir)
+    {
+        if (!Directory.Exists(dir)) return "";
+        var sb = new StringBuilder();
+        foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal))
+        {
+            string rel = Path.GetRelativePath(dir, f).Replace('\\', '/');
+            if (rel.Split('/').Any(p => p is "bin" or "obj" or "node_modules" or ".git" or ".vs") || new FileInfo(f).Length > 60_000) continue;
+            string text = File.ReadAllText(f);
+            if (text.Contains('\0')) continue;
+            sb.Append($"=== {rel} ===\n").Append(text.TrimEnd()).Append("\n\n");
+        }
+        return sb.ToString();
+    }
+
     static string ChosenCode(App a, Node x, string chosen)
     {
         var v = chosen.Split('/')[^1];
@@ -567,10 +594,6 @@ static class Roles
     static readonly Regex RequestFile = new(@"^requests/R\d+\.md$");
     static readonly Regex EvidenceFile = new(@"^evidence/E\d+/.+$");
 
-    /// <summary>
-    /// Turns a reply into state. Returns "ok", or the reason the reply could not be used.
-    /// Takes the application's lock itself, so a thread of a Project can call it too.
-    /// </summary>
     /// <summary>
     /// For each piece a spec uses, what that piece offered when the spec was last written or read
     /// again, and what it offers now, where the two differ. Taken from the record of calls, so it
@@ -623,6 +646,10 @@ static class Roles
         n.Set("STATE", before == "draft" ? "draft" : "bound");
     }
 
+    /// <summary>
+    /// Turns a reply into state. Returns "ok", or the reason the reply could not be used.
+    /// Takes the application's lock itself, so a thread of a Project can call it too.
+    /// </summary>
     public static string Apply(App a, Job job, string rawReply, string callDir)
     {
         var reply = T.Clean(rawReply);
@@ -640,18 +667,26 @@ static class Roles
         }
         files = files.Select(f => new FileBlock(Norm(f.Path), f.Content)).ToList();
 
-        // New ids. A role writes NEW-1, NEW-2 and so on; Espalier gives each its real id.
-        var ids = new Dictionary<string, string>();
+        // New ids. A role writes NEW-1, NEW-2 and so on; Espalier gives each its real id. A role may
+        // give a flag and a point the same number: flags/NEW-1.md and points/NEW-1/point.md are two
+        // things, and each gets an id of its own kind.
+        static string Kind(string path) => path.StartsWith("points/") ? "P" : path.StartsWith("flags/") ? "F"
+            : path.StartsWith("requests/") ? "R" : path.StartsWith("evidence/") ? "E" : "";
+        var ids = new Dictionary<string, string>();          // a kind and a number, to the id given
+        var firstId = new Dictionary<string, string>();      // a number, to the first id given under it
         foreach (var f in files)
             foreach (Match m in Regex.Matches(f.Path, @"NEW-\d+"))
-                if (!ids.ContainsKey(m.Value))
-                {
-                    string letter = f.Path.StartsWith("points/") ? "P" : f.Path.StartsWith("flags/") ? "F"
-                        : f.Path.StartsWith("requests/") ? "R" : f.Path.StartsWith("evidence/") ? "E" : "";
-                    if (letter.Length > 0) ids[m.Value] = a.NewId(letter);
-                }
-        string Real(string s) => Regex.Replace(s, @"\bNEW-\d+\b", m => ids.TryGetValue(m.Value, out var id) ? id : m.Value);
-        files = files.Select(f => new FileBlock(Real(f.Path), Real(f.Content))).ToList();
+            {
+                string letter = Kind(f.Path);
+                if (letter.Length == 0 || ids.ContainsKey(letter + m.Value)) continue;
+                ids[letter + m.Value] = a.NewId(letter);
+                firstId.TryAdd(m.Value, ids[letter + m.Value]);
+            }
+        // In a file's path and in its own text, a number means the thing that file holds. Anywhere else
+        // it means the first thing that was given the number.
+        string Real(string s, string kind = "") => Regex.Replace(s, @"\bNEW-\d+\b",
+            m => ids.TryGetValue(kind + m.Value, out var own) ? own : firstId.TryGetValue(m.Value, out var id) ? id : m.Value);
+        files = files.Select(f => new FileBlock(Real(f.Path, Kind(f.Path)), Real(f.Content, Kind(f.Path)))).ToList();
         rest = Real(rest);
         var created = ids.Values.ToHashSet();
 

@@ -113,8 +113,8 @@ time, with a list of all of them on the left, grouped by what is needed from you
   asked once: after your reply the answer is read back a last time, and then it stands.
 - **Read back to confirm.** Confirm it or correct it. What the models still doubt is
   listed there, and you are not asked about it.
-- **Decided for you.** Details that were not asked, each built on as listed. Answer one
-  to overturn it.
+- **Decided for you.** Details that were not asked, and questions settled when they
+  were looked over together, each built on as listed. Answer one to overturn it.
 - **Dropped.** Questions that no longer arise. Any of them can be brought back.
 
 At the top of every page is **Say something about the whole thing**. Use it when the
@@ -123,6 +123,16 @@ changed. Your words go into the description, the frame is written again from it,
 questions that no longer arise are dropped, and what your words were taken to mean is
 read back to you as the first question. Saying the same in the middle of an answer
 works too.
+
+Beside it, when two or more questions wait, is **Have the questions looked over
+together**. Questions are raised one at a time and can overlap. One model then reads
+every answer you have given and every open question at once. A question that asks what
+another asks is dropped, one that an answer of yours already settles is decided at that
+answer, a detail is decided, and several narrow questions can become one wider one.
+What was done is read back to you as the first question, a few minutes later. Tick
+"That is fine", or say what is wrong and the questions are looked over again with your
+words. Everything it dropped is under Dropped and everything it decided is under
+Decided for you, so each can be undone on its own.
 
 After each one the page moves to the next of the same kind. While the page is open, an
 answer is read back within about a minute, and the page shows what each model asks as
@@ -139,6 +149,7 @@ The same can be done from the console:
 .espalier\espalier confirm P0003             the read-back is right
 .espalier\espalier say your words            about the whole application, to change course
 .espalier\espalier restore P0003             bring back a question that was dropped
+.espalier\espalier oversee                   have all the questions looked over together
 ```
 
 Useful while this is new:
@@ -147,7 +158,7 @@ Useful while this is new:
 - `run --only cataloger` reads the platform and does nothing else. It needs no
   description, so it can run while you write one.
 - `run --only framer` runs one role and stops. Read what it wrote, then let the next
-  role go. Six of the twelve roles have never run on a model, so the first
+  role go. Seven of the thirteen roles have never run on a model, so the first
   application is best taken one role at a time.
 - `call framer app` writes the frame again by hand. It keeps the points already raised.
 - A call's log, `log.jsonl` in its folder under `.espalier\calls\`, can be read while
@@ -219,7 +230,7 @@ nothing else. So start in the folder whose own rules must hold.
 
 ## What has been run
 
-- **The program:** the self-check, 96 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 107 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
 - **The answering page, on this machine:** in two layouts, 2026-12-13 and 14. The first
   listed every point on one page and put an earlier answer back in its box: four of
@@ -244,6 +255,14 @@ nothing else. So start in the folder whose own rules must hold.
   the framer. The owner's words went into the description, the framer's task carried
   them with all 33 points, three points were dropped, a detail was decided, and what
   was understood came back as the first question.
+- **Looking the questions over together:** on Linux, on a copy of that run, with a
+  reply typed in place of the overseer. Its task held the 21 answers in force, what
+  the owner typed for each, and the 12 open questions with what had been put to the
+  owner about them, in about 8,000 words. Five questions were dropped or decided as
+  the typed reply said, what was done came back as the first question, and answering
+  that it was wrong left a second look with those words. No model has run it. In that
+  run a collision check and a rewriting of the frame had started in the same second
+  and raised two pairs of questions that asked the same thing.
 - **The cataloger, on this machine:** once, on PCGTools, 2026-12-13. One call listed 43
   parts and 43 calls read them, 22 on Claude Sonnet and 21 on Codex, five at a time, in
   24 minutes. No call failed. Nothing was written into the platform. In nine Claude

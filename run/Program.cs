@@ -35,6 +35,9 @@ static class Program
                                                      is written again from it, and questions that no longer
                                                      arise are dropped
           espalier restore <point>                   bring back a question that was dropped
+          espalier oversee                           have all the questions looked over together at the next run:
+                                                     the same question asked twice, what an answer already
+                                                     settles, and details are taken off your list
           espalier flag <flag> confirmed|overturned  a guess a builder made
           espalier request <request> merged|declined what the platform maintainer decided
           espalier stale <piece>                     have a piece specified and built again
@@ -116,6 +119,10 @@ static class Program
                 Console.WriteLine(Owner.Say(a, string.Join(" ", pos.Skip(1)), opt.GetValueOrDefault("by")));
                 return 0;
 
+            case "oversee":
+                Console.WriteLine(Owner.Oversee(a, opt.GetValueOrDefault("by")));
+                return 0;
+
             case "restore":
                 Console.WriteLine(Owner.Restore(a, FindPoint(a, Arg(1, "a point id")), opt.GetValueOrDefault("by")));
                 return 0;
@@ -134,7 +141,7 @@ static class Program
             {
                 // The answering page. While it is open it also runs the roles that deal with an answer,
                 // unless told otherwise, so a read-back appears on the page soon after the answer.
-                string runs = opt.GetValueOrDefault("run") ?? "answer-writer,pushback,collision,framer";
+                string runs = opt.GetValueOrDefault("run") ?? "answer-writer,pushback,collision,framer,overseer";
                 HashSet<string>? roles = runs == "none" ? null : runs == "all" ? new HashSet<string>() : runs.Split(',').Select(x => x.Trim()).ToHashSet();
                 return await Ask.Run(a, runs != "none", roles, int.TryParse(opt.GetValueOrDefault("port"), out var port) ? port : 0, !opt.ContainsKey("no-open"), CancellationToken.None);
             }
@@ -275,6 +282,7 @@ static class Program
             "builder" when node != null => Flow.PickBuilder(a, node, Node.VersionNumber(variant), a.Calls())?.Name,
             "pushback" when FindPoint(a, target).Last is { ByMethod: true } => Flow.SettlePusher(a, FindPoint(a, target))?.Name,
             "cataloger" => Flow.PickCataloger(a, part == null ? 0 : pack!.Parts.IndexOf(part))?.Name,
+            "overseer" => Flow.Overseer(a)?.Name,
             _ => a.SeatModels(role).FirstOrDefault()?.Name,
         };
         return new Job(role, target, model ?? throw new EspalierError($"No model holds the {role} seat in roles.md; name one with --model."), variant);
@@ -355,7 +363,7 @@ static class Program
                 $"pushback: {Pick("claude-sonnet", "codex", "qwen3.6-27b")}", $"collision: {Pick("claude-sonnet", "codex")}",
                 $"answer-writer: {Pick("claude-sonnet")}", $"builder: {Pick("claude-sonnet", "codex")}",
                 $"builder small: {Pick("qwen3.6-27b")}", "small plan: 5", $"comparer: {Pick("claude-sonnet")}",
-                $"repair: {Pick("claude-opus")}", "hold: repair", "",
+                $"overseer: {Pick("claude-opus")}", $"repair: {Pick("claude-opus")}", "hold: repair", "",
                 "A seat holds models from Espalier's machine.md, people, or both. A point marked FOR a seat that holds a",
                 "person waits for that person, and is built on meanwhile. A point for a seat that holds only models is",
                 "settled without anyone. Add seats as the application needs them, for example:   database-designer: claude-opus",

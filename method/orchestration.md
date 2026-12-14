@@ -69,8 +69,8 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | The platform at a new commit, and a file of a part changed | cataloger on that part, as a refresh | Its section, written again |
 | The platform at a new commit, and a changed file that belongs to no part | cataloger on `pack`, as a refresh | The list of parts, made again if it no longer holds |
 | `description.md` written, no `frame.md` | framer | The frame, in 600 words, and a point for each proposal the owner could want otherwise. A point of shape is asked. A detail is decided at what was proposed |
-| The owner said something about the whole application, and no answer is still being read back | framer, to write the frame again from the description | The frame; the points that no longer arise, dropped; and a point that reads back to the owner what their words were taken to mean |
-| A point raised on the frame, or between answers, has a new rule, and no answer is still being read back | framer, to write the frame again | The frame with the answer in it, and any point the answer opens |
+| The owner said something about the whole application, and no answer is still being read back | framer, to write the frame again from the description, before any collision check | The frame; the points that no longer arise, dropped; and a point that reads back to the owner what their words were taken to mean |
+| A point raised on the frame, or between answers, has a new rule, no answer is still being read back, and the collision check has read every answer so far | framer, to write the frame again | The frame with the answer in it, and any point the answer opens |
 | A frame that is not waiting to be written again, no `survey.md`, and no part still to be read | surveyor | The survey; lines added to the pack's purpose index and vocabulary; one request for the documents that disagree with the source |
 | A frame and a survey, no tree | decomposer, first level | The application's spec and one per system, all `draft` |
 | A `draft` node with no plan and no pieces | decomposer on that node | Its pieces, or its plan |
@@ -89,6 +89,7 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | Every verdict in, otherwise | no call | `sent back` if a model objected to the answer and the person has not replied about it yet. Otherwise `read back`, and built on: a question is shown beside it, and what the person is not asked is listed as a doubt |
 | An answer that left the choice open | no call | What was proposed stands, and the point is answered |
 | Rules in force that no collision check has read, when there are two or more and no answer is still being read back | collision, by the seat's models one after another | A point for each collision, with its case, its choices and the one its finder takes. One of shape is asked. A detail is decided at that choice. The answers it arises between stay in force |
+| The owner asked for the questions to be looked over, and no answer is being read back, no collision check is still to run and the frame is not waiting to be written again | overseer, on the overseer seat's first model or else the framer's | Each open question dropped as the same as another, decided at what an answer already settles, decided as a detail, dropped as no longer arising, or kept; a wider question in place of several; and a point that reads back to the owner what was done |
 | An open request | repair, unless `hold: repair` | The request is `sent` |
 
 Models come from the seats in `roles.md`. Versions of one spec go to the builder seat's
@@ -118,6 +119,15 @@ its main parts. A detail is decided and listed, and they can overturn it. About 
 answer they are asked one round of questions. After their reply it is read back a last
 time and stands, with what the models still doubt listed beside it. What two models
 disagree on about a read-back is settled between those models.
+
+Questions are raised one at a time, by roles that do not see each other's, so the same
+thing can be asked twice and a question can ask what an answer has already settled.
+Two things work against that. The collision check and the rewriting of the frame run
+one after the other, never side by side, and each is shown the questions that are open.
+And the owner can have every question looked over together, with the button on the
+answering page or `espalier oversee`: the overseer reads every answer and every open
+question at once and leaves the owner the few that only they can settle. What it did is
+read back to them, and they can say it is wrong.
 
 The owner can change course at any time, by saying so in their own words: in the box
 on the answering page, with `espalier say`, or in the middle of an answer. The words
@@ -248,3 +258,17 @@ Correct these by number.
     anything else is taken as said again.
 33. On the page, a choice is a box to tick and a strike is a button, so the two cannot
     be mistaken for each other. There is one box to type in.
+34. The collision check and the rewriting of the frame run one after the other. In the
+    first full run they started in the same second on the same answers, and raised two
+    pairs of questions that asked the same thing. The collision check goes first,
+    except when the owner has said something about the whole application: then the
+    frame goes first, because it may drop the answers a check would read. Nothing waits
+    for a check whose tool cannot run.
+35. The overseer runs when the owner asks, not on its own. It may drop a question or
+    decide one, including one the owner has answered and a model sent back. It does
+    not ask the owner anything except by one wider question in place of several.
+36. What the overseer did is read back as one point. Yes takes no model. Anything else
+    starts a second look with the owner's words, which can undo the first. The words
+    are not taken as said about the whole application: there is a box for that.
+37. A rule the overseer changes makes the frame stale like any other change of rule,
+    so a look can be followed by a rewriting of the frame.

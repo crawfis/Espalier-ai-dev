@@ -216,8 +216,11 @@ class Point
     /// </summary>
     public bool Detail => (T.Get(L, "LEVEL") ?? "").Trim().StartsWith("detail", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Decided for the owner and not asked: a detail that nobody has answered, built on at what was proposed.</summary>
-    public bool Decided => State == "open" && Route == "decided" && Last == null;
+    /// <summary>
+    /// Decided for the owner and not asked: a detail built on at what was proposed, or a question
+    /// the overseer settled. It is listed for the owner, and answering it overturns the decision.
+    /// </summary>
+    public bool Decided => State == "open" && Route == "decided";
 
     /// <summary>The question no longer arises, since the owner said something about the whole application. It can be brought back.</summary>
     public bool Dropped => State == "dropped";
@@ -227,6 +230,8 @@ class Point
     /// in the description and the frame already, so it is not an answer the collision check reads.
     /// </summary>
     public bool ReadsBack => T.Get(L, "READS BACK") != null;
+    /// <summary>Reads back to the owner what the overseer did with the questions. It states no rule of the application.</summary>
+    public bool Oversaw => ReadsBack && RaisedByRole == "overseer";
     public string About => T.Get(L, "ABOUT") ?? "";
     public string RuleNow => T.Get(L, "RULE NOW") ?? "";
     public bool Interrupt => (T.Get(L, "INTERRUPT") ?? "no").StartsWith("y", StringComparison.OrdinalIgnoreCase);
@@ -247,7 +252,7 @@ class Point
         return text;
     }
 
-    static readonly Regex PointLabel = new(@"^(POINT|RAISED BY|ABOUT|FOR|INTERRUPT|PROPOSED|KIND|ROUTE|RULE NOW|COLLISION|TOUCHES|FOUND BY|ALSO|LEVEL|DROPPED|READS BACK|STATE):");
+    static readonly Regex PointLabel = new(@"^(POINT|RAISED BY|ABOUT|FOR|INTERRUPT|PROPOSED|KIND|ROUTE|RULE NOW|COLLISION|TOUCHES|FOUND BY|ALSO|LEVEL|DROPPED|DECIDED|REPLACES|READS BACK|STATE):");
 
     /// <summary>For a question the collision check raised: the points whose answers it arises between.</summary>
     public List<string> Touches => Regex.Matches(T.Get(L, "TOUCHES") ?? "", @"P\d+").Select(m => m.Value).ToList();
@@ -438,9 +443,11 @@ class App
             if (only != null && !only.Contains(p.Id)) continue;
             // A dropped point is named only where the points are listed one by one, so that it is not raised again.
             if (p.Dropped) { if (only != null) lines.Add($"{p.Id} (dropped: {T.Get(p.L, "DROPPED")}): {p.About}"); continue; }
+            // What the overseer did with the questions is read back to the owner, and is not a rule to build on.
+            if (p.Oversaw) continue;
             if (p.RuleNow.Length == 0) { lines.Add($"{p.Id} (open, no rule yet): {p.About}"); continue; }
-            var standing = p.State == "answered" ? "answered" : p.Last is { ByMethod: false } ? "answered, being read back"
-                : p.Decided ? "a detail, decided for the owner, who may overturn it" : "open; built on this until it is answered";
+            var standing = p.State == "answered" ? "answered" : p.Decided ? "decided for the owner, who may overturn it"
+                : p.Last is { ByMethod: false } ? "answered, being read back" : "open; built on this until it is answered";
             lines.Add($"{p.Id} ({standing}): {p.About}");
             lines.Add($"    RULE: {p.RuleNow}");
         }

@@ -26,6 +26,7 @@ what its reply holds.
 | pushback | none needed when a brief is attached | Small local models did this well from a brief. Under the program, judging the typed answer alone, the three models sent back 7 of 10 answers, often asking what the read-back had settled. It now judges the read-back. Under that text it sent back two of four answers, each on one model's objection. Over 61 answers it made 25 objections, 22 of them to what the read-back had added and not to the answer. It now says what an objection is against, and gives choices with a question |
 | collision | no | Run on two or three models and take the union. Under the program it found the collisions the test was chosen for. Its notes ran into each other and were listed under every point they named, so each is now a question of its own. Of five findings in the next run, two were folded into another's point for lying between the same answers, and lost their case and choices. A finding is now folded only when it repeats a question word for word. In the first full run all 8 checks raised at least one question, 16 in all, some of them between answers to earlier collisions. It now says whether a collision is a detail, and which choice it takes |
 | answer-writer | no | Under the program it spelled out what a short answer implied, which is what the collision check then caught. It read "unsure" back as a rule, so it now marks a choice left open, and did so on the one answer that left it open. In 43 of 61 read-backs it added something the person had not said, and it read a change of course as a choice left open. It now adds less, hands on what goes beyond the point, and writes a read-back again when another model objects to it |
+| overseer | no | Not run on a model. It was added after the first full run, where questions raised one at a time by roles that did not see each other's asked the same thing more than once |
 | builder | write and run in one folder | A model without tools can build a small leaf by replying with its code |
 | comparer | run | |
 | repair | write in the platform, under its own rules | The maintainer merges, never the role |
@@ -33,6 +34,6 @@ what its reply holds.
 The notes record what was seen in runs. They are not rules. Three roles were run in the
 two replays: question-writer, pushback and collision. Five have been run under the
 program: the cataloger, the framer, the answer writer, pushback and collision. The
-other six have not been run on a model. The texts of the framer, pushback, collision
+other seven have not been run on a model. The texts of the framer, pushback, collision
 and the answer writer have changed since they ran, and the changed texts have not been
 run.

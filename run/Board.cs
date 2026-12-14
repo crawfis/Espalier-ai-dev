@@ -276,13 +276,14 @@ static class Board
         var decided = points.Where(p => p.Decided).ToList();
         if (decided.Count > 0)
         {
-            H("Decided for you, as details");
+            H("Decided for you");
             L("These were not asked. Each is built on as below. To overturn one: `espalier answer <point> \"<your answer>\"`");
             L();
             foreach (var p in decided)
             {
                 L($"- {p.Id}: {p.About}");
                 L($"    - Built on: {p.RuleNow}");
+                if (T.Get(p.L, "DECIDED") is { Length: > 0 } why) L($"    - Decided when the questions were looked over: {why}");
             }
         }
 

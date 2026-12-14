@@ -65,6 +65,7 @@ this layout it writes, and the labeled lines its output must end with.
 | pushback | Restates an answer as a rule and decides whether it can be built |
 | collision | Reads all current answers together and finds where they collide |
 | answer-writer | Reads an answer back as exact wording with its least obvious consequence |
+| overseer | Reads every answer and every open question together, when the owner asks, and leaves the owner the few only they can settle |
 | builder | Builds one version of one mini-spec |
 | comparer | Compares versions of a piece and sorts the differences |
 | repair | Makes a requested change in the platform, at its source |
@@ -122,6 +123,7 @@ app.md          which pack it is built on, and where its code goes
 description.md  what the owner wants, in the owner's words, with what they have said since
 frame.md        what is being built and why
 frame-stale.md  only while the frame waits to be written again: why it must be
+oversee.md      only while the questions wait to be looked over together: who asked
 roles.md        who holds each seat for this application
 survey.md       what the platform already provides for each need
 tree/           the spec tree
@@ -201,6 +203,7 @@ collision: claude-sonnet, codex
 builder: claude-sonnet, codex
 builder small: qwen3.6-27b
 small plan: 5
+overseer: claude-opus
 repair: claude-opus
 hold: repair
 database-designer: claude-opus
@@ -213,6 +216,7 @@ database-designer: claude-opus
   meanwhile. If the seat holds only models, the point is settled without anyone, by the
   briefs and a pushback. A seat that is not listed falls to the owner.
 - A role listed after `hold:` is never started by an orchestration. Someone starts it.
+- Where `overseer` is not listed, the framer seat's first model looks the questions over.
 
 ### survey.md
 
@@ -298,7 +302,9 @@ ROUTE: settle | ask | decided                 kept by Espalier
 RULE NOW: <the rule being built on>           kept by Espalier
 TOUCHES: <point ids>                          on a question the collision check raised
 FOUND BY: <model>, <model>                    the same: each model that reported it
-READS BACK: <what>                            on the point that reads back what the owner said
+READS BACK: <what>                            on a point that reads back what the owner said, or what the overseer did
+REPLACES: <point ids>                         on a wider question the overseer asked in place of these
+DECIDED: <why> (<model>, <date>)              on a point the overseer decided
 DROPPED: <why> (<date>)                       on a dropped point
 STATE: open | answered | dropped | closed
 ```
@@ -308,10 +314,18 @@ STATE: open | answered | dropped | closed
   person. Everything else is a `detail`. A detail that carries a proposal is not asked:
   its route is `decided`, the proposal is built on, and the point is listed for its
   owner, who overturns it by answering it. A point with no LEVEL line is asked.
-- A point is `dropped` when the owner has said something about the whole application
-  and its question no longer arises. Only the framer drops a point, and only then.
-  Nothing is built on a dropped point, and every spec that rested on it is written
-  again. `espalier restore`, or the page, brings it back.
+- A point is `dropped` when its question no longer arises. The framer drops a point
+  only when the owner has said something about the whole application. The overseer
+  drops one that asks what another asks, one that no longer arises, and the narrower
+  ones a wider question replaces. Nothing is built on a dropped point, and every spec
+  that rested on it is written again. `espalier restore`, or the page, brings it back.
+- The overseer can also decide a point: at the rule an answer already settles, or as a
+  detail. Its route becomes `decided`, as for a detail raised with a proposal, and it
+  keeps any answer the owner gave it. Answering it makes it the owner's again.
+- What the overseer did is read back to the owner as a point of its own, which Espalier
+  writes from the overseer's lines. Answering it takes no model. Yes settles it. Anything
+  else starts another look with those words, and `oversee.md` then names the point
+  (`AFTER:`) and holds the words. That point states no rule of the application.
 - What the owner said about the whole application is read back to them as a point of
   its own, which Espalier writes from the framer's NOW line: what their words were
   taken to mean, and which points were dropped. Answering it takes no model. Yes
@@ -588,3 +602,8 @@ leaving that point's choice open, and the rest was lost.
     ask or object to is a doubt, listed beside the rule.
 36. A question from a pushback model carries lettered choices, and a collision carries
     the choice its finder takes.
+37. `oversee.md`, while the questions wait to be looked over together, and an
+    `overseer` seat. In the first full run the collision check and a rewriting of the
+    frame started in the same second and raised the same question twice, twice over.
+38. A point the overseer decides carries `DECIDED`, and may have an owner's answer. A
+    wider question carries `REPLACES`. A second kind of `READS BACK` point.

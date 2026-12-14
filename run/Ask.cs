@@ -116,7 +116,7 @@ static class Ask
         {
             if (method == "GET" && path == "/version") return ("200 OK", "text/plain", Version(a), null);
             // "?done=P0003.replied" says what was just recorded, on the page that comes after it.
-            var done = Regex.Match(target, @"[?&]done=([PF]\d+|APP)\.(answered|replied|confirmed|decided|said|restored)\b");
+            var done = Regex.Match(target, @"[?&]done=([PF]\d+|APP)\.(answered|replied|confirmed|decided|said|restored|oversee|stands|again)\b");
             string? said = !done.Success ? null : done.Groups[2].Value switch
             {
                 "answered" => $"{done.Groups[1].Value}: your answer was recorded. It is read back to you before it is settled.",
@@ -124,6 +124,9 @@ static class Ask
                 "confirmed" => $"{done.Groups[1].Value} is settled.",
                 "said" => "What you said is in the description. The frame is written again from it, questions that no longer arise are dropped, and what it was taken to mean is read back to you.",
                 "restored" => $"{done.Groups[1].Value} was brought back.",
+                "stands" => $"{done.Groups[1].Value}: that stands.",
+                "again" => "The questions are looked over again with what you said in hand. What is done with them is read back to you as the first question.",
+                "oversee" => "All the questions will be looked over together, with every answer you have given. It takes a few minutes. What was done with them is read back to you as the first question.",
                 _ => $"{done.Groups[1].Value} was recorded.",
             };
             // The first thing waiting on the person, at its own address, so that a reload shows the same point.
@@ -155,6 +158,9 @@ static class Ask
                     if (One("whole").Trim().Length == 0) throw new EspalierError("Write what you want to say about the whole thing first.");
                     Owner.Say(a, One("whole"));
                     return ("303 See Other", "text/plain", "Recorded.", $"/{(ItemPath.IsMatch("/" + id) ? id : "")}?done=APP.said");
+                case "/oversee":
+                    Owner.Oversee(a);
+                    return ("303 See Other", "text/plain", "Recorded.", $"/{(ItemPath.IsMatch("/" + id) ? id : "")}?done=APP.oversee");
                 case "/restore": Owner.Restore(a, Named()); how = "restored"; break;
                 case "/answer":
                 {
@@ -163,8 +169,11 @@ static class Ask
                     string own = One("text").Trim();
                     string text = picked.Count > 0 ? string.Join(" and ", picked) + (own.Length > 0 ? ". " + own : "") : own;
                     if (text.Length == 0) throw new EspalierError($"{id}: tick a choice or write an answer first.");
-                    Owner.Answer(a, Named(), text);
-                    how = "answered";
+                    // A point that reads something back is settled by a yes, and anything else is passed on. Neither is read back as an answer.
+                    var to = Named();
+                    bool readsBack = to.ReadsBack && !to.Dropped, oversaw = to.Oversaw;
+                    Owner.Answer(a, to, text);
+                    how = !readsBack ? "answered" : new Point(a, to.Id).State == "answered" ? "stands" : oversaw ? "again" : "said";
                     break;
                 }
                 case "/reply":
@@ -290,7 +299,8 @@ static class Ask
             {
                 // One thing of a list: shown on a line of its own.
                 Flush();
-                sb.Append($"<p class=\"listed\">{E(line[2..].Trim())}</p>\n");
+                // A listed line names points by id: each id opens that point.
+                sb.Append($"<p class=\"listed\">{Regex.Replace(E(line[2..].Trim()), @"\bP\d{4}\b", m => $"<a href=\"/{m.Value}\">{m.Value}</a>")}</p>\n");
             }
             else if (choice != null && char.IsWhiteSpace(line[0])) choice.Value.Text.Add(line.Trim());
             else
@@ -336,10 +346,18 @@ static class Ask
         sb.Append($"<span class=\"counts\">{N("asked")} asked about · {N("confirm")} to confirm · {Count(N("question"), "question")} · {N("working")} being worked on{(N("decided") > 0 ? $" · {N("decided")} decided for you" : "")} · {N("settled")} settled{(N("dropped") > 0 ? $" · {N("dropped")} dropped" : "")}</span>\n");
         sb.Append($"<span class=\"runs\">{(runs ? (running.Count > 0 ? Count(running.Count, "call") + " running" : "nothing running") : "recording only: <code>espalier run</code> takes answers up")}</span></header>\n");
         // Always there, and folded: the way to say that the questions are going the wrong way, or that what is wanted has changed.
+        bool looking = a.Has("oversee.md");
+        // What a look would deal with: the questions that wait on the owner, not what only reads something back to them.
+        int open = points.Count(p => !p.ReadsBack && Board.Stage(p) is "asked" or "confirm" or "question");
+        sb.Append("<div class=\"bar\">\n" + (looking
+            ? "<p class=\"hint\">The questions are being looked over together. What was done with them comes back as the first question.</p>\n"
+            : open < 2 ? ""
+            : $"<form method=\"post\" action=\"/oversee\"><input type=\"hidden\" name=\"token\" value=\"{token}\"><input type=\"hidden\" name=\"id\" value=\"{E(here?.Id ?? "")}\">" +
+              $"<button class=\"quiet\" title=\"One model reads every answer and every open question together. The same question asked twice, what an answer already settles, and details are taken off your list.\">Have the {open} questions looked over together</button></form>\n"));
         sb.Append($"<details class=\"whole\"><summary>Say something about the whole thing</summary>\n<form method=\"post\" action=\"/say\"><input type=\"hidden\" name=\"token\" value=\"{token}\"><input type=\"hidden\" name=\"id\" value=\"{E(here?.Id ?? "")}\">\n" +
                   "<p class=\"hint\">For when the questions are going the wrong way, are too detailed, or what you want has changed. Your words go into the description. " +
                   "The frame is written again from it, questions that no longer arise are dropped, and what it was taken to mean is read back to you.</p>\n" +
-                  "<textarea name=\"whole\" rows=\"3\" placeholder=\"In your own words.\"></textarea>\n<button>Send</button>\n</form></details>\n");
+                  "<textarea name=\"whole\" rows=\"3\" placeholder=\"In your own words.\"></textarea>\n<button>Send</button>\n</form></details>\n</div>\n");
         sb.Append("<p id=\"stale\" class=\"banner\" hidden>There are new results. <a href=\"\">Show them</a> (what you have typed here is not kept).</p>\n");
         if (said != null) sb.Append($"<p class=\"banner done\">{E(said)}</p>\n");
         if (problem != null)
@@ -470,14 +488,18 @@ static class Ask
             case "question":
             {
                 var p = point!;
-                sb.Append(p.ReadsBack
+                sb.Append(p.Oversaw
+                    ? "<p class=\"stage\">This reads back what was done with your questions when they were looked over together. Say whether it is right.</p>\n"
+                    : p.ReadsBack
                     ? "<p class=\"stage\">This reads back what you said about the whole application. Say whether it is right.</p>\n"
                     : "<p class=\"stage\">A question for you. Your answer is read back to you before it is settled.</p>\n");
                 if (p.Touches.Count > 0)
                     sb.Append($"<p class=\"aside\">This arises between your answers to {string.Join(", ", p.Touches.Select(t => $"<a href=\"/{t}\">{t}</a>"))}. Those stay as they are until you answer this.</p>\n");
                 if (p.Last is { Status: "sent back" } back)
                     sb.Append($"<div class=\"banner problem\"><p>You answered “{E(back.Get("AS TYPED"))}”. It was read as: {E(back.Get("RULE AS READ"))}</p><p>It was sent back and is not built on.</p></div>\n");
-                sb.Append("<section class=\"focus\">\n" + AnswerForm(p, "Record answer", p.ReadsBack
+                sb.Append("<section class=\"focus\">\n" + AnswerForm(p, "Record answer", p.Oversaw
+                    ? "What is wrong, in your own words. The questions are looked over again with it in hand."
+                    : p.ReadsBack
                     ? "What is wrong, in your own words. It is taken as said about the whole application, and read back again."
                     : "In your own words. Optional if you ticked a choice. “Unsure” leaves it as proposed.") + "</section>\n");
                 break;
@@ -533,8 +555,10 @@ static class Ask
             case "decided":
             {
                 var p = point!;
-                sb.Append("<p class=\"stage\">A detail. It was decided for you and not asked, and it is built on as below. Overturn it if it is wrong.</p>\n<section class=\"focus\">\n");
-                sb.Append($"<dl><dt>Built on</dt><dd class=\"rule\">{E(p.RuleNow)}</dd></dl>\n");
+                string why = T.Get(p.L, "DECIDED") ?? "";
+                sb.Append($"<p class=\"stage\">{(why.Length > 0 ? "Decided when the questions were looked over together" : "A detail")}. It was decided for you and not asked, and it is built on as below. Overturn it if it is wrong.</p>\n<section class=\"focus\">\n");
+                sb.Append($"<dl><dt>Built on</dt><dd class=\"rule\">{E(p.RuleNow)}</dd>{(why.Length > 0 ? $"<dt>Why</dt><dd>{E(why)}</dd>" : "")}</dl>\n");
+                if (p.Last is { ByMethod: false } said0) sb.Append("<details><summary>What you had answered</summary>" + Given(said0, true) + "</details>\n");
                 if (p.Touches.Count > 0) sb.Append($"<p class=\"aside\">It arose between your answers to {string.Join(", ", p.Touches.Select(t => $"<a href=\"/{t}\">{t}</a>"))}.</p>\n");
                 sb.Append(Again(p, "The question and its choices: overturn it with your own answer", "Record answer") + "</section>\n");
                 break;
@@ -663,7 +687,9 @@ static class Ask
         .strikebtn::before { content:"Strike"; } .part input:checked ~ .strikebtn { background:var(--warn); color:var(--card); } .part input:checked ~ .strikebtn::before { content:"Struck. Undo"; }
         .part input:focus-visible ~ .strikebtn { outline:2px solid var(--accent); outline-offset:2px; }
         .doubts { border-left:3px solid var(--line); padding:.1rem 0 .1rem .85rem; margin:.8rem 0; font-size:.94rem; }
-        .whole { margin:0; padding:.45rem 1.25rem; border-bottom:1px solid var(--line); background:var(--card); } .whole summary { cursor:pointer; color:var(--accent); font-size:.92rem; }
+        .bar { display:flex; flex-wrap:wrap; gap:.2rem 1.5rem; align-items:flex-start; padding:.45rem 1.25rem; border-bottom:1px solid var(--line); background:var(--card); }
+        .bar > form button { margin:0; font-size:.92rem; padding:.2rem .7rem; } .bar .hint { margin:.15rem 0; }
+        .whole { margin:0; flex:1; min-width:16rem; } .whole summary { cursor:pointer; color:var(--accent); font-size:.92rem; padding:.2rem 0; }
         .whole form { max-width:52rem; padding:.3rem 0 .6rem; }
         label.choice:hover { border-color:var(--accent); } .choice input { margin-top:.3rem; width:1.05rem; height:1.05rem; flex:none; } .choice b { margin-right:.25rem; } .choice.shown { cursor:default; }
         .meanwhile { font-size:.94rem; color:var(--soft); margin:.6rem 0; }

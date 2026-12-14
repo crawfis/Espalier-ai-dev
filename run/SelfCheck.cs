@@ -395,7 +395,7 @@ static class SelfCheck
         Ask.Respond(a, "POST", "/answer", $"token=tok&id={pivot.Id}&choice=a&text=", "tok", true);
         Check(P(pivot.Id) is { State: "answered", Last.Status: "current" } && a.Calls().Count == callsBefore && Flow.Ready(a, new List<string>()).All(j => j.Target != pivot.Id),
             "answering yes settles it at once, and no model is called for either answer");
-        Check(margin.Decided && margin.RuleNow == "One cell wide." && Board.Stage(margin) == "decided" && T.ReadText(a.Rel("board.md")).Contains("Decided for you, as details") && T.ReadText(a.Rel("board.md")).Contains("## Dropped"),
+        Check(margin.Decided && margin.RuleNow == "One cell wide." && Board.Stage(margin) == "decided" && T.ReadText(a.Rel("board.md")).Contains("## Decided for you") && T.ReadText(a.Rel("board.md")).Contains("## Dropped"),
             "a point the framer marked as a detail is decided at what it proposed, and the board lists it and what was dropped");
         string withDropped = Ask.Page(a, "tok", true, "P0014");
         var back = Ask.Respond(a, "POST", "/restore", "token=tok&id=P0014", "tok", true);
@@ -403,6 +403,99 @@ static class SelfCheck
               && a.FrameStale().Any(l => l.StartsWith("P0014 was brought back")),
             "a dropped question can be brought back from the page, and the frame is to be written again for it");
         File.Delete(a.Rel("frame-stale.md"));
+
+        // The collision check and the frame rewrite both raise questions, so they go one after the other.
+        string covered = a.Rel("points/collisions/covered.txt");
+        string coveredWas = File.Exists(covered) ? T.ReadText(covered) : "";
+        File.Delete(covered);
+        T.Write(a.Rel("frame-stale.md"), new[] { "P0001 was answered" });
+        var orderNotes = new List<string>();
+        var inOrder = Flow.Ready(a, orderNotes);
+        Check(inOrder.Any(j => j.Role == "collision") && inOrder.All(j => j.Role != "framer") && orderNotes.Any(n => n.Contains("once the collision check has run"))
+              && Flow.Ready(a, new List<string>(), new HashSet<string> { "script" }).Any(j => j.Role == "framer"),
+            "the frame is written again after the collision check of the same answers, not beside it, and does not wait for a check whose tool cannot run");
+        T.Append(a.Rel("frame-stale.md"), Owner.Said + " Only the picture.");
+        orderNotes.Clear();
+        inOrder = Flow.Ready(a, orderNotes);
+        Check(inOrder.Any(j => j.Role == "framer") && inOrder.All(j => j.Role != "collision") && orderNotes.Any(n => n.Contains("once the frame has been written again for what the owner said")),
+            "where the owner has said something about the whole application the frame goes first, and the collision check waits for it");
+        File.Delete(a.Rel("frame-stale.md"));
+        T.WriteText(covered, coveredWas);
+        // Every answer so far counts as read by a collision check, so that the look below has nothing to wait for.
+        foreach (var e in Flow.CollisionBatch(a).Entries) T.Append(covered, e);
+
+        // The overseer: every answer and every open question are read together, when the owner asks.
+        string Raise(string about, string proposed, string by = "framer on app")
+        {
+            string id = a.NewId("P");
+            T.Write(a.Rel($"points/{id}/point.md"), new[] { $"POINT: {id}", $"ABOUT: {about}", "FOR: owner", "INTERRUPT: no", $"PROPOSED: {proposed}", $"RAISED BY: {by}",
+                $"RULE NOW: {proposed}", "ROUTE: ask", "STATE: open", "", "(a) One way.", "(b) Another way." });
+            return id;
+        }
+        string gate = Raise("What color is a gate?", "Gates are brown."), gateAgain = Raise("Which color are gates drawn in?", "Gates are brown.", "collision on app");
+        string thick = Raise("How thick is a wall line?", "One pixel."), echo = Raise("Does a gate echo?", "No."), roof = Raise("Is there a roof?", "No roof.");
+        string north = Raise("Is the north edge drawn?", "Yes."), south = Raise("Is the south edge drawn?", "Yes."), floor = Raise("What color is the floor?", "The floor is white.");
+        T.Write(a.Rel($"points/{floor}/answers.md"), new[]
+        {
+            "ANSWER 1", "BY: Tester    ON: 2026-12-13", "AS TYPED: Grey, like the walls.", "RULE AS READ: The floor is grey.", "ADDED: NONE",
+            "PUSHBACK: s-small ACCEPT", "PUSHBACK: s-codex OBJECT | objects to: answer | changes: the floor and the walls cannot be told apart", "STATUS: sent back",
+        });
+        string withButton = Ask.Page(a, "tok", true, gate);
+        var askedFor = Ask.Respond(a, "POST", "/oversee", $"token=tok&id={gate}", "tok", true);
+        var waitNotes = new List<string>();
+        T.Write(a.Rel("frame-stale.md"), new[] { "P0001 was answered" });
+        bool waits = Flow.Ready(a, waitNotes).All(j => j.Role != "overseer") && waitNotes.Any(n => n.Contains("The questions are looked over once"));
+        File.Delete(a.Rel("frame-stale.md"));
+        var look = Flow.Ready(a, new List<string>()).FirstOrDefault(j => j.Role == "overseer");
+        Check(Regex.IsMatch(withButton, @"action=""/oversee"".*Have the \d+ questions looked over together") && askedFor.Location == $"/{gate}?done=APP.oversee" && a.Has("oversee.md")
+              && Ask.Page(a, "tok", true, gate).Contains("are being looked over together") && waits && look is { Target: "app", Model: "s-opus" },
+            "the page has a button to have the questions looked over together; the look waits for the frame, and goes to the framer's model where no overseer is seated");
+        int beforeLook = a.Calls().Count;
+        await Scheduler.Run(a, 8, new HashSet<string> { "overseer" }, false, log);
+        string lookTask = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-overseer-*").OrderBy(d => d).Last(), "task.md"));
+        Check(lookTask.Contains("EVERY ANSWER IN FORCE") && lookTask.Contains("P0001") && lookTask.Contains($"{gateAgain} [not answered yet]: Which color are gates drawn in?")
+              && lookTask.Contains($"{floor} [the owner answered, a model objected, and it was sent back to them]") && lookTask.Contains("THE OWNER ANSWERED: Grey, like the walls.")
+              && lookTask.Contains("PUT TO THE OWNER (s-codex objects)") && lookTask.Contains("BUILT ON MEANWHILE: The floor is white."),
+            "the overseer is given every answer in force and every open question, with what the owner answered and what was put to them");
+        var wide = a.Points().FirstOrDefault(x => x.About == "Which edges of the maze are drawn?") ?? P("none");
+        var looked = a.Points().FirstOrDefault(x => x.Oversaw) ?? P("none");
+        Check(P(gateAgain).Dropped && T.Get(P(gateAgain).L, "DROPPED")!.StartsWith($"it asks what {gate} asks") && Board.Stage(P(gate)) == "question"
+              && P(echo).Dropped && T.Get(P(echo).L, "DROPPED")!.StartsWith("sound was dropped") && Board.Stage(P(roof)) == "question" && Board.Stage(P("P0011")) == "confirm",
+            "a question that asks what another asks is dropped, one that no longer arises is dropped, and what the overseer keeps or does not name is left as it was");
+        Check(P(thick) is { Decided: true, Detail: true, RuleNow: "One pixel wide." } && P(floor) is { Decided: true, RuleNow: "The floor is grey, like the walls.", Last.Status: "sent back" }
+              && Board.Stage(P(floor)) == "decided" && a.RulesText().Contains("The floor is grey, like the walls.") && a.FrameStale().Any(l => l.StartsWith(floor + " was decided by the overseer"))
+              && Ask.Page(a, "tok", true, floor).Contains("Decided when the questions were looked over together") && Ask.Page(a, "tok", true, floor).Contains("What you had answered"),
+            "what the owner's own words settle is decided at the rule they state, a detail is decided, and each is listed for the owner with what they had answered");
+        Check(wide.State == "open" && wide.RaisedByRole == "overseer" && Board.Stage(wide) == "question" && wide.Text().Contains("(a) All four.") && P(north).Dropped && P(south).Dropped
+              && T.Get(P(north).L, "DROPPED")!.StartsWith($"replaced by {wide.Id}"),
+            "one wider question the overseer wrote stands in place of the narrower ones it names");
+        string lookResult = a.Calls().Last(c => c.Role == "overseer").Result;
+        Check(!a.Has("oversee.md") && a.Calls().Count == beforeLook + 1 && lookResult.Contains("1 the same as another, 1 settled by an answer already given, 1 decided as details, 1 no longer arise, 1 wider question asked")
+              && looked.State == "open" && looked.Text().Contains($"- {gateAgain}, which asks what {gate} asks: Which color are gates drawn in?") && looked.Text().Any(l => l.StartsWith("Left for you: "))
+              && looked.Text().Contains("(a) That is fine.") && !a.RulesText().Contains(looked.Id) && Ask.Respond(a, "GET", "/", "", "tok", true).Location == "/" + looked.Id
+              && Ask.Page(a, "tok", true, looked.Id).Contains("what was done with your questions"),
+            "what the overseer did is read back to the owner as the first question, and it is not a rule of the application");
+        File.Delete(a.Rel("frame-stale.md"));
+
+        // The owner says the look was not right: the questions are looked over again with those words, and that look can undo the first.
+        string describedBefore = T.ReadText(a.Rel("description.md"));
+        var notRight = Ask.Respond(a, "POST", "/answer", $"token=tok&id={looked.Id}&choice=b&text=The+echo+matters+to+me%2C+and+the+floor+is+mine+to+decide.", "tok", true);
+        Check(notRight.Location!.EndsWith($"?done={looked.Id}.again") && P(looked.Id).Dropped && T.Get(T.Read(a.Rel("oversee.md")), "AFTER") == looked.Id && T.ReadText(a.Rel("description.md")) == describedBefore && a.FrameStale().Count == 0,
+            "answering no to that read-back asks for another look with the owner's words, and the words are not taken as said about the whole application");
+        await Scheduler.Run(a, 8, new HashSet<string> { "overseer" }, false, log);
+        string secondTask = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-overseer-*").OrderBy(d => d).Last(), "task.md"));
+        var lookedAgain = a.Points().LastOrDefault(x => x.Oversaw && !x.Dropped) ?? P("none");
+        Check(secondTask.Contains("THE OWNER SAID THIS ABOUT IT") && secondTask.Contains("The echo matters to me, and the floor is mine to decide.") && secondTask.Contains("WHAT THE LAST LOOK OVER THE QUESTIONS DID")
+              && secondTask.Contains("No longer arise, and dropped:") && P(echo) is { Dropped: false, State: "open" } && P(floor) is { Decided: false, Route: "ask" } && T.Get(P(floor).L, "DECIDED") == null
+              && Board.Stage(P(floor)) == "asked" && lookedAgain.Id != looked.Id && lookedAgain.Text().Contains($"- {echo}, brought back: Does a gate echo?") && P(thick).Decided,
+            "the second look is given the owner's words and what the first did; it brings back a dropped question and gives a decided one back to the owner");
+        File.Delete(a.Rel("frame-stale.md"));
+        int beforeYes = a.Calls().Count;
+        var fine = Ask.Respond(a, "POST", "/answer", $"token=tok&id={lookedAgain.Id}&choice=a&text=", "tok", true);
+        Owner.Answer(a, P(thick), "Two pixels.", "Tester");
+        Check(fine.Location!.EndsWith($"?done={lookedAgain.Id}.stands") && P(lookedAgain.Id) is { State: "answered" } && a.Calls().Count == beforeYes && P(thick) is { Decided: false, Route: "ask", Last.Status: "new" } && T.Get(P(thick).L, "DECIDED") == null,
+            "answering yes takes no model, and answering a question that was decided makes it the owner's again");
+        foreach (var id in new[] { gate, gateAgain, thick, echo, roof, north, south, floor, wide.Id, looked.Id, lookedAgain.Id }) Directory.Delete(a.Rel($"points/{id}"), true);
 
         // 8. The cataloger on hold: nothing of the platform is read unless someone starts it.
         using (a.PackLock()) { var pk = a.Pack(); pk.Find("Sound")!.ReadAt = ""; pk.Save(); }
@@ -466,6 +559,23 @@ static class SelfCheck
                            "", "(a) Thin lines, which the frame builds on.", "(b) Filled blocks, which read better when the maze is small.")
                      + File_("points/NEW-2/point.md", "POINT: NEW-2", "ABOUT: What is drawn for a maze with no cells?", "FOR: owner", "INTERRUPT: no", "PROPOSED: A maze with no cells draws nothing.")
                      + "STATEMENTS: 1 stated, 2 proposed, 0 answered\nPOINTS: NEW-1, NEW-2\n";
+
+            case "overseer":
+            {
+                // The ids are the application's own: the overseer names questions by the ids it was shown.
+                string Q(string about) => a.Points().First(x => x.About == about).Id;
+                if (message.Contains("THE OWNER SAID THIS ABOUT IT"))
+                    return $"RESTORE: {Q("Does a gate echo?")} | the owner says the echo matters\nKEEP: {Q("What color is the floor?")}, {Q("What color is a gate?")}\n" +
+                           "SUMMARY: I brought the echo question back and gave the floor back to you.\n";
+                return File_("points/NEW-1/point.md", "POINT: NEW-1", "ABOUT: Which edges of the maze are drawn?", "FOR: owner", "INTERRUPT: no", "LEVEL: shape", "PROPOSED: All four edges are drawn.",
+                           $"REPLACES: {Q("Is the north edge drawn?")}, {Q("Is the south edge drawn?")}", "", "(a) All four.", "(b) None, so mazes can be set side by side.")
+                     + $"SAME: {Q("Which color are gates drawn in?")} as {Q("What color is a gate?")} | both ask the color of a gate\n" +
+                       $"SETTLED: {Q("What color is the floor?")} | The floor is grey, like the walls | the owner's own answer to it\n" +
+                       $"DETAIL: {Q("How thick is a wall line?")} | One pixel wide | whoever draws the wall can settle it\n" +
+                       $"GONE: {Q("Does a gate echo?")} | sound was dropped\nGONE: P0077 | there is no such point\nSAME: {Q("What color is a gate?")} as P0077 | nothing\n" +
+                       $"KEEP: {Q("What color is a gate?")}, {Q("Is there a roof?")}\n" +
+                       "SUMMARY: Two questions asked the color of a gate, so one is left. Your own answer settles the floor.\n";
+            }
 
             case "cataloger" when job.Target == "pack":
                 // The first listing drafts pack.md too, and names two things that are not paths. The refresh adds a

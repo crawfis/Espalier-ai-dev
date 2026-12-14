@@ -4,7 +4,7 @@ A record of every run of Espalier so far: what was run, on what, and what it sho
 "This machine" is the Windows machine the method is being developed on. The runs so far
 are on one platform and one application, and nothing in the method depends on either.
 
-- **The program:** the self-check, 124 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 129 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
 - **The answering page, on this machine:** in two layouts, 2026-12-13 and 14. The first
   listed every point on one page and put an earlier answer back in its box: four of
@@ -137,6 +137,21 @@ are on one platform and one application, and nothing in the method depends on ei
   was not held and its builder was listed as ready. That is changed, and has been run
   with scripted replies and on Linux on a copy of that state, where the builder is no
   longer offered. It has not been run on this machine. Nothing has been built.
+- **Writing specs again after the binding, on this machine:** the same day, on Claude
+  Opus. The five stale specs were written again in 66 to 148 seconds each. At least four
+  of those rewritings changed the wording of what their piece offers, and 20 of the 40
+  specs were then stale. A second round began, three more specs were written again, and
+  the owner stopped the run with 22 stale and five calls cut off. Fifteen of the 22 were
+  stale because one sentence had changed in what one system offers. Each spec that was
+  written again had also gone back to draft, so its binding was to be done again. The
+  task had said only that an offer had changed, and to write the spec again. It now
+  shows what each piece the spec uses offered before and what it offers now, with the
+  sentences that differ, and the decomposer may answer that the spec stands. That has
+  been run with scripted replies, and on Linux on a copy of that state. There the tasks
+  for three of the stale specs each showed the one sentence that had changed. With a
+  reply typed in place of the decomposer, a bound spec stayed bound with its text
+  untouched, and one that had been written again since its binding went back to the
+  binder. It has not been run on a model.
 - **The requests a first reading of a platform left:** 63, with 510 items, from the
   cataloger and the survey. 52 are about documents that disagree with the source: the
   document believed wrong in 339 items, the source in 64, and 61 where it could not be
@@ -160,6 +175,5 @@ are on one platform and one application, and nothing in the method depends on ei
   process. The listing of what was ready left that call out and said why, a call by hand
   for it was refused and opened no folder, and it was offered again once the process had
   ended. It has not come up on this machine.
-- **Not run:** the builder, comparer and repair; the decomposer writing a spec again
-  after a binding changed what a piece offers; the question writer under the program;
-  the Project.
+- **Not run:** the builder, comparer and repair; the decomposer leaving a stale spec
+  standing; the question writer under the program; the Project.

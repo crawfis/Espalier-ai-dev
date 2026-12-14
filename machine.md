@@ -10,7 +10,7 @@ CODEX: C:/Users/roger/.vscode/extensions/openai.chatgpt-*/bin/windows-x86_64/cod
 OLLAMA: ollama
 GIT: git
 STRIP: ANTHROPIC_API_KEY, GEMINI_API_KEY, GOOGLE_API_KEY, OPENAI_API_KEY
-PARALLEL: claude 3, codex 2, ollama 1
+PARALLEL: claude 5, codex 2, ollama 1
 TOOL LIMIT: 1800
 CLAUDE TOOLS: Read, Glob, Grep, Edit, Write, Bash, PowerShell, WebSearch, WebFetch, Skill
 CLAUDE SAFE MODE: no

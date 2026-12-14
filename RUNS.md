@@ -4,7 +4,7 @@ A record of every run of Espalier so far: what was run, on what, and what it sho
 "This machine" is the Windows machine the method is being developed on. The runs so far
 are on one platform and one application, and nothing in the method depends on either.
 
-- **The program:** the self-check, 123 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 129 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
 - **The answering page, on this machine:** in two layouts, 2026-12-13 and 14. The first
   listed every point on one page and put an earlier answer back in its box: four of
@@ -106,7 +106,52 @@ are on one platform and one application, and nothing in the method depends on ei
   in 503 seconds. It wrote the application's spec and five systems, 6,499 words in all,
   and raised two points, both decided as details. Each system names the platform
   members it would use and repeats what the survey found partial or missing, leaving it
-  to the binder. Nothing below the systems has been written.
+  to the binder.
+- **The decomposer below the first level, on this machine:** six calls, the same day, on
+  Claude Opus. One system was broken down alone, in 686 seconds. Then the other four,
+  and the one piece of the first that needed splitting again, went side by side, five at
+  once, in 358 to 621 seconds each. No call failed, and the run stopped by itself when
+  nothing was left to break down. The tree is 40 specs and 36,623 words: the
+  application, five systems, one piece split a second time, and 33 leaves with plans of
+  2 to 7 calls. These six calls raised nine points, every one a detail decided at what
+  was proposed, so the owner was asked nothing. Seven leaves are to be built in two
+  versions: five once for each answer to a point the decomposer had raised, and two
+  where a spec leaves a choice open. Nine leaves name no platform member and were bound
+  as written. The other 24 wait for the binder, and 13 of them carry a line marked
+  missing or partial. Nothing has been bound or built.
+- **The binder, on this machine:** 24 calls, 2026-12-14, on Claude Sonnet. One went
+  alone, in 194 seconds. The other 23 went five at a time in a run of the binder only,
+  in 42 to 141 seconds each and under seven minutes in all. No call failed. Each read
+  the platform's source, and built and ran nothing. Between them they reported 31 lines
+  bound as written, 17 rebound to another member and 11 reshapes, with no question
+  raised and no adapter written. One need the survey had marked missing was rebound to a
+  member that the purpose index listed and the survey had not connected to it. Five
+  requests were raised: one about a comment and four defects, two of them the same
+  defect, found by two calls that ran side by side. One piece waits on a request. The 70
+  file-and-line references in the 24 binding files all point at lines that exist. The
+  source behind the three distinct defects was read by hand: two are as described, and
+  the third was read only in part. Four pieces came back with a sentence or two changed
+  in what they offer, and that left five specs that use them stale, three of them
+  systems, for the decomposer to write again. The request that a piece waits on named
+  the piece with `tree/` before its path. The program read only the path, so the piece
+  was not held and its builder was listed as ready. That is changed, and has been run
+  with scripted replies and on Linux on a copy of that state, where the builder is no
+  longer offered. It has not been run on this machine. Nothing has been built.
+- **Writing specs again after the binding, on this machine:** the same day, on Claude
+  Opus. The five stale specs were written again in 66 to 148 seconds each. At least four
+  of those rewritings changed the wording of what their piece offers, and 20 of the 40
+  specs were then stale. A second round began, three more specs were written again, and
+  the owner stopped the run with 22 stale and five calls cut off. Fifteen of the 22 were
+  stale because one sentence had changed in what one system offers. Each spec that was
+  written again had also gone back to draft, so its binding was to be done again. The
+  task had said only that an offer had changed, and to write the spec again. It now
+  shows what each piece the spec uses offered before and what it offers now, with the
+  sentences that differ, and the decomposer may answer that the spec stands. That has
+  been run with scripted replies, and on Linux on a copy of that state. There the tasks
+  for three of the stale specs each showed the one sentence that had changed. With a
+  reply typed in place of the decomposer, a bound spec stayed bound with its text
+  untouched, and one that had been written again since its binding went back to the
+  binder. It has not been run on a model.
 - **The requests a first reading of a platform left:** 63, with 510 items, from the
   cataloger and the survey. 52 are about documents that disagree with the source: the
   document believed wrong in 339 items, the source in 64, and 61 where it could not be
@@ -123,7 +168,12 @@ are on one platform and one application, and nothing in the method depends on ei
   were added for that. They have been run with scripted replies, and on Linux on a copy
   of that state beside a folder holding only the platform's file names: 48 items had a
   name written in full, and 104 notes said which file a name was taken to be or that it
-  was not clear. They have not been run on this machine, and no hand-over has been given
-  to a session in the platform yet.
-- **Not run:** the decomposer below the first level, the binder, builder, comparer and
-  repair; the question writer under the program; the Project.
+  was not clear. The new build then wrote the file on this machine, with the same 510
+  items and 104 notes. What a session in the platform makes of it is not recorded yet.
+- **A call another console has running:** with scripted replies, and with two processes
+  on Linux, on a copy of that state, with a record written by hand that named a live
+  process. The listing of what was ready left that call out and said why, a call by hand
+  for it was refused and opened no folder, and it was offered again once the process had
+  ended. It has not come up on this machine.
+- **Not run:** the builder, comparer and repair; the decomposer leaving a stale spec
+  standing; the question writer under the program; the Project.

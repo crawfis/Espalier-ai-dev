@@ -107,3 +107,21 @@ who had raised it, or which commit its line numbers were read at.
     numbered items and shortened file names written in full where only one tracked file
     fits. A request carries `RAISED BY` and `PLATFORM AT`. An item names every file by
     its full path from the platform's folder, with its line and member.
+
+After the first binding on a model. A request named the piece that waits on it as
+`tree/label/apply`, the way the binder's task names the spec. The program compared
+that with `label/apply`, so the piece was not held and its builder was listed as ready.
+
+41. A piece on a request's `WAITING` line is read the same with or without `tree/`
+    before it.
+
+After the first binding, and the rewriting that followed it. Four pieces had come back
+from the binder with a sentence or two changed in what they offer. That left five specs
+stale. Each was written again in full, most of those rewritings reworded their own offer,
+and 22 of 40 specs were then stale, 15 of them through one system. A rewritten spec also
+lost its binding. The run was stopped by hand after eight rewritings.
+
+42. A spec carries `STATE BEFORE` while it is stale, and may be left standing by a
+    `STANDS` line in place of a rewriting. `REVISED` is kept by Espalier across a
+    rewriting, where before it was kept only if the role copied the line.
+

@@ -12,11 +12,10 @@ concurrent engineering. It is not waterfall, since nothing is frozen and nothing
 on an answer, and it is not agile, since it works breadth-first across systems and
 does not cut vertical slices.
 
-**Where it stands.** The catalog of a platform, the whole question phase, the survey and
-the first level of the breakdown have run on real models, on one application. The
-breakdown below its first level, binding, building and comparing have run only with
-scripted replies. `RUNS.md` says what has been run, on what,
-and what it showed.
+**Where it stands.** The catalog of a platform, the whole question phase, the survey, the
+breakdown and binding have run on real models, on one application. Building and comparing
+have run only with scripted replies. `RUNS.md` says what has been run, on what, and what
+it showed.
 
 ## Tenets
 

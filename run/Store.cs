@@ -75,7 +75,13 @@ class Node
         }
     }
 
-    public void Set(string label, string value) { T.Set(L, label, value); Save(); }
+    public void Set(string label, string value)
+    {
+        // What a spec was before it went stale is kept, so that it can be left standing if nothing in it has to change.
+        if (label == "STATE" && value == "stale" && State != "stale") T.Set(L, "STATE BEFORE", State);
+        T.Set(L, label, value);
+        Save();
+    }
     public void Save() => T.Write(SpecPath, L);
 
     /// <summary>Every version built for this spec, oldest first.</summary>
@@ -481,6 +487,39 @@ class App
                     Started = T.Get(x.L, "STARTED") ?? "", Seconds = int.TryParse(T.Get(x.L, "SECONDS"), out var s) ? s : 0,
                     Note = T.Get(x.L, "NOTE") ?? "", Folder = x.Folder,
                 }).ToList();
+    }
+
+    /// <summary>
+    /// What each spec offered each time a call wrote it, from the record of calls: the call's place in
+    /// the order the replies were taken, its role and target, and the OFFERS line of every spec in its
+    /// reply. Only the calls that write specs, and whose reply was taken, are listed. Calls run side by
+    /// side, so the order they finished in is not the order of their folders' numbers.
+    /// </summary>
+    public List<(int Call, string Role, string Target, Dictionary<string, string> Offers)> SpecWrites()
+    {
+        var found = new List<(DateTimeOffset When, int Number, string Role, string Target, Dictionary<string, string> Offers)>();
+        var dir = Rel("calls");
+        if (!Directory.Exists(dir)) return new();
+        foreach (var d in Directory.GetDirectories(dir).OrderBy(x => x))
+        {
+            var call = T.Read(Path.Combine(d, "call.md"));
+            string role = T.Get(call, "ROLE") ?? "";
+            if (role is not ("decomposer" or "binder") || !(T.Get(call, "RESULT") ?? "").StartsWith("ok")) continue;
+            if (!int.TryParse(Path.GetFileName(d).Split('-')[0], out int number)) continue;
+            var offers = new Dictionary<string, string>();
+            foreach (var f in T.SplitReply(T.Clean(T.ReadText(Path.Combine(d, "reply.md")))).Files)
+            {
+                string path = f.Path.StartsWith("./") ? f.Path[2..] : f.Path;
+                path = path.TrimStart('/');
+                foreach (var prefix in new[] { StateFolder + "/", "_out/" })
+                    if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) path = path[prefix.Length..];
+                if (path.StartsWith("tree") && path.EndsWith("/spec.md"))
+                    offers[path[..^"/spec.md".Length]] = T.Get(f.Content.Replace("\r", "").Split('\n'), "OFFERS") ?? "";
+            }
+            DateTimeOffset when = DateTimeOffset.TryParse(T.Get(call, "WRITTEN"), out var w) ? w : DateTimeOffset.MinValue;
+            found.Add((when, number, role, T.Get(call, "TARGET") ?? "", offers));
+        }
+        return found.OrderBy(f => f.When).ThenBy(f => f.Number).Select((f, i) => (i + 1, f.Role, f.Target, f.Offers)).ToList();
     }
 
     public string NewCallDir(string role, string target, string model)

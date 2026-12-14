@@ -131,6 +131,10 @@ static class SelfCheck
             "P0001 is built on at what the framer proposed, and the frame names the point on that statement");
         Check(T.ReadText(Path.Combine(surveyCall, "task.md")).Contains("/method/layout.md : how every state file is laid out"), "a role's task points it at the layout of the state files");
         Check(N("tree/draw").State == "bound" && N("tree/draw").Live().Count == 0, $"draw is bound and not built: it waits on request {missing}");
+        Check(T.Get(a.Items("requests", "R").First(r => r.Id == missing).L, "WAITING") == "tree/draw"
+              && Requests.WaitingPieces(new[] { "WAITING: draw, `tree/grid/cells`." }).SequenceEqual(new[] { "draw", "grid/cells" })
+              && Requests.WaitingPieces(new[] { "WAITING: NONE" }).Count == 0,
+            "a piece waits on a request whether the request names it as its path or with tree/ before it, as a model did");
         Check(N("tree/grid").State == "chosen" && T.ReadText(a.Rel("board.md")).Contains("R0001 [open] documents"), "the request about documents holds no piece, and the board lists it for the maintainer");
         string handOver = T.ReadText(a.Rel(Requests.FileName));
         int At(string text) => handOver.IndexOf(text, StringComparison.Ordinal);
@@ -219,6 +223,34 @@ static class SelfCheck
         Check(N("tree").State == "chosen" && N("tree").Versions().Count == 3, "the application was assembled a third time");
         Flow.Tidy(a);
         Check(Flow.Ready(a, new List<string>()).Count == 0, "nothing is ready after that either");
+
+        // 5b. What a piece offers changes again, in a way the piece that uses it does not depend on. That spec is read
+        // again, shown what changed, and left standing: it is not written again, and nothing that uses it is touched.
+        int gridRewritings = a.Calls().Count(c => c.Role == "decomposer" && c.Target == "tree/grid");
+        int gridBuilds = N("tree/grid").Versions().Count, drawBuilds = N("tree/draw").Versions().Count;
+        int gridBindings = a.Calls().Count(c => c.Role == "binder" && c.Target == "tree/grid");
+        cells = N("tree/grid/cells");
+        cells.Supersede("marked stale by hand");
+        T.Set(cells.L, "STALE BECAUSE", "marked by hand: row order");
+        cells.Set("STATE", "stale");
+        bool beforeKept = T.Get(N("tree/grid/cells").L, "STATE BEFORE") == "chosen";
+        await Scheduler.Run(a, 8, null, false, log);
+        var gridCalls = Directory.GetDirectories(a.Rel("calls"), "*-decomposer-tree-grid-s-*").OrderBy(d => d).ToList();
+        string gridTask = T.ReadText(Path.Combine(gridCalls[^1], "task.md"));
+        var gridRead = a.Calls().Last(c => c.Role == "decomposer" && c.Target == "tree/grid");
+        Check(beforeKept && T.Get(N("tree/grid/cells").L, "OFFERS")!.EndsWith("in row order") && T.Get(N("tree/grid/cells").L, "REVISED") == "2",
+            "what a spec was before it went stale is kept, and Espalier counts its rewritings although the role's own text has no such line");
+        Check(gridTask.Contains("WAS: each cell's walls, and which cells are its neighbors\nNOW: each cell's walls, and which cells are its neighbors, in row order"),
+            "a spec that is stale because a piece it uses offers something different is shown what that piece offered before and what it offers now");
+        Check(gridRead.Result.StartsWith("ok (left standing: grid takes only the cells") && a.Calls().Count(c => c.Role == "decomposer" && c.Target == "tree/grid") == gridRewritings + 1
+              && T.Get(N("tree/grid").L, "REVISED") == "1" && T.Get(N("tree/grid").L, "STALE BECAUSE") == null && T.Get(N("tree/grid").L, "STATE BEFORE") == null
+              && T.Get(N("tree/grid").L, "OFFERS") == "The cells, and which walls each has.",
+            "the decomposer answered that the spec stands: it was not written again, and that is not counted as a rewriting");
+        Check(N("tree/grid").State == "chosen" && N("tree/grid").Versions().Count == gridBuilds + 1 && a.Calls().Count(c => c.Role == "binder" && c.Target == "tree/grid") == gridBindings
+              && N("tree/draw").Versions().Count == drawBuilds && T.Get(N("tree/draw").L, "REVISED") == "1" && N("tree").State == "chosen",
+            "a spec left standing is not bound again; it is assembled again, since a piece under it was rebuilt, and what uses it is left alone");
+        Flow.Tidy(a);
+        Check(Flow.Ready(a, new List<string>()).Count == 0, "nothing is ready after a spec was left standing");
 
         // 6. The platform moves on. One file of Draw changed, and one that was left out.
         commit = "c2";
@@ -804,6 +836,17 @@ static class SelfCheck
                            "USES: platform Lib.Grid : to hold them", "SETS: 1 version : the design is unsure", "PLAN:", "| step | call |", "|---|---|", "| 1 | Lib.Grid |")
                      + "NODES: tree/grid, tree/grid/cells, tree/grid/cells/alt-2\nLEAVES: tree/grid/cells\nPOINTS: NONE\n";
 
+            case "decomposer" when job.Variant == "revise" && job.Target == "tree/grid/cells" && message.Contains("marked by hand: row order"):
+                // As a model writes it: the spec again, without the lines Espalier keeps.
+                return File_("tree/grid/cells/spec.md", "PIECE: grid/cells", "PURPOSE: Hold the cells.", "OFFERS: each cell's walls, and which cells are its neighbors, in row order",
+                           "USES: platform Lib.Grid : to hold them", "RESTS ON: P0002 : an empty maze has no cells", "SETS: 1 version : a direct table of calls",
+                           "PLAN:", "| step | call |", "|---|---|", "| 1 | Lib.Grid |")
+                     + "NODES: tree/grid/cells\nLEAVES: tree/grid/cells\nPOINTS: NONE\n";
+
+            case "decomposer" when job.Variant == "revise" && job.Target == "tree/grid" && message.Contains("in row order"):
+                // Nothing grid says depends on the order of the cells, so it writes no file.
+                return "STANDS: grid takes only the cells from grid/cells, and they are still offered.\nNODES: NONE\nLEAVES: NONE\nPOINTS: NONE\n";
+
             case "decomposer" when job.Variant == "revise" && job.Target == "tree/grid/cells":
                 return File_("tree/grid/cells/spec.md", "PIECE: grid/cells", "PURPOSE: Hold the cells.", "OFFERS: each cell's walls, and which cells are its neighbors",
                            "USES: platform Lib.Grid : to hold them", "RESTS ON: P0002 : an empty maze has no cells", "SETS: 1 version : a direct table of calls",
@@ -830,7 +873,7 @@ static class SelfCheck
                 bool thick = T.ReadText(a.FindNode(job.Target)!.SpecPath).Contains("Lib.Draw.Thick");   // a role with tools opens the file itself
                 return File_($"{job.Target}/binding.md", "USES: platform (each line): bound as written")
                      + (thick ? File_("requests/NEW-1.md", "REQUEST: NEW-1", "KIND: missing", "WHAT: a way to draw a thick wall", "WHERE: Lib.Draw",
-                                      "WHY: draw needs it", "TRIED FIRST: Line twice; it leaves gaps", "BREAKS: NOTHING", "WAITING: draw") : "")
+                                      "WHY: draw needs it", "TRIED FIRST: Line twice; it leaves gaps", "BREAKS: NOTHING", "WAITING: tree/draw") : "")
                      + $"BOUND: 1\nREBOUND: 0\nRESHAPED: 0\nASKED: NONE\nADAPTERS: NONE\nREQUESTS: {(thick ? "NEW-1" : "NONE")}\n";
 
             case "question-writer":

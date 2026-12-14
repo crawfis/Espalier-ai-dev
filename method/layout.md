@@ -256,6 +256,9 @@ LEAVES OPEN: <what versions are free to differ in>
 SETS: <number> versions : <why>
 CHOSEN: <version path>                   kept by Espalier
 EVIDENCE: <evidence id>                  kept by Espalier
+STALE BECAUSE: <what changed>            kept by Espalier, while the spec is stale
+STATE BEFORE: <its state before that>    kept by Espalier, while the spec is stale
+REVISED: <times it was written again>    kept by Espalier
 PLAN:
 | step | call |
 |---|---|
@@ -461,13 +464,15 @@ WHERE: <file and member>
 WHY: <which piece needs it, and for what>
 TRIED FIRST: <the rebind and reshape that did not work>
 BREAKS: <existing callers or results that change>
-WAITING: <piece paths that wait on it>
+WAITING: <the pieces that wait on it, each by its path, such as label/apply; or NONE>
 STATE: open | sent | merged | declined
 RAISED BY: <role> on <its target>
 PLATFORM AT: <the commit the platform was at when its files and lines were read>
 ```
 
-Espalier writes the last two lines. Below the labeled lines a request holds a list, one
+Espalier writes the last two lines. A piece on the WAITING line is not built until the
+request is merged or declined. It is named by its path below `tree/`; `tree/label/apply`
+is read as `label/apply`. Below the labeled lines a request holds a list, one
 item for each thing asked. Each item names every file by its full path from the
 platform's folder, with the line and the member, every time: an item is read on its own
 by someone who has not seen the rest. No path is shortened, and no letter stands in for
@@ -539,6 +544,13 @@ state. A request has one line here, with where it applies; its items are in
 | What a system offers | `USES: piece <path>` | Mark stale; raise a point with `INTERRUPT: yes` |
 | A platform member, or a merged request | `USES: platform <member>` | Mark stale, or release the pieces that were waiting |
 | The platform, to a new commit | The FILES lines in the pack's `parts.md` | Read again the parts whose files changed |
+
+A stale spec is read again by the decomposer, which is shown what changed: for each
+piece the spec uses, what that piece offered when the spec was last written or read, and
+what it offers now. If nothing in the spec depends on the change, the spec is left
+standing: it is not written again, it keeps its binding, and no spec that uses it is
+touched. What was built from it is built again. Only a spec that is written again with a
+different OFFERS line makes the specs that use it stale in turn.
 
 ## What is deliberately not here
 

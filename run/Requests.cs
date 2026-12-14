@@ -43,6 +43,18 @@ static class Requests
         return new Request(id, l, (T.Get(l, "KIND") ?? "").Trim(), (T.Get(l, "STATE") ?? "open").Trim(), items, loose);
     }
 
+    /// <summary>
+    /// The pieces named on a request's WAITING line, each as a piece path such as "label/apply".
+    /// A role may name a piece the way its task names the spec, "tree/label/apply". Both are the
+    /// same piece, and both are read as the path without "tree/".
+    /// </summary>
+    public static List<string> WaitingPieces(IEnumerable<string> l) =>
+        (T.Get(l, "WAITING") ?? "").Split(',', ' ', ';')
+            .Select(x => x.Trim().Trim('`', '.', '"', '\'').Replace('\\', '/'))
+            .Where(x => x.Length > 0 && x.ToUpperInvariant() != "NONE")
+            .Select(x => x.StartsWith("tree/", StringComparison.OrdinalIgnoreCase) ? x["tree/".Length..] : x)
+            .Distinct().ToList();
+
     static readonly Regex Side = new(@"Wrong:\s*(document|source|cannot tell)", RegexOptions.IgnoreCase);
 
     /// <summary>Which side an item of a request about documents believes wrong: document, source, or cannot tell.</summary>

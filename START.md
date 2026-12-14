@@ -226,7 +226,8 @@ builder, comparer. Read what each one wrote before the next goes:
 | builder | The code under `code\`, one folder per version of a piece, each with its `version.md` |
 | comparer | The comparisons under `.espalier\evidence\`, and the CHOSEN line of each spec |
 
-None of these five has run on a model yet, so expect to correct their role texts.
+The surveyor, the decomposer and the binder have run on a model, on one application. The
+builder and comparer have not, so expect to correct their role texts.
 
 Three kinds of thing can come back to you while pieces are built:
 

@@ -38,7 +38,9 @@ Four things, in four places:
 Espalier's own folder:
 
 ```
-START.md    how to start an application, with either orchestration
+README.md   what Espalier is and its tenets. Short, to be read first
+START.md    how to set it up and use it, step by step, with either orchestration
+RUNS.md     what has been run so far, and what it showed
 machine.md  the models on this machine and how each is called
 method/     the role texts, this file, and the orchestration rules
 run/        the program: the scheduler, and the one writer of state
@@ -173,7 +175,7 @@ frame is then written again from the description.
 ### frame.md
 
 Purpose, who uses it, inputs, outputs, and what is out of scope, as numbered
-statements, in at most 600 words. It says what the application is for and what its
+statements, in about 600 words. It says what the application is for and what its
 main parts are. A detail lives in its point and not in the frame. Each statement is one
 of three things:
 
@@ -607,7 +609,7 @@ leaving that point's choice open, and the rest was lost.
 31. A point can be dropped, and brought back.
 32. A point has a level. A detail is decided at what was proposed, and listed. It is
     not asked.
-33. The frame has a length.
+33. The frame has a length to aim for.
 34. An objection says what it is against. One against the read-back goes to the answer
     writer and not to the person.
 35. A person is asked once about an answer. After their reply, what the models still

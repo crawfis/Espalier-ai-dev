@@ -69,7 +69,7 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | A part that has not been read | cataloger on that part | Its section of the purpose index and the vocabulary; one request for the documents that disagree with the source |
 | The platform at a new commit, and a file of a part changed | cataloger on that part, as a refresh | Its section, written again |
 | The platform at a new commit, and a changed file that belongs to no part | cataloger on `pack`, as a refresh | The list of parts, made again if it no longer holds |
-| `description.md` written, no `frame.md` | framer | The frame, in 600 words, and a point for each proposal the owner could want otherwise. A point of shape is asked. A detail is decided at what was proposed |
+| `description.md` written, no `frame.md` | framer | The frame, in about 600 words, and a point for each proposal the owner could want otherwise. A point of shape is asked. A detail is decided at what was proposed |
 | The owner said something about the whole application, and no answer is still being read back | framer, to write the frame again from the description, before any collision check | The frame; the points that no longer arise, dropped; the earlier points the new frame does not rest on, set aside; and a point that reads back to the owner what their words were taken to mean |
 | A point raised on the frame, or between answers, has a new rule, no answer is still being read back, and the collision check has read every answer so far | framer, to write the frame again | The frame with the answer in it, and any point the answer opens |
 | A frame that is not waiting to be written again, no `survey.md`, and no part still to be read | surveyor | The survey; lines added to the pack's purpose index and vocabulary; one request for the documents that disagree with the source |
@@ -306,3 +306,11 @@ Correct these by number.
     the page. The launcher builds it once, and the role texts are read at each call,
     so after a change to both an open page ran the newer roles on the older program:
     the framer was told of a line of its reply that the program did not read.
+47. A length given in a role's text is a goal, not a limit. Nothing checks it, and a
+    role is not to spend effort cutting to it. In one rewriting of the frame, which ran
+    for twelve minutes, the framer had a draft of 1,036 words and was cutting it to fit
+    600.
+48. What is read first is kept short. `README.md` holds what Espalier is and its tenets.
+    The steps for using it are in `START.md` and the record of runs in `RUNS.md`, each
+    opened when it is needed, so that neither a person nor a model has to take in all
+    of it to begin.

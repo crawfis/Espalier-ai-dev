@@ -45,7 +45,7 @@ SETTLED. A brief's rule is never judged by a model that wrote a brief on that po
 Nothing. Espalier records your verdict under the answer.
 
 ## Reply
-Reasons in at most 150 words, then exactly these lines:
+Reasons in about 150 words, then exactly these lines:
 ```
 RULE AS READ: <the exact rule>
 VERDICT: <ACCEPT, NOTICE, CLARIFY or OBJECT>

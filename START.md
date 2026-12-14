@@ -1,19 +1,8 @@
-# Espalier
+# Using Espalier
 
-An espalier is a fruit tree trained to grow in flat tiers along a frame, and pruned as
-it grows. Espalier builds software the same way. An application grows tier by tier, as
-systems and then pieces, on the frame of a platform library that already exists. It is
-cut back and regrown whenever an answer changes, because rebuilding is cheap.
-
-The method is set-based structured design. The breakdown into systems, pieces and
-mini-specs comes from Yourdon and DeMarco's structured analysis. Building several
-versions of a piece and narrowing them by evidence comes from Toyota's set-based
-concurrent engineering. It is not waterfall, since nothing is frozen and nothing waits
-on an answer, and it is not agile, since it works breadth-first across systems and
-does not cut vertical slices.
-
-`method\orchestration.md` says how it runs, and `method\layout.md` where everything is
-kept. This file says how to start.
+How to set Espalier up and take an application through it. `README.md` says what Espalier
+is and what it rests on. Open the part you need: nothing here has to be read in order,
+apart from the numbered steps under "Use it".
 
 ## What lives where
 
@@ -35,24 +24,46 @@ version it is building, under `code\`.
 Below, `<espalier>` is the folder this repository is in, for example
 `C:\Repos\Github\Espalier-ai-dev`.
 
-## Once on this machine
+## What you need
 
-1. **Check the program.** `<espalier>\espalier selfcheck` builds the program on first
+- Windows, where it has been used, with PowerShell or a command prompt. The program also
+  builds and passes its self-check on Linux.
+- The .NET SDK, version 8 or later. The program uses no packages.
+- git.
+- Claude Code, signed in with a claude.ai plan.
+- A browser, for the answering page.
+- Better with: the Codex CLI, signed in with ChatGPT, and Ollama with local models.
+  Pushback and the collision check are meant to come from more than one vendor, and a
+  small local model is meant to build the small pieces.
+
+No call uses a paid API. The variables named on the STRIP line of `machine.md`, such as
+`ANTHROPIC_API_KEY`, are removed from the environment of every call.
+
+## Set it up once on a machine
+
+1. **Clone it** into a folder of its own:
+   `git clone https://github.com/crawfis/Espalier-ai-dev C:\Repos\Github\Espalier-ai-dev`.
+2. **Say which models this machine has.** Edit `machine.md`: the command for each tool,
+   the models and the names the roles know them by, how many calls may run at once
+   through each tool, and the time limits. The file explains each of its lines.
+3. **Check the program.** `<espalier>\espalier selfcheck` builds the program on first
    use, then runs a made-up application from a description to an assembled build, with
    scripted replies in place of models. Its last lines say how many checks passed; all
    should. It calls no model.
-2. **Check the models.** `<espalier>\espalier models --try` sends each model in
+4. **Check the models.** `<espalier>\espalier models --try` sends each model in
    `machine.md` one line and shows whether it answered. Where one does not, the line
    names a folder with the command that was run and what came back. Correct
    `machine.md` and try again.
 
 In Git Bash, and in Claude Code's Bash tool, the program is `<espalier>/espalier.sh`.
-After a change to the program's source in `run\`, delete the folder `run\out`. The next
-command builds it again. That includes a `git pull` that changes `run\`. Until then
-every command, and the answering page, says that the build is older than its source.
-Close the page before deleting the folder: an open page holds the program.
 
-## Start an application
+## Use it
+
+The steps below take one application from nothing to settled questions, which is as far
+as real runs have gone, and then say how the rest is started. Every command is typed in a
+console in the application's folder.
+
+### 1. Start an application
 
 Make a folder for the application, or use an existing repository, and run this in it:
 
@@ -86,17 +97,21 @@ again only the parts whose files changed.
 After moving Espalier, or on another machine, run `init` in the application again.
 It leaves the state alone and writes the two way-in files again.
 
-## Run it without a Project
+### 2. Read the platform
+
+Skip this when the pack already has a catalog.
 
 ```
-.espalier\espalier run
+.espalier\espalier run --only cataloger
 ```
 
-It reads what is ready from the state, starts those role calls side by side, turns each
-reply into state, and goes round again. It prints one line when a call starts and one
-when it ends, and stops when nothing is ready. It never stops to wait for you.
+One call lists the platform's parts, and then one call reads each part, several at a time.
+It needs no description, so it can run while you write one. On a platform of 43 parts it
+took 24 minutes. When it ends, read the draft in the pack's `pack.md` as said above.
 
-To answer its questions, open the answering page:
+### 3. Open the answering page
+
+The page is where the application is framed and its questions are answered:
 
 ```
 .espalier\espalier ask
@@ -122,6 +137,11 @@ time, with a list of all of them on the left, grouped by what is needed from you
   can be brought back, and it is used to settle the same question if it comes up again.
 - **Dropped.** Questions that no longer arise. Any of them can be brought back.
 
+The first time, the framer writes the frame from your description, which takes several
+minutes, and its questions then appear. A strip under the header says what is running.
+
+#### Changing course
+
 At the top of every page is **Say something about the whole thing**. Use it when the
 questions are going the wrong way or are too detailed, or when what you want has
 changed. Your words go into the description, the frame is written again from it,
@@ -129,6 +149,8 @@ questions that no longer arise are dropped, and what your words were taken to me
 read back to you as the first question. Your earlier answers stay as rules only where
 what you now want rests on them. The read-back lists the ones that still stand and the
 ones that were set aside. Saying the same in the middle of an answer works too.
+
+#### Having the questions looked over
 
 Beside it, when two or more questions wait, is **Have the questions looked over
 together**. Questions are raised one at a time and can overlap. One model then reads
@@ -139,6 +161,8 @@ What was done is read back to you as the first question, a few minutes later. Ti
 "That is fine", or say what is wrong and the questions are looked over again with your
 words. Everything it dropped is under Dropped and everything it decided is under
 Decided for you, so each can be undone on its own.
+
+#### While it is working
 
 While the frame is being written again from something you said, or the questions are
 being looked over, a band at the top of the page says so, with how long it has been
@@ -153,6 +177,8 @@ answer is read back within about a minute, and the page shows what each model as
 it comes in. Leave the console window open. Ctrl+C closes it. `ask --run all` runs
 every role while the page is open, and `ask --run none` only records.
 
+#### Stopping
+
 To stop, press Ctrl+C in the console. That is safe at any time. No new call starts,
 and the calls that are running are ended, marked as stopped, and started again at the
 next run, so what is lost is the time they had run. A result that is being written is
@@ -163,7 +189,54 @@ opens the page again. Do not close the console window itself while a call is run
 That ends the program without warning, possibly in the middle of writing a result. The
 top of the page shows what is running.
 
-The same can be done from the console:
+### 4. Go on past the questions
+
+When the page has nothing left for you, the questions are settled for now. The page runs
+only the roles that deal with answers. The rest are started from the console:
+
+```
+.espalier\espalier ready                  what is ready now, without starting anything
+.espalier\espalier call surveyor app      run one role call. The page may stay open
+.espalier\espalier run --only surveyor    run every call of one role. Close the page first
+.espalier\espalier run                    run everything that is ready, until nothing is
+```
+
+`run` reads what is ready from the state, starts those role calls side by side, turns each
+reply into state, and goes round again. It prints one line when a call starts and one
+when it ends, and stops when nothing is ready. It never stops to wait for you. One run
+at a time works on an application, and the open page counts as one.
+
+Take a first application one role at a time, in this order: surveyor, decomposer, binder,
+builder, comparer. Read what each one wrote before the next goes:
+
+| After | Read |
+|---|---|
+| surveyor | `.espalier\survey.md` |
+| decomposer | The specs under `.espalier\tree\`: one `spec.md` for the application, one per system, one per piece |
+| binder | The `binding.md` beside each spec |
+| builder | The code under `code\`, one folder per version of a piece, each with its `version.md` |
+| comparer | The comparisons under `.espalier\evidence\`, and the CHOSEN line of each spec |
+
+None of these five has run on a model yet, so expect to correct their role texts.
+
+Three kinds of thing can come back to you while pieces are built:
+
+- **A question.** It appears on the page like the others.
+- **A guess.** A builder that could not wait made one and flagged it. The page lists it
+  under "Guesses made while building". From the console:
+  `.espalier\espalier flag F0001 confirmed` or `overturned`, and the piece is built again.
+- **A request to change the platform.** It is for whoever maintains the platform, and
+  nothing is changed until they start it: `.espalier\espalier call repair R0001`. When
+  the change is merged or turned down: `.espalier\espalier request R0001 merged` or
+  `declined`.
+
+To have a piece specified and built again: `.espalier\espalier stale <piece>`. Rebuilding
+is the normal way to change something.
+
+### 5. The same from the console
+
+Everything the page does can be done from the console. `.espalier\espalier help` lists
+every command.
 
 ```
 .espalier\espalier board                     what is waiting on whom, and the framer's questions
@@ -176,13 +249,13 @@ The same can be done from the console:
 .espalier\espalier oversee                   have all the questions looked over together
 ```
 
-Useful while this is new:
+### Useful while this is new
 
 - `ready` says what would run and starts nothing.
 - `run --only cataloger` reads the platform and does nothing else. It needs no
   description, so it can run while you write one.
 - `run --only framer` runs one role and stops. Read what it wrote, then let the next
-  role go. Seven of the thirteen roles have never run on a model, so the first
+  role go. Six of the thirteen roles have never run on a model, so the first
   application is best taken one role at a time.
 - `call framer app` writes the frame again by hand. It keeps the points already raised.
 - A call's log, `log.jsonl` in its folder under `.espalier\calls\`, can be read while
@@ -196,6 +269,32 @@ Useful while this is new:
 
 Local models: the run starts the Ollama server itself, with the context length in
 `machine.md`, and stops it at the end. If a server is already running, quit it first.
+
+## Keep Espalier up to date
+
+Run `git pull` in Espalier's folder. An application needs nothing done to it.
+
+The program is built once, into `run\out`. After a change to its source in `run\`,
+delete the folder `run\out`, and the next command builds it again. That includes a
+`git pull` that changes `run\`. Until then every command, and the answering page, says
+that the build is older than its source. Close the page before deleting the folder: an
+open page holds the program. Then run `<espalier>\espalier selfcheck`.
+
+## When something looks wrong
+
+| You see | It means | Do |
+|---|---|---|
+| "This is an older build of Espalier" on a command, or a banner on the page | The source under `run\` has changed since the program was built, and the roles already use their newer texts | Close the page, delete `<espalier>\run\out`, run the command again |
+| "A run is already going in this application" | One run at a time works on an application. Another `run` is going, or the page is open | Stop that one, or use `call` for a single role call, or open the page with `ask --run none` |
+| "Stopped after two tries", with a command | A call's reply could not be used twice, or it ran out of time twice | Read the call's folder under `.espalier\calls\`: `task.md`, `reply.md` and the tool's log. Then run the command it gives |
+| "Calls through claude cannot run", or codex, or ollama | The tool is signed out, over its limit or not found. No more calls go to it in this run | Fix the tool, check it with `espalier models --try`, and run again |
+| "No model holds the ... seat in roles.md" | A role has nobody to run it | Add the seat to `.espalier\roles.md` with a model named in `machine.md` |
+| "... has no tools and ... needs them" | A model that can only reply holds a role that must read the platform or run code | Give that seat a model with tools |
+| "The pack names no platform folder that exists" | The PLATFORM line of the pack's `pack.md` is wrong on this machine | Correct it |
+| "The survey starts when the platform's parts have been read" | The catalog is not finished | `run --only cataloger`, or put `hold: cataloger` in `roles.md` to go on without it |
+| A band saying the questions are being rethought, and the list dimmed | The frame is being written again from what you said, or the questions are being looked over | Nothing. The page moves on by itself |
+| A call recorded as "stopped" | The run that launched it was closed before it finished | Nothing. It is ready again at the next run |
+| A local model answers as if it had not read its whole task | An Ollama server was already running, with its own shorter context, and the task was cut short without an error | Quit that server. The run starts its own |
 
 ## Run it on a Claude Project
 
@@ -251,94 +350,6 @@ nothing else. So start in the folder whose own rules must hold.
   inside `.espalier\` leaves out each call's scratch, the tools' own logs, and the two
   way-in files, which name a folder on this machine.
 - **A pack** goes with its platform, or in a repository of its own.
-
-## What has been run
-
-- **The program:** the self-check, 117 checks, on Linux with .NET 8. An earlier version
-  of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
-- **The answering page, on this machine:** in two layouts, 2026-12-13 and 14. The first
-  listed every point on one page and put an earlier answer back in its box: four of
-  five answers were sent again unchanged. The second showed one point at a time, with
-  a box for each reply. 63 answers, replies and confirmations were recorded from it in
-  three sittings, and the roles it runs made 196 calls, none of which failed. The
-  layout since, with ticks to agree, a Strike button, one box, and the lists of decided
-  and dropped points, has been served and drawn on Linux from a copy of that run. It
-  has not been opened on this machine.
-- **The first full run of questions, on this machine:** two sentences of description,
-  over about 2 hours 20 minutes of the owner's time. Ten questions became 33: 16 came
-  from collision checks, every one of which raised at least one, and 7 from seven
-  rewrites of the frame, which grew to 10,949 words. The read-back added something the
-  owner had not said in 43 of 61 answers. Of 25 objections, 22 were to the read-back
-  and not to the answer, and 10 of the owner's 24 replies were one word of agreement.
-  Four points went five or six rounds. Nothing was surveyed, broken down or built.
-  When the owner wrote, in answer to the 32nd point, that it had gone on too long and
-  what they wanted instead, that was read as leaving the choice open, and the rest was
-  lost. The method was changed after this run, and the changes have not been run on a
-  model: who is asked what, the dropping of points, and what an objection is against.
-- **Changing course:** on Linux, on a copy of that run, with a reply typed in place of
-  the framer. The owner's words went into the description, the framer's task carried
-  them with all 33 points, three points were dropped, a detail was decided, and what
-  was understood came back as the first question.
-- **Changing course, on this machine:** 2026-12-14, on that run. The answer writer, on
-  Claude Sonnet, read the 32nd answer again and handed all of it on as said about the
-  whole application. The framer, on Claude Opus, wrote the frame again in 481 seconds:
-  600 words where there had been 10,949, 15 of the 33 questions dropped with a reason
-  each, one detail decided, and what the owner's words were taken to mean read back as
-  the first question. No collision check started beside it. The owner said more while
-  it ran, which a second rewriting took up. During both the page still showed the open
-  questions as if they wanted answers, with one line at the top right to say a call was
-  running. The band and the hold described above were added for that, and have been
-  drawn on Linux from a copy of the run at that moment. They have not been opened on
-  this machine.
-- **Earlier answers after a change of course, on this machine:** the same day. The
-  framer had been told to drop what no longer arose and keep the rest. 15 answers from
-  before still stood. The new frame named 6 of them, and the other 9 were rules that
-  the frame did not mention. Together they held about 1,200 words of rules, most of it
-  read-back wording, beside a frame of 685. Of the next 10 collision questions, 8
-  arose from at least one of them, and one answer the frame did not name was behind 5.
-  Setting aside what the new frame does not rest on was added for that. It has been
-  run with scripted replies, and on Linux on a copy of that run with a reply typed in
-  place of the framer. No model has run it.
-- **A long call, and a page closed during it, on this machine:** the same day. A
-  rewriting of the frame ran for twelve minutes. Two answers given meanwhile were not
-  read back, because the scheduler looked for new work only when a call ended. The page
-  was then closed, and the call's record went on saying it was running. And the page
-  was still the build of that morning while the role texts had changed twice since, so
-  the framer was told to write a KEEP line that the program did not read. All three are
-  changed: new work is taken up every two seconds, a call that a run left behind is
-  marked as stopped, and an older build says so. Each has been run with scripted
-  replies, and the last also from a build made as the launcher makes it, on Linux.
-- **Looking the questions over together:** on Linux, on a copy of that run, with a
-  reply typed in place of the overseer. Its task held the 21 answers in force, what
-  the owner typed for each, and the 12 open questions with what had been put to the
-  owner about them, in about 8,000 words. Five questions were dropped or decided as
-  the typed reply said, what was done came back as the first question, and answering
-  that it was wrong left a second look with those words. No model has run it. In that
-  run a collision check and a rewriting of the frame had started in the same second
-  and raised two pairs of questions that asked the same thing.
-- **The cataloger, on this machine:** once, on PCGTools, 2026-12-13. One call listed 43
-  parts and 43 calls read them, 22 on Claude Sonnet and 21 on Codex, five at a time, in
-  24 minutes. No call failed. Nothing was written into the platform. In nine Claude
-  calls the edit rule refused a shell command, most of them `sed -n` reading a platform
-  file, and the role went on another way. That run read samples as if they were
-  libraries. A second listing under the changed text gave 40 parts, 8 of them examples,
-  kept every library part as it was, and had the 8 read: 9 more calls, none failed.
-- **The framer, on this machine:** first on three sentences, where it proposed 23
-  statements and raised 2 points. Then under a text that raised a point for each
-  proposal the owner could want otherwise: 10 points at first, and the run above.
-- **The cataloger's use of git:** by hand, on Linux, with replies typed in place of a
-  model: a first listing, a commit that changes one part, a commit that adds a folder,
-  and a platform that is not under git.
-- **The other model calls:** against stand-in programs, on Linux. The command lines are
-  the ones the second replay ran here, with the four changes `machine.md` lists.
-- **The answer roles, on this machine:** once, on ten answers: 10 read-backs, 30
-  pushbacks on Claude Sonnet, Codex and a local model through Ollama, and 6 collision
-  calls. None failed. How answers are checked has changed since, and the changed way
-  has not been run.
-- **Not run:** the surveyor, decomposer, binder, builder, comparer and repair; the
-  question writer under the program; the Project.
-
-`method\orchestration.md` has the rules the program follows and the choices made in it.
 
 Sources for the Project steps and the folder rules: the Claude Code pages
 [Let Claude coordinate ongoing work with Projects](https://code.claude.com/docs/en/claude-projects.md)

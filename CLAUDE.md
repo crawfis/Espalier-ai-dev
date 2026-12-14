@@ -6,7 +6,11 @@ into systems, pieces and mini-specs, with several versions of each piece built a
 narrowed by evidence. An application lives in its own folder and points here.
 Nothing in this folder is written when an application runs.
 
-- `START.md`: how to use it.
+- `README.md`: what it is and its tenets. Short on purpose. Read it first.
+- `START.md`: how to set it up and use it, step by step, for a person. Open the part
+  you need.
+- `RUNS.md`: what has been run so far, on what, and what it showed. Read it when a
+  change needs evidence, and add to it after a run that shows something.
 - `method/`: where an application's state lives (`layout.md`), how the work is run
   (`orchestration.md`), and one file per role (`roles/`).
 - `run/`: the program, in C#, with no packages. `espalier.cmd` and `espalier.sh` build it

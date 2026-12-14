@@ -206,6 +206,15 @@ reply into state, and goes round again. It prints one line when a call starts an
 when it ends, and stops when nothing is ready. It never stops to wait for you. One run
 at a time works on an application, and the open page counts as one.
 
+A single `call` is not a run, so it can go beside one, and several can go at once from
+separate consoles. Whatever one console has running, no other starts again: a run leaves
+it to finish there, and a second `call` for it says so and starts nothing.
+
+To run one role over everything that is ready for it: `.espalier\espalier run --only
+decomposer`. How many go at once through each tool is the `PARALLEL` line of `machine.md`.
+The run goes on until nothing is ready for that role, which for the decomposer means down
+to the smallest pieces, not one level. `Ctrl+C` stops it.
+
 Take a first application one role at a time, in this order: surveyor, decomposer, binder,
 builder, comparer. Read what each one wrote before the next goes:
 

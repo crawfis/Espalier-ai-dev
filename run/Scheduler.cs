@@ -13,22 +13,31 @@ static class Scheduler
     /// Opens a call: its folder, its role text (role.md) and its task (task.md). The scheduler
     /// opens one for each call it makes. A Project's thread opens one with "espalier begin".
     /// </summary>
-    public static (string CallDir, Prepared Prep) Open(App a, Job job)
+    /// <param name="launched">
+    /// A tool is about to be launched for this call by this process. The record then says which
+    /// process, and the call is not opened at all while another process has the same one running.
+    /// </param>
+    public static (string CallDir, Prepared Prep) Open(App a, Job job, bool launched = false)
     {
         string callDir;
         Prepared prep;
+        // A reading of the platform is good for the commit the platform was at when it began.
+        string? platformAt = job.Role == "cataloger" ? (a.PlatformAt() is { Length: > 0 } at ? at : Pack.Unversioned) : null;
         using (a.Lock())
         {
+            // Two consoles can ask for the same call in the same moment. The check and the record
+            // are both made under the application's lock, so only one of them opens it.
+            if (launched && Flow.InHand(a.Calls().Where(RunningElsewhere).ToList(), job) is { } other)
+                throw new AlreadyRunning($"{job.Role} on {job.Target} is already running, started from another console or by the answering page " +
+                                         $"({other.Folder}, since {other.Started}). Nothing was started.");
             callDir = a.NewCallDir(job.Role, job.Target, job.Model);
             prep = Roles.Prepare(a, job, callDir);
             if (job.Role == "builder" && a.FindNode(job.Target) is { State: "bound" } n) n.Set("STATE", "building");
+            WriteCall(callDir, job, "running", 0, launched ? $"{Launched} {Environment.ProcessId}" : "", prep.Cwd, platformAt);
         }
         Directory.CreateDirectory(prep.Cwd);
         T.WriteText(Path.Combine(callDir, "role.md"), Roles.RoleText(a, job.Role));
         T.WriteText(Path.Combine(callDir, "task.md"), prep.Message);
-        // A reading of the platform is good for the commit the platform was at when it began.
-        string? platformAt = job.Role == "cataloger" ? (a.PlatformAt() is { Length: > 0 } at ? at : Pack.Unversioned) : null;
-        WriteCall(callDir, job, "running", 0, "", prep.Cwd, platformAt);
         return (callDir, prep);
     }
 
@@ -37,14 +46,8 @@ static class Scheduler
     {
         if (!a.Machine.Models.TryGetValue(job.Model, out var m))
             throw new EspalierError($"machine.md has no model named '{job.Model}'");
-        var (callDir, prep) = Open(a, job);
         // The record says that a tool was launched for this call, and by which process. A call opened for someone else to do says neither.
-        using (a.Lock())
-        {
-            var record = T.Read(Path.Combine(callDir, "call.md"));
-            T.Set(record, "NOTE", $"{Launched} {Environment.ProcessId}");
-            T.Write(Path.Combine(callDir, "call.md"), record);
-        }
+        var (callDir, prep) = Open(a, job, launched: true);
         var result = await Callers.Run(a, job, m, prep, Path.Combine(callDir, "role.md"), callDir, ct);
 
         // A role with file tools may leave state files under _out/ in its working folder instead of
@@ -110,7 +113,7 @@ static class Scheduler
             // Before the record said so, a launched call could be told by the command line kept beside it.
             if (!note.StartsWith(Launched) && !File.Exists(Path.Combine(d, "command.txt"))) continue;
             // A single call started from another console in this same moment is still alive.
-            if (note.StartsWith(Launched) && int.TryParse(note[Launched.Length..].Trim(), out int pid) && pid != Environment.ProcessId && Alive(pid)) continue;
+            if (LaunchedBy(note) is { } pid && pid != Environment.ProcessId && Alive(pid)) continue;
             T.Set(l, "RESULT", "stopped: the run that started it ended before it finished");
             T.Write(file, l);
             n++;
@@ -118,8 +121,23 @@ static class Scheduler
         return n;
     }
 
+    static int? LaunchedBy(string note) =>
+        note.StartsWith(Launched) && int.TryParse(note[Launched.Length..].Trim(), out int pid) ? pid : null;
+
+    /// <summary>
+    /// A call that some other process launched and still has running: a single call started by hand
+    /// from another console, or one the answering page is making. This process's own calls are not
+    /// among them, and neither is a call opened for someone else to hand in, which no process runs.
+    /// </summary>
+    public static bool RunningElsewhere(CallRecord c) =>
+        c.Result == "running" && LaunchedBy(c.Note) is { } pid && pid != Environment.ProcessId && Alive(pid);
+
+    /// <summary>The self-check puts its own answer here in place of asking the system about a process.</summary>
+    public static Func<int, bool>? AliveCheck;
+
     static bool Alive(int pid)
     {
+        if (AliveCheck != null) return AliveCheck(pid);
         try { using var p = System.Diagnostics.Process.GetProcessById(pid); return !p.HasExited && (p.ProcessName.Contains("dotnet", StringComparison.OrdinalIgnoreCase) || p.ProcessName.Contains("espalier", StringComparison.OrdinalIgnoreCase)); }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
     }
@@ -249,6 +267,11 @@ static class Scheduler
                         var err = T.Read(Path.Combine(callDir, "stderr.txt")).FirstOrDefault(l => l.Trim().Length > 0) ?? "";
                         log.WriteLine($"\n  Calls through {a.Machine.Models[j.Model].Via} cannot run, so no more are started in this run: {T.OneLine(err)}\n  See {callDir}\n");
                     }
+                }
+                catch (AlreadyRunning e)
+                {
+                    // Another console opened the same call between this run's look and its start. Nothing was started here.
+                    log.WriteLine($"  left    {j}  {e.Message}");
                 }
                 catch (Exception e)
                 {

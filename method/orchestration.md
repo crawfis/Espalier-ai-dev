@@ -321,3 +321,8 @@ Correct these by number.
     program does not judge a request. It only writes a shortened file name in full
     where one tracked file fits, and says so where that is not clear. Sixty-three
     requests would otherwise have been sixty-three repair calls, each started by hand.
+50. A call that another process has running is not started a second time. Its record
+    names the process that launched it, so a run, the page and a call by hand can each
+    see it, and the check is made under the application's lock when the call is opened.
+    A run used to know only its own calls: with one system's breakdown started by hand,
+    a run started beside it would have started that system again.

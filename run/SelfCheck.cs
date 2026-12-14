@@ -61,6 +61,27 @@ static class SelfCheck
         Point P(string id) => new(a, id);
         string Lines() => log.ToString();
 
+        // A call that another console has running is not started a second time: not by a run, and not by a second call by hand.
+        var sameCall = Flow.Ready(a, new List<string>()).First(j => j.Role == "framer");
+        string otherConsole = a.NewCallDir(sameCall.Role, sameCall.Target, sameCall.Model);
+        T.Write(Path.Combine(otherConsole, "call.md"), new[]
+        {
+            $"ROLE: {sameCall.Role}", $"TARGET: {sameCall.Target}", $"MODEL: {sameCall.Model}", $"VARIANT: {sameCall.Variant}",
+            $"STARTED: {T.Now()}", "RESULT: running", "NOTE: launched by process 4242",
+        });
+        Scheduler.AliveCheck = pid => pid == 4242;
+        var notesMeanwhile = new List<string>();
+        bool leftToFinish = Flow.Ready(a, notesMeanwhile).All(j => j.Role != "framer") && notesMeanwhile.Any(n => n.Contains("framer on app is already running"));
+        bool notOpened = false;
+        try { await Scheduler.Start(a, sameCall, CancellationToken.None); } catch (AlreadyRunning) { notOpened = true; }
+        int callFolders = Directory.GetDirectories(a.Rel("calls")).Length;
+        Scheduler.AliveCheck = _ => false;
+        bool offeredAgain = Flow.Ready(a, new List<string>()).Any(j => j.Key == sameCall.Key);
+        Scheduler.AliveCheck = null;
+        Directory.Delete(otherConsole, true);
+        Check(leftToFinish && notOpened && callFolders == 1 && offeredAgain,
+            "a call that another console has running is not started a second time, by a run or by hand; when that console is gone it is ready again");
+
         // 1. From a description to everything that can be built without the platform request.
         await Scheduler.Run(a, 8, null, false, log);
         int CallNumber(string dir) => int.Parse(Path.GetFileName(dir)[..4]);

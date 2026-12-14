@@ -35,6 +35,18 @@ static class Flow
 
     static bool Stuck(List<CallRecord> calls, Job job) => Failures(calls, job.Key) >= 2;
 
+    /// <summary>
+    /// The call another process has running that does this job's work, if there is one. It is the
+    /// same role on the same target. The variant counts where it names a different piece of work (a
+    /// version to build, an answer to push back on, a batch to check), and not where it is only how
+    /// the same work is done, such as a first writing or a revision. The model counts only for the
+    /// roles that run once for each model that holds the seat.
+    /// </summary>
+    public static CallRecord? InHand(List<CallRecord> elsewhere, Job job) => elsewhere.FirstOrDefault(c =>
+        c.Role == job.Role && c.Target == job.Target
+        && (c.Variant == job.Variant || job.Role is not ("builder" or "pushback" or "collision"))
+        && (c.Model == job.Model || job.Role is not ("pushback" or "collision" or "question-writer")));
+
     /// <summary>The model that pushes back on a rule taken from the briefs: one that wrote neither brief.</summary>
     public static Model? SettlePusher(App a, Point p)
     {
@@ -300,6 +312,9 @@ static class Flow
     {
         var jobs = new List<Job>();
         var calls = a.Calls();
+        // What another process has running: a call started by hand from another console, or by the page.
+        // It is not started a second time here.
+        var elsewhere = calls.Where(Scheduler.RunningElsewhere).ToList();
         bool reading = Reading(a);
 
         // The collision check and the frame rewrite both raise questions, and side by side they raised
@@ -318,6 +333,11 @@ static class Flow
             if (m == null) { notes.Add($"No model holds the {role} seat in roles.md, so {role} on {target} cannot run."); return; }
             if (NeedTools.Contains(role) && !m.Tools) { notes.Add($"{m.Name} has no tools and {role} needs them, so {role} on {target} cannot run."); return; }
             var job = new Job(role, target, m.Name, variant);
+            if (InHand(elsewhere, job) is { } other)
+            {
+                notes.Add($"{role} on {target} is already running, started from another console or by the answering page ({other.Folder}). It is left to finish there.");
+                return;
+            }
             if (Stuck(calls, job)) notes.Add($"Stopped after two tries: {job}. To try again: espalier call {role} {target}{v} --model {m.Name}");
             else jobs.Add(job);
         }

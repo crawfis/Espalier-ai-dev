@@ -219,6 +219,10 @@ static class Program
             case "call":
             {
                 var job = JobFor(a, Arg(1, "a role"), Arg(2, "a target"), opt);
+                // The same call may be running already: from another console, or from the page or a run.
+                if (Flow.InHand(a.Calls().Where(Scheduler.RunningElsewhere).ToList(), job) is { } other)
+                    throw new AlreadyRunning($"Not started: {job.Role} on {job.Target} is already running, started from another console, a run or the answering page " +
+                                             $"({other.Folder}, since {other.Started}). Let it finish, or stop it first.");
                 Console.WriteLine($"start   {job}");
                 var (callDir, result) = await Scheduler.Start(a, job, CancellationToken.None);
                 Console.WriteLine($"done    {result.Seconds:0}s  {Scheduler.Finish(a, job, callDir, result)}\n        {callDir}");

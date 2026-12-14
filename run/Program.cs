@@ -41,6 +41,8 @@ static class Program
                                                      settles, and details are taken off your list
           espalier flag <flag> confirmed|overturned  a guess a builder made
           espalier request <request> merged|declined what the platform maintainer decided
+          espalier requests                          write every open request to the platform in full into
+                                                     requests.md: the one file to give to whoever works there
           espalier stale <piece>                     have a piece specified and built again
           espalier stale pack | pack/<part>          have the platform's parts, or one of them, read again
 
@@ -119,6 +121,16 @@ static class Program
             {
                 var notes = new List<string>();
                 using (a.Lock()) { Flow.Tidy(a); Console.Write(Board.Write(a, Flow.Ready(a, notes), Array.Empty<Job>(), notes)); }
+                return 0;
+            }
+
+            case "requests":
+            {
+                // Every open request in one file, with each item's number, files and lines.
+                string? file;
+                using (a.Lock()) file = Requests.Write(a, always: true);
+                Console.WriteLine(Requests.Summary(Requests.All(a).Where(r => r.Open).ToList()));
+                if (file != null) Console.WriteLine($"In full, to give to whoever works on the platform: {file}");
                 return 0;
             }
 

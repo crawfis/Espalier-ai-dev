@@ -666,6 +666,13 @@ static class Roles
                 bool flag = f.Path.StartsWith("flags/");
                 T.Set(l, flag ? "FLAG" : "REQUEST", Path.GetFileNameWithoutExtension(f.Path));
                 if (flag && T.Get(l, "BY") == null) T.Set(l, "BY", $"{piece}/{job.Variant}");
+                // Who raised a request, and the commit the platform was at when its files and lines were read.
+                if (!flag && T.Get(l, "RAISED BY") == null)
+                {
+                    T.Set(l, "RAISED BY", $"{job.Role} on {job.Target}");
+                    string readAt = T.Get(T.Read(Path.Combine(callDir, "call.md")), "PLATFORM AT") is { Length: > 0 } began ? began : a.PlatformAt();
+                    if (readAt.Length > 0 && readAt != Pack.Unversioned) T.Set(l, "PLATFORM AT", readAt);
+                }
                 T.Set(l, "STATE", flag ? "held" : "open");
                 T.Write(dest, l);
             }

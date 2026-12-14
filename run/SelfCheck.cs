@@ -111,6 +111,19 @@ static class SelfCheck
         Check(T.ReadText(Path.Combine(surveyCall, "task.md")).Contains("/method/layout.md : how every state file is laid out"), "a role's task points it at the layout of the state files");
         Check(N("tree/draw").State == "bound" && N("tree/draw").Live().Count == 0, $"draw is bound and not built: it waits on request {missing}");
         Check(N("tree/grid").State == "chosen" && T.ReadText(a.Rel("board.md")).Contains("R0001 [open] documents"), "the request about documents holds no piece, and the board lists it for the maintainer");
+        string handOver = T.ReadText(a.Rel(Requests.FileName));
+        int At(string text) => handOver.IndexOf(text, StringComparison.Ordinal);
+        Check(T.Get(docs.L, "RAISED BY") == "cataloger on pack/Draw" && T.Get(docs.L, "PLATFORM AT") == "c1",
+            "a request records who raised it, and the commit the platform was at when its lines were read");
+        Check(T.ReadText(a.Rel("board.md")).Contains("    - Where: docs/draw.md") && T.ReadText(a.Rel("board.md")).Contains($"`{Requests.FileName}`"),
+            "the board gives a request one line with where it applies, and names the file that holds every request in full");
+        Check(handOver.Contains("- **R0001.2** docs/draw.md:5 says Line returns its length. Draw/Draw.cs:2 returns nothing.")
+              && handOver.Contains("- **R0001.3** Old/Gone.md:1") && handOver.Contains("    - File name: no file of the platform is at `Old/Gone.md`."),
+            "requests.md numbers every item and writes a shortened file name in full where one tracked file fits; where none does it says so and changes nothing");
+        Check(At("A piece of the application is waiting on these") > 0 && At($"### {missing}:") > At("A piece of the application is waiting on these")
+              && At("the source is believed wrong") > At($"### {missing}:") && At("could not be told which is wrong") > At("the source is believed wrong")
+              && At("the document is believed wrong") > At("could not be told which is wrong") && At("- **R0001.1** docs/draw.md:3") > At("the document is believed wrong"),
+            "requests.md puts first what a piece waits on, then what documents and source disagree on, by which of the two is believed wrong");
         Check(N("tree").State is "bound" or "draft" && N("tree").Live().Count == 0, "the application is not assembled while a system is unbuilt");
         Check(!Lines().Contains("start   repair"), "repair is on hold and was not started");
         Check(T.ReadText(a.Rel("board.md")).Contains("Waiting on Tester (owner)"), "the board lists what waits on the owner");
@@ -119,6 +132,8 @@ static class SelfCheck
         Owner.Decide(a, false, missing, "merged", "Tester");
         await Scheduler.Run(a, 8, null, false, log);
         Check(N("tree/draw").State == "chosen" && N("tree/draw").Live().Count == 2, "draw was built twice by two different models and one was chosen: " + N("tree/draw").Chosen);
+        Check(!T.ReadText(a.Rel(Requests.FileName)).Contains($"### {missing}:") && T.ReadText(a.Rel(Requests.FileName)).Contains("1 more is decided"),
+            "a merged request is left out of requests.md, which is written again when a request changes");
         Check(N("tree/draw").Live().Select(v => T.Get(v.L, "BUILT BY")).Distinct().Count() == 2, "the two versions came from two models");
         Check(N("tree").State == "chosen", "the application is assembled");
         Check(a.Items("flags", "F").Count == 1, "one builder guessed and wrote a flag");
@@ -725,7 +740,10 @@ static class SelfCheck
                 return File_("pack/purpose-index.md", "## Draw", "", "- Draw a line between two points: `Lib.Draw.Line`. docs/draw.md")
                      + File_("pack/vocabulary.md", "## Draw", "- stroke: a line that has a width")
                      + File_("requests/NEW-1.md", "REQUEST: NEW-1", "KIND: documents", "WHAT: 1 place where the Draw guide and the source disagree", "WHERE: docs/draw.md",
-                           "WAITING: NONE", "", "- docs/draw.md:3 says Line takes a width. Draw/Draw.cs:1 takes none. Wrong: document")
+                           "WAITING: NONE", "", "- docs/draw.md:3 says Line takes a width. Draw/Draw.cs:1 takes none. Wrong: document",
+                           // Two items as a model writes them when it forgets the rule: a file by its bare name, and a path that is not there.
+                           "- draw.md:5 says Line returns its length. Draw.cs:2 returns nothing. Wrong: source",
+                           "- Old/Gone.md:1 says Line is slow. Draw/Draw.cs:1 does no such thing. Wrong: cannot tell")
                      + "PART: Draw\nPROVIDES: 1\nDISAGREEMENTS: 1\nREQUESTS: NEW-1\nNOT READ: NONE\n";
 
             case "cataloger" when job.Target == "pack/Draw":

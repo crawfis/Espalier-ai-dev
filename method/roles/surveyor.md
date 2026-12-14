@@ -25,7 +25,10 @@ name the platform uses, before any point is raised or any piece is designed.
 5. List defaults and behaviors that work against the frame, each with file and line.
 6. List where the documentation and the source disagree. Put those that no request your
    task names already lists into one request of KIND documents. For each, say which you
-   believe is wrong: the document, the source, or that you cannot tell.
+   believe is wrong: the document, the source, or that you cannot tell. Write each
+   file's full path from the platform's folder, with its line and the member, every time
+   you name it: the list is handed to someone who has not seen your task and reads one
+   item at a time. Never shorten a path or let a letter stand for a folder.
 7. Add what you found to the pack, and write only what you add. For the purpose index:
    one line per capability, written as a purpose, then the member and where it is
    documented, under the heading of its part (`## <part>`, as `parts.md` names it). For
@@ -46,7 +49,7 @@ name the platform uses, before any point is raised or any piece is designed.
   WHERE: <the documents>
   WAITING: NONE
 
-  - <document, file and line>: says <what>. <source, file and line>: does <what>. Wrong: document | source | cannot tell
+  - <document: full path from the platform's folder, and line>: says <what>. <source: full path, line and member>: does <what>. Wrong: document | source | cannot tell
   ```
 
 ## Reply ends with

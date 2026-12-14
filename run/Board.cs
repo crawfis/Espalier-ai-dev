@@ -10,6 +10,7 @@ static class Board
     {
         var text = Build(a, ready, running.ToList(), notes);
         T.WriteText(a.Rel("board.md"), text);
+        Requests.Write(a);
         return text;
     }
 
@@ -327,43 +328,32 @@ static class Board
                 L($"- {f.Id} (by {T.Get(f.L, "BY")}): {T.Get(f.L, "ASSUMED")}. `espalier flag {f.Id} confirmed` or `overturned`");
         }
 
-        var requests = a.Items("requests", "R");
+        var requests = Requests.All(a);
         if (requests.Count > 0)
         {
             H($"Requests to the platform, for {Who(a, "platform-maintainer")}");
-            // A request about documents says, place by place, which side is believed wrong.
-            static int[] Believed(List<string> l)
+            var open = requests.Where(r => r.Open).ToList();
+            L(Requests.Summary(open));
+            L();
+            if (open.Count > 0)
             {
-                var n = new int[3];
-                foreach (var line in l.Where(x => x.TrimStart().StartsWith('-')))
-                {
-                    var m = Regex.Match(line, @"Wrong:\s*(document|source|cannot tell)", RegexOptions.IgnoreCase);
-                    if (m.Success) n[m.Groups[1].Value.ToLowerInvariant() switch { "document" => 0, "source" => 1, _ => 2 }]++;
-                }
-                return n;
-            }
-            var aboutDocs = requests.Where(r => (T.Get(r.L, "KIND") ?? "").Trim().StartsWith("doc", StringComparison.OrdinalIgnoreCase)).ToList();
-            if (aboutDocs.Count > 1)
-            {
-                var all = aboutDocs.Select(r => Believed(r.L)).ToList();
-                L($"{aboutDocs.Count} requests are about documents that disagree with the source. Believed wrong: the document in {all.Sum(x => x[0])} places, " +
-                  $"the source in {all.Sum(x => x[1])}, and in {all.Sum(x => x[2])} it could not be told.");
+                // One line each here. The file beside the board is the one to hand over.
+                L($"All of them in full are in `{Requests.FileName}`, beside this board: each item with its number, its files and its lines. " +
+                  "That is the file to give to whoever works on the platform.");
                 L();
-            }
-            if (requests.Any(r => T.Get(r.L, "STATE") is "open" or "sent"))
-            {
                 L("When one is decided: `espalier request <request> merged` or `declined`.");
                 L();
             }
             foreach (var r in requests)
             {
                 string believed = "";
-                if (aboutDocs.Any(d => d.Id == r.Id) && Believed(r.L) is var b && b.Sum() > 0)
+                if (r.AboutDocuments && Requests.Count(r) is var b && b.Sum() > 0)
                     believed = $" (believed wrong: document {b[0]}, source {b[1]}, cannot tell {b[2]})";
-                L($"- {r.Id} [{T.Get(r.L, "STATE")}] {T.Get(r.L, "KIND")}: {T.Get(r.L, "WHAT")}{believed}");
-                if (T.Get(r.L, "SOURCE WRONG") is { Length: > 0 } sw) L($"    - The source, not the document, is wrong here: {sw}");
-                if (T.Get(r.L, "WAITING") is { Length: > 0 } w && w.Trim().ToUpperInvariant() != "NONE" && T.Get(r.L, "STATE") is "open" or "sent") L($"    - Waiting on it: {w}");
-                if (T.Get(r.L, "CHANGE") is { Length: > 0 } c) L($"    - Change: {c}");
+                L($"- {r.Id} [{r.State}] {r.Kind}: {r.Get("WHAT")}{believed}");
+                if (r.Get("WHERE") is { Length: > 0 } where) L($"    - Where: {where}");
+                if (r.Get("SOURCE WRONG") is { Length: > 0 } sw) L($"    - The source, not the document, is wrong here: {sw}");
+                if (r.Waited && r.Open) L($"    - Waiting on it: {r.Get("WAITING")}");
+                if (r.Get("CHANGE") is { Length: > 0 } c) L($"    - Change: {c}");
             }
         }
 

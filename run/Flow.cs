@@ -491,7 +491,8 @@ static class Flow
         if (forMaintainer.Count is > 0 and <= 3)
             notes.Add($"{string.Join(", ", forMaintainer)}: for the platform maintainer to start, with: espalier call repair <request>");
         else if (forMaintainer.Count > 3)
-            notes.Add($"{forMaintainer.Count} requests, {forMaintainer[0]} to {forMaintainer[^1]}, are for the platform maintainer to start, one at a time: espalier call repair <request>");
+            notes.Add($"{forMaintainer.Count} requests, {forMaintainer[0]} to {forMaintainer[^1]}, are for the platform maintainer. " +
+                      $"One at a time: espalier call repair <request>. Or all at once: give {Requests.FileName}, beside the board, to whoever works on the platform");
 
         notes.RemoveAll(string.IsNullOrWhiteSpace);
         var distinct = notes.Distinct().ToList();

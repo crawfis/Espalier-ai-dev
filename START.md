@@ -230,6 +230,12 @@ Three kinds of thing can come back to you while pieces are built:
   the change is merged or turned down: `.espalier\espalier request R0001 merged` or
   `declined`.
 
+  Reading the platform usually leaves many requests at once, most of them places where a
+  document and the source disagree. The board gives each one line. `.espalier\requests.md`
+  holds them all in full, each item with its number, its files and its lines, and is the
+  file to give to a session working in the platform in place of one repair call per
+  request. It is written again whenever the board is, and by `.espalier\espalier requests`.
+
 To have a piece specified and built again: `.espalier\espalier stale <piece>`. Rebuilding
 is the normal way to change something.
 

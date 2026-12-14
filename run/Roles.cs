@@ -224,9 +224,19 @@ static class Roles
                     var used = n.UsesPieces.Select(u => a.FindNode(u)).Where(x => x != null)
                         .Select(x => $"{x!.Piece}: {T.Get(x.L, "OFFERS")}").ToList();
                     if (job.Variant == "revise" && used.Count > 0) Body("what the pieces it uses offer now", string.Join("\n", used));
+                    if (job.Variant == "revise" && n.UsesPieces.Count > 0)
+                        Body("what changed in what it uses", OfferChanges(a, n) is { Count: > 0 } changes ? string.Join("\n\n", changes)
+                            : "No piece it uses offers anything different from when this spec was last written or read again.");
                     Body("what to write", job.Variant == "revise"
-                        ? $"The spec {n.Key}/spec.md is stale ({T.Get(n.L, "STALE BECAUSE")}). Write it again for the current rules.\n" +
-                          "Keep everything the change does not touch. If its pieces must change too, write their specs again as well."
+                        ? $"The spec {n.Key}/spec.md is stale ({T.Get(n.L, "STALE BECAUSE")}).\n" +
+                          "First decide whether anything it says depends on what changed. Where a piece it uses offers something\n" +
+                          "different, the change is shown above: what it offered before, and what it offers now.\n" +
+                          "If nothing in the spec depends on the change, write no file, and end your reply with the line\n" +
+                          "STANDS: <one sentence on why the spec still holds>\n" +
+                          "The spec and its binding are then kept as they are.\n" +
+                          "Otherwise write it again for the current rules. Change only what the change touches. Keep its OFFERS line\n" +
+                          "word for word unless the change makes it untrue: every spec that uses this one is read again when that\n" +
+                          "line changes. If its pieces must change too, write their specs again as well."
                         : $"Split {n.Piece}. Write {n.Key}/<piece>/spec.md for each piece, and write {n.Key}/spec.md again with a\n" +
                           $"USES: piece line for each. If {n.Piece} is already small enough to be a mini-spec, write\n" +
                           $"{n.Key}/spec.md again with its PLAN instead. Keep its OFFERS line word for word unless what it\n" +
@@ -561,6 +571,58 @@ static class Roles
     /// Turns a reply into state. Returns "ok", or the reason the reply could not be used.
     /// Takes the application's lock itself, so a thread of a Project can call it too.
     /// </summary>
+    /// <summary>
+    /// For each piece a spec uses, what that piece offered when the spec was last written or read
+    /// again, and what it offers now, where the two differ. Taken from the record of calls, so it
+    /// covers every change since then and not only the one that made the spec stale.
+    /// </summary>
+    static List<string> OfferChanges(App a, Node n)
+    {
+        // An id a role wrote as NEW-2 was given its real number when the reply was taken; the two are the same thing.
+        static string Bare(string? x) => Regex.Replace(Regex.Replace(x ?? "", @"\b(NEW-\d+|[PFRE]\d{4})\b", "id").ToLowerInvariant(), @"[^a-z0-9]+", " ").Trim();
+        var writes = a.SpecWrites();
+        int seen = writes.Where(w => w.Offers.ContainsKey(n.Key) || (w.Role == "decomposer" && w.Target == n.Key)).Select(w => w.Call).DefaultIfEmpty(0).Max();
+        var said = new List<string>();
+        foreach (var piece in n.UsesPieces)
+        {
+            if (a.FindNode(piece) is not { } used) continue;
+            string now = T.OneLine(T.Get(used.L, "OFFERS"));
+            var before = writes.Where(w => w.Call <= seen && w.Offers.ContainsKey(used.Key)).Select(w => T.OneLine(w.Offers[used.Key])).ToList();
+            if (before.Count == 0 || Bare(before[^1]) == Bare(now)) continue;
+            // An offer runs to a hundred words or more, so the sentences that differ are set out after the two lines.
+            static List<string> Sentences(string x) => Regex.Split(x, @"(?<=[.;])\s+").Select(y => y.Trim()).Where(y => y.Length > 0).ToList();
+            var was = Sentences(before[^1]);
+            var isNow = Sentences(now);
+            var gone = was.Where(x => !isNow.Any(y => Bare(y) == Bare(x))).ToList();
+            var added = isNow.Where(x => !was.Any(y => Bare(y) == Bare(x))).ToList();
+            said.Add($"{used.Piece}\nWAS: {before[^1]}\nNOW: {now}" +
+                     (gone.Count > 0 ? "\nOnly in what it offered before: " + string.Join(" | ", gone) : "") +
+                     (added.Count > 0 ? "\nOnly in what it offers now: " + string.Join(" | ", added) : ""));
+        }
+        return said;
+    }
+
+    /// <summary>
+    /// A stale spec was read again and stands as it is. It goes back to draft if it had not been
+    /// bound since it was last written, and otherwise to bound: its binding still describes it.
+    /// What was built from it is built again, since a piece it uses, or one under it, may have been.
+    /// </summary>
+    static void LeaveStanding(App a, Node n)
+    {
+        string? before = T.Get(n.L, "STATE BEFORE");
+        if (before == null)
+        {
+            // It went stale before that was recorded. The record of calls says whether it was bound after it was last written.
+            var writes = a.SpecWrites();
+            int written = writes.Where(w => w.Role == "decomposer" && w.Offers.ContainsKey(n.Key)).Select(w => w.Call).DefaultIfEmpty(0).Max();
+            int bound = writes.Where(w => w.Role == "binder" && w.Target == n.Key).Select(w => w.Call).DefaultIfEmpty(0).Max();
+            before = bound > written && File.Exists(Path.Combine(n.Dir, "binding.md")) ? "bound" : "draft";
+        }
+        T.Remove(n.L, "STATE BEFORE"); T.Remove(n.L, "STALE BECAUSE");
+        if (before != "draft") { T.Remove(n.L, "CHOSEN"); T.Remove(n.L, "EVIDENCE"); }
+        n.Set("STATE", before == "draft" ? "draft" : "bound");
+    }
+
     public static string Apply(App a, Job job, string rawReply, string callDir)
     {
         var reply = T.Clean(rawReply);
@@ -635,6 +697,8 @@ static class Roles
             string dest = f.Path.StartsWith("code/") ? Path.Combine(a.FindNode(job.Target)!.CodeDir(job.Variant), f.Path["code/".Length..].Replace('/', Path.DirectorySeparatorChar))
                 : a.Rel(f.Path);
             string? offered = f.Path.EndsWith("/spec.md") && File.Exists(dest) ? T.Get(T.Read(dest), "OFFERS") : null;
+            // How often a spec has been written again is counted by Espalier, whether or not the role copied the line.
+            string? revised = f.Path.EndsWith("/spec.md") && File.Exists(dest) ? T.Get(T.Read(dest), "REVISED") : null;
             T.WriteText(dest, f.Content);
             written.Add(f.Path);
 
@@ -642,7 +706,9 @@ static class Roles
             if (f.Path.EndsWith("/spec.md"))
             {
                 var n = new Node(a, f.Path[..^"/spec.md".Length]);
-                T.Remove(n.L, "CHOSEN"); T.Remove(n.L, "EVIDENCE"); T.Remove(n.L, "STALE BECAUSE");
+                T.Remove(n.L, "CHOSEN"); T.Remove(n.L, "EVIDENCE"); T.Remove(n.L, "STALE BECAUSE"); T.Remove(n.L, "STATE BEFORE");
+                T.Remove(n.L, "REVISED");
+                if (revised != null) T.Set(n.L, "REVISED", revised);
                 if (T.Get(n.L, "PIECE") == null) T.Set(n.L, "PIECE", n.Piece);
                 if (offered != null && Plain(offered) != Plain(T.Get(n.L, "OFFERS"))) offersChanged.Add(n.Piece);
                 if (job.Role == "decomposer") { n.Supersede("the spec was written again"); n.Set("STATE", "draft"); }
@@ -883,7 +949,16 @@ static class Roles
                 bool kids = a.Nodes().Any(k => k.ParentKey == n.Key && !k.IsAlt);
                 if (job.Variant == "revise")
                 {
-                    if (!written.Contains(job.Target + "/spec.md")) return "unusable: the stale spec was not written again" + extra;
+                    if (!written.Contains(job.Target + "/spec.md"))
+                    {
+                        // The role read what changed and found that nothing in the spec depends on it.
+                        if (n.State == "stale" && One("STANDS") is { Length: > 0 } why)
+                        {
+                            LeaveStanding(a, n);
+                            return $"ok (left standing: {why})" + extra;
+                        }
+                        return "unusable: the stale spec was neither written again nor left standing" + extra;
+                    }
                     n.Set("REVISED", ((int.TryParse(T.Get(n.L, "REVISED"), out var times) ? times : 0) + 1).ToString());
                     // A different spec for the same piece is written again too, unless this reply already did.
                     foreach (var alt in a.Nodes().Where(x => x.ParentKey == n.Key && x.IsAlt && x.State != "stale" && !written.Contains(x.Key + "/spec.md")))

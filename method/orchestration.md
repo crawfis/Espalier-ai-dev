@@ -330,3 +330,11 @@ Correct these by number.
     `tree/` before it. The first binder to raise a request that a piece waits on wrote
     the second form, the program read only the first, and the piece's builder was
     listed as ready.
+52. A stale spec is read before it is written. Its task shows, for each piece it uses,
+    what that piece offered when the spec was last written and what it offers now, taken
+    from the record of calls. If nothing in the spec depends on the change the
+    decomposer says that it stands, and the spec keeps its text and its binding. The
+    task used to say only that an offer had changed and to write the spec again, so
+    every change of a sentence in one offer cost a rewriting of each spec that used it,
+    and each rewriting was likely to change another offer. The cap of three rewritings
+    was the only thing that would have ended it.

@@ -19,8 +19,14 @@ a mini-spec small enough to build in one sitting.
    spec again with a `USES: piece` line for each. Stop when a piece's PLAN is a short
    table of platform calls. That piece is a mini-spec. If the node you were given is
    already that small, write its spec again with its PLAN instead of splitting it.
-3. **A stale spec.** An answer it rests on has changed. Write it again for the current
-   rules, and keep everything the change does not touch.
+3. **A stale spec.** An answer it rests on has changed, or a piece it uses offers
+   something different. Your task says which, and shows what such a piece offered before
+   and what it offers now. First decide whether anything the spec says depends on the
+   change. If nothing does, write no file and end with a `STANDS` line: the spec and its
+   binding are kept as they are. Otherwise write it again for the current rules, and
+   change only what the change touches. Keep its OFFERS line word for word unless the
+   change makes it untrue, because every spec that uses this one is read again when
+   that line changes.
 
 In every spec:
 
@@ -48,7 +54,8 @@ In every spec:
 
 ## Reply ends with
 ```
-NODES: <paths written>
+NODES: <paths written, or NONE>
 LEAVES: <paths that are mini-specs>
 POINTS: <ids, or NONE>
+STANDS: <only for a stale spec you left as it is: one sentence on why it still holds>
 ```

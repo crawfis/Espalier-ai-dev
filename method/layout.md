@@ -256,6 +256,9 @@ LEAVES OPEN: <what versions are free to differ in>
 SETS: <number> versions : <why>
 CHOSEN: <version path>                   kept by Espalier
 EVIDENCE: <evidence id>                  kept by Espalier
+STALE BECAUSE: <what changed>            kept by Espalier, while the spec is stale
+STATE BEFORE: <its state before that>    kept by Espalier, while the spec is stale
+REVISED: <times it was written again>    kept by Espalier
 PLAN:
 | step | call |
 |---|---|
@@ -541,6 +544,13 @@ state. A request has one line here, with where it applies; its items are in
 | What a system offers | `USES: piece <path>` | Mark stale; raise a point with `INTERRUPT: yes` |
 | A platform member, or a merged request | `USES: platform <member>` | Mark stale, or release the pieces that were waiting |
 | The platform, to a new commit | The FILES lines in the pack's `parts.md` | Read again the parts whose files changed |
+
+A stale spec is read again by the decomposer, which is shown what changed: for each
+piece the spec uses, what that piece offered when the spec was last written or read, and
+what it offers now. If nothing in the spec depends on the change, the spec is left
+standing: it is not written again, it keeps its binding, and no spec that uses it is
+touched. What was built from it is built again. Only a spec that is written again with a
+different OFFERS line makes the specs that use it stale in turn.
 
 ## What is deliberately not here
 

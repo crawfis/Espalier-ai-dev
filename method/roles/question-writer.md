@@ -38,7 +38,7 @@ Then:
 ```
 KIND: <DEFECT, SETTLED or CHOICE>
 FOR <the seat named in the point's FOR line>
-(At most 300 words. For the owner, everyday words under rule 7 of common.md. For DEFECT:
+(Aim for 300 words or fewer. For the owner, everyday words under rule 7 of common.md. For DEFECT:
 what is broken, whether a fix exists, what you will do. For SETTLED: what decides it and
 what you will do. For CHOICE: why it matters to the application, one concrete example,
 two to four choices labeled A to D with what each does and what it breaks, and what you

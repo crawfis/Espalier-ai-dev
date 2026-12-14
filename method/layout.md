@@ -1,9 +1,8 @@
 # State layout
 
-Version 4, 2026-12-14. Changed four times already: to fit the orchestration, to move
-each application's state out of Espalier and into the application, to have the platform
-cataloged part by part, and to let the owner change course. The changes are listed at
-the end.
+Version 4, 2026-12-14. Every role call opens this file, so it holds only how things
+are laid out now. How the layout came to be this way, change by change, is in
+`archive/layout-changes.md`.
 
 ## What this is
 
@@ -38,7 +37,11 @@ Four things, in four places:
 Espalier's own folder:
 
 ```
-START.md    how to start an application, with either orchestration
+README.md   what Espalier is and its tenets. Short, to be read first
+START.md    how to set it up and use it, step by step, with either orchestration
+RUNS.md     what has been run so far, and what it showed
+archive/    what is kept for the record and not needed to use Espalier: how this
+            layout has changed, version by version
 machine.md  the models on this machine and how each is called
 method/     the role texts, this file, and the orchestration rules
 run/        the program: the scheduler, and the one writer of state
@@ -173,7 +176,7 @@ frame is then written again from the description.
 ### frame.md
 
 Purpose, who uses it, inputs, outputs, and what is out of scope, as numbered
-statements, in at most 600 words. It says what the application is for and what its
+statements, in about 600 words. It says what the application is for and what its
 main parts are. A detail lives in its point and not in the frame. Each statement is one
 of three things:
 
@@ -524,7 +527,8 @@ state. The Project's coordinator reads it. The scheduler's dashboard displays it
 
 ## Choices made in this layout
 
-Correct these by number.
+Correct these by number. The changes made since are numbered on from these, in
+`archive/layout-changes.md`.
 
 1. Labeled lines in markdown, not JSON or YAML. The tested roles already write this
    form, and the local models produced it reliably.
@@ -538,89 +542,3 @@ Correct these by number.
 6. The tree has no depth limit. A branch ends at the stop rule: a plan that is a short
    table of platform calls.
 7. Owner actions are logged in the ledger.
-
-## Changed from version 0
-
-8. `app.md` and `description.md` are new. `app.md` is where an application says where
-   its code goes.
-9. The application has a spec of its own at the root of the tree, so assembling the
-   systems is a build like any other.
-10. Roles read the state and do not write into it. They leave their files where they
-    work, and Espalier moves them into place, sets every STATE, and gives
-    every id.
-11. `roles.md` has a fixed form, with seats for audiences, a `builder small` seat, and a
-    `hold` line.
-12. A point carries its route and the rule in force. An answer carries a status.
-13. Every role call leaves a folder under `calls/`.
-14. `machine.md`, `run/` and `project/` are new at the top level.
-
-## Changed from version 1
-
-15. State moved out of Espalier and into each application, under `.espalier/`.
-    Version 1 kept every application's state in `apps/` inside Espalier, so a run
-    left Espalier changed.
-16. Packs moved out of Espalier too, because the surveyor writes to them.
-17. A command no longer names the application. It is the folder the command is run in.
-
-## Changed from version 2
-
-18. A pack lists the platform's parts, and its purpose index and vocabulary have one
-    section per part. A new role, the cataloger, fills them before any application is
-    framed. In version 2 the pack held only what some application's survey had found.
-19. A role hands in a section or lines for the pack, and Espalier puts them in place, as
-    it does for the state. Version 2 had the surveyor write each file again whole.
-20. A part records the platform commit it was read at.
-21. A request has a third kind, documents.
-22. A part has a kind, library or examples. Added after the first run on a real platform
-    read twelve parts of samples member by member, as if an application could call them.
-23. A frame statement names the point that asks the owner about it, and a point can carry
-    what is built on until it is answered. Added after the first framer run proposed 23
-    statements and raised 2 points, so that nothing asked the owner about the other 21.
-24. The frame is written again when an answer changes a point raised on it.
-25. A collision is a point of its own. Before, each collision put a line on every point
-    it named and opened them all again: the first run on real answers left 32 such
-    lines across 10 points.
-26. Only an objection sends an answer back. Before, one question from any pushback
-    model did, and 7 of the first 10 real answers were sent back.
-27. An answer can leave the choice open, and then what was proposed stands.
-28. Every collision found is a point of its own, unless it repeats a raised question
-    word for word. Before, a second finding between the same points became an `ALSO`
-    line on the first. The first check under that rule made five findings: two were
-    folded into another's point, and lost their case and choices. Points raised then
-    may still carry `ALSO` lines, and the answering page shows them.
-29. An answer can carry replies. Added after the first use of the answering page, which
-    put an earlier answer back in its box: four of five were sent again unchanged, and
-    what the models had asked about them went unanswered.
-
-## Changed from version 3
-
-After the second day of the first real run. Ten questions had become 33: 16 came from
-collision checks and 7 from rewrites of the frame. The frame had grown to 10,949 words
-from a description of about 80. Of 25 objections, 22 were to what a read-back had
-added and not to the answer, and 10 of the owner's 24 replies were one word of
-agreement. Four points went five or six rounds. When the owner wrote, in answer to one
-point, that it had gone on too long and what they wanted instead, it was read as
-leaving that point's choice open, and the rest was lost.
-
-30. The description grows. What the owner says later about the whole application is
-    added to it, and the frame is written again from it.
-31. A point can be dropped, and brought back.
-32. A point has a level. A detail is decided at what was proposed, and listed. It is
-    not asked.
-33. The frame has a length.
-34. An objection says what it is against. One against the read-back goes to the answer
-    writer and not to the person.
-35. A person is asked once about an answer. After their reply, what the models still
-    ask or object to is a doubt, listed beside the rule.
-36. A question from a pushback model carries lettered choices, and a collision carries
-    the choice its finder takes.
-37. `oversee.md`, while the questions wait to be looked over together, and an
-    `overseer` seat. In the first full run the collision check and a rewriting of the
-    frame started in the same second and raised the same question twice, twice over.
-38. A point the overseer decides carries `DECIDED`, and may have an owner's answer. A
-    wider question carries `REPLACES`. A second kind of `READS BACK` point.
-39. `SET ASIDE`, for what the owner answered before a change of course and the new
-    frame does not rest on. After the first real change of course 15 earlier answers
-    were still rules. The new frame named 6 of them. They held about 1,200 words of
-    rules beside a frame of 685, and 8 of the next 10 collision questions arose from
-    at least one of them.

@@ -6,7 +6,13 @@ into systems, pieces and mini-specs, with several versions of each piece built a
 narrowed by evidence. An application lives in its own folder and points here.
 Nothing in this folder is written when an application runs.
 
-- `START.md`: how to use it.
+- `README.md`: what it is and its tenets. Short on purpose. Read it first.
+- `START.md`: how to set it up and use it, step by step, for a person. Open the part
+  you need.
+- `RUNS.md`: what has been run so far, on what, and what it showed. Read it when a
+  change needs evidence, and add to it after a run that shows something.
+- `archive/`: kept for the record, and not needed to use or change Espalier. It has
+  how the state layout changed, version by version.
 - `method/`: where an application's state lives (`layout.md`), how the work is run
   (`orchestration.md`), and one file per role (`roles/`).
 - `run/`: the program, in C#, with no packages. `espalier.cmd` and `espalier.sh` build it
@@ -24,5 +30,7 @@ When changing Espalier itself:
   calls no model.
 - The program works out what is ready from an application's state. It does not judge
   work: nothing in it passes or fails a piece.
+- `method/layout.md` is opened by every role call. Keep it to how things are laid out
+  now. Record a change to the layout, and why, in `archive/layout-changes.md`.
 - Nothing here may assume a particular platform. What is specific to a platform goes
   in its pack, which lives outside this repository.

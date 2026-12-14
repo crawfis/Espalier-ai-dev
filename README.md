@@ -1,0 +1,149 @@
+# Espalier
+
+An espalier is a fruit tree trained to grow in flat tiers along a frame, and pruned as
+it grows. Espalier builds software the same way. An application grows tier by tier, as
+systems and then pieces, on the frame of a platform library that already exists. It is
+cut back and regrown whenever an answer changes, because rebuilding is cheap.
+
+The method is set-based structured design. The breakdown into systems, pieces and
+mini-specs comes from Yourdon and DeMarco's structured analysis. Building several
+versions of a piece and narrowing them by evidence comes from Toyota's set-based
+concurrent engineering. It is not waterfall, since nothing is frozen and nothing waits
+on an answer, and it is not agile, since it works breadth-first across systems and
+does not cut vertical slices.
+
+**Where it stands.** The catalog of a platform and the whole question phase have run on
+real models, on one application. The survey, the breakdown, binding, building and
+comparing have run only with scripted replies. `RUNS.md` says what has been run, on what,
+and what it showed.
+
+## Tenets
+
+The method rests on these. `method\orchestration.md` lists the choices that were made from
+them, by number.
+
+**The person**
+
+1. **No answer is authoritative or final.** The owner need not be an expert, and an
+   expert's answer is treated the same way: read back, pushed back on, and open to being
+   overturned.
+2. **A question arrives with almost no context.** So each one must stand alone: plain
+   words, a concrete case, and lettered choices with what follows from each.
+3. **The owner's attention is the scarce resource.** Only questions that change the shape
+   of the application are asked. Details are decided and listed for the owner to overturn.
+4. **Different questions belong to different people.** A stakeholder, a domain expert, a
+   database designer and a UX designer each get the questions that are theirs.
+5. **The owner may change course at any time.** An earlier answer then holds only where
+   the new direction rests on it. The rest is set aside, not deleted.
+
+**Cost**
+
+6. **Coding is free, or nearly.** This is a goal that is arriving fast, not a measurement.
+   It follows that rebuilding is free, and that nothing is kept only because it was
+   already built.
+7. **Nothing waits on a person.** Work proceeds on a proposal or a flagged guess, and is
+   rebuilt when an answer changes it.
+8. **A small model can build a small piece.** The frontier model is for framing and
+   decomposition. Once a piece is small enough, a local model builds it.
+
+**Decomposition**
+
+9. **Break down by systems and layers first, then hierarchically.** The result is
+   mini-specs, each naming the platform members it uses.
+10. **Vertical slicing leads to early commitment.** One path through every layer fixes
+    each interface around the first feature, before the alternatives are seen.
+11. **An MVP is a vertical slice of the whole product.** It saves building, which is no
+    longer the cost, and it fixes the architecture around the first thing that works. A
+    finished build has every system.
+12. **Choices are made late, and from sets.** Options for an interface come first, then
+    several implementations under it, narrowed by evidence.
+13. **Interfaces are loosely designed, not fixed first.** Versions of a piece must satisfy
+    the interface. They need not behave alike: an approximate algorithm and an exact one
+    are both valid.
+
+**The platform**
+
+14. **This is a new application on existing platform code.** The platform is cataloged
+    before any application is framed, and surveyed by purpose for each need.
+15. **Reinvention is a defect, even when it looks locally rational.** Where a spec and the
+    platform disagree, fix the spec first, then adapt, then change the platform at its
+    source.
+16. **A model left alone preserves old behavior instead of doing the right thing.** A bug
+    with a known fix should be called one, loudly.
+
+**Control**
+
+17. **Gates and per-task contracts do not scale.** They need thousands of files, and
+    knowledge of what to test before the work is understood. That is the complaint
+    against waterfall, seen from another side. Control comes from how small a piece is
+    and what its role is shown. The program judges nothing.
+18. **One model's reading is not trusted alone.** Models from different vendors write,
+    push back and check each other, and their disagreement is the signal to ask a person.
+19. **State is files.** It is kept with the application and its code, roles work through
+    files, and the tool is never written by a run.
+20. **The method is generic.** What is specific to a platform lives in its pack.
+21. **The method is applied to building the method.**
+
+Tenets 1 to 5 and 18 have run under the program. Tenets 9 to 13 rest on a pilot that was
+run by hand: the program has not yet broken an application down or built one.
+
+## How it works
+
+Four things are kept apart: Espalier itself, which no run ever writes to; an application,
+with its state and its code; a pack, which holds what one platform provides; and the
+platform. An application goes through these steps:
+
+| Step | Role | What it leaves |
+|---|---|---|
+| 1. Read the platform, once | cataloger | The pack: the platform's parts, an index of what each offers by purpose, and a vocabulary |
+| 2. Frame the application | framer | `frame.md`: what is being built and why, in about 600 words, and a point for each proposal the owner could want otherwise |
+| 3. Settle the questions | answer-writer, pushback, collision, overseer | Each answer read back, pushed back on by every model in the seat, and checked against the other answers. Details are decided and listed, not asked |
+| 4. Survey the platform for this application | surveyor | `survey.md`: what the platform already provides for each need |
+| 5. Break it down | decomposer | The spec tree: the application, its systems, their pieces, down to mini-specs |
+| 6. Bind each piece to the platform | binder | `binding.md`: every named use checked against the platform. Where they disagree, the spec is fixed first |
+| 7. Build each mini-spec several times | builder | Versions of the piece, from different models |
+| 8. Compare the versions | comparer | Evidence, and the version that is chosen |
+| When a point on a piece must be put to someone | question-writer | A brief, written twice, by models from two vendors |
+| When the platform itself must change | repair | A change at the platform's source. It is held until the maintainer starts it |
+
+Nothing in this order waits on a person. A step starts as soon as the state shows it is
+ready, several calls side by side, and a later step is built on what is proposed until an
+answer changes it. Then what rested on that answer is marked stale and built again.
+
+The program decides what runs next from the state files, starts each role call as its own
+process, and turns the reply into state. It is the only writer of state. It does not judge
+work: nothing in it passes or fails a piece. Each role's text is in `method\roles\`.
+
+## Quick start
+
+```
+<espalier>\espalier selfcheck                 once: build the program and check it
+<espalier>\espalier models --try              once: check the models named in machine.md
+
+cd <the application's folder>
+<espalier>\espalier init --pack <the pack's folder>
+notepad .espalier\description.md              what you want built, in your own words
+.espalier\espalier run --only cataloger       read the platform, if its pack has no catalog yet
+.espalier\espalier ask                        frame it, and answer its questions in the browser
+.espalier\espalier call surveyor app          then go on, one role at a time
+```
+
+`<espalier>` is the folder this repository is in. `START.md` takes each of these steps in
+full, and says what to do when something looks wrong.
+
+## Where to read more
+
+This file is kept short on purpose: it is what a person, or a model, reads first.
+Everything longer is in a file of its own, to be opened when it is needed.
+
+| To | Read |
+|---|---|
+| Set it up and use it, step by step, or find what a message means | `START.md` |
+| See what has been run so far, on what, and what it showed | `RUNS.md` |
+| Know how the work is run, and the choices made, by number | `method\orchestration.md` |
+| Know where an application's state lives, file by file, and what a pack holds | `method\layout.md` |
+| Read a role's text, or what was seen when it ran | `method\roles\`, and its `README.md` |
+| Say which models this machine has | `machine.md` |
+| Run an application on a Claude Project | `project\instructions.md` |
+| Change Espalier itself | `CLAUDE.md` |
+| See how the state layout came to be as it is | `archive\layout-changes.md` |

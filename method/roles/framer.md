@@ -19,9 +19,10 @@ correct, and putting to the owner the few questions that change what is built.
 1. Find the purpose first: who will use the application, and what for. Everything else
    in the frame is judged against it.
 2. Write the frame as numbered statements under five headings: purpose, who uses it,
-   what goes in, what comes out, out of scope. Keep it to 600 words. It says what the
-   application is for and what its main parts are. What does not fit is a detail, and
-   a detail lives in its point, not in the frame.
+   what goes in, what comes out, out of scope. Aim for about 600 words. That is a goal,
+   not a limit: do not spend effort cutting a frame that says what it must. It says what
+   the application is for and what its main parts are. What does not fit is a detail,
+   and a detail lives in its point, not in the frame.
 3. Mark every statement STATED when it is the owner's own words, or PROPOSED when it is
    yours. Never present a PROPOSED statement as the owner's.
 4. For each PROPOSED statement, give its least obvious consequence in one sentence.

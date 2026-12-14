@@ -18,7 +18,7 @@ what its reply holds.
 | Role | Needs tools | Notes from the two replay runs |
 |---|---|---|
 | cataloger | read the platform | Run once, on a platform of 26 libraries: 44 calls. Until its text said otherwise it split a large sample into four parts and listed the sample's types beside library members |
-| framer | no | Run once, on three sentences: 23 proposals and 2 points, because its text then asked for a point only on a contradiction. A third of its tool calls went to finding the form of the files it writes. Told to raise a point for each proposal, it raised 10, then 7 more over seven rewrites, and the frame grew to 10,949 words. It now marks details, keeps the frame to 600 words, and drops points when the owner changes course. On its first change of course it kept 15 earlier answers as rules and named 6 of them in the new frame, and the frames after it ran to 602, 709 and 685 words. It now sets aside what the new frame does not rest on |
+| framer | no | Run once, on three sentences: 23 proposals and 2 points, because its text then asked for a point only on a contradiction. A third of its tool calls went to finding the form of the files it writes. Told to raise a point for each proposal, it raised 10, then 7 more over seven rewrites, and the frame grew to 10,949 words. It now marks details, aims at a frame of about 600 words, and drops points when the owner changes course. On its first change of course it kept 15 earlier answers as rules and named 6 of them in the new frame. Its frames since have run from 600 to 709 words, and in one call it spent time cutting a draft to fit, so the length is now given as a goal. It now sets aside what the new frame does not rest on |
 | surveyor | read the platform | Searching by guessed names missed what the platform had, twice |
 | decomposer | no | |
 | binder | read the platform | |
@@ -26,15 +26,15 @@ what its reply holds.
 | pushback | none needed when a brief is attached | Small local models did this well from a brief. Under the program, judging the typed answer alone, the three models sent back 7 of 10 answers, often asking what the read-back had settled. It now judges the read-back. Under that text it sent back two of four answers, each on one model's objection. Over 61 answers it made 25 objections, 22 of them to what the read-back had added and not to the answer. It now says what an objection is against, and gives choices with a question |
 | collision | no | Run on two or three models and take the union. Under the program it found the collisions the test was chosen for. Its notes ran into each other and were listed under every point they named, so each is now a question of its own. Of five findings in the next run, two were folded into another's point for lying between the same answers, and lost their case and choices. A finding is now folded only when it repeats a question word for word. In the first full run all 8 checks raised at least one question, 16 in all, some of them between answers to earlier collisions. It now says whether a collision is a detail, and which choice it takes |
 | answer-writer | no | Under the program it spelled out what a short answer implied, which is what the collision check then caught. It read "unsure" back as a rule, so it now marks a choice left open, and did so on the one answer that left it open. In 43 of 61 read-backs it added something the person had not said, and it read a change of course as a choice left open. It now adds less, hands on what goes beyond the point, and writes a read-back again when another model objects to it |
-| overseer | no | Not run on a model. It was added after the first full run, where questions raised one at a time by roles that did not see each other's asked the same thing more than once |
+| overseer | no | Added after the first full run, where questions raised one at a time by roles that did not see each other's asked the same thing more than once. Run once, on three open questions: it settled two from answers the owner had already given and kept one. Both rules it wrote carried a default the owner had not stated, marked ADDED inside the rule, which its text does not allow |
 | builder | write and run in one folder | A model without tools can build a small leaf by replying with its code |
 | comparer | run | |
 | repair | write in the platform, under its own rules | The maintainer merges, never the role |
 
 The notes record what was seen in runs. They are not rules. Three roles were run in the
-two replays: question-writer, pushback and collision. Five have been run under the
-program: the cataloger, the framer, the answer writer, pushback and collision. The
-other seven have not been run on a model. The texts of the framer, pushback, collision
+two replays: question-writer, pushback and collision. Six have been run under the
+program: the cataloger, the framer, the answer writer, pushback, collision and the
+overseer. The other six have not been run on a model. The texts of the framer, pushback, collision
 and the answer writer have changed since they ran. Of the changed texts, the answer
 writer's and the framer's have each run on one change of course, where the answer
 writer handed the owner's words on and the framer dropped 15 of 33 points and kept the

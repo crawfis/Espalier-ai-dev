@@ -1,8 +1,9 @@
 # State layout
 
-Version 3, 2026-12-13. Changed three times already: to fit the orchestration, to move
-each application's state out of Espalier and into the application, and to have the
-platform cataloged part by part. The changes are listed at the end.
+Version 4, 2026-12-14. Changed four times already: to fit the orchestration, to move
+each application's state out of Espalier and into the application, to have the platform
+cataloged part by part, and to let the owner change course. The changes are listed at
+the end.
 
 ## What this is
 
@@ -118,9 +119,9 @@ READ AT: <commit>                        kept by Espalier
 
 ```
 app.md          which pack it is built on, and where its code goes
-description.md  what the owner wants, in the owner's words
+description.md  what the owner wants, in the owner's words, with what they have said since
 frame.md        what is being built and why
-frame-stale.md  only while the frame waits to be written again: the points whose rule changed
+frame-stale.md  only while the frame waits to be written again: why it must be
 roles.md        who holds each seat for this application
 survey.md       what the platform already provides for each need
 tree/           the spec tree
@@ -151,10 +152,28 @@ PACK and CODE are folders. A path that is not absolute starts at the application
 folder. Each piece gets a folder under CODE, and each version of a piece a folder
 inside that (`code/render/layout/v1`).
 
+### description.md
+
+What the owner wants, in their own words. Lines that start with `>` are ignored. What
+the owner says later about the whole application, or about how the questions are going,
+is added under it word for word, and nothing in the file is ever edited:
+
+```
+Said later by roger about the whole application (2026-12-14, in answer to P0032):
+What I want is to expand a designer graph to a larger level ...
+```
+
+Those words get there from the box on the answering page, from `espalier say`, or from
+an answer to a point that says more than the point asks: the answer writer hands them
+on. A later statement outweighs an earlier one, and every answer given before it. The
+frame is then written again from the description.
+
 ### frame.md
 
 Purpose, who uses it, inputs, outputs, and what is out of scope, as numbered
-statements. Each statement is one of three things:
+statements, in at most 600 words. It says what the application is for and what its
+main parts are. A detail lives in its point and not in the frame. Each statement is one
+of three things:
 
 ```
 1. STATED: "<the owner's words>"
@@ -165,6 +184,8 @@ statements. Each statement is one of three things:
 A PROPOSED statement the owner could want otherwise names the point that asks them. It
 is built on until they answer. When the rule changes on a point raised on the frame, the
 framer writes the frame again, and until it has, `frame-stale.md` lists those points.
+It also holds, as a line that starts `OWNER SAID:`, anything the owner has said about
+the whole application since the frame was written.
 
 ### roles.md
 
@@ -271,13 +292,30 @@ ABOUT: <one sentence>
 FOR: owner | <seat name>
 INTERRUPT: yes | no
 PROPOSED: <what the role that raised it builds on until it is answered>      where it has one
+LEVEL: shape | detail                         from the role that raised it
 KIND: <writer> defect | settled | choice      one line per question writer
-ROUTE: settle | ask                           kept by Espalier, once both briefs are in
+ROUTE: settle | ask | decided                 kept by Espalier
 RULE NOW: <the rule being built on>           kept by Espalier
 TOUCHES: <point ids>                          on a question the collision check raised
 FOUND BY: <model>, <model>                    the same: each model that reported it
-STATE: open | answered | closed
+READS BACK: <what>                            on the point that reads back what the owner said
+DROPPED: <why> (<date>)                       on a dropped point
+STATE: open | answered | dropped | closed
 ```
+
+- A point is of `shape` when its answer changes what the application is for, who uses
+  it, what goes in or comes out, or what its main parts are. Only those are put to a
+  person. Everything else is a `detail`. A detail that carries a proposal is not asked:
+  its route is `decided`, the proposal is built on, and the point is listed for its
+  owner, who overturns it by answering it. A point with no LEVEL line is asked.
+- A point is `dropped` when the owner has said something about the whole application
+  and its question no longer arises. Only the framer drops a point, and only then.
+  Nothing is built on a dropped point, and every spec that rested on it is written
+  again. `espalier restore`, or the page, brings it back.
+- What the owner said about the whole application is read back to them as a point of
+  its own, which Espalier writes from the framer's NOW line: what their words were
+  taken to mean, and which points were dropped. Answering it takes no model. Yes
+  settles it. Anything else is taken as said about the whole application again.
 
 - `INTERRUPT: yes` only when a system's OFFERS must change and another system uses it.
 - If the two writers give the same KIND and it is defect or settled, the route is
@@ -319,18 +357,38 @@ PUSHBACK: opus NOTICE | changes: ...          one line per model
 STATUS: current
 ```
 
-STATUS runs: `new` (just typed), then `read back` (restated and pushed back on, and
-being built on) or `sent back` (a pushback objected), then `current` once confirmed. A
-question from a pushback model is recorded on its PUSHBACK line and shown beside the
-read-back. It does not send the answer back. The person can reply to it, or to what a
-read-back added, without giving the answer again. A reply makes a new answer. Its AS
-TYPED is carried over word for word, and under it is one line for each reply, the
-earlier ones included, so that every answer can be read by itself:
+STATUS runs: `new` (just typed), then `read back` (restated, pushed back on, and being
+built on) or `sent back`, then `current` once confirmed. A PUSHBACK line holds one
+model's verdict and what came with it:
 
 ```
-REPLY: codex asked: Which grey, for example the grey of the floor? | The floor's grey.
+PUSHBACK: codex CLARIFY | changes: ... | follow-up: Which grey? | choices: (a) The floor's grey. (b) A lighter grey.
+PUSHBACK: codex OBJECT | objects to: read-back | changes: ...
+```
+
+- A question is shown to the person beside the read-back, with its choices as boxes to
+  tick. It does not send the answer back.
+- An objection to the read-back says that it added, left out or made firmer something
+  the person did not say. That is between the models. The answer writer writes the
+  read-back again, once, and the answer is marked `REREAD: yes`. What was said of the
+  first read-back is kept as an `EARLIER PUSHBACK` line, and the model that objected
+  judges the second. What it still objects to is listed beside the rule as a doubt.
+- An objection to the answer itself sends it back to the person.
+- A person is asked once about an answer. An answer that carries their replies is not
+  sent back, and puts nothing more to them. What a model asks or objects to it is
+  listed beside the rule as a doubt, and the rule is built on.
+- `BEYOND:` holds what the answer said about more than its point. Those words are in
+  the description.
+
+The person replies to what was asked, or to what a read-back added, without giving the
+answer again. A reply makes a new answer. Its AS TYPED is carried over word for word,
+and under it is one line for each reply, the earlier ones included, so that every
+answer can be read by itself:
+
+```
+REPLY: codex asked: Which grey, for example the grey of the floor? | (a) The floor's grey.
 REPLY: the read-back added: (1) Doors are grey too. (2) ... | Strike (1).
-REPLY: unasked | Corners are drawn once.
+REPLY: in their own words | Corners are drawn once.
 ```
 
 An answer with `DEFERS: yes` left the
@@ -340,9 +398,11 @@ on it. A rule taken from the briefs is `proposed`, then `current`. An older answ
 
 `points/collisions/<batch>-<model>.md`: one collision model's reply over all the rules
 in force. Each collision it finds becomes a point of its own, raised by `collision`,
-with the question, one concrete case and lettered choices. Its TOUCHES line names the
-points whose answers collide. Those answers stay in force until it is answered, and
-then every spec that rests on any of them is written again. `covered.txt` lists the
+with the question, one concrete case, lettered choices, its level, and the choice its
+finder would build on, which becomes the point's PROPOSED line. A collision that is a
+detail is decided at that choice and not asked. Its TOUCHES line names the points
+whose answers collide. Those answers stay in force, and when the point is answered
+every spec that rests on any of them is written again. `covered.txt` lists the
 answers a collision check has already read.
 
 ### flags/
@@ -424,6 +484,8 @@ state. The Project's coordinator reads it. The scheduler's dashboard displays it
 |---|---|---|
 | An answer | `RESTS ON: <point id>` | Mark those specs stale; they are rebuilt |
 | An answer to a point raised on the frame | `RAISED BY: framer` | The frame is written again |
+| What the owner says about the whole application | `description.md` | The frame is written again from it, points that no longer arise are dropped, and what was understood is read back |
+| A point dropped, or brought back | `RESTS ON: <point id>` | Mark those specs stale; they are rebuilt |
 | What a system offers | `USES: piece <path>` | Mark stale; raise a point with `INTERRUPT: yes` |
 | A platform member, or a merged request | `USES: platform <member>` | Mark stale, or release the pieces that were waiting |
 | The platform, to a new commit | The FILES lines in the pack's `parts.md` | Read again the parts whose files changed |
@@ -503,3 +565,26 @@ Correct these by number.
 29. An answer can carry replies. Added after the first use of the answering page, which
     put an earlier answer back in its box: four of five were sent again unchanged, and
     what the models had asked about them went unanswered.
+
+## Changed from version 3
+
+After the second day of the first real run. Ten questions had become 33: 16 came from
+collision checks and 7 from rewrites of the frame. The frame had grown to 10,949 words
+from a description of about 80. Of 25 objections, 22 were to what a read-back had
+added and not to the answer, and 10 of the owner's 24 replies were one word of
+agreement. Four points went five or six rounds. When the owner wrote, in answer to one
+point, that it had gone on too long and what they wanted instead, it was read as
+leaving that point's choice open, and the rest was lost.
+
+30. The description grows. What the owner says later about the whole application is
+    added to it, and the frame is written again from it.
+31. A point can be dropped, and brought back.
+32. A point has a level. A detail is decided at what was proposed, and listed. It is
+    not asked.
+33. The frame has a length.
+34. An objection says what it is against. One against the read-back goes to the answer
+    writer and not to the person.
+35. A person is asked once about an answer. After their reply, what the models still
+    ask or object to is a doubt, listed beside the rule.
+36. A question from a pushback model carries lettered choices, and a collision carries
+    the choice its finder takes.

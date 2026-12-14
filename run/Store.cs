@@ -128,8 +128,31 @@ class Answer
     public string By => Regex.Replace(Get("BY"), @"\s+ON:.*$", "").Trim();
     public bool ByMethod => By.StartsWith("method", StringComparison.OrdinalIgnoreCase);
     public List<string> Pushbacks => T.All(L, "PUSHBACK");
-    /// <summary>An objection sends an answer back. A question alone does not: it is shown beside the read-back.</summary>
-    public bool SentBack => Pushbacks.Any(p => Regex.IsMatch(p, @"^\S+ OBJECT\b"));
+    /// <summary>
+    /// The objections to this answer, and what each is against: the person's own answer, or the
+    /// read-back, where it added, left out or made firmer something the person did not say. A line
+    /// written before objections said which is taken as against the answer.
+    /// </summary>
+    public List<(string Model, bool ReadBack)> Objections => Pushbacks.Where(p => Regex.IsMatch(p, @"^\S+ OBJECT\b"))
+        .Select(p => (p.Split(' ')[0], Regex.IsMatch(p, @"\|\s*objects to:\s*read-back", RegexOptions.IgnoreCase))).ToList();
+
+    /// <summary>The person has had their say on what was asked about this answer: it carries their replies.</summary>
+    public bool Replied => Replies.Count > 0;
+
+    /// <summary>The read-back was written a second time, after a model objected to the first.</summary>
+    public bool Reread => Get("REREAD").StartsWith("y", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// An objection to what the person answered sends the answer back to them, once. A question
+    /// alone does not: it is shown beside the read-back. Once they have replied, nothing sends it back.
+    /// </summary>
+    public bool SentBack => !Replied && Objections.Any(o => !o.ReadBack);
+
+    /// <summary>
+    /// A model objected to the read-back and not to the answer: that is between the models. The
+    /// answer writer writes the read-back again, once, before the person is shown it.
+    /// </summary>
+    public bool NeedsReread => !Reread && !ByMethod && !SentBack && Objections.Any(o => o.ReadBack);
 
     /// <summary>The person left the choice to the application ("unsure", "either"): what was proposed stands.</summary>
     public bool Deferred => Get("DEFERS").StartsWith("y", StringComparison.OrdinalIgnoreCase);
@@ -137,10 +160,11 @@ class Answer
 
     /// <summary>
     /// What the person replied when something was put to them about an earlier reading of this answer.
-    /// The replies are part of the answer. To is what was put to them, or "unasked".
+    /// The replies are part of the answer. To is what was put to them, or "in their own words"
+    /// where they replied to nothing in particular ("unasked" in older state).
     /// </summary>
     public List<(string To, string Text)> Replies => T.All(L, "REPLY").Select(r => r.Split(" | ", 2))
-        .Select(x => x.Length == 2 ? (x[0].Trim(), x[1].Trim()) : ("unasked", x[0].Trim())).ToList();
+        .Select(x => x.Length == 2 ? (x[0].Trim(), x[1].Trim()) : (Owner.OwnWords, x[0].Trim())).ToList();
 
     /// <summary>Sets a labeled line, keeping STATUS last.</summary>
     public void Put(string label, string value)
@@ -185,6 +209,24 @@ class Point
     public string State => (T.Get(L, "STATE") ?? "open").ToLowerInvariant();
     public string For => (T.Get(L, "FOR") ?? "owner").Trim();
     public string Route => (T.Get(L, "ROUTE") ?? "").ToLowerInvariant();
+
+    /// <summary>
+    /// A detail: its answer does not change what the application is for or what its main parts
+    /// are. A detail is not asked. What was proposed is built on, and the owner may overturn it.
+    /// </summary>
+    public bool Detail => (T.Get(L, "LEVEL") ?? "").Trim().StartsWith("detail", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Decided for the owner and not asked: a detail that nobody has answered, built on at what was proposed.</summary>
+    public bool Decided => State == "open" && Route == "decided" && Last == null;
+
+    /// <summary>The question no longer arises, since the owner said something about the whole application. It can be brought back.</summary>
+    public bool Dropped => State == "dropped";
+
+    /// <summary>
+    /// The point reads back to the owner what they said about the whole application. Its rule is
+    /// in the description and the frame already, so it is not an answer the collision check reads.
+    /// </summary>
+    public bool ReadsBack => T.Get(L, "READS BACK") != null;
     public string About => T.Get(L, "ABOUT") ?? "";
     public string RuleNow => T.Get(L, "RULE NOW") ?? "";
     public bool Interrupt => (T.Get(L, "INTERRUPT") ?? "no").StartsWith("y", StringComparison.OrdinalIgnoreCase);
@@ -205,7 +247,7 @@ class Point
         return text;
     }
 
-    static readonly Regex PointLabel = new(@"^(POINT|RAISED BY|ABOUT|FOR|INTERRUPT|PROPOSED|KIND|ROUTE|RULE NOW|COLLISION|TOUCHES|FOUND BY|ALSO|STATE):");
+    static readonly Regex PointLabel = new(@"^(POINT|RAISED BY|ABOUT|FOR|INTERRUPT|PROPOSED|KIND|ROUTE|RULE NOW|COLLISION|TOUCHES|FOUND BY|ALSO|LEVEL|DROPPED|READS BACK|STATE):");
 
     /// <summary>For a question the collision check raised: the points whose answers it arises between.</summary>
     public List<string> Touches => Regex.Matches(T.Get(L, "TOUCHES") ?? "", @"P\d+").Select(m => m.Value).ToList();
@@ -247,7 +289,7 @@ class Point
     }
 
     static readonly string[] Order =
-        { "ANSWER", "BY", "AS TYPED", "REPLY", "RULE AS READ", "ADDED", "DEFERS", "CONSEQUENCE", "WHY IT CHANGED", "PUSHBACK", "CONFIRMED", "STATUS" };
+        { "ANSWER", "BY", "AS TYPED", "REPLY", "BEYOND", "RULE AS READ", "ADDED", "DEFERS", "CONSEQUENCE", "WHY IT CHANGED", "REREAD", "EARLIER PUSHBACK", "PUSHBACK", "CONFIRMED", "STATUS" };
 
     public void SaveAnswers()
     {
@@ -394,8 +436,11 @@ class App
         foreach (var p in Points())
         {
             if (only != null && !only.Contains(p.Id)) continue;
+            // A dropped point is named only where the points are listed one by one, so that it is not raised again.
+            if (p.Dropped) { if (only != null) lines.Add($"{p.Id} (dropped: {T.Get(p.L, "DROPPED")}): {p.About}"); continue; }
             if (p.RuleNow.Length == 0) { lines.Add($"{p.Id} (open, no rule yet): {p.About}"); continue; }
-            var standing = p.State == "answered" ? "answered" : p.Last is { ByMethod: false } ? "answered, being read back" : "open; built on this until it is answered";
+            var standing = p.State == "answered" ? "answered" : p.Last is { ByMethod: false } ? "answered, being read back"
+                : p.Decided ? "a detail, decided for the owner, who may overturn it" : "open; built on this until it is answered";
             lines.Add($"{p.Id} ({standing}): {p.About}");
             lines.Add($"    RULE: {p.RuleNow}");
         }

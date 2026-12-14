@@ -1,9 +1,12 @@
 # Orchestration
 
-Version 2, 2026-12-13. The program has been run end to end with scripted replies in
+Version 3, 2026-12-14. The program has been run end to end with scripted replies in
 place of models, and its calls to Claude Code, Codex and Ollama have been run against
-stand-ins. Version 2 adds the cataloger and requests about documents. Two roles have
-run on models under the program, on one platform: the cataloger and the framer.
+stand-ins. Five roles have run on models under the program, on one platform: the
+cataloger, the framer, the answer writer, pushback and collision. Version 3 follows
+the first full run of questions: only what changes the shape of the application is
+asked, the owner can change course, and the models settle what is between them. It has
+not been run on a model.
 
 ## What it is
 
@@ -65,7 +68,8 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | A part that has not been read | cataloger on that part | Its section of the purpose index and the vocabulary; one request for the documents that disagree with the source |
 | The platform at a new commit, and a file of a part changed | cataloger on that part, as a refresh | Its section, written again |
 | The platform at a new commit, and a changed file that belongs to no part | cataloger on `pack`, as a refresh | The list of parts, made again if it no longer holds |
-| `description.md` written, no `frame.md` | framer | The frame, and a point for each proposal the owner could want otherwise |
+| `description.md` written, no `frame.md` | framer | The frame, in 600 words, and a point for each proposal the owner could want otherwise. A point of shape is asked. A detail is decided at what was proposed |
+| The owner said something about the whole application, and no answer is still being read back | framer, to write the frame again from the description | The frame; the points that no longer arise, dropped; and a point that reads back to the owner what their words were taken to mean |
 | A point raised on the frame, or between answers, has a new rule, and no answer is still being read back | framer, to write the frame again | The frame with the answer in it, and any point the answer opens |
 | A frame that is not waiting to be written again, no `survey.md`, and no part still to be read | surveyor | The survey; lines added to the pack's purpose index and vocabulary; one request for the documents that disagree with the source |
 | A frame and a survey, no tree | decomposer, first level | The application's spec and one per system, all `draft` |
@@ -79,10 +83,12 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | An open point with a brief missing | question-writer, once per model in the seat | A brief and its KIND |
 | Every brief in | no call | The route: `settle` if the KINDs agree on defect or settled, or if only models hold the point's seat. Otherwise `ask` |
 | Route `settle` | pushback, by a model that wrote no brief on it | ACCEPT or NOTICE: answered, and listed for its owner. CLARIFY or OBJECT: the route becomes `ask` |
-| A person's answer, just typed | answer-writer | The rule as read, what was added, and whether the person left the choice open |
-| That answer, read back | pushback, by every model in the seat, on the rule as read | `read back`, and built on, with any question a model asked beside it; or `sent back` if a model objected |
+| A person's answer, just typed | answer-writer | The rule as read, what was added, and whether the person left the choice open. What the answer said about more than its point goes into the description |
+| That answer, read back | pushback, by every model in the seat, on the rule as read | A verdict from each, and for an objection, whether it is against the answer or against the read-back |
+| Every verdict in, and an objection to the read-back only | answer-writer, once more | The read-back, written again. The models that objected judge it again |
+| Every verdict in, otherwise | no call | `sent back` if a model objected to the answer and the person has not replied about it yet. Otherwise `read back`, and built on: a question is shown beside it, and what the person is not asked is listed as a doubt |
 | An answer that left the choice open | no call | What was proposed stands, and the point is answered |
-| Rules in force that no collision check has read, when there are two or more and no answer is still being read back | collision, by the seat's models one after another | A point for each collision, with its case and choices. The answers it arises between stay in force |
+| Rules in force that no collision check has read, when there are two or more and no answer is still being read back | collision, by the seat's models one after another | A point for each collision, with its case, its choices and the one its finder takes. One of shape is asked. A detail is decided at that choice. The answers it arises between stay in force |
 | An open request | repair, unless `hold: repair` | The request is `sent` |
 
 Models come from the seats in `roles.md`. Versions of one spec go to the builder seat's
@@ -106,6 +112,18 @@ it was raised, or else at the first writer's rule. An answer is built on as soon
 has been read back and no pushback sent it back. Confirming it comes after, and
 overturning it later costs a rebuild.
 
+A person is asked little, and once. Only a point of shape is put to them: one whose
+answer changes what the application is for, who uses it, what goes in or comes out, or
+its main parts. A detail is decided and listed, and they can overturn it. About an
+answer they are asked one round of questions. After their reply it is read back a last
+time and stands, with what the models still doubt listed beside it. What two models
+disagree on about a read-back is settled between those models.
+
+The owner can change course at any time, by saying so in their own words: in the box
+on the answering page, with `espalier say`, or in the middle of an answer. The words
+go into the description, the frame is written again from it, the points that no
+longer arise are dropped, and what was understood is read back to them.
+
 A point raised on the frame can be answered before its briefs are written. The board
 shows the framer's own question and choices as soon as the framer has finished, and the
 two briefs add to it when they come.
@@ -127,6 +145,8 @@ Four things do wait, and none of them on an answer:
 |---|---|
 | An answer, once read back | Every spec with `RESTS ON` that point |
 | An answer to a point raised on the frame | The frame as well. The framer writes it again |
+| What the owner says about the whole application | The frame, which is written again from the description |
+| A point dropped, or brought back | Every spec with `RESTS ON` that point |
 | What a piece OFFERS, when its spec is written again | Every spec that `USES` that piece |
 | A spec written again | Any different spec for the same piece |
 | A piece that is no longer `chosen` | Every assembly above it: its versions are superseded, and it is built again when its parts are chosen |
@@ -146,7 +166,7 @@ instead, so two pieces cannot keep changing each other for ever.
 | Decides what runs next | The program | The program: threads ask it |
 | Does the role work | A process per call: Claude Code, Codex or Ollama | A subagent in a thread for a Claude model. The program's own call for any other model |
 | Works in parallel | Up to the PARALLEL line in `machine.md` | One thread per system, several subagents in each |
-| Talks to the owner | The answering page, `espalier ask`. Also `board.md`, and the `answer`, `reply` and `confirm` commands | The project conversation; a desk thread runs those commands |
+| Talks to the owner | The answering page, `espalier ask`. Also `board.md`, and the `answer`, `reply`, `confirm`, `say` and `restore` commands | The project conversation; a desk thread runs those commands |
 | Role calls load your Claude Code setup | Yes, unless `machine.md` turns safe mode on | Yes: a thread is a full session in the application's folder |
 | Role calls load the application's `CLAUDE.md` | Yes | Yes |
 | Role calls load the platform's skills and `CLAUDE.md` | Yes, when the call is given the platform's folder | No. A folder listed in settings gives a thread its files and nothing else |
@@ -213,3 +233,18 @@ Correct these by number.
     away. No box is filled in beforehand.
 27. A reply is kept with the answer it is about, and the two are read back together.
     The person can reply as soon as a model has asked, before the others are done.
+28. Only a point of shape is asked. The role that raises a point says which it is, and
+    a detail is decided at what that role proposed. The first real run asked
+    everything: 10 questions became 33, and by the fourth round the owner could not
+    follow them.
+29. The owner can say something about the whole application at any time, and that
+    outweighs the frame and the answers before it. Only then may the framer drop a
+    point. Before, there was no way to change course short of a new application.
+30. An objection to a read-back goes to the answer writer, once, and not to the
+    person. 22 of the first 25 objections were of that kind.
+31. A person is asked once about an answer. What the models still ask or object to
+    after the reply is listed as a doubt and built on.
+32. Answering the read-back of what the owner said takes no model: yes settles it, and
+    anything else is taken as said again.
+33. On the page, a choice is a box to tick and a strike is a button, so the two cannot
+    be mistaken for each other. There is one box to type in.

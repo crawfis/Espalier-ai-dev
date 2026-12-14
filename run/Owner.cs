@@ -3,12 +3,77 @@ using System.Text.RegularExpressions;
 namespace Espalier;
 
 /// <summary>
-/// What a person decides: an answer to a point, a reply about it, a read-back confirmed, a held guess, a request.
+/// What a person decides: an answer to a point, a reply about it, a read-back confirmed, a held guess, a request,
+/// and what they say about the whole application.
 /// The command line and the answering page both record through here, so the two cannot differ.
 /// </summary>
 static class Owner
 {
     static string Who(App a, string seat, string? by) => by ?? a.PeopleFor(seat).FirstOrDefault() ?? Environment.UserName;
+
+    /// <summary>How a line of frame-stale.md starts when it holds something the owner said about the whole application.</summary>
+    public const string Said = "OWNER SAID:";
+
+    /// <summary>A reply that answers nothing in particular: the person's own words about their answer.</summary>
+    public const string OwnWords = "in their own words";
+
+    /// <summary>
+    /// Records what the owner says about the whole application, or about how the questions are going.
+    /// It goes into the description word for word, under what was said before. The frame is then
+    /// written again from the description, and questions that no longer arise are dropped.
+    /// </summary>
+    public static string Say(App a, string text, string? by = null)
+    {
+        if (text.Trim().Length == 0) throw new EspalierError("Say it after the command, in your own words.");
+        by = Who(a, "owner", by);
+        using (a.Lock())
+        {
+            if (!Note(a, text, by, "")) return "That is in the description already, word for word. Nothing was added.";
+            a.Ledger("owner", by, "app", "description.md", 0, "said");
+        }
+        return a.Has("frame.md")
+            ? "Recorded in the description. The frame is written again from it, questions that no longer arise are dropped, and what it was taken to mean is read back to you."
+            : "Recorded in the description. The frame is written from it.";
+    }
+
+    /// <summary>
+    /// Puts the owner's words into the description, and has the frame written again. False when the
+    /// description holds those words already. The caller holds the application's lock.
+    /// </summary>
+    public static bool Note(App a, string text, string by, string where)
+    {
+        static string Plain(string x) => Regex.Replace(x.ToLowerInvariant(), @"[^a-z0-9]+", " ").Trim();
+        var file = a.Rel("description.md");
+        string body = text.Replace("\r\n", "\n").Trim(), was = File.Exists(file) ? T.ReadText(file) : "";
+        if (Plain(was).Contains(Plain(body))) return false;
+        string on = $"{DateTime.Now:yyyy-MM-dd}{(where.Length > 0 ? ", " + where : "")}";
+        T.WriteText(file, was.TrimEnd() + $"\n\nSaid later by {by} about the whole application ({on}):\n{body}\n");
+        if (a.Has("frame.md")) T.Append(a.Rel("frame-stale.md"), $"{Said} ({on}) {T.OneLine(body)}");
+        return true;
+    }
+
+    /// <summary>Brings back a question that was dropped. Nothing is final, and that holds for dropping too.</summary>
+    public static string Restore(App a, Point p, string? by = null)
+    {
+        by = Who(a, p.For, by);
+        using (a.Lock())
+        {
+            p = new Point(a, p.Id);
+            if (!p.Dropped) throw new EspalierError($"{p.Id} was not dropped, so there is nothing to bring back.");
+            BringBack(a, p);
+            a.Ledger("owner", by, p.Id, "", 0, "brought back");
+            return $"{p.Id}: brought back. {(p.State == "answered" ? "Its answer stands again." : "It is asked again.")}";
+        }
+    }
+
+    /// <summary>The caller holds the application's lock.</summary>
+    public static void BringBack(App a, Point p)
+    {
+        T.Remove(p.L, "DROPPED");
+        p.Set("STATE", p.Answers.Any(x => x.Status == "current") ? "answered" : "open");
+        // What rests on it is written again, and so is the frame.
+        Flow.Spread(a, p.Id, "was brought back");
+    }
 
     /// <summary>Records an answer word for word. It is read back and pushed back on before it is built on.</summary>
     public static string Answer(App a, Point p, string text, string? by = null)
@@ -18,6 +83,31 @@ static class Owner
         using (a.Lock())
         {
             p = new Point(a, p.Id);
+            // A point that reads back what the owner said about the whole application needs no model.
+            // "a" is yes: what was read back stands. Anything else is the owner saying it again, and
+            // goes where the first saying went.
+            if (p.ReadsBack && !p.Dropped)
+            {
+                bool yes = Regex.IsMatch(text.Trim(), @"^\(?a\)?[.!]?$|^yes\b", RegexOptions.IgnoreCase);
+                string words = Regex.Replace(text.Trim(), @"^\(?b\)?[.:]?\s*", "", RegexOptions.IgnoreCase);
+                if (!yes && words.Length == 0) throw new EspalierError($"{p.Id}: say in your own words what is wrong.");
+                var said = p.NewAnswer(by, text, "current");
+                said.Put("RULE AS READ", p.RuleNow);
+                p.SaveAnswers();
+                if (yes)
+                {
+                    said.AddLine("CONFIRMED", $"{by} {DateTime.Now:yyyy-MM-dd}");
+                    p.SaveAnswers();
+                    p.Set("STATE", "answered");
+                    a.Ledger("owner", by, p.Id, $"answer {said.N}", 0, "confirmed");
+                    return $"{p.Id}: that stands as what you want now.";
+                }
+                Note(a, words, by, $"in answer to {p.Id}");
+                T.Set(p.L, "DROPPED", $"the owner said it was not right ({DateTime.Now:yyyy-MM-dd})");
+                p.Set("STATE", "dropped");
+                a.Ledger("owner", by, p.Id, $"answer {said.N}", 0, "said");
+                return $"{p.Id}: recorded as something you said about the whole application. The frame is written again from it, and it is read back to you again.";
+            }
             foreach (var old in p.Answers.Where(x => x.Status == "new")) old.Put("STATUS", $"superseded by {p.Answers.Count + 1}");
             var ans = p.NewAnswer(by, text, "new");
             p.SaveAnswers();
@@ -30,7 +120,8 @@ static class Owner
     /// <summary>
     /// Records what the person replies about their last answer. The answer is kept word for word, with
     /// every reply under it, and the whole is read back and pushed back on again. A reply is to a
-    /// pushback model by name, to "added" (what the read-back added), or to "" (nothing was asked).
+    /// pushback model by name, to "added" (what the read-back added), or to "" (in their own words,
+    /// to nothing in particular).
     /// </summary>
     public static string Reply(App a, Point p, IEnumerable<(string To, string Text)> replies, string? by = null, int? shown = null)
     {
@@ -48,9 +139,10 @@ static class Owner
             foreach (var (to, text) in given)
             {
                 bool added = last.Get("ADDED") is { Length: > 0 } was && was.Trim().ToUpperInvariant() != "NONE";
-                string about = to.Length == 0 || (to == "added" && !added) ? "unasked"
+                string about = to.Length == 0 || (to == "added" && !added) ? OwnWords
                     : to == "added" ? $"the read-back added: {last.Get("ADDED")}"
                     : asks.FirstOrDefault(x => x.Model == to) is { } ask ? $"{ask.Model} {(ask.Objects ? "objected" : "asked")}: {(ask.Text.Length > 0 ? ask.Text : ask.Reasons)}"
+                    : Board.Doubts(p, last).FirstOrDefault(d => d.Model == to) is { Model: not null } doubt ? $"{to} doubted: {doubt.Text}"
                     : throw new EspalierError($"{p.Id}: {to} put nothing to you about answer {last.N}.");
                 lines.Add($"{T.OneLine(about).Replace('|', '/')} | {text}");
             }

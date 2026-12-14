@@ -30,6 +30,11 @@ static class Program
                                                      reply to what was asked about your answer, or add to it.
                                                      The answer is kept, and is read back again with the reply
           espalier confirm <point>                   the read-back is right
+          espalier say <your words>                  say something about the whole application, or about how the
+                                                     questions are going. It goes into the description, the frame
+                                                     is written again from it, and questions that no longer
+                                                     arise are dropped
+          espalier restore <point>                   bring back a question that was dropped
           espalier flag <flag> confirmed|overturned  a guess a builder made
           espalier request <request> merged|declined what the platform maintainer decided
           espalier stale <piece>                     have a piece specified and built again
@@ -104,6 +109,15 @@ static class Program
             case "reply":
                 // --to names the pushback model replied to, or "added" for what the read-back added.
                 Console.WriteLine(Owner.Reply(a, FindPoint(a, Arg(1, "a point id")), new[] { (opt.GetValueOrDefault("to") ?? "", string.Join(" ", pos.Skip(2))) }, opt.GetValueOrDefault("by")));
+                return 0;
+
+            case "say":
+                // Something about the whole application, or about how the questions are going.
+                Console.WriteLine(Owner.Say(a, string.Join(" ", pos.Skip(1)), opt.GetValueOrDefault("by")));
+                return 0;
+
+            case "restore":
+                Console.WriteLine(Owner.Restore(a, FindPoint(a, Arg(1, "a point id")), opt.GetValueOrDefault("by")));
                 return 0;
 
             case "confirm":

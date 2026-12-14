@@ -47,7 +47,7 @@ static class Flow
     {
         var covered = T.Read(a.Rel("points/collisions/covered.txt")).ToHashSet();
         var entries = new List<string>();
-        foreach (var p in a.Points())
+        foreach (var p in a.Points().Where(p => !p.Dropped && !p.ReadsBack))
         {
             var last = p.Answers.LastOrDefault(x => x.Status is "read back" or "current");
             if (last != null && !covered.Contains($"{p.Id}#{last.N}")) entries.Add($"{p.Id}#{last.N}");
@@ -218,6 +218,9 @@ static class Flow
                     // Left to the application: what was proposed stands, and there is nothing to push back on.
                     bool pushed = last.Deferred || pushers.All(m => last.PushedBy(m.Name) || Stuck(calls, new Job("pushback", p.Id, m.Name, v)));
                     if (!read || !pushed) continue;
+                    // A model objected to the read-back, not to the answer. The answer writer writes it
+                    // again, once, and the person is shown the second one.
+                    if (last.NeedsReread && reader != null && !Stuck(calls, new Job("answer-writer", p.Id, reader.Name, v + "r"))) continue;
                     if (last.SentBack) last.Put("STATUS", "sent back");
                     else
                     {
@@ -420,6 +423,10 @@ static class Flow
                 if ((readBack || reader == null || Stuck(calls, new Job("answer-writer", p.Id, reader.Name, v))) && !last.Deferred)
                     foreach (var m in a.SeatModels("pushback"))
                         if (!last.PushedBy(m.Name)) Add("pushback", p.Id, m, v);
+                // Every model has judged it, and one objected to the read-back: it is written again, once.
+                if (readBack && !last.Deferred && last.NeedsReread
+                    && a.SeatModels("pushback").All(m => last.PushedBy(m.Name) || Stuck(calls, new Job("pushback", p.Id, m.Name, v))))
+                    Add("answer-writer", p.Id, reader, v + "r");
             }
             else if (p.Route == "")
             {

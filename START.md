@@ -153,6 +153,16 @@ answer is read back within about a minute, and the page shows what each model as
 it comes in. Leave the console window open. Ctrl+C closes it. `ask --run all` runs
 every role while the page is open, and `ask --run none` only records.
 
+To stop, press Ctrl+C in the console. That is safe at any time. No new call starts,
+and the calls that are running are ended, marked as stopped, and started again at the
+next run, so what is lost is the time they had run. A result that is being written is
+written in full first. Your answers were recorded when you gave them. The console then
+asks whether to terminate the batch job. Espalier has ended by then, and either answer
+is fine. Closing the browser tab stops nothing: the roles go on, and the same address
+opens the page again. Do not close the console window itself while a call is running.
+That ends the program without warning, possibly in the middle of writing a result. The
+top of the page shows what is running.
+
 The same can be done from the console:
 
 ```

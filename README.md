@@ -146,3 +146,4 @@ Everything longer is in a file of its own, to be opened when it is needed.
 | Say which models this machine has | `machine.md` |
 | Run an application on a Claude Project | `project\instructions.md` |
 | Change Espalier itself | `CLAUDE.md` |
+| See how the state layout came to be as it is | `archive\layout-changes.md` |

@@ -313,4 +313,6 @@ Correct these by number.
 48. What is read first is kept short. `README.md` holds what Espalier is and its tenets.
     The steps for using it are in `START.md` and the record of runs in `RUNS.md`, each
     opened when it is needed, so that neither a person nor a model has to take in all
-    of it to begin.
+    of it to begin. For the same reason `method/layout.md`, which every role call
+    opens, holds only the layout as it is, and the record of its changes is in
+    `archive/layout-changes.md`.

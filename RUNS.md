@@ -4,7 +4,7 @@ A record of every run of Espalier so far: what was run, on what, and what it sho
 "This machine" is the Windows machine the method is being developed on. The runs so far
 are on one platform and one application, and nothing in the method depends on either.
 
-- **The program:** the self-check, 123 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 124 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
 - **The answering page, on this machine:** in two layouts, 2026-12-13 and 14. The first
   listed every point on one page and put an earlier answer back in its box: four of
@@ -119,6 +119,24 @@ are on one platform and one application, and nothing in the method depends on ei
   where a spec leaves a choice open. Nine leaves name no platform member and were bound
   as written. The other 24 wait for the binder, and 13 of them carry a line marked
   missing or partial. Nothing has been bound or built.
+- **The binder, on this machine:** 24 calls, 2026-12-14, on Claude Sonnet. One went
+  alone, in 194 seconds. The other 23 went five at a time in a run of the binder only,
+  in 42 to 141 seconds each and under seven minutes in all. No call failed. Each read
+  the platform's source, and built and ran nothing. Between them they reported 31 lines
+  bound as written, 17 rebound to another member and 11 reshapes, with no question
+  raised and no adapter written. One need the survey had marked missing was rebound to a
+  member that the purpose index listed and the survey had not connected to it. Five
+  requests were raised: one about a comment and four defects, two of them the same
+  defect, found by two calls that ran side by side. One piece waits on a request. The 70
+  file-and-line references in the 24 binding files all point at lines that exist. The
+  source behind the three distinct defects was read by hand: two are as described, and
+  the third was read only in part. Four pieces came back with a sentence or two changed
+  in what they offer, and that left five specs that use them stale, three of them
+  systems, for the decomposer to write again. The request that a piece waits on named
+  the piece with `tree/` before its path. The program read only the path, so the piece
+  was not held and its builder was listed as ready. That is changed, and has been run
+  with scripted replies and on Linux on a copy of that state, where the builder is no
+  longer offered. It has not been run on this machine. Nothing has been built.
 - **The requests a first reading of a platform left:** 63, with 510 items, from the
   cataloger and the survey. 52 are about documents that disagree with the source: the
   document believed wrong in 339 items, the source in 64, and 61 where it could not be
@@ -142,5 +160,6 @@ are on one platform and one application, and nothing in the method depends on ei
   process. The listing of what was ready left that call out and said why, a call by hand
   for it was refused and opened no folder, and it was offered again once the process had
   ended. It has not come up on this machine.
-- **Not run:** the binder, builder, comparer and repair; the question writer under the
-  program; the Project.
+- **Not run:** the builder, comparer and repair; the decomposer writing a spec again
+  after a binding changed what a piece offers; the question writer under the program;
+  the Project.

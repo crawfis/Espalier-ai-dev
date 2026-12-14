@@ -48,7 +48,7 @@ A model with no file tools cannot work this way. Its task holds the files in ful
 its reply holds the files it writes, as blocks. The three roles that read one point and
 reply with a few lines (pushback, collision, answer-writer) are always run like that.
 
-A call ends one of five ways:
+A call ends one of six ways:
 
 | Result | Means | What happens |
 |---|---|---|
@@ -57,6 +57,7 @@ A call ends one of five ways:
 | unfinished | The time limit ran out | The same |
 | did not fit | The message is longer than a local model's context | Not tried again on that model. A build goes to the next model in the seat. Any other call is dropped, and the board says so |
 | failed | The tool could not run at all: signed out, over its limit, not found | Not counted against the call. The scheduler stops using that tool for the rest of the run and says why |
+| stopped | The run that launched the call ended before the call did: the page or the console was closed | Not counted against the call. It is ready again at the next run. A run that starts marks what an earlier one left as running |
 
 ## What is ready
 
@@ -294,3 +295,14 @@ Correct these by number.
     said yes to the earlier read-back. Two such statements were otherwise both rules.
 43. An answer the framer brings back does not make the frame stale: the frame was just
     written with it.
+44. While calls are running, the scheduler looks every two seconds for what has become
+    ready. It used to look only when a call ended, so two answers given during a
+    twelve-minute rewriting of the frame were not read back until it was over.
+45. A call that its run left as running is marked as stopped by the next run. Without
+    that the record said "running" for good, and the page would have gone on counting
+    its minutes. A call opened with `espalier begin` for someone else to hand in is
+    not a call a run launched, and is left as it is.
+46. The program says when it is older than its own source, on every command and on
+    the page. The launcher builds it once, and the role texts are read at each call,
+    so after a change to both an open page ran the newer roles on the older program:
+    the framer was told of a line of its reply that the program did not read.

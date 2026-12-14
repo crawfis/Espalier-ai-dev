@@ -20,13 +20,14 @@ static class Flow
     /// Tries of this call that came to nothing since it last worked. A call that could not run at
     /// all (the tool was missing, signed out or over its limit) is not counted: that is the
     /// tool's trouble, not the call's, and the scheduler stops using that tool for the run instead.
+    /// Nor is a call that was cut off when its run was closed.
     /// </summary>
     public static int Failures(List<CallRecord> calls, string key)
     {
         int n = 0;
         foreach (var c in calls.Where(c => c.Key == key))
             n = c.Result.StartsWith("ok") ? 0
-                : c.Result == "running" || c.Result.StartsWith("failed") ? n
+                : c.Result == "running" || c.Result.StartsWith("failed") || c.Result.StartsWith("stopped") ? n
                 : c.Result.StartsWith("did not fit") ? n + 2          // trying again cannot help
                 : n + 1;
         return n;

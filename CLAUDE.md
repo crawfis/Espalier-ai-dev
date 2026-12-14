@@ -11,7 +11,8 @@ Nothing in this folder is written when an application runs.
   (`orchestration.md`), and one file per role (`roles/`).
 - `run/`: the program, in C#, with no packages. `espalier.cmd` and `espalier.sh` build it
   on first use into `run/out`, which git ignores. After changing `run/*.cs`, delete
-  `run/out`.
+  `run/out`. Until then the program says, on every command, that it is older than its
+  source.
 - `machine.md`: the models on this machine and how each is called.
 - `project/instructions.md`: the instructions for running an application on a Claude
   Project.

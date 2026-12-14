@@ -48,7 +48,9 @@ Below, `<espalier>` is the folder this repository is in, for example
 
 In Git Bash, and in Claude Code's Bash tool, the program is `<espalier>/espalier.sh`.
 After a change to the program's source in `run\`, delete the folder `run\out`. The next
-command builds it again.
+command builds it again. That includes a `git pull` that changes `run\`. Until then
+every command, and the answering page, says that the build is older than its source.
+Close the page before deleting the folder: an open page holds the program.
 
 ## Start an application
 
@@ -151,6 +153,16 @@ answer is read back within about a minute, and the page shows what each model as
 it comes in. Leave the console window open. Ctrl+C closes it. `ask --run all` runs
 every role while the page is open, and `ask --run none` only records.
 
+To stop, press Ctrl+C in the console. That is safe at any time. No new call starts,
+and the calls that are running are ended, marked as stopped, and started again at the
+next run, so what is lost is the time they had run. A result that is being written is
+written in full first. Your answers were recorded when you gave them. The console then
+asks whether to terminate the batch job. Espalier has ended by then, and either answer
+is fine. Closing the browser tab stops nothing: the roles go on, and the same address
+opens the page again. Do not close the console window itself while a call is running.
+That ends the program without warning, possibly in the middle of writing a result. The
+top of the page shows what is running.
+
 The same can be done from the console:
 
 ```
@@ -242,7 +254,7 @@ nothing else. So start in the folder whose own rules must hold.
 
 ## What has been run
 
-- **The program:** the self-check, 114 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 117 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
 - **The answering page, on this machine:** in two layouts, 2026-12-13 and 14. The first
   listed every point on one page and put an earlier answer back in its box: four of
@@ -287,6 +299,15 @@ nothing else. So start in the folder whose own rules must hold.
   Setting aside what the new frame does not rest on was added for that. It has been
   run with scripted replies, and on Linux on a copy of that run with a reply typed in
   place of the framer. No model has run it.
+- **A long call, and a page closed during it, on this machine:** the same day. A
+  rewriting of the frame ran for twelve minutes. Two answers given meanwhile were not
+  read back, because the scheduler looked for new work only when a call ended. The page
+  was then closed, and the call's record went on saying it was running. And the page
+  was still the build of that morning while the role texts had changed twice since, so
+  the framer was told to write a KEEP line that the program did not read. All three are
+  changed: new work is taken up every two seconds, a call that a run left behind is
+  marked as stopped, and an older build says so. Each has been run with scripted
+  replies, and the last also from a build made as the launcher makes it, on Linux.
 - **Looking the questions over together:** on Linux, on a copy of that run, with a
   reply typed in place of the overseer. Its task held the 21 answers in force, what
   the owner typed for each, and the 12 open questions with what had been put to the

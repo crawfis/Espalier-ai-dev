@@ -55,6 +55,28 @@ static class Program
         Espalier's own folder is never written to by a run.
         """;
 
+    /// <summary>
+    /// A source file that has changed since the program now running was built, when that program is
+    /// the one the launcher keeps in run/out. The launcher builds only when there is none. The role
+    /// texts are read from disk at each call, so an older program then runs with newer roles, and
+    /// a role can be told of a line of its reply that this program does not read.
+    /// </summary>
+    public static string? NewerSource(string root)
+    {
+        string run = Path.Combine(root, "run");
+        string here = Path.GetFullPath(AppContext.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (!here.Equals(Path.GetFullPath(Path.Combine(run, "out")), StringComparison.OrdinalIgnoreCase)) return null;
+        return NewerThan(Path.Combine(here, "espalier.dll"), run);
+    }
+
+    public static string? NewerThan(string built, string run)
+    {
+        if (!File.Exists(built) || !Directory.Exists(run)) return null;
+        var at = File.GetLastWriteTimeUtc(built).AddSeconds(2);
+        return Directory.GetFiles(run, "*.cs").Concat(Directory.GetFiles(run, "*.csproj"))
+            .Where(f => File.GetLastWriteTimeUtc(f) > at).OrderByDescending(File.GetLastWriteTimeUtc).Select(Path.GetFileName).FirstOrDefault();
+    }
+
     static async Task<int> Main(string[] argv)
     {
         try { return await Go(argv); }
@@ -74,6 +96,9 @@ static class Program
         if (pos.Count == 0 || pos[0] is "help" or "-h") { Console.WriteLine(Usage); return 0; }
         string cmd = pos[0];
         string root = FindRoot(opt.GetValueOrDefault("root"));
+        if (NewerSource(root) is { } newer)
+            Console.Error.WriteLine($"  note    This is an older build of Espalier: run/{newer} has changed since it was built, and the roles already use their newer texts.\n" +
+                                    $"          Close the answering page if it is open, delete {Path.Combine(root, "run", "out")} and run this again.");
         if (cmd == "selfcheck") return await SelfCheck.Run(root);
         if (cmd == "models") return await Models(root, opt.ContainsKey("try"));
         if (cmd == "init") return Init(root, Path.GetFullPath(opt.GetValueOrDefault("app") ?? Directory.GetCurrentDirectory()), opt);

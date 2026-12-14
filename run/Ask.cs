@@ -115,22 +115,31 @@ static class Ask
         try
         {
             if (method == "GET" && path == "/version") return ("200 OK", "text/plain", Version(a), null);
-            // The first thing waiting on the person, at its own address, so that a reload shows the same point.
-            if (method == "GET" && path == "/")
-                return Items(a).FirstOrDefault(i => i.Waits) is { } first ? ("303 See Other", "text/plain", "", "/" + first.Id) : ("200 OK", "text/html", Page(a, token, runs), null);
-            if (method == "GET" && ItemPath.Match(path) is { Success: true } at)
+            // "?done=P0003.replied" says what was just recorded, on the page that comes after it.
+            var done = Regex.Match(target, @"[?&]done=([PF]\d+|APP)\.(answered|replied|confirmed|decided|said|restored|oversee|stands|again)\b");
+            string? said = !done.Success ? null : done.Groups[2].Value switch
             {
-                // "?done=P0003.replied" says what was just recorded, on the page that comes after it.
-                var done = Regex.Match(target, @"[?&]done=([PF]\d+)\.(answered|replied|confirmed|decided)\b");
-                string? said = !done.Success ? null : done.Groups[2].Value switch
-                {
-                    "answered" => $"{done.Groups[1].Value}: your answer was recorded. It is read back to you before it is settled.",
-                    "replied" => $"{done.Groups[1].Value}: your reply was recorded with your answer. The whole is read back to you again.",
-                    "confirmed" => $"{done.Groups[1].Value} is settled.",
-                    _ => $"{done.Groups[1].Value} was recorded.",
-                };
-                return ("200 OK", "text/html", Page(a, token, runs, at.Groups[1].Value.ToUpperInvariant(), said: said), null);
+                "answered" => $"{done.Groups[1].Value}: your answer was recorded. It is read back to you before it is settled.",
+                "replied" => $"{done.Groups[1].Value}: your reply was recorded with your answer. The whole is read back to you once more, and then it stands.",
+                "confirmed" => $"{done.Groups[1].Value} is settled.",
+                "said" => "What you said is in the description. The frame is written again from it, questions that no longer arise are dropped, and what it was taken to mean is read back to you.",
+                "restored" => $"{done.Groups[1].Value} was brought back.",
+                "stands" => $"{done.Groups[1].Value}: that stands.",
+                "again" => "The questions are looked over again with what you said in hand. What is done with them is read back to you as the first question.",
+                "oversee" => "All the questions will be looked over together, with every answer you have given. It takes a few minutes. What was done with them is read back to you as the first question.",
+                _ => $"{done.Groups[1].Value} was recorded.",
+            };
+            // The first thing waiting on the person, at its own address, so that a reload shows the same point.
+            // While the questions are being rethought, the ones on hold are not led to.
+            if (method == "GET" && path == "/")
+            {
+                var held = OnHold(a.Points(), Holding(a));
+                return Items(a).FirstOrDefault(i => i.Waits && !held.Contains(i.Id)) is { } first
+                    ? ("303 See Other", "text/plain", "", $"/{first.Id}{(done.Success ? "?" + done.Value.TrimStart('?', '&') : "")}")
+                    : ("200 OK", "text/html", Page(a, token, runs, said: said), null);
             }
+            if (method == "GET" && ItemPath.Match(path) is { Success: true } at)
+                return ("200 OK", "text/html", Page(a, token, runs, at.Groups[1].Value.ToUpperInvariant(), said: said), null);
             if (method != "POST") return ("404 Not Found", "text/plain", "There is nothing here.", null);
 
             var form = new List<(string Name, string Value)>();
@@ -141,13 +150,22 @@ static class Ask
             }
             string One(string name) => form.Where(f => f.Name == name).Select(f => f.Value).FirstOrDefault() ?? "";
             id = One("id").Trim().ToUpperInvariant();
-            typed = form.Where(f => (f.Name is "text" or "more" || f.Name.StartsWith("reply-")) && f.Value.Trim().Length > 0).Select(f => f.Value.Trim()).ToList();
+            typed = form.Where(f => f.Name is "text" or "more" or "whole" && f.Value.Trim().Length > 0).Select(f => f.Value.Trim()).ToList();
             if (One("token") != token) return ("200 OK", "text/html", Page(a, token, runs, id, "That page was out of date, so nothing was recorded. This one is current.", typed), null);
             Point Named() => new Point(a, id) is { L.Count: > 0 } p ? p : throw new EspalierError($"No point {id}.");
             string group = Items(a).FirstOrDefault(i => i.Id == id)?.Group ?? "";
             string how;
             switch (path)
             {
+                case "/say":
+                    // Something about the whole application. The questions are rethought, so the person is taken off the one they were on.
+                    if (One("whole").Trim().Length == 0) throw new EspalierError("Write what you want to say about the whole thing first.");
+                    Owner.Say(a, One("whole"));
+                    return ("303 See Other", "text/plain", "Recorded.", "/?done=APP.said");
+                case "/oversee":
+                    Owner.Oversee(a);
+                    return ("303 See Other", "text/plain", "Recorded.", "/?done=APP.oversee");
+                case "/restore": Owner.Restore(a, Named()); how = "restored"; break;
                 case "/answer":
                 {
                     // What was ticked, then the person's own words, exactly as they were given.
@@ -155,19 +173,24 @@ static class Ask
                     string own = One("text").Trim();
                     string text = picked.Count > 0 ? string.Join(" and ", picked) + (own.Length > 0 ? ". " + own : "") : own;
                     if (text.Length == 0) throw new EspalierError($"{id}: tick a choice or write an answer first.");
-                    Owner.Answer(a, Named(), text);
-                    how = "answered";
+                    // A point that reads something back is settled by a yes, and anything else is passed on. Neither is read back as an answer.
+                    var to = Named();
+                    bool readsBack = to.ReadsBack && !to.Dropped, oversaw = to.Oversaw;
+                    Owner.Answer(a, to, text);
+                    how = !readsBack ? "answered" : new Point(a, to.Id).State == "answered" ? "stands" : oversaw ? "again" : "said";
                     break;
                 }
                 case "/reply":
                 {
-                    // One box for each thing put to the person, one for what the read-back added, one for anything else.
-                    // A part of what the read-back added is struck by ticking it, and the tick is recorded in words.
-                    var strikes = form.Where(f => f.Name == "strike" && Regex.IsMatch(f.Value, @"^\(\d+\)$")).Select(f => f.Value).ToList();
-                    string struck = strikes.Count > 0 ? $"Strike {string.Join(" and ", strikes)}. " : "";
-                    var replies = form.Where(f => f.Name.StartsWith("reply-") && f.Name != "reply-added").Select(f => (To: f.Name["reply-".Length..], Text: f.Value))
-                        .Append((To: "added", Text: struck + One("reply-added"))).Append((To: "", Text: One("more"))).ToList();
-                    if (replies.All(r => r.Text.Trim().Length == 0)) throw new EspalierError($"{id}: write a reply in at least one box first.");
+                    // A tick under what a model put to the person is a reply to that model, in the words of
+                    // the choice ticked. A part of what the read-back added is struck with its button, and
+                    // that too is recorded in words. The one box holds anything else, in the person's own words.
+                    var strikes = form.Where(f => f.Name == "strike" && Regex.IsMatch(f.Value, @"^\(\d+\)$|^all$")).Select(f => f.Value).ToList();
+                    string struck = strikes.Contains("all") ? "Strike all of it." : strikes.Count > 0 ? $"Strike {string.Join(" and ", strikes)}." : "";
+                    var replies = form.Where(f => f.Name.StartsWith("pick-")).GroupBy(f => f.Name["pick-".Length..])
+                        .Select(g => (To: g.Key, Text: string.Join(" Also: ", g.Select(f => f.Value))))
+                        .Append((To: "added", Text: struck)).Append((To: "", Text: One("more"))).ToList();
+                    if (replies.All(r => r.Text.Trim().Length == 0)) throw new EspalierError($"{id}: tick something, strike something, or write in the box first.");
                     Owner.Reply(a, Named(), replies, null, int.TryParse(One("n"), out var n) ? n : null);
                     how = "replied";
                     break;
@@ -191,14 +214,67 @@ static class Ask
     static string Version(App a) =>
         $"{(File.Exists(a.Rel("ledger.md")) ? new FileInfo(a.Rel("ledger.md")).Length : 0)}-{a.Calls().Count(c => c.Result == "running")}";
 
+    // ---------- what is being worked on ----------
+
+    /// <summary>
+    /// What is rethinking the questions just now, if anything: the frame, written again because the owner
+    /// said something about the whole application, or a look over all the questions. While it lasts the
+    /// questions on the page may be dropped or decided, so the page does not ask for answers to them.
+    /// </summary>
+    static (string Role, string Lead, string What)? Holding(App a)
+    {
+        if (a.Has("frame.md") && a.FrameStale().Any(l => l.StartsWith(Owner.Said, StringComparison.Ordinal)))
+            return ("framer", "The questions are being rethought. You do not need to answer anything now.",
+                "The frame is being written again from what you said about the whole application. Questions that no longer arise will be dropped, " +
+                "and what your words were taken to mean will come back as the first question.");
+        if (a.Has("oversee.md"))
+            return ("overseer", "The questions are being looked over together. You do not need to answer anything now.",
+                "Every answer you have given and every open question are being read at once. Questions that repeat each other, that an answer of yours " +
+                "already settles, or that are details will be taken off your list, and what was done will come back as the first question.");
+        return null;
+    }
+
+    /// <summary>
+    /// The points that are on hold while the questions are rethought: every question that waits on the
+    /// person, and a read-back that the same rethinking will replace. Another read-back still wants its answer.
+    /// </summary>
+    static HashSet<string> OnHold(List<Point> points, (string Role, string Lead, string What)? hold) => hold is not { } h ? new()
+        : points.Where(p => Board.Stage(p) is "asked" or "confirm" or "question" && (!p.ReadsBack || p.RaisedByRole == h.Role)).Select(p => p.Id).ToHashSet();
+
+    /// <summary>What a running call is doing, in the words of someone waiting for it.</summary>
+    static string Doing(CallRecord c) => c.Role switch
+    {
+        "answer-writer" => $"reading your answer to {c.Target} back to you",
+        "pushback" => $"checking the read-back of {c.Target} ({c.Model})",
+        "collision" => $"checking your answers against each other ({c.Model})",
+        "framer" => c.Variant == "revise" ? "writing the frame again" : "writing the frame",
+        "overseer" => "looking the questions over together",
+        "question-writer" => $"preparing {c.Target} ({c.Model})",
+        _ => $"{c.Role} on {c.Target} ({c.Model})",
+    };
+
+    /// <summary>How long ago a call started. The page keeps it counting.</summary>
+    static string Since(string started)
+    {
+        if (!DateTimeOffset.TryParse(started, out var t0)) return "a while";
+        int s = (int)Math.Max(0, (DateTimeOffset.Now - t0).TotalSeconds);
+        return $"<span data-since=\"{E(started)}\">{(s < 60 ? $"{s} s" : $"{s / 60} min {s % 60} s")}</span>";
+    }
+
+    static string About(int seconds) => seconds < 90 ? $"about {seconds} seconds" : $"about {(int)Math.Round(seconds / 60.0)} minutes";
+
     // ---------- what there is to show ----------
 
     /// <summary>The groups of the list, in the order a person is taken through them.</summary>
     static readonly (string Key, string Title)[] Groups =
     {
         ("asked", "Asked about your answers"), ("confirm", "Read back to confirm"), ("question", "Questions for you"),
-        ("guess", "Guesses made while building"), ("working", "Being worked on"), ("settled", "Settled"),
+        ("guess", "Guesses made while building"), ("working", "Being worked on"), ("decided", "Decided for you"),
+        ("settled", "Settled"), ("aside", "Set aside"), ("dropped", "Dropped"),
     };
+
+    /// <summary>The groups shown folded: nothing in them waits on the person.</summary>
+    static readonly string[] Folded = { "decided", "settled", "aside", "dropped" };
 
     /// <summary>One line of the list: a point, or a guess a builder made. Waits is true when it needs the person.</summary>
     record Item(string Id, string Title, string Group, string Note)
@@ -221,7 +297,9 @@ static class Ask
                 stage == "reading" ? "your answer is being read back" : stage == "preparing" ? (p.Route == "settle" ? "two models agree, and a third is checking" : "a brief is being written") : ""));
         }
         items.AddRange(held.Select(f => new Item(f.Id, T.Get(f.L, "ASSUMED") ?? "", "guess", "")));
-        return items.OrderBy(i => Array.FindIndex(Groups, g => g.Key == i.Group)).ThenBy(i => i.Id, StringComparer.Ordinal).ToList();
+        // What reads back something the owner said about the whole application comes before everything else that waits.
+        var first = points.Where(p => p.ReadsBack).Select(p => p.Id).ToHashSet();
+        return items.OrderBy(i => first.Contains(i.Id) && i.Group == "question" ? -1 : Array.FindIndex(Groups, g => g.Key == i.Group)).ThenBy(i => i.Id, StringComparer.Ordinal).ToList();
     }
 
     // ---------- the page ----------
@@ -270,6 +348,13 @@ static class Ask
                 choice = (writer.Length > 0 ? $"{letter} (as {writer} puts it)" : letter, letter, new List<string> { m.Groups[3].Value.Trim() });
             }
             else if (line.Trim().Length == 0) Flush();
+            else if (choice == null && line.StartsWith("- "))
+            {
+                // One thing of a list: shown on a line of its own.
+                Flush();
+                // A listed line names points by id: each id opens that point.
+                sb.Append($"<p class=\"listed\">{Regex.Replace(E(line[2..].Trim()), @"\bP\d{4}\b", m => $"<a href=\"/{m.Value}\">{m.Value}</a>")}</p>\n");
+            }
             else if (choice != null && char.IsWhiteSpace(line[0])) choice.Value.Text.Add(line.Trim());
             else
             {
@@ -287,6 +372,9 @@ static class Ask
 
     static string Count(int n, string what) => n == 1 ? $"1 {what}" : $"{n} {what}s";
 
+    /// <summary>A question that opens the way a yes-or-no question does, and offers no "or".</summary>
+    static readonly Regex YesOrNo = new(@"^(?!.*\bor\b)(Is|Are|Was|Were|Should|May|Can|Could|Does|Do|Did|Must|Will|Would|Has|Have)\b", RegexOptions.IgnoreCase);
+
     public static string Page(App a, string token, bool runs, string? focus = null, string? problem = null, List<string>? typed = null, string? said = null)
     {
         List<Point> points;
@@ -300,16 +388,51 @@ static class Ask
         }
         var items = Items(points, held);
         var running = calls.Where(c => c.Result == "running").ToList();
+        // While the questions are being rethought, the ones that wait are on hold.
+        var hold = Holding(a);
+        var onHold = OnHold(points, hold);
+        // Something read back to the person that still wants its answer. It comes before a look over the questions.
+        var readBack = points.FirstOrDefault(p => p.ReadsBack && p.State == "open" && !onHold.Contains(p.Id));
+        string firstWaiting = items.FirstOrDefault(i => i.Waits && !onHold.Contains(i.Id))?.Id ?? "";
         var here = focus == null ? null : items.FirstOrDefault(i => i.Id == focus);
         if (focus != null && here == null) problem ??= $"There is no {focus} here.";
         int N(string group) => items.Count(i => i.Group == group);
 
         var sb = new StringBuilder();
         sb.Append("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
-        sb.Append($"<title>{E(here != null ? here.Id + ": " : "")}{E(a.Name)}</title>\n<style>{Css}</style></head><body>\n");
+        sb.Append($"<title>{E(here != null ? here.Id + ": " : "")}{E(a.Name)}</title>\n<style>{Css}</style></head><body{(hold != null ? " data-hold=\"1\"" : "")} data-first=\"{firstWaiting}\">\n");
         sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a>\n");
-        sb.Append($"<span class=\"counts\">{N("asked")} asked about · {N("confirm")} to confirm · {Count(N("question"), "question")} · {N("working")} being worked on · {N("settled")} settled</span>\n");
+        sb.Append($"<span class=\"counts\">{N("asked")} asked about · {N("confirm")} to confirm · {Count(N("question"), "question")} · {N("working")} being worked on{(N("decided") > 0 ? $" · {N("decided")} decided for you" : "")} · {N("settled")} settled{(N("aside") > 0 ? $" · {N("aside")} set aside" : "")}{(N("dropped") > 0 ? $" · {N("dropped")} dropped" : "")}</span>\n");
         sb.Append($"<span class=\"runs\">{(runs ? (running.Count > 0 ? Count(running.Count, "call") + " running" : "nothing running") : "recording only: <code>espalier run</code> takes answers up")}</span></header>\n");
+        // What is running, where it can be seen. While the questions are rethought it says so in full, with how long it has been at it.
+        if (hold is { } h)
+        {
+            var mine = running.FirstOrDefault(c => c.Role == h.Role);
+            var last = calls.LastOrDefault(c => c.Role == h.Role && c.Seconds > 0 && c.Result.StartsWith("ok"));
+            string usual = last == null ? "" : $" The last time it took {About(last.Seconds)}.";
+            string status = mine != null ? $"It has been running for {Since(mine.Started)}.{usual} This page shows the result when it is ready."
+                : !runs ? "Nothing runs from this page as it was started. <code>espalier run</code> takes it up."
+                : running.Count > 0 ? $"It starts when this has finished: {E(string.Join("; ", running.Select(Doing)))}.{usual}"
+                : $"It is about to start.{usual}";
+            if (h.Role == "framer" && a.Has("oversee.md")) status += " The look over the questions that you asked for comes after it.";
+            sb.Append($"<div class=\"hold\" role=\"status\"><span class=\"spin\" aria-hidden=\"true\"></span><div><p class=\"lead\">{E(h.Lead)}</p><p>{E(h.What)}</p><p class=\"status\">{status}</p></div></div>\n");
+        }
+        else if (running.Count > 0)
+            sb.Append($"<div class=\"working\" role=\"status\"><span class=\"spin\" aria-hidden=\"true\"></span><span><b>Working now:</b> {string.Join(" · ", running.Select(c => $"{E(Doing(c))}, {Since(c.Started)}"))}</span></div>\n");
+        // Always there, and folded: the way to say that the questions are going the wrong way, or that what is wanted has changed.
+        bool looking = a.Has("oversee.md");
+        // What a look would deal with: the questions that wait on the owner, not what only reads something back to them.
+        int open = points.Count(p => !p.ReadsBack && Board.Stage(p) is "asked" or "confirm" or "question");
+        sb.Append("<div class=\"bar\">\n" + (looking || hold != null ? ""
+            : readBack != null && open > 0
+            ? $"<p class=\"hint\"><a href=\"/{readBack.Id}\">{readBack.Id}</a> reads something back to you. Answer it first: the other {Count(open, "question")} can be looked over together after it.</p>\n"
+            : open < 2 ? ""
+            : $"<form method=\"post\" action=\"/oversee\"><input type=\"hidden\" name=\"token\" value=\"{token}\"><input type=\"hidden\" name=\"id\" value=\"{E(here?.Id ?? "")}\">" +
+              $"<button class=\"quiet\" title=\"One model reads every answer and every open question together. The same question asked twice, what an answer already settles, and details are taken off your list.\">Have the {open} questions looked over together</button></form>\n"));
+        sb.Append($"<details class=\"whole\"><summary>Say something about the whole thing</summary>\n<form method=\"post\" action=\"/say\"><input type=\"hidden\" name=\"token\" value=\"{token}\"><input type=\"hidden\" name=\"id\" value=\"{E(here?.Id ?? "")}\">\n" +
+                  "<p class=\"hint\">For when the questions are going the wrong way, are too detailed, or what you want has changed. Your words go into the description. " +
+                  "The frame is written again from it, questions that no longer arise are dropped, and what it was taken to mean is read back to you.</p>\n" +
+                  "<textarea name=\"whole\" rows=\"3\" placeholder=\"In your own words.\"></textarea>\n<button>Send</button>\n</form></details>\n</div>\n");
         sb.Append("<p id=\"stale\" class=\"banner\" hidden>There are new results. <a href=\"\">Show them</a> (what you have typed here is not kept).</p>\n");
         if (said != null) sb.Append($"<p class=\"banner done\">{E(said)}</p>\n");
         if (problem != null)
@@ -320,16 +443,16 @@ static class Ask
         }
 
         // ---- the list of everything, by what is needed ----
-        sb.Append("<div class=\"shell\">\n<nav>\n");
+        sb.Append(hold == null ? "<div class=\"shell\">\n<nav>\n" : "<div class=\"shell\">\n<nav class=\"held\">\n<p class=\"holdnote\">On hold. Nothing here needs an answer now.</p>\n");
         foreach (var (key, title) in Groups)
         {
             var group = items.Where(i => i.Group == key).ToList();
             if (group.Count == 0) continue;
-            bool folded = key == "settled";
+            bool folded = Folded.Contains(key);
             sb.Append(folded ? $"<details{(here?.Group == key ? " open" : "")}><summary>{title} <span class=\"n\">{group.Count}</span></summary>\n" : $"<h2>{title} <span class=\"n\">{group.Count}</span></h2>\n");
             sb.Append("<ul>\n");
             foreach (var i in group)
-                sb.Append($"<li><a href=\"/{i.Id}\"{(i.Id == here?.Id ? " class=\"cur\"" : "")}><span class=\"id\">{i.Id}</span><span class=\"t\">{E(i.Title)}</span>{(i.Note.Length > 0 ? $"<i>{E(i.Note)}</i>" : "")}</a></li>\n");
+                sb.Append($"<li{(onHold.Contains(i.Id) ? " class=\"onhold\"" : "")}><a href=\"/{i.Id}\"{(i.Id == here?.Id ? " class=\"cur\"" : "")}><span class=\"id\">{i.Id}</span><span class=\"t\">{E(i.Title)}</span>{(i.Note.Length > 0 ? $"<i>{E(i.Note)}</i>" : "")}</a></li>\n");
             sb.Append("</ul>\n");
             if (folded) sb.Append("</details>\n");
         }
@@ -345,7 +468,7 @@ static class Ask
             // Findings an earlier version folded into this point, which have no page of their own.
             (T.All(p.L, "ALSO") is { Count: > 0 } also ? "<div class=\"ask more\"><p class=\"who\">Also found between the same answers. Answer these here, in your own words</p><ul>" +
                 string.Join("", also.Select(x => $"<li>{E(x)}</li>")) + "</ul></div>\n" : "") +
-            (p.RuleNow.Length > 0 && p.Last == null ? $"<p class=\"meanwhile\"><b>Built on until you answer:</b> {E(p.RuleNow)}</p>\n" : "") +
+            (p.RuleNow.Length > 0 && p.Last == null && !p.ReadsBack ? $"<p class=\"meanwhile\"><b>Built on until you answer:</b> {E(p.RuleNow)}</p>\n" : "") +
             Box("text", hint) + $"<button>{E(button)}</button>\n</form>\n";
         // An answer as it was given and as it was read.
         string Given(Answer ans, bool withAdded)
@@ -354,7 +477,7 @@ static class Ask
             d.Append($"<dt>You answered</dt><dd>{E(ans.Get("AS TYPED"))}</dd>\n");
             if (ans.Replies.Count > 0)
                 d.Append("<dt>And replied</dt><dd><ul class=\"replies\">" + string.Join("", ans.Replies.Select(r =>
-                    $"<li>{(r.To == "unasked" ? "" : $"<span class=\"to\" title=\"{E(r.To)}\">{E(r.To.Length > 150 ? r.To[..150].TrimEnd() + "…" : r.To)}</span>")}{E(r.Text)}</li>")) + "</ul></dd>\n");
+                    $"<li>{(r.To is "unasked" or Owner.OwnWords ? "" : $"<span class=\"to\" title=\"{E(r.To)}\">{E(r.To.Length > 150 ? r.To[..150].TrimEnd() + "…" : r.To)}</span>")}{E(r.Text)}</li>")) + "</ul></dd>\n");
             if (ans.Get("RULE AS READ").Length > 0) d.Append($"<dt>Read as</dt><dd class=\"rule\">{E(ans.Get("RULE AS READ"))}</dd>\n");
             if (withAdded && Added(ans).Length > 0)
             {
@@ -381,15 +504,42 @@ static class Ask
                     $"<li value=\"{x.N}\">“{E(x.Get("AS TYPED"))}”{(x.Get("RULE AS READ").Length > 0 ? $"<br><span class=\"to\">read as</span> {E(x.Get("RULE AS READ"))}" : "")}</li>")) + "</ol></details>\n");
             return d.ToString();
         }
-        // What the read-back added, as something to reply to. Where it numbers its parts, each has a box to tick to strike it.
+        // What the read-back added, with a button to strike each part. A strike is not a choice, so it is not a box to tick.
+        int strikeId = 0;
         string AddedAsk(Answer ans, string who)
         {
             var (intro, parts) = AddedParts(Added(ans));
-            return $"<div class=\"ask added\"><p class=\"who\">{E(who)}{(parts.Count > 0 ? ". Tick a part to strike it" : "")}</p>\n" +
-                   (intro.Length > 0 ? $"<p class=\"q\">{E(intro)}</p>\n" : "") +
-                   string.Join("", parts.Select(x => $"<label class=\"choice strike\"><input type=\"checkbox\" name=\"strike\" value=\"{E(x.Mark)}\"><span><b>{E(x.Mark)}</b> {E(x.Text)}</span></label>\n")) +
-                   Box("reply-added", parts.Count > 0 ? "Or say in words what to strike or change. Leave empty and unticked to let it all stand." : "Leave empty to let it stand. Or say what to strike or change.", 2) + "</div>\n";
+            if (parts.Count == 0) parts.Add(("all", intro));
+            string Part((string Mark, string Text) x)
+            {
+                string sid = $"strike{++strikeId}";
+                return $"<div class=\"part\"><input type=\"checkbox\" class=\"sr\" id=\"{sid}\" name=\"strike\" value=\"{E(x.Mark)}\">" +
+                       $"<div class=\"ptext\">{(x.Mark == "all" ? "" : $"<b>{E(x.Mark)}</b> ")}{E(x.Text)}</div><label for=\"{sid}\" class=\"strikebtn\"></label></div>\n";
+            }
+            return $"<div class=\"ask added\"><p class=\"who\">{E(who)}</p>\n" +
+                   (parts.Count > 0 && parts[0].Mark != "all" && intro.Length > 0 ? $"<p class=\"q\">{E(intro)}</p>\n" : "") +
+                   string.Join("", parts.Select(Part)) + "</div>\n";
         }
+        // What a model put to the person, with boxes to tick: its own lettered choices, or for an objection whether it is right.
+        string AskHtml(Board.Asked ask)
+        {
+            var d = new StringBuilder($"<div class=\"ask{(ask.Objects ? " objects" : "")}\"><p class=\"who\">{E(ask.Model)} {(ask.Objects ? "objects" : "asks")}</p>\n");
+            if (ask.Objects && ask.Reasons.Length > 0) d.Append($"<div class=\"reasons\">{Prose(ask.Reasons)}</div>\n");
+            if (ask.Text.Length > 0) d.Append($"<p class=\"q\">{E(ask.Text)}</p>\n");
+            if (!ask.Objects && ask.Reasons.Length > 0) d.Append($"<details><summary>Why it asks</summary><div class=\"reasons\">{Prose(ask.Reasons)}</div></details>\n");
+            // An objection can be agreed with by a tick. A question has the choices its asker gave, or yes and no where it is that kind of question.
+            var picks = ask.Objects ? new List<(string Value, string Shown)> { ("The objection is right.", "The objection is right"), ("My answer stands as I gave it.", "My answer stands as I gave it") } : new();
+            picks.AddRange(ask.Choices.Select(c => ($"({c.Letter}) {c.Text}", $"<b>{E(c.Letter)}</b> {E(c.Text)}")));
+            if (picks.Count == 0 && YesOrNo.IsMatch(ask.Text)) picks.AddRange(new[] { ("Yes.", "Yes"), ("No.", "No") });
+            foreach (var (value, shown) in picks)
+                d.Append($"<label class=\"choice\"><input type=\"checkbox\" name=\"pick-{E(ask.Model)}\" value=\"{E(value)}\"><span>{shown}</span></label>\n");
+            return d.Append("</div>\n").ToString();
+        }
+        // What the models still doubt and the person is not asked.
+        string DoubtsHtml(Point p, Answer ans) => Board.Doubts(p, ans) is { Count: > 0 } doubts
+            ? "<div class=\"doubts\"><p class=\"who\">What the models still doubt. You are not asked, and it is built on as read</p><ul>" +
+              string.Join("", doubts.Select(x => $"<li><span class=\"to\">{E(x.Model)}</span> {E(x.Text)}</li>")) + "</ul></div>\n"
+            : "";
         string Again(Point p, string summary, string button) =>
             $"<details class=\"again\"><summary>{E(summary)}</summary>\n{AnswerForm(p, button, "Your answer, in full. It replaces the one you gave, and the history is kept.")}</details>\n";
 
@@ -398,8 +548,14 @@ static class Ask
             sb.Append($"<h1><span class=\"id\">{here.Id}</span> {E(here.Title)}</h1>\n");
         if (point != null && (point.For != "owner" || a.PeopleFor("owner").Count > 1)) sb.Append($"<p class=\"aside\">For {E(Who(point.For))}</p>\n");
 
+        int inView = sb.Length;
         switch (here?.Group)
         {
+            case null when hold != null:
+                sb.Append("<h1>Nothing is needed from you right now</h1>\n<p class=\"stage\">The questions in the list are on hold. Some may be dropped or decided for you. " +
+                          "This page moves on by itself when there is something for you.</p>\n");
+                break;
+
             case null:
             {
                 var working = items.Where(i => i.Group == "working").ToList();
@@ -413,12 +569,20 @@ static class Ask
             case "question":
             {
                 var p = point!;
-                sb.Append("<p class=\"stage\">A question for you. Your answer is read back to you before it is settled.</p>\n");
+                sb.Append(p.Oversaw
+                    ? "<p class=\"stage\">This reads back what was done with your questions when they were looked over together. Say whether it is right.</p>\n"
+                    : p.ReadsBack
+                    ? "<p class=\"stage\">This reads back what you said about the whole application. Say whether it is right.</p>\n"
+                    : "<p class=\"stage\">A question for you. Your answer is read back to you before it is settled.</p>\n");
                 if (p.Touches.Count > 0)
                     sb.Append($"<p class=\"aside\">This arises between your answers to {string.Join(", ", p.Touches.Select(t => $"<a href=\"/{t}\">{t}</a>"))}. Those stay as they are until you answer this.</p>\n");
                 if (p.Last is { Status: "sent back" } back)
                     sb.Append($"<div class=\"banner problem\"><p>You answered “{E(back.Get("AS TYPED"))}”. It was read as: {E(back.Get("RULE AS READ"))}</p><p>It was sent back and is not built on.</p></div>\n");
-                sb.Append("<section class=\"focus\">\n" + AnswerForm(p, "Record answer", "In your own words. Optional if you ticked a choice. “Unsure” leaves it as proposed.") + "</section>\n");
+                sb.Append("<section class=\"focus\">\n" + AnswerForm(p, "Record answer", p.Oversaw
+                    ? "What is wrong, in your own words. The questions are looked over again with it in hand."
+                    : p.ReadsBack
+                    ? "What is wrong, in your own words. It is taken as said about the whole application, and read back again."
+                    : "In your own words. Optional if you ticked a choice. “Unsure” leaves it as proposed.") + "</section>\n");
                 break;
             }
 
@@ -430,23 +594,17 @@ static class Ask
                 bool objected = asks.Any(x => x.Objects);
                 var toCome = ans.Status == "new" ? a.SeatModels("pushback").Where(m => !ans.PushedBy(m.Name)).Select(m => m.Name).ToList() : new List<string>();
                 string things = asks.Count == 1 ? "one thing" : $"{asks.Count} things", was = asks.Count == 1 ? "was" : "were";
-                sb.Append("<p class=\"stage\">" + (objected ? "Your answer was read back, and a model objected to it. It is not built on until you reply."
+                sb.Append("<p class=\"stage\">" + (objected ? "Your answer was read back, and a model objected. It is not built on until you reply."
                     : ans.Status == "sent back" ? $"Your answer was read back and then sent back, with {things} asked about it. It is not built on until you reply."
                     : ans.Status == "new" ? $"Your answer has been read back, and so far {things} {was} asked about it."
-                    : $"Your answer was read back and is being built on. {char.ToUpperInvariant(things[0])}{things[1..]} {was} asked about it.") + "</p>\n");
+                    : $"Your answer was read back and is being built on. {char.ToUpperInvariant(things[0])}{things[1..]} {was} asked about it.")
+                    + " You are asked once: after your reply it is read back a last time, and then it stands.</p>\n");
                 sb.Append("<div class=\"two\">\n<section class=\"focus\">\n<h2>Asked about your answer</h2>\n");
                 sb.Append($"<form method=\"post\" action=\"/reply\">{hidden}<input type=\"hidden\" name=\"id\" value=\"{p.Id}\"><input type=\"hidden\" name=\"n\" value=\"{ans.N}\">\n");
-                foreach (var ask in asks)
-                {
-                    sb.Append($"<div class=\"ask{(ask.Objects ? " objects" : "")}\"><p class=\"who\">{E(ask.Model)} {(ask.Objects ? "objects" : "asks")}</p>\n");
-                    if (ask.Objects && ask.Reasons.Length > 0) sb.Append($"<div class=\"reasons\">{Prose(ask.Reasons)}</div>\n");
-                    if (ask.Text.Length > 0) sb.Append($"<p class=\"q\">{E(ask.Text)}</p>\n");
-                    if (!ask.Objects && ask.Reasons.Length > 0) sb.Append($"<details><summary>Why it asks</summary><div class=\"reasons\">{Prose(ask.Reasons)}</div></details>\n");
-                    sb.Append(Box("reply-" + ask.Model, "Your reply", 2) + "</div>\n");
-                }
+                foreach (var ask in asks) sb.Append(AskHtml(ask));
                 if (Added(ans).Length > 0) sb.Append(AddedAsk(ans, "The read-back added this. You did not say it"));
-                sb.Append("<div class=\"ask more\"><p class=\"who\">Anything else to add</p>\n" + Box("more", "Optional.", 2) + "</div>\n");
-                sb.Append("<button>Send replies</button>\n<p class=\"hint\">Your answer is kept as you gave it, with these replies under it, and the whole is read back to you again.</p>\n</form>\n");
+                sb.Append("<div class=\"ask more\"><p class=\"who\">In your own words</p>\n" + Box("more", "Optional if you ticked or struck something.", 3) + "</div>\n");
+                sb.Append("<button>Send</button>\n</form>\n");
                 if (ans.Status == "read back")
                     sb.Append($"<form method=\"post\" action=\"/confirm\">{hidden}<input type=\"hidden\" name=\"id\" value=\"{p.Id}\"><button class=\"quiet\">Nothing to add: it is right as read</button></form>\n");
                 if (toCome.Count > 0) sb.Append($"<p class=\"hint\">Still reading it: {E(string.Join(", ", toCome))}. You can reply now, or wait for what {(toCome.Count == 1 ? "it asks" : "they ask")}.</p>\n");
@@ -454,7 +612,7 @@ static class Ask
                 sb.Append("</section>\n<aside class=\"prior\">\n<h2>Your answer, as it was read</h2>\n" + Given(ans, false));
                 sb.Append("<p class=\"meanwhile\">" + (ans.Status == "read back" ? "It is being built on now, and stays so while you reply."
                     : $"It is not built on yet.{(p.RuleNow.Length > 0 ? " <b>Built on meanwhile:</b> " + E(p.RuleNow) : "")}") + "</p>\n");
-                sb.Append(Before(p, ans, false) + "</aside>\n</div>\n");
+                sb.Append(DoubtsHtml(p, ans) + Before(p, ans, false) + "</aside>\n</div>\n");
                 break;
             }
 
@@ -462,14 +620,43 @@ static class Ask
             {
                 var p = point!;
                 var ans = p.Last!;
-                sb.Append("<p class=\"stage\">Your answer was read back and is being built on. Nobody asked anything about it. Confirm it, or correct it.</p>\n");
-                sb.Append("<div class=\"two\">\n<section class=\"focus\">\n<h2>Your answer, as it was read</h2>\n" + Given(ans, true));
+                bool doubted = Board.Doubts(p, ans).Count > 0;
+                sb.Append($"<p class=\"stage\">Your answer was read back and is being built on. {(ans.Replied ? "You have replied to what was asked, so nothing more is asked of you." : "Nothing was asked about it.")}" +
+                          $"{(doubted ? " What the models still doubt is listed below." : "")} Confirm it, or correct it.</p>\n");
+                sb.Append("<div class=\"two\">\n<section class=\"focus\">\n<h2>Your answer, as it was read</h2>\n" + Given(ans, true) + DoubtsHtml(p, ans));
                 sb.Append($"<form method=\"post\" action=\"/confirm\">{hidden}<input type=\"hidden\" name=\"id\" value=\"{p.Id}\"><button>This is right</button></form>\n");
                 sb.Append($"<details class=\"again\"><summary>Correct it</summary>\n<form method=\"post\" action=\"/reply\">{hidden}<input type=\"hidden\" name=\"id\" value=\"{p.Id}\"><input type=\"hidden\" name=\"n\" value=\"{ans.N}\">\n");
                 if (Added(ans).Length > 0) sb.Append(AddedAsk(ans, "What the read-back added"));
-                sb.Append("<div class=\"ask more\"><p class=\"who\">What is wrong, or missing</p>\n" + Box("more", "Your answer is kept, with this under it, and read back again.", 2) + "</div>\n<button>Send correction</button>\n</form>\n</details>\n");
+                sb.Append("<div class=\"ask more\"><p class=\"who\">What is wrong, or missing</p>\n" + Box("more", "Your answer is kept, with this under it, and read back again.", 3) + "</div>\n<button>Send</button>\n</form>\n</details>\n");
                 sb.Append(Again(p, "Give a different answer instead", "Record a new answer"));
                 sb.Append("</section>\n<aside class=\"prior\">\n<h2>Before this</h2>\n" + Before(p, ans, true) + "</aside>\n</div>\n");
+                break;
+            }
+
+            case "decided":
+            {
+                var p = point!;
+                string why = T.Get(p.L, "DECIDED") ?? "";
+                sb.Append($"<p class=\"stage\">{(why.Length > 0 ? "Decided when the questions were looked over together" : "A detail")}. It was decided for you and not asked, and it is built on as below. Overturn it if it is wrong.</p>\n<section class=\"focus\">\n");
+                sb.Append($"<dl><dt>Built on</dt><dd class=\"rule\">{E(p.RuleNow)}</dd>{(why.Length > 0 ? $"<dt>Why</dt><dd>{E(why)}</dd>" : "")}</dl>\n");
+                if (p.Last is { ByMethod: false } said0) sb.Append("<details><summary>What you had answered</summary>" + Given(said0, true) + "</details>\n");
+                if (p.Touches.Count > 0) sb.Append($"<p class=\"aside\">It arose between your answers to {string.Join(", ", p.Touches.Select(t => $"<a href=\"/{t}\">{t}</a>"))}.</p>\n");
+                sb.Append(Again(p, "The question and its choices: overturn it with your own answer", "Record answer") + "</section>\n");
+                break;
+            }
+
+            case "aside":
+            case "dropped":
+            {
+                var p = point!;
+                sb.Append(p.Aside
+                    ? "<p class=\"stage\">Set aside when you changed course. It was answered or asked about the application as it was before, and what you now want does not rest on it. " +
+                      "It is kept, it is not a rule, and nothing is built on it. If it still holds, bring it back.</p>\n<section class=\"focus\">\n"
+                    : $"<p class=\"stage\">Dropped: {E(T.Get(p.L, "DROPPED"))}. It is not asked, and nothing is built on it.</p>\n<section class=\"focus\">\n");
+                sb.Append($"<form method=\"post\" action=\"/restore\">{hidden}<input type=\"hidden\" name=\"id\" value=\"{p.Id}\"><button class=\"quiet\">Bring it back</button></form>\n");
+                if (p.Aside && p.Answers.LastOrDefault(x => !x.ByMethod) is { } had) sb.Append(Given(had, false));
+                else if (p.RuleNow.Length > 0) sb.Append($"<dl><dt>The rule it had</dt><dd>{E(p.RuleNow)}</dd></dl>\n");
+                sb.Append($"<details><summary>The question, as it was asked</summary><div class=\"question\">\n{QuestionHtml(Board.Question(p), false)}</div></details>\n</section>\n");
                 break;
             }
 
@@ -515,6 +702,19 @@ static class Ask
             }
         }
 
+        // A question that is on hold is folded away, so that the page does not ask for an answer it may not need.
+        if (here != null && onHold.Contains(here.Id))
+        {
+            string shown = sb.ToString(inView, sb.Length - inView);
+            sb.Length = inView;
+            sb.Append((point is { ReadsBack: true }
+                        ? "<div class=\"banner onholdnote\"><p><b>On hold.</b> You have said more since this was written. It is being written again to take that in, and comes back as the first question. " +
+                          "It does not need an answer now.</p></div>\n"
+                        : "<div class=\"banner onholdnote\"><p><b>On hold.</b> This question may be dropped or decided for you while the questions are rethought, so it does not need an answer now. " +
+                          "If you answer it anyway, your answer is kept with it.</p></div>\n") +
+                      $"<details class=\"onhold\"><summary>Show it anyway</summary>\n{shown}</details>\n");
+        }
+
         int requests = a.Items("requests", "R").Count(r => T.Get(r.L, "STATE") is "open" or "sent");
         sb.Append($"<footer><p>Nothing you answer is final: you can answer any point again. {(requests > 0 ? Count(requests, "request") + " to the platform's maintainer " + (requests == 1 ? "is" : "are") + " open. " : "")}The whole picture is in <code>{E(a.Rel("board.md"))}</code>.</p></footer>\n");
         sb.Append("</main>\n</div>\n<script>" + Script + "</script></body></html>\n");
@@ -539,6 +739,20 @@ static class Ask
     const string Script = """
         let dirty = false, seen = null;
         if (location.search) history.replaceState(null, '', location.pathname);
+        // When the questions have been rethought, go to what is first for the person, wherever they were.
+        try {
+          const first = document.body.dataset.first;
+          if (document.body.dataset.hold) sessionStorage.setItem('hold', '1');
+          else if (sessionStorage.getItem('hold')) { sessionStorage.removeItem('hold'); if (first && location.pathname !== '/' + first) location.replace('/'); }
+        } catch (e) { }
+        // How long a call has been running, kept counting.
+        const tick = () => document.querySelectorAll('[data-since]').forEach(e => {
+          const t = Date.parse(e.dataset.since);
+          if (isNaN(t)) return;
+          const s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+          e.textContent = s < 60 ? s + ' s' : Math.floor(s / 60) + ' min ' + (s % 60) + ' s';
+        });
+        tick(); setInterval(tick, 1000);
         document.addEventListener('input', () => { dirty = true; });
         setInterval(async () => {
           try {
@@ -559,6 +773,14 @@ static class Ask
         .top { display:flex; flex-wrap:wrap; gap:.4rem 1.25rem; align-items:baseline; padding:.7rem 1.25rem; border-bottom:1px solid var(--line); background:var(--card); }
         .top .app { font-weight:700; font-size:1.1rem; color:var(--ink); text-decoration:none; } .top .counts, .top .runs { color:var(--soft); font-size:.92rem; } .top .runs { margin-left:auto; }
         .banner { margin:.75rem 1.25rem 0; padding:.6rem .8rem; border-radius:8px; background:var(--warnbg); color:var(--warn); } .banner p { margin:.2rem 0; }
+        .hold { display:flex; gap:1rem; align-items:flex-start; margin:.9rem 1.25rem 0; padding:1rem 1.2rem; border-radius:10px; background:var(--note); border:2px solid var(--accent); }
+        .hold p { margin:.2rem 0; max-width:64rem; } .hold .lead { font-size:1.15rem; font-weight:700; margin-top:0; } .hold .status { color:var(--soft); }
+        .spin { flex:none; width:1.5rem; height:1.5rem; margin-top:.15rem; border:3px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin 1s linear infinite; }
+        @keyframes spin { to { transform:rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .spin { animation:none; border-style:dotted; } }
+        .working { display:flex; gap:.6rem; align-items:center; padding:.45rem 1.25rem; border-bottom:1px solid var(--line); background:var(--note); font-size:.92rem; }
+        .working .spin { width:.9rem; height:.9rem; margin:0; border-width:2px; }
+        nav.held li.onhold a { opacity:.5; } nav .holdnote { margin:0 0 .7rem; padding:.45rem .55rem; border-radius:8px; background:var(--note); font-size:.85rem; }
+        .banner.onholdnote { background:var(--note); color:var(--ink); max-width:60rem; } details.onhold > summary { cursor:pointer; color:var(--accent); margin:.25rem 0 1rem; }
         .banner.done { background:var(--okbg); color:var(--ok); } main .banner { margin:.5rem 0 1rem; } pre { white-space:pre-wrap; margin:.3rem 0; font:.9rem ui-monospace, Consolas, monospace; }
         .shell { display:grid; grid-template-columns:19rem minmax(0, 1fr); align-items:start; }
         nav { padding:1rem .75rem 3rem 1.25rem; border-right:1px solid var(--line); min-height:calc(100vh - 3.2rem); }
@@ -579,7 +801,17 @@ static class Ask
         .q { font-size:1.05rem; margin:.1rem 0 .3rem; } .ask.added .q { font-size:1rem; } .reasons p { margin:.3rem 0; } .ask details { margin:.1rem 0 .3rem; font-size:.92rem; }
         .question p { margin:.5rem 0; }
         .choice { display:flex; gap:.6rem; align-items:flex-start; padding:.5rem .6rem; margin:.3rem 0; border:1px solid var(--line); border-radius:8px; cursor:pointer; }
-        .strike input:checked + span { text-decoration:line-through; color:var(--soft); } .parts { list-style:none; padding:0; } .parts li { margin:.35rem 0; }
+        .parts { list-style:none; padding:0; } .parts li { margin:.35rem 0; } .listed { margin:.3rem 0 .3rem 1rem !important; }
+        .part { display:flex; gap:.75rem; align-items:flex-start; padding:.45rem 0; border-top:1px solid var(--line); } .part:first-of-type { border-top:0; } .ptext { flex:1; }
+        .sr { position:absolute; opacity:0; width:1px; height:1px; } .part input:checked ~ .ptext { text-decoration:line-through; color:var(--soft); }
+        .strikebtn { flex:none; cursor:pointer; font-size:.86rem; font-weight:600; color:var(--warn); border:1px solid var(--warn); border-radius:999px; padding:.1rem .65rem; user-select:none; }
+        .strikebtn::before { content:"Strike"; } .part input:checked ~ .strikebtn { background:var(--warn); color:var(--card); } .part input:checked ~ .strikebtn::before { content:"Struck. Undo"; }
+        .part input:focus-visible ~ .strikebtn { outline:2px solid var(--accent); outline-offset:2px; }
+        .doubts { border-left:3px solid var(--line); padding:.1rem 0 .1rem .85rem; margin:.8rem 0; font-size:.94rem; }
+        .bar { display:flex; flex-wrap:wrap; gap:.2rem 1.5rem; align-items:flex-start; padding:.45rem 1.25rem; border-bottom:1px solid var(--line); background:var(--card); }
+        .bar > form button { margin:0; font-size:.92rem; padding:.2rem .7rem; } .bar .hint { margin:.15rem 0; }
+        .whole { margin:0; flex:1; min-width:16rem; } .whole summary { cursor:pointer; color:var(--accent); font-size:.92rem; padding:.2rem 0; }
+        .whole form { max-width:52rem; padding:.3rem 0 .6rem; }
         label.choice:hover { border-color:var(--accent); } .choice input { margin-top:.3rem; width:1.05rem; height:1.05rem; flex:none; } .choice b { margin-right:.25rem; } .choice.shown { cursor:default; }
         .meanwhile { font-size:.94rem; color:var(--soft); margin:.6rem 0; }
         textarea { width:100%; margin:.3rem 0; padding:.55rem .65rem; font:inherit; color:inherit; background:var(--page); border:1px solid var(--line); border-radius:8px; resize:vertical; }

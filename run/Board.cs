@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Espalier;
 
@@ -40,15 +41,15 @@ static class Board
         return lines.Count > 0 ? lines : p.Text();
     }
 
-    /// <summary>Each pushback line of an answer, taken apart: who, the verdict, what changes, and what was asked.</summary>
-    static IEnumerable<(string Model, string Verdict, string Changes, string FollowUp)> Parsed(Answer ans)
+    /// <summary>Each pushback line of an answer, taken apart: who, the verdict, what an objection is against, what changes, what was asked and its choices.</summary>
+    static IEnumerable<(string Model, string Verdict, bool ToReadBack, string Changes, string FollowUp, string Choices)> Parsed(Answer ans)
     {
         foreach (var pb in ans.Pushbacks)
         {
-            var m = System.Text.RegularExpressions.Regex.Match(pb, @"^(\S+)\s+(\w+)(.*)$");
+            var m = Regex.Match(pb, @"^(\S+)\s+(\w+)(.*)$");
             string tail = m.Groups[3].Value;
-            string Part(string name) => System.Text.RegularExpressions.Regex.Match(tail, @"\|\s*" + name + @":\s*([^|]*)").Groups[1].Value.Trim();
-            yield return (m.Groups[1].Value, m.Groups[2].Value, Part("changes"), Part("follow-up"));
+            string Part(string name) => Regex.Match(tail, @"\|\s*" + name + @":\s*([^|]*)").Groups[1].Value.Trim();
+            yield return (m.Groups[1].Value, m.Groups[2].Value, Part("objects to").StartsWith("read", StringComparison.OrdinalIgnoreCase), Part("changes"), Part("follow-up"), Part("choices"));
         }
     }
 
@@ -57,38 +58,71 @@ static class Board
     {
         var lines = new List<string>();
         var accepted = new List<string>();
-        foreach (var (model, verdict, changes, followUp) in Parsed(ans))
+        foreach (var (model, verdict, toReadBack, changes, followUp, _) in Parsed(ans))
         {
             if (verdict == "ACCEPT") { accepted.Add(model); continue; }
             if (followUp.Length > 0) lines.Add($"{model} {(verdict == "OBJECT" ? "objects" : "asks")}: {followUp}");
             if (verdict is "NOTICE" or "OBJECT" && changes.Length > 0) lines.Add($"{model} notes what changes: {changes}");
-            if (followUp.Length == 0 && changes.Length == 0) lines.Add($"{model}: {verdict.ToLowerInvariant()}");
+            if (followUp.Length == 0 && changes.Length == 0) lines.Add($"{model}: {(verdict == "OBJECT" && toReadBack ? "objects to the read-back" : verdict.ToLowerInvariant())}");
         }
         if (accepted.Count > 0) lines.Add($"Accepted as read by {string.Join(", ", accepted)}");
         return lines;
     }
 
     /// <summary>
-    /// Something a pushback model put to the person about an answer: a question, or an objection.
-    /// Reasons is what the model wrote before its labeled lines, which for an objection says what is wrong.
+    /// Something a pushback model put to the person about an answer: a question, with its lettered
+    /// choices where the model gave any, or an objection to what they answered. Reasons is what the
+    /// model wrote before its labeled lines, which for an objection says what is wrong.
     /// </summary>
-    public record Asked(string Model, bool Objects, string Text, string Reasons);
+    public record Asked(string Model, bool Objects, string Text, string Reasons, List<(string Letter, string Text)> Choices);
 
-    /// <summary>True when a model asked something about the answer, or objected to it.</summary>
-    public static bool HasAsks(Answer ans) => Parsed(ans).Any(x => x.FollowUp.Length > 0 || x.Verdict == "OBJECT");
+    /// <summary>What a pushback model wrote before its labeled lines.</summary>
+    public static string Reasons(Point p, Answer ans, string model)
+    {
+        string file = Path.Combine(p.Dir, $"pushback-a{ans.N}-{model}.md");
+        return !File.Exists(file) ? "" : string.Join("\n", T.Read(file).TakeWhile(l => !Regex.IsMatch(l, @"^\s*(```|RULE AS READ:|VERDICT:)"))).Trim();
+    }
+
+    static List<(string Letter, string Text)> Lettered(string choices) =>
+        Regex.Matches(choices, @"\(([a-h])\)\s+(.*?)(?=\s+\([a-h]\)\s|\s*$)", RegexOptions.Singleline)
+            .Select(m => (m.Groups[1].Value, m.Groups[2].Value.Trim())).Where(c => c.Item2.Length > 0).ToList();
+
+    /// <summary>
+    /// True when something is put to the person about the answer: a model asked a question, or
+    /// objected to what they answered. A person is asked once: an answer that carries their replies
+    /// puts nothing more to them. An objection to the read-back is between the models.
+    /// </summary>
+    public static bool HasAsks(Answer ans) => !ans.Replied && Parsed(ans).Any(x => x.Verdict == "OBJECT" ? !x.ToReadBack : x.FollowUp.Length > 0);
 
     public static List<Asked> Asks(Point p, Answer ans)
     {
         var asks = new List<Asked>();
-        foreach (var (model, verdict, _, followUp) in Parsed(ans))
+        if (ans.Replied) return asks;
+        foreach (var (model, verdict, toReadBack, _, followUp, choices) in Parsed(ans))
         {
-            if (followUp.Length == 0 && verdict != "OBJECT") continue;
-            string file = Path.Combine(p.Dir, $"pushback-a{ans.N}-{model}.md");
-            var reasons = !File.Exists(file) ? new List<string>()
-                : T.Read(file).TakeWhile(l => !System.Text.RegularExpressions.Regex.IsMatch(l, @"^\s*(```|RULE AS READ:|VERDICT:)")).ToList();
-            asks.Add(new Asked(model, verdict == "OBJECT", followUp, string.Join("\n", reasons).Trim()));
+            bool objects = verdict == "OBJECT";
+            if (objects ? toReadBack : followUp.Length == 0) continue;
+            asks.Add(new Asked(model, objects, followUp, Reasons(p, ans, model), Lettered(choices)));
         }
         return asks;
+    }
+
+    /// <summary>
+    /// What the models still doubt and the person is not asked: an objection to the read-back that
+    /// stands after it was written again, and anything asked or objected once the person has replied.
+    /// It is listed beside the rule, and the rule is built on.
+    /// </summary>
+    public static List<(string Model, string Text)> Doubts(Point p, Answer ans)
+    {
+        var doubts = new List<(string, string)>();
+        foreach (var (model, verdict, toReadBack, _, followUp, _) in Parsed(ans))
+        {
+            bool objects = verdict == "OBJECT";
+            if (!(ans.Replied ? objects || followUp.Length > 0 : objects && toReadBack)) continue;
+            string reasons = objects ? T.OneLine(Reasons(p, ans, model)) : "";
+            doubts.Add((model, objects ? (reasons.Length > 0 ? reasons : followUp.Length > 0 ? followUp : "objects, without saying why") : followUp));
+        }
+        return doubts;
     }
 
     /// <summary>What changes if the answer stands, as each model noted it, and who accepted the answer as read.</summary>
@@ -98,14 +132,19 @@ static class Board
 
     /// <summary>
     /// Where a point stands for the person it is for: "asked" (something was put to them about their
-    /// answer), "confirm" (read back, and nobody asked anything), "question" (not answered yet),
-    /// "reading" (their answer is being read back), "preparing" (no question is ready), or "settled".
+    /// answer), "confirm" (read back, with nothing put to them), "question" (not answered yet),
+    /// "reading" (their answer is being read back), "preparing" (no question is ready), "decided"
+    /// (a detail, decided and not asked), "settled", or "dropped".
     /// </summary>
     public static string Stage(Point p)
     {
+        if (p.Dropped) return p.Aside ? "aside" : "dropped";
         if (p.State != "open") return "settled";
+        if (p.Decided) return "decided";
         var last = p.Last;
-        if (last is { ByMethod: false, Status: "new" or "read back" or "sent back" } && last.Get("RULE AS READ").Length > 0 && HasAsks(last)) return "asked";
+        // While the read-back is being written again there is nothing to show yet.
+        bool again = last is { Status: "new" } && last.NeedsReread;
+        if (last is { ByMethod: false, Status: "new" or "read back" or "sent back" } && last.Get("RULE AS READ").Length > 0 && !again && HasAsks(last)) return "asked";
         if (last?.Status == "read back") return "confirm";
         if (last?.Status == "new") return "reading";
         if (p.Route == "ask" || (p.Route == "" && last == null && (p.Text().Count > 0 || p.RaisedByRole == "collision"))) return "question";
@@ -201,6 +240,7 @@ static class Board
                 L($"- Added to make it buildable: {ans.Get("ADDED")}");
                 if (ans.Get("CONSEQUENCE").Length > 0) L($"- Least obvious consequence: {ans.Get("CONSEQUENCE")}");
                 foreach (var pb in Pushes(ans)) L($"- {pb}");
+                foreach (var d in Doubts(p, ans)) L($"- {d.Model} still doubts it, and you are not asked: {d.Text}");
                 L($"- It is being built on now. If it is right: `espalier confirm {p.Id}`. To add to it or reply to what was asked: `espalier reply {p.Id} \"<your reply>\"`. To replace it, answer again.");
                 L();
             }
@@ -233,6 +273,20 @@ static class Board
                 L($"- {p.Id}: {p.About} ({(p.Last?.Status == "new" ? "your answer is being read back" : p.Route == "settle" ? "the briefs agree; a third model is pushing back" : "briefs are being written")})");
         }
 
+        var decided = points.Where(p => p.Decided).ToList();
+        if (decided.Count > 0)
+        {
+            H("Decided for you");
+            L("These were not asked. Each is built on as below. To overturn one: `espalier answer <point> \"<your answer>\"`");
+            L();
+            foreach (var p in decided)
+            {
+                L($"- {p.Id}: {p.About}");
+                L($"    - Built on: {p.RuleNow}");
+                if (T.Get(p.L, "DECIDED") is { Length: > 0 } why) L($"    - Decided when the questions were looked over: {why}");
+            }
+        }
+
         var settled = points.Where(p => p.State == "answered").ToList();
         if (settled.Count > 0)
         {
@@ -246,6 +300,24 @@ static class Board
                 L($"    - Rule: {p.RuleNow}");
                 L($"    - Settled {by}. To overturn it: `espalier answer {p.Id} \"<your answer>\"`");
             }
+        }
+
+        var aside = points.Where(p => p.Aside).ToList();
+        if (aside.Count > 0)
+        {
+            H("Set aside");
+            L("Answered or asked before the owner changed course, and not something the frame now rests on. They are kept, and none is a rule. To bring one back: `espalier restore <point>`");
+            L();
+            foreach (var p in aside) L($"- {p.Id}: {p.About}{(p.RuleNow.Length > 0 ? $" The rule it had: {p.RuleNow}" : "")}");
+        }
+
+        var gone = points.Where(p => p.Dropped && !p.Aside).ToList();
+        if (gone.Count > 0)
+        {
+            H("Dropped");
+            L("These no longer arise, since the owner said something about the whole application. Nothing is built on them. To bring one back: `espalier restore <point>`");
+            L();
+            foreach (var p in gone) L($"- {p.Id}: {p.About} ({T.Get(p.L, "DROPPED")})");
         }
 
         if (held.Count > 0)
@@ -265,7 +337,7 @@ static class Board
                 var n = new int[3];
                 foreach (var line in l.Where(x => x.TrimStart().StartsWith('-')))
                 {
-                    var m = System.Text.RegularExpressions.Regex.Match(line, @"Wrong:\s*(document|source|cannot tell)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    var m = Regex.Match(line, @"Wrong:\s*(document|source|cannot tell)", RegexOptions.IgnoreCase);
                     if (m.Success) n[m.Groups[1].Value.ToLowerInvariant() switch { "document" => 0, "source" => 1, _ => 2 }]++;
                 }
                 return n;

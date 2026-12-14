@@ -103,12 +103,48 @@ To answer its questions, open the answering page:
 It opens in your browser and is served from this machine only. It shows one point at a
 time, with a list of all of them on the left, grouped by what is needed from you:
 
-- **Questions for you.** A box to tick for every choice, and a box for your own words.
+- **Questions for you.** A box to tick for every choice, and one box for your own
+  words. You are asked only what changes the shape of the application: what it is for,
+  who uses it, what goes in and comes out, and its main parts.
 - **Asked about your answers.** Your answer has been read back, and a model asked
-  something about it or objected. Each has a box for your reply. Where the read-back
-  added something you did not say, each part has a box to tick to strike it. Your
-  answer is kept, and is read back again with your replies under it.
-- **Read back to confirm.** Nobody asked anything. Confirm it or correct it.
+  something about it or objected to it. A question comes with choices to tick, and an
+  objection can be agreed with by a tick. Where the read-back added something you did
+  not say, each part has a Strike button. There is one box for anything else. You are
+  asked once: after your reply the answer is read back a last time, and then it stands.
+- **Read back to confirm.** Confirm it or correct it. What the models still doubt is
+  listed there, and you are not asked about it.
+- **Decided for you.** Details that were not asked, and questions settled when they
+  were looked over together, each built on as listed. Answer one to overturn it.
+- **Set aside.** What you answered, or were asked, before you changed course, where
+  what you now want does not rest on it. It is kept and is no longer a rule. Any of it
+  can be brought back, and it is used to settle the same question if it comes up again.
+- **Dropped.** Questions that no longer arise. Any of them can be brought back.
+
+At the top of every page is **Say something about the whole thing**. Use it when the
+questions are going the wrong way or are too detailed, or when what you want has
+changed. Your words go into the description, the frame is written again from it,
+questions that no longer arise are dropped, and what your words were taken to mean is
+read back to you as the first question. Your earlier answers stay as rules only where
+what you now want rests on them. The read-back lists the ones that still stand and the
+ones that were set aside. Saying the same in the middle of an answer works too.
+
+Beside it, when two or more questions wait, is **Have the questions looked over
+together**. Questions are raised one at a time and can overlap. One model then reads
+every answer you have given and every open question at once. A question that asks what
+another asks is dropped, one that an answer of yours already settles is decided at that
+answer, a detail is decided, and several narrow questions can become one wider one.
+What was done is read back to you as the first question, a few minutes later. Tick
+"That is fine", or say what is wrong and the questions are looked over again with your
+words. Everything it dropped is under Dropped and everything it decided is under
+Decided for you, so each can be undone on its own.
+
+While the frame is being written again from something you said, or the questions are
+being looked over, a band at the top of the page says so, with how long it has been
+running and how long it took the last time. The questions in the list are dimmed, each
+is folded away on its own page, and the front page asks for nothing. Nothing needs an
+answer then. When it has finished, the page goes to the read-back by itself. At any
+other time, a strip under the header names each call that is running and for how long.
+A read-back that waits for you is answered before the questions are looked over.
 
 After each one the page moves to the next of the same kind. While the page is open, an
 answer is read back within about a minute, and the page shows what each model asks as
@@ -123,6 +159,9 @@ The same can be done from the console:
 .espalier\espalier run                       reads it back, pushes back, rebuilds what rests on it
 .espalier\espalier reply P0003 your reply    to what was asked about it; the answer is kept
 .espalier\espalier confirm P0003             the read-back is right
+.espalier\espalier say your words            about the whole application, to change course
+.espalier\espalier restore P0003             bring back a question that was dropped
+.espalier\espalier oversee                   have all the questions looked over together
 ```
 
 Useful while this is new:
@@ -131,7 +170,7 @@ Useful while this is new:
 - `run --only cataloger` reads the platform and does nothing else. It needs no
   description, so it can run while you write one.
 - `run --only framer` runs one role and stops. Read what it wrote, then let the next
-  role go. Six of the twelve roles have never run on a model, so the first
+  role go. Seven of the thirteen roles have never run on a model, so the first
   application is best taken one role at a time.
 - `call framer app` writes the frame again by hand. It keeps the points already raised.
 - A call's log, `log.jsonl` in its folder under `.espalier\calls\`, can be read while
@@ -203,21 +242,59 @@ nothing else. So start in the folder whose own rules must hold.
 
 ## What has been run
 
-- **The program:** the self-check, 82 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 114 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
-- **The answering page, on this machine:** once, 2026-12-13, in its first layout. Two
-  read-backs were confirmed and five answers recorded from it, and the roles it runs
-  made 20 calls, none of which failed. That layout listed every point on one page and
-  put an earlier answer back in its box: four of the five were sent again unchanged,
-  and what the models had asked about them went unanswered. The layout since, with one
-  point at a time and replies, has been served and drawn on Linux, with a reply sent to
-  it over a socket. It has not been opened on this machine.
-- **Answer checking, on this machine:** the same five answers, under the rule that only
-  an objection sends an answer back. One left the choice open and was settled as
-  proposed, with no pushback. Two were read back and built on, one of them with a
-  question beside it. Two were sent back, each by one model's objection. One collision
-  check ran for the batch, its two models one after the other, and made five findings.
-  The frame was written again once.
+- **The answering page, on this machine:** in two layouts, 2026-12-13 and 14. The first
+  listed every point on one page and put an earlier answer back in its box: four of
+  five answers were sent again unchanged. The second showed one point at a time, with
+  a box for each reply. 63 answers, replies and confirmations were recorded from it in
+  three sittings, and the roles it runs made 196 calls, none of which failed. The
+  layout since, with ticks to agree, a Strike button, one box, and the lists of decided
+  and dropped points, has been served and drawn on Linux from a copy of that run. It
+  has not been opened on this machine.
+- **The first full run of questions, on this machine:** two sentences of description,
+  over about 2 hours 20 minutes of the owner's time. Ten questions became 33: 16 came
+  from collision checks, every one of which raised at least one, and 7 from seven
+  rewrites of the frame, which grew to 10,949 words. The read-back added something the
+  owner had not said in 43 of 61 answers. Of 25 objections, 22 were to the read-back
+  and not to the answer, and 10 of the owner's 24 replies were one word of agreement.
+  Four points went five or six rounds. Nothing was surveyed, broken down or built.
+  When the owner wrote, in answer to the 32nd point, that it had gone on too long and
+  what they wanted instead, that was read as leaving the choice open, and the rest was
+  lost. The method was changed after this run, and the changes have not been run on a
+  model: who is asked what, the dropping of points, and what an objection is against.
+- **Changing course:** on Linux, on a copy of that run, with a reply typed in place of
+  the framer. The owner's words went into the description, the framer's task carried
+  them with all 33 points, three points were dropped, a detail was decided, and what
+  was understood came back as the first question.
+- **Changing course, on this machine:** 2026-12-14, on that run. The answer writer, on
+  Claude Sonnet, read the 32nd answer again and handed all of it on as said about the
+  whole application. The framer, on Claude Opus, wrote the frame again in 481 seconds:
+  600 words where there had been 10,949, 15 of the 33 questions dropped with a reason
+  each, one detail decided, and what the owner's words were taken to mean read back as
+  the first question. No collision check started beside it. The owner said more while
+  it ran, which a second rewriting took up. During both the page still showed the open
+  questions as if they wanted answers, with one line at the top right to say a call was
+  running. The band and the hold described above were added for that, and have been
+  drawn on Linux from a copy of the run at that moment. They have not been opened on
+  this machine.
+- **Earlier answers after a change of course, on this machine:** the same day. The
+  framer had been told to drop what no longer arose and keep the rest. 15 answers from
+  before still stood. The new frame named 6 of them, and the other 9 were rules that
+  the frame did not mention. Together they held about 1,200 words of rules, most of it
+  read-back wording, beside a frame of 685. Of the next 10 collision questions, 8
+  arose from at least one of them, and one answer the frame did not name was behind 5.
+  Setting aside what the new frame does not rest on was added for that. It has been
+  run with scripted replies, and on Linux on a copy of that run with a reply typed in
+  place of the framer. No model has run it.
+- **Looking the questions over together:** on Linux, on a copy of that run, with a
+  reply typed in place of the overseer. Its task held the 21 answers in force, what
+  the owner typed for each, and the 12 open questions with what had been put to the
+  owner about them, in about 8,000 words. Five questions were dropped or decided as
+  the typed reply said, what was done came back as the first question, and answering
+  that it was wrong left a second look with those words. No model has run it. In that
+  run a collision check and a rewriting of the frame had started in the same second
+  and raised two pairs of questions that asked the same thing.
 - **The cataloger, on this machine:** once, on PCGTools, 2026-12-13. One call listed 43
   parts and 43 calls read them, 22 on Claude Sonnet and 21 on Codex, five at a time, in
   24 minutes. No call failed. Nothing was written into the platform. In nine Claude
@@ -225,9 +302,9 @@ nothing else. So start in the folder whose own rules must hold.
   file, and the role went on another way. That run read samples as if they were
   libraries. A second listing under the changed text gave 40 parts, 8 of them examples,
   kept every library part as it was, and had the 8 read: 9 more calls, none failed.
-- **The framer, on this machine:** once, on three sentences. It proposed 23 statements
-  and raised 2 points. Its text has changed since, to raise a point for each proposal
-  the owner could want otherwise, and the changed text has not been run.
+- **The framer, on this machine:** first on three sentences, where it proposed 23
+  statements and raised 2 points. Then under a text that raised a point for each
+  proposal the owner could want otherwise: 10 points at first, and the run above.
 - **The cataloger's use of git:** by hand, on Linux, with replies typed in place of a
   model: a first listing, a commit that changes one part, a commit that adds a folder,
   and a platform that is not under git.

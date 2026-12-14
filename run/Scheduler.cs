@@ -134,7 +134,7 @@ static class Scheduler
                 using (a.Lock())
                 {
                     Flow.Tidy(a);
-                    ready = Flow.Ready(a, notes);
+                    ready = Flow.Ready(a, notes, down);
                     // While it watches with nothing to do, the board is written only when something changed.
                     string state = string.Join("|", ready.Select(j => j.Key)) + "#" + string.Join("|", notes) + "#" + string.Join("|", running.Values.Select(j => j.Key))
                                    + "#" + (File.Exists(a.Rel("ledger.md")) ? new FileInfo(a.Rel("ledger.md")).Length : 0);

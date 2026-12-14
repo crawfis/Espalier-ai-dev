@@ -15,7 +15,7 @@ static class Roles
     public static readonly string[] All =
     {
         "cataloger", "framer", "surveyor", "decomposer", "binder", "question-writer", "pushback", "collision",
-        "answer-writer", "builder", "comparer", "repair",
+        "answer-writer", "overseer", "builder", "comparer", "repair",
     };
 
     public static string RoleText(App a, string role)
@@ -169,16 +169,31 @@ static class Roles
                 if (job.Variant == "revise")
                 {
                     Give("frame.md", "THE FRAME AS IT STANDS");
-                    var raised = a.Points().Where(p => p.RaisedByRole is "framer" or "collision").Select(p => p.Id).ToList();
+                    var raised = a.Points().Where(p => !p.Oversaw && p.RaisedByRole is "framer" or "collision" or "overseer").Select(p => p.Id).ToList();
                     Body("the points already raised on the frame, and the rule in force for each", raised.Count > 0 ? a.RulesText(raised) : "None.");
                     var why = a.FrameStale();
                     T.Write(Path.Combine(callDir, "frame-stale-given.txt"), why);
-                    Body("why the frame is written again", why.Count > 0
-                        ? "The rule changed on: " + string.Join("; ", why)
-                        : "It was started by hand. Bring the frame in line with your role as it reads now.");
-                    Body("what to write",
-                        "Write _out/frame.md again in full, as your role says for a frame that already exists. Raise a point only\n" +
-                        "for a proposal that has none. Never raise again a point that is listed above: name it in the frame by its id.");
+                    // What the owner said about the whole application outweighs the frame and the answers before it.
+                    var said = why.Where(l => l.StartsWith(Owner.Said, StringComparison.Ordinal)).Select(l => l[Owner.Said.Length..].Trim()).ToList();
+                    var rules = why.Where(l => !l.StartsWith(Owner.Said, StringComparison.Ordinal)).ToList();
+                    if (AsideText(a) is { Length: > 0 } asideNow)
+                        Body("SET ASIDE WHEN THE OWNER CHANGED COURSE EARLIER, with what had been answered. None of these is a rule. Where the frame you write\n" +
+                             "rests on one, name it on a RESTORE line and it is a rule again. Never raise a new point for what one of these answered", asideNow);
+                    if (said.Count > 0)
+                        Body("THE OWNER HAS SAID THIS ABOUT THE WHOLE APPLICATION, since the frame was written. It is in description.md too", string.Join("\n\n", said));
+                    Body("why the frame is written again",
+                        (said.Count > 0 ? "The owner said something about the whole application, given above. " : "") +
+                        (rules.Count > 0 ? "The rule changed on: " + string.Join("; ", rules)
+                            : said.Count > 0 ? "" : "It was started by hand. Bring the frame in line with your role as it reads now."));
+                    Body("what to write", said.Count > 0
+                        ? "Do what your role says for when the owner has said something about the whole application. Write\n" +
+                          "_out/frame.md again from the description as it now reads. Reply with a NOW line, a KEEP line naming every\n" +
+                          "point listed above that the new frame rests on, and a DROP line for each one whose question no longer arises.\n" +
+                          "A point you neither keep, nor name in the frame, nor drop is set aside: it is kept on file and is no longer a rule.\n" +
+                          "Never raise again a point that is listed above, nor one that asks in other words what a listed point asks."
+                        : "Write _out/frame.md again in full, as your role says for a frame that already exists. Raise a point only\n" +
+                          "for a proposal that has none. Never raise again a point that is listed above, nor one that asks in other\n" +
+                          "words what a listed point asks: name the listed point in the frame by its id.");
                 }
                 break;
 
@@ -257,6 +272,11 @@ static class Roles
                     Body("THE ANSWER, AS READ BACK TO THE PERSON WHO GAVE IT",
                         $"RULE AS READ: {ans.Get("RULE AS READ")}\nADDED: {(ans.Get("ADDED").Length > 0 ? ans.Get("ADDED") : "NONE")}" +
                         (ans.Get("CONSEQUENCE").Length > 0 ? $"\nCONSEQUENCE: {ans.Get("CONSEQUENCE")}" : ""));
+                if (ans.Reread && T.All(ans.L, "EARLIER PUSHBACK").FirstOrDefault(l => l.StartsWith(job.Model + " ", StringComparison.Ordinal)) is { } before)
+                    Body("WHAT YOU SAID OF THE FIRST READ-BACK. It was written again since, and the one above is the second", before);
+                if (ans.Replied)
+                    Body("THE PERSON HAS REPLIED ONCE ALREADY",
+                        "They are not asked a second time. A question or an objection from you is listed beside the rule as a doubt, and the rule is built on.");
                 if (p.RuleNow.Length > 0) Body("the rule built on until now", p.RuleNow);
                 break;
             }
@@ -264,10 +284,51 @@ static class Roles
             case "collision":
             {
                 Body("frame.md", T.ReadText(a.Rel("frame.md")));
-                var lines = a.Points().Where(p => p.RuleNow.Length > 0).Select(p => $"{p.Id}: {p.About}\n    ANSWER: {p.RuleNow}");
+                var lines = a.Points().Where(p => p.RuleNow.Length > 0 && !p.Dropped && !p.ReadsBack)
+                    .Select(p => $"{p.Id}{(p.Decided ? p.Detail ? " (a detail, decided without the owner)" : " (decided without the owner)" : "")}: {p.About}\n    ANSWER: {p.RuleNow}");
                 Body("every current answer", string.Join("\n", lines));
-                var raised = a.Points().Where(p => p.RaisedByRole == "collision").Select(p => $"{p.Id} (between {string.Join(", ", p.Touches)}): {p.About}").ToList();
+                var raised = a.Points().Where(p => p.RaisedByRole == "collision")
+                    .Select(p => $"{p.Id} (between {string.Join(", ", p.Touches)}{(p.Dropped ? "; dropped, the owner no longer wants it asked" : "")}): {p.About}").ToList();
                 Body("collisions already raised. Do not report any of these again", raised.Count > 0 ? string.Join("\n", raised) : "None.");
+                // What another role has already put to the owner is not put to them a second time as a collision.
+                var open = a.Points().Where(p => p.State == "open" && p.RaisedByRole != "collision" && !p.ReadsBack && p.Last == null).Select(p => $"{p.Id}: {p.About}").ToList();
+                if (open.Count > 0) Body("questions that are open already. Do not raise a collision that asks what one of these asks", string.Join("\n", open));
+                if (AsideText(a) is { Length: > 0 } setAside)
+                    Body("answered before the owner changed course, and set aside. None is a rule, and nothing collides with one. Where a collision's question\n" +
+                         "is one that the owner answered here, take what they answered then (TAKE) and make it LEVEL: detail", setAside);
+                break;
+            }
+
+            case "overseer":
+            {
+                Give("description.md", "what the owner wants, in their own words, with what they have said since");
+                Give("frame.md", Frame);
+                var all = a.Points().Where(p => !p.Oversaw).ToList();
+                // What the owner now wants, read back to them after they changed course, is in force like an answer.
+                var inForce = all.Where(p => p.State == "answered" || p.Decided || (p.ReadsBack && !p.Dropped)).Select(p => p.Id).ToList();
+                Body("EVERY ANSWER IN FORCE", inForce.Count > 0 ? a.RulesText(inForce) : "None yet.");
+                // The rules are how each answer was read. What the owner typed is theirs, and says how they decide.
+                var typed = all.Where(p => p.State == "answered")
+                    .Select(p => (p.Id, Ans: p.Answers.LastOrDefault(x => x.Status == "current" && !x.ByMethod)))
+                    .Where(x => x.Ans != null && x.Ans.Get("AS TYPED").Length > 0)
+                    .Select(x => $"{x.Id}: {T.OneLine(x.Ans!.Get("AS TYPED"))}" + string.Concat(x.Ans.Replies.Select(r => $"\n    then replied: {T.OneLine(r.Text)}"))).ToList();
+                if (typed.Count > 0) Body("WHAT THE OWNER TYPED for those answers, word for word. The rules above are how their words were read", string.Join("\n", typed));
+                var open = all.Where(p => !p.ReadsBack && Board.Stage(p) is "asked" or "confirm" or "question" or "preparing").ToList();
+                Body("EVERY QUESTION THAT IS STILL OPEN. Deal with each one of them", open.Count > 0 ? string.Join("\n\n", open.Select(OpenQuestion)) : "None.");
+                var gone = all.Where(p => p.Dropped && !p.Aside && !p.ReadsBack).Select(p => $"{p.Id}: {p.About} ({T.Get(p.L, "DROPPED")})").ToList();
+                if (gone.Count > 0) Body("dropped already. Do not ask any of these again", string.Join("\n", gone));
+                if (AsideText(a) is { Length: > 0 } setAside)
+                    Body("answered before the owner changed course, and set aside. None is a rule. Where an open question asks what the owner answered here,\n" +
+                         "it is SETTLED at what they answered then: name this point as the answer it follows from", setAside);
+                // The owner said the last look was not right: their words, and what that look did.
+                var asked = T.Read(a.Rel("oversee.md"));
+                if (T.Get(asked, "AFTER") is { Length: > 0 } after && a.Points().FirstOrDefault(p => p.Id == after) is { } before)
+                {
+                    Body("WHAT THE LAST LOOK OVER THE QUESTIONS DID, as it was read back to the owner", string.Join("\n", before.Text()));
+                    Body("THE OWNER SAID THIS ABOUT IT. It outweighs what that look did",
+                        string.Join("\n", asked.SkipWhile(l => l.Trim().Length > 0).Skip(1)).Trim() +
+                        "\n\nDo what your role says for when the owner has said the last look was not right.");
+                }
                 break;
             }
 
@@ -280,6 +341,14 @@ static class Roles
                 var earlier = p.Answers.Where(x => x.N < ans.N).SelectMany(x => x.L.Append("")).ToList();
                 if (earlier.Count > 0) Body("earlier answers", string.Join("\n", earlier));
                 Body("THE ANSWER, AS TYPED", Typed(ans) + "\n\nGIVEN BY: " + ans.By);
+                if (job.Variant.EndsWith('r'))
+                {
+                    Body("YOUR READ-BACK OF IT, WHICH WAS OBJECTED TO",
+                        $"RULE AS READ: {ans.Get("RULE AS READ")}\nADDED: {(ans.Get("ADDED").Length > 0 ? ans.Get("ADDED") : "NONE")}" +
+                        (ans.Get("CONSEQUENCE").Length > 0 ? $"\nCONSEQUENCE: {ans.Get("CONSEQUENCE")}" : ""));
+                    Body("THE OBJECTIONS TO YOUR READ-BACK. Write it again, as your role says for a read-back that was objected to",
+                        string.Join("\n\n", ans.Objections.Where(o => o.ReadBack).Select(o => $"{o.Model} objects:\n{Board.Reasons(p, ans, o.Model)}")));
+                }
                 Body("what was proposed when the point was raised, which stands if the person leaves the choice open",
                     T.Get(p.L, "PROPOSED") is { Length: > 0 } proposal ? proposal : p.RuleNow.Length > 0 ? p.RuleNow : "Nothing was proposed.");
                 var rests = a.Nodes().Where(n => n.RestsOn.Contains(p.Id)).Take(12)
@@ -385,15 +454,93 @@ static class Roles
         return new Prepared(text.ToString(), cwd, add.Distinct().ToList(), protect.Distinct().ToList(), files, ownRules);
     }
 
+    /// <summary>
+    /// What was set aside when the owner changed course, with what had been answered: for the roles
+    /// that may bring one back, or settle a question at what the owner answered then.
+    /// </summary>
+    static string AsideText(App a) => string.Join("\n", a.Points().Where(p => p.Aside).Select(p =>
+        $"{p.Id}: {p.About}" +
+        (p.Answers.LastOrDefault(x => !x.ByMethod) is { } ans ? $"\n    THE OWNER TYPED: {T.OneLine(Typed(ans))}" : "") +
+        (p.RuleNow.Length > 0 ? $"\n    THE RULE IT HAD: {p.RuleNow}" : "")));
+
+    /// <summary>An open question as the overseer is shown it: where it stands, the question, and what the owner has said to it so far.</summary>
+    static string OpenQuestion(Point p)
+    {
+        var sb = new StringBuilder();
+        string stage = Board.Stage(p) switch
+        {
+            "asked" => p.Last!.Status == "sent back" ? "the owner answered, a model objected, and it was sent back to them" : "the owner answered, and something was asked about the answer",
+            "confirm" => "the owner answered; it was read back and is built on; it waits only to be confirmed",
+            _ => "not answered yet",
+        };
+        sb.Append($"{p.Id} [{stage}]: {p.About}\n");
+        if (p.Touches.Count > 0) sb.Append($"  It arose between the answers to {string.Join(", ", p.Touches)}.\n");
+        var text = Board.Question(p);
+        if (text.Count > 0) sb.Append("  THE QUESTION AS ASKED:\n" + string.Join("\n", text.Select(l => "    " + l)) + "\n");
+        if (p.Last is { ByMethod: false } ans)
+        {
+            sb.Append($"  THE OWNER ANSWERED{(p.Answers.Count > 1 ? $" (answer {ans.N} to this question)" : "")}: {Typed(ans).Replace("\n", "\n    ")}\n");
+            if (ans.Get("RULE AS READ").Length > 0) sb.Append($"  READ BACK AS: {ans.Get("RULE AS READ")}\n");
+            foreach (var ask in Board.Asks(p, ans))
+                sb.Append($"  PUT TO THE OWNER ({ask.Model} {(ask.Objects ? "objects" : "asks")}): {T.OneLine(ask.Text.Length > 0 ? ask.Text : ask.Reasons)}\n");
+        }
+        if (p.RuleNow.Length > 0) sb.Append($"  BUILT ON MEANWHILE: {p.RuleNow}\n");
+        return sb.ToString().TrimEnd();
+    }
+
+    /// <summary>
+    /// Raises the point that reads back to the owner what was done for them: what their words about
+    /// the whole application were taken to mean, or what the overseer did with the questions. An
+    /// earlier one of the same kind that still waits is replaced. Answering it takes no model.
+    /// </summary>
+    static string ReadBack(App a, string role, string about, string what, string taken, IEnumerable<string> body, bool supersedes = false)
+    {
+        string id = a.NewId("P");
+        // What the owner now wants replaces what they wanted before, even where they had said yes to that.
+        foreach (var old in a.Points().Where(p => (p.State == "open" || (supersedes && p.State == "answered")) && p.Id != id && T.Get(p.L, "READS BACK") == what))
+        {
+            T.Set(old.L, "DROPPED", $"replaced by {id} ({DateTime.Now:yyyy-MM-dd})");
+            old.Set("STATE", "dropped");
+        }
+        var lines = new List<string>
+        {
+            $"POINT: {id}", $"RAISED BY: {role} on app", $"ABOUT: {about}", "FOR: owner", "INTERRUPT: no", "LEVEL: shape", $"READS BACK: {what}",
+            $"PROPOSED: {taken}", $"RULE NOW: {taken}", "ROUTE: ask", "STATE: open", "",
+        };
+        lines.AddRange(body);
+        T.Write(a.Rel($"points/{id}/point.md"), lines);
+        return id;
+    }
+
     /// <summary>An answer as its giver gave it: what they typed, and under it what they replied when asked about an earlier reading of it.</summary>
     static string Typed(Answer ans) => ans.Get("AS TYPED") + (ans.Replies.Count == 0 ? "" :
         "\n\nREPLIES, WHICH ARE PART OF THE ANSWER. The person gave them when asked about an earlier reading of it:\n" +
-        string.Join("\n", ans.Replies.Select(r => r.To == "unasked" ? $"- Added without being asked: {r.Text}" : $"- Put to the person ({r.To})\n  The person replied: {r.Text}")));
+        string.Join("\n", ans.Replies.Select(r => r.To is "unasked" or Owner.OwnWords ? $"- The person also said, in their own words: {r.Text}" : $"- Put to the person ({r.To})\n  The person replied: {r.Text}")));
 
     static Answer? AnswerFor(Point p, string variant)
     {
-        int n = int.TryParse(variant.TrimStart('a'), out var x) ? x : 0;
+        // "a3" is the third answer, and "a3r" the second read-back of it.
+        int n = int.TryParse(Regex.Match(variant, @"\d+").Value, out var x) ? x : 0;
         return p.Answers.FirstOrDefault(a => a.N == n) ?? p.Last;
+    }
+
+    /// <summary>The text of the lettered choice a role says it would build on, without its letter. Empty when it names none of them.</summary>
+    static string Chosen(string choices, string take)
+    {
+        // "(b)", or a bare letter at the start: "b", "b. because ...".
+        var named = Regex.Match(take, @"\(([a-h])\)", RegexOptions.IgnoreCase);
+        if (!named.Success) named = Regex.Match(take, @"^\s*([a-h])\b(?!\s+\w)", RegexOptions.IgnoreCase);
+        var letter = named.Groups[1].Value.ToLowerInvariant();
+        if (letter.Length == 0) return "";
+        var text = new List<string>();
+        bool mine = false;
+        foreach (var line in choices.Split('\n'))
+        {
+            var m = Regex.Match(line, @"^\s*\(([a-h])\)\s+(.*)$", RegexOptions.IgnoreCase);
+            if (m.Success) { mine = m.Groups[1].Value.ToLowerInvariant() == letter; if (mine) text.Add(m.Groups[2].Value); }
+            else if (mine) text.Add(line);
+        }
+        return T.OneLine(string.Join(" ", text));
     }
 
     static string ChosenCode(App a, Node x, string chosen)
@@ -467,6 +614,7 @@ static class Roles
                 "decomposer" => spec || raised,
                 "binder" => f.Path == job.Target + "/binding.md" || spec || raised,
                 "question-writer" => raised,
+                "overseer" => raised && PointFile.IsMatch(f.Path),
                 "builder" => raised || f.Path.StartsWith("code/"),
                 "comparer" => raised || (mine && EvidenceFile.IsMatch(f.Path)),
                 _ => false,
@@ -508,6 +656,8 @@ static class Roles
                 if (T.Get(p.L, "FOR") == null) T.Set(p.L, "FOR", "owner");
                 // What the role proposes is built on from now, until the point is answered.
                 if (T.Get(p.L, "PROPOSED") is { Length: > 0 } proposed && !None(proposed)) T.Set(p.L, "RULE NOW", T.OneLine(proposed));
+                // A detail is not asked. What was proposed is built on, and the owner may overturn it.
+                if (p.Detail && p.RuleNow.Length > 0) T.Set(p.L, "ROUTE", "decided");
                 p.Set("STATE", "open");
             }
             else if (FlagFile.IsMatch(f.Path) || RequestFile.IsMatch(f.Path))
@@ -580,17 +730,130 @@ static class Roles
             case "framer":
             {
                 if (!a.Has("frame.md")) return "unusable: no frame.md in the reply" + extra;
+                var said = new List<string>();
                 if (job.Variant == "revise")
                 {
                     if (!written.Contains("frame.md")) return "unusable: the frame was not written again" + extra;
                     // The changes this call was told of are dealt with. Any that came in meanwhile stay.
                     var told = T.Read(Path.Combine(callDir, "frame-stale-given.txt")).ToHashSet();
+                    said = told.Where(l => l.StartsWith(Owner.Said, StringComparison.Ordinal)).Select(l => l[Owner.Said.Length..].Trim()).ToList();
                     var left = a.FrameStale().Where(l => !told.Contains(l)).ToList();
                     if (left.Count > 0) T.Write(a.Rel("frame-stale.md"), left);
                     else File.Delete(a.Rel("frame-stale.md"));
                 }
                 int raisedNow = created.Count(i => i[0] == 'P');
-                return $"ok ({(raisedNow == 1 ? "1 point" : raisedNow + " points")} raised)" + extra;
+                var parts = new List<string> { $"{(raisedNow == 1 ? "1 point" : raisedNow + " points")} raised" };
+                if (created.Count(i => i[0] == 'P' && new Point(a, i).Decided) is > 0 and var details) parts.Add($"{details} of them decided as details");
+
+                // The owner said something about the whole application. Only then may the framer drop a
+                // point or bring one back, and what it took the owner to mean is read back to them.
+                // The frame was written with these answers in it, so bringing them back does not make it stale.
+                void InTheFrame(IEnumerable<string> ids)
+                {
+                    var still = a.FrameStale().Where(l => !ids.Any(id => l.StartsWith(id + " was brought back"))).ToList();
+                    if (still.Count > 0) T.Write(a.Rel("frame-stale.md"), still);
+                    else File.Delete(a.Rel("frame-stale.md"));
+                }
+                if (said.Count > 0)
+                {
+                    string today = DateTime.Now.ToString("yyyy-MM-dd");
+                    var known = a.Points().Where(p => !created.Contains(p.Id)).ToDictionary(p => p.Id);
+                    var dropped = new List<(Point P, string Why)>();
+                    foreach (var line in T.LabelAll(rest, "DROP").SelectMany(v => v.Split('\n')))
+                    {
+                        var m = Regex.Match(line, @"(P\d{4})\s*[|:,-]?\s*(.*)$");
+                        if (!m.Success || !known.TryGetValue(m.Groups[1].Value, out var p) || p.Dropped || dropped.Any(d => d.P.Id == p.Id)) continue;
+                        string why = T.OneLine(m.Groups[2].Value).TrimEnd('.');
+                        T.Set(p.L, "DROPPED", $"{(why.Length > 0 ? why : "it no longer arises")} ({DateTime.Now:yyyy-MM-dd})");
+                        p.Set("STATE", "dropped");
+                        dropped.Add((p, why));
+                        // Nothing is built on a dropped point: every spec that rested on it is written again.
+                        foreach (var n in a.Nodes().Where(n => n.RestsOn.Contains(p.Id) && n.State != "stale"))
+                        {
+                            n.Supersede($"{p.Id} was dropped");
+                            T.Set(n.L, "STALE BECAUSE", $"{p.Id} was dropped: {why}");
+                            n.Set("STATE", "stale");
+                        }
+                    }
+                    var restored = new HashSet<string>();
+                    foreach (Match m in Regex.Matches(string.Join(" ", T.LabelAll(rest, "RESTORE")), @"P\d{4}"))
+                        if (known.TryGetValue(m.Value, out var back) && back.Dropped && !dropped.Any(d => d.P.Id == back.Id)) { Owner.BringBack(a, back); restored.Add(back.Id); }
+                    InTheFrame(restored);
+
+                    // What was answered before was answered about the application as it was then. It stays a
+                    // rule only where the new frame rests on it: the frame names it, or the framer keeps it.
+                    // The rest of what was raised on the frame is set aside: kept, listed, and brought back by a click.
+                    var rests = Regex.Matches(T.ReadText(a.Rel("frame.md")), @"P\d{4}").Select(m => m.Value).ToHashSet();
+                    foreach (Match m in Regex.Matches(string.Join(" ", T.LabelAll(rest, "KEEP")), @"P\d{4}")) rests.Add(m.Value);
+                    var aside = new List<Point>();
+                    foreach (var p in known.Values.Where(p => !p.Dropped && !p.ReadsBack && !rests.Contains(p.Id) && !restored.Contains(p.Id)
+                                                              && p.RaisedByRole is "framer" or "collision" or "overseer").OrderBy(p => p.Id, StringComparer.Ordinal))
+                    {
+                        T.Set(p.L, "SET ASIDE", today);
+                        T.Set(p.L, "DROPPED", $"set aside when you changed course: what you now want does not rest on it ({today})");
+                        p.Set("STATE", "dropped");
+                        aside.Add(p);
+                        foreach (var n in a.Nodes().Where(n => n.RestsOn.Contains(p.Id) && n.State != "stale"))
+                        {
+                            n.Supersede($"{p.Id} was set aside");
+                            T.Set(n.L, "STALE BECAUSE", $"{p.Id} was set aside when the owner changed course");
+                            n.Set("STATE", "stale");
+                        }
+                    }
+                    if (dropped.Count > 0) parts.Add($"{dropped.Count} dropped");
+                    if (aside.Count > 0) parts.Add($"{aside.Count} set aside");
+                    if (restored.Count > 0) parts.Add($"{restored.Count} brought back");
+
+                    string now = One("NOW");
+                    if (!None(now))
+                    {
+                        var stand = a.Points().Where(p => p.State == "answered" && !p.ReadsBack && p.Answers.Any(x => x.Status == "current" && !x.ByMethod)).Select(p => p.Id).ToList();
+                        var lines = new List<string> { "You said:" };
+                        lines.AddRange(said.Select(s => $"- {s}"));
+                        lines.AddRange(new[] { "", "It was taken to mean:", "", now, "" });
+                        if (dropped.Count > 0)
+                        {
+                            lines.Add(dropped.Count == 1 ? "One question no longer arises and was dropped. It can be brought back from the list of dropped questions:"
+                                : $"{dropped.Count} questions no longer arise and were dropped. Any of them can be brought back from the list of dropped questions:");
+                            lines.AddRange(dropped.Select(d => $"- {d.P.Id}: {d.P.About}{(d.Why.Length > 0 ? $" Dropped because: {d.Why}." : "")}"));
+                        }
+                        else lines.Add("No question was dropped.");
+                        if (aside.Count > 0)
+                        {
+                            // What had been answered, in the owner's words, cut short: the whole is on the point's own page.
+                            string Had(Point p) => p.Answers.LastOrDefault(x => !x.ByMethod) is { } ans && T.OneLine(ans.Get("AS TYPED")) is { Length: > 0 } typed
+                                ? $" You had answered: {(typed.Length > 140 ? typed[..140].TrimEnd() + "..." : typed)}" : "";
+                            lines.Add("");
+                            lines.Add(aside.Count == 1
+                                ? "One earlier answer or question was set aside, because what you now want does not rest on it. It is kept, it is no longer a rule, and it can be brought back from the list of what was set aside:"
+                                : $"{aside.Count} earlier answers and questions were set aside, because what you now want does not rest on them. They are kept, they are no longer rules, and any of them can be brought back from the list of what was set aside:");
+                            lines.AddRange(aside.Select(p => $"- {p.Id}: {p.About}{Had(p)}"));
+                        }
+                        lines.Add("");
+                        if (stand.Count == 0) lines.Add("None of your earlier answers is a rule now.");
+                        else
+                        {
+                            lines.Add(stand.Count == 1 ? "One answer of yours still stands, because what you now want rests on it:" : $"{stand.Count} answers of yours still stand, because what you now want rests on them:");
+                            lines.Add("- " + string.Join(", ", stand));
+                        }
+                        lines.AddRange(new[] { "", "(a) Yes, that is what I want now.", "(b) No. Say in the box, in your own words, what is wrong." });
+                        string id = ReadBack(a, "framer", "You said something about the whole application. Is this what you now want?",
+                            "what the owner said about the whole application", now, lines, supersedes: true);
+                        parts.Add($"what the owner said is read back as {id}");
+                    }
+                }
+                else if (job.Variant == "revise")
+                {
+                    // An ordinary rewriting drops nothing. It may bring back what was set aside, where the frame has come to rest on it.
+                    var again = new List<string>();
+                    foreach (Match m in Regex.Matches(string.Join(" ", T.LabelAll(rest, "RESTORE")), @"P\d{4}"))
+                        if (!again.Contains(m.Value) && a.Points().FirstOrDefault(x => x.Id == m.Value) is { Aside: true } back) { Owner.BringBack(a, back); again.Add(back.Id); }
+                    InTheFrame(again);
+                    if (again.Count > 0) parts.Add($"{again.Count} brought back");
+                }
+                int words = T.ReadText(a.Rel("frame.md")).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+                parts.Add($"the frame is {words} words");
+                return $"ok ({string.Join(", ", parts)})" + extra;
             }
 
             case "surveyor":
@@ -654,9 +917,16 @@ static class Roles
                 var ans = AnswerFor(p, job.Variant);
                 if (ans == null) return "unusable: the answer is gone";
                 T.WriteText(Path.Combine(p.Dir, $"pushback-a{ans.N}-{job.Model}.md"), reply);
+                string Flat(string label) => One(label).Replace('|', '/');
                 string line = $"{job.Model} {verdict}";
-                if (!None(One("CHANGES"))) line += $" | changes: {One("CHANGES")}";
-                if (!None(One("FOLLOW-UP"))) line += $" | follow-up: {One("FOLLOW-UP")}";
+                // An objection says what it is against. One that names neither is taken as against the answer.
+                if (verdict == "OBJECT") line += $" | objects to: {(One("OBJECTS TO").StartsWith("read", StringComparison.OrdinalIgnoreCase) ? "read-back" : "answer")}";
+                if (!None(One("CHANGES"))) line += $" | changes: {Flat("CHANGES")}";
+                if (!None(One("FOLLOW-UP")))
+                {
+                    line += $" | follow-up: {Flat("FOLLOW-UP")}";
+                    if (!None(One("CHOICES"))) line += $" | choices: {Flat("CHOICES")}";
+                }
                 ans.AddLine("PUSHBACK", line);
                 bool newRule = false;
                 if (ans.ByMethod && ans.Status == "proposed")
@@ -683,15 +953,17 @@ static class Roles
                 // Each collision is a question of its own. The answers it arises between stay in force
                 // until it is answered.
                 var known = a.Points().ToDictionary(p => p.Id);
-                var found = new List<(string Ids, string Question, string Case, string Choices)>();
+                var found = new List<(string Ids, string Question, string Case, string Choices, string Level, string Take)>();
                 foreach (var (label, value) in T.Labels(rest))
                 {
-                    if (label == "COLLISION") found.Add((value.Split('\n')[0], "", "", ""));
+                    if (label == "COLLISION") found.Add((value.Split('\n')[0], "", "", "", "", ""));
                     else if (found.Count > 0 && label == "QUESTION" && found[^1].Question.Length == 0) found[^1] = found[^1] with { Question = T.OneLine(value) };
                     else if (found.Count > 0 && label == "CASE" && found[^1].Case.Length == 0) found[^1] = found[^1] with { Case = value.Trim() };
                     else if (found.Count > 0 && label == "CHOICES" && found[^1].Choices.Length == 0) found[^1] = found[^1] with { Choices = value.Trim() };
+                    else if (found.Count > 0 && label == "LEVEL" && found[^1].Level.Length == 0) found[^1] = found[^1] with { Level = T.OneLine(value).ToLowerInvariant() };
+                    else if (found.Count > 0 && label == "TAKE" && found[^1].Take.Length == 0) found[^1] = found[^1] with { Take = T.OneLine(value) };
                 }
-                int raisedNow = 0;
+                int raisedNow = 0, decidedNow = 0;
                 foreach (var c in found)
                 {
                     var hit = Regex.Matches(c.Ids, @"P\d{4}").Select(m => m.Value).Distinct().Where(known.ContainsKey).OrderBy(x => x).ToList();
@@ -712,14 +984,128 @@ static class Roles
                     var lines = new List<string>
                     {
                         $"POINT: {id}", "RAISED BY: collision on app", $"ABOUT: {question}", $"FOR: {(seats.Count == 1 ? seats[0] : "owner")}", "INTERRUPT: no",
-                        $"TOUCHES: {touches}", $"FOUND BY: {job.Model}", "STATE: open",
+                        $"TOUCHES: {touches}", $"FOUND BY: {job.Model}",
                     };
+                    // The choice the finder would build on stands until the point is answered. Where the
+                    // collision is a detail, that choice is the decision and nobody is asked.
+                    string taken = Chosen(c.Choices, c.Take);
+                    bool detail = c.Level.StartsWith("detail") && taken.Length > 0;
+                    if (c.Level.Length > 0) lines.Add($"LEVEL: {(detail ? "detail" : "shape")}");
+                    if (taken.Length > 0) { lines.Add($"PROPOSED: {taken}"); lines.Add($"RULE NOW: {taken}"); }
+                    if (detail) { lines.Add("ROUTE: decided"); decidedNow++; }
+                    lines.Add("STATE: open");
                     if (c.Case.Length > 0) { lines.Add(""); lines.AddRange(c.Case.Split('\n')); }
                     if (c.Choices.Length > 0) { lines.Add(""); lines.AddRange(c.Choices.Split('\n')); }
                     T.Write(a.Rel($"points/{id}/point.md"), lines);
                     raisedNow++;
                 }
-                return $"ok ({(raisedNow == 1 ? "1 question" : raisedNow + " questions")} raised)";
+                return $"ok ({(raisedNow == 1 ? "1 question" : raisedNow + " questions")} raised{(decidedNow > 0 ? $", {decidedNow} of them decided as details" : "")})";
+            }
+
+            case "overseer":
+            {
+                // It deals with questions that are open and not being read back. Anything else it names is left alone.
+                var known = a.Points().Where(p => !created.Contains(p.Id) && p.State == "open" && !p.ReadsBack && p.Last?.Status != "new").ToDictionary(p => p.Id);
+                var back = new List<string>();
+                string today = DateTime.Now.ToString("yyyy-MM-dd");
+                var same = new List<string>(); var settled = new List<string>(); var details = new List<string>(); var gone = new List<string>(); var wider = new List<string>();
+                var done = new HashSet<string>();
+                Point? Open(string text) => Regex.Match(text, @"P\d{4}").Value is { Length: > 0 } id && known.TryGetValue(id, out var p) && done.Add(id) ? p : null;
+                void Drop(Point p, string why)
+                {
+                    T.Set(p.L, "DROPPED", $"{why} ({today})");
+                    p.Set("STATE", "dropped");
+                    foreach (var n in a.Nodes().Where(n => n.RestsOn.Contains(p.Id) && n.State != "stale"))
+                    {
+                        n.Supersede($"{p.Id} was dropped");
+                        T.Set(n.L, "STALE BECAUSE", $"{p.Id} was dropped: {why}");
+                        n.Set("STATE", "stale");
+                    }
+                }
+                void Decide(Point p, string rule, string why, bool detail)
+                {
+                    bool differs = Plain(rule) != Plain(p.RuleNow);
+                    T.Set(p.L, "RULE NOW", rule);
+                    if (detail) T.Set(p.L, "LEVEL", "detail");
+                    T.Set(p.L, "DECIDED", $"{(why.Length > 0 ? why : "by the overseer")} ({job.Model}, {today})");
+                    p.Set("ROUTE", "decided");
+                    if (differs) Flow.Spread(a, p.Id, "was decided by the overseer");
+                }
+                foreach (var (label, raw) in T.Labels(rest))
+                {
+                    var part = T.OneLine(raw).Split('|').Select(x => x.Trim().TrimEnd('.')).ToList();
+                    string Why(int from) => string.Join("; ", part.Skip(from).Where(x => x.Length > 0));
+                    switch (label)
+                    {
+                        case "SAME":
+                        {
+                            var m = Regex.Match(part[0], @"(P\d{4})\D+(P\d{4})");
+                            if (!m.Success || !known.ContainsKey(m.Groups[1].Value) || a.Points().All(p => p.Id != m.Groups[2].Value || p.Dropped) || Open(m.Groups[1].Value) is not { } dup) break;
+                            Drop(dup, $"it asks what {m.Groups[2].Value} asks{(Why(1).Length > 0 ? ": " + Why(1) : "")}");
+                            same.Add($"- {dup.Id}, which asks what {m.Groups[2].Value} asks: {dup.About}");
+                            break;
+                        }
+                        case "SETTLED" or "DETAIL" when part.Count >= 2 && part[1].Length > 0 && Open(part[0]) is { } p:
+                            Decide(p, part[1] + ".", Why(2), label == "DETAIL");
+                            (label == "DETAIL" ? details : settled).Add($"- {p.Id}: {p.About} Built on: {part[1]}.{(Why(2).Length > 0 ? $" Why: {Why(2)}." : "")}");
+                            break;
+                        case "GONE" when Open(part[0]) is { } p:
+                            Drop(p, Why(1).Length > 0 ? Why(1) : "it no longer arises");
+                            gone.Add($"- {p.Id}: {p.About}{(Why(1).Length > 0 ? $" Why: {Why(1)}." : "")}");
+                            break;
+                        // Undoing what an earlier look did: a dropped question comes back, a decided one is the owner's again.
+                        case "RESTORE" when Regex.Match(part[0], @"P\d{4}").Value is { Length: > 0 } id
+                                            && a.Points().FirstOrDefault(x => x.Id == id) is { Dropped: true, ReadsBack: false } p && done.Add(id):
+                            Owner.BringBack(a, p);
+                            back.Add($"- {p.Id}, brought back: {p.About}");
+                            break;
+                        case "KEEP":
+                            foreach (Match m in Regex.Matches(part[0], @"P\d{4}"))
+                                if (known.TryGetValue(m.Value, out var kept) && kept.Decided && done.Add(m.Value))
+                                {
+                                    Owner.Undecide(kept);
+                                    kept.Save();
+                                    back.Add($"- {kept.Id}, yours to answer again: {kept.About}");
+                                }
+                            break;
+                    }
+                }
+                // A wider question the overseer wrote stands in place of the ones it names.
+                foreach (var id in created.Where(i => i[0] == 'P').OrderBy(i => i))
+                {
+                    var asked = new Point(a, id);
+                    var replaced = new List<string>();
+                    foreach (Match m in Regex.Matches(T.Get(asked.L, "REPLACES") ?? "", @"P\d{4}"))
+                        if (Open(m.Value) is { } old) { Drop(old, $"replaced by {id}, a wider question"); replaced.Add(old.Id); }
+                    wider.Add($"- {id}{(replaced.Count > 0 ? $", in place of {string.Join(", ", replaced)}" : "")}: {asked.About}");
+                }
+                var left = a.Points().Where(p => !p.ReadsBack && Board.Stage(p) is "asked" or "confirm" or "question" or "preparing").Select(p => p.Id).ToList();
+                var said = new List<string>();
+                if (same.Count > 0) said.Add($"{same.Count} the same as another");
+                if (settled.Count > 0) said.Add($"{settled.Count} settled by an answer already given");
+                if (details.Count > 0) said.Add($"{details.Count} decided as details");
+                if (gone.Count > 0) said.Add($"{gone.Count} no longer arise");
+                if (wider.Count > 0) said.Add($"{wider.Count} wider {(wider.Count == 1 ? "question" : "questions")} asked");
+                if (back.Count > 0) said.Add($"{back.Count} given back to the owner");
+                said.Add($"{left.Count} left for the owner");
+                File.Delete(a.Rel("oversee.md"));
+                if (same.Count + settled.Count + details.Count + gone.Count + wider.Count + back.Count == 0) return $"ok (nothing changed; {left.Count} left for the owner)" + extra;
+
+                // What was done is read back to the owner, as the first thing they see.
+                string summary = None(One("SUMMARY")) ? "The questions were looked over together." : One("SUMMARY");
+                var body = new List<string> { "All the questions were looked over together, with every answer you have given.", "", summary, "" };
+                void Section(string title, List<string> lines) { if (lines.Count > 0) { body.Add(title); body.AddRange(lines); body.Add(""); } }
+                Section("Asked the same thing as another question, and dropped:", same);
+                Section("Settled by an answer you have already given, and not asked:", settled);
+                Section("Decided as details, and not asked:", details);
+                Section("No longer arise, and dropped:", gone);
+                Section("Asked in place of several narrower questions:", wider);
+                Section("Undone from the last look:", back);
+                body.Add(left.Count == 0 ? "Nothing is left for you to answer." : $"Left for you: {string.Join(", ", left)}.");
+                body.AddRange(new[] { "", "Anything dropped can be brought back, and anything decided is overturned by answering it.", "",
+                    "(a) That is fine.", "(b) Something is wrong. Say what, in the box." });
+                string readAs = ReadBack(a, "overseer", "All the questions were looked over together. Is what was done with them right?", "what the overseer did with the questions", summary, body);
+                return $"ok ({string.Join(", ", said)}; read back as {readAs})" + extra;
             }
 
             case "answer-writer":
@@ -734,8 +1120,32 @@ static class Roles
                 if (One("DEFERS").StartsWith("y", StringComparison.OrdinalIgnoreCase)) ans.Put("DEFERS", "yes");
                 if (One("CONSEQUENCE").Length > 0) ans.Put("CONSEQUENCE", One("CONSEQUENCE"));
                 if (One("WHY IT CHANGED").Length > 0) ans.Put("WHY IT CHANGED", One("WHY IT CHANGED"));
+                string result = "ok";
+                if (job.Variant.EndsWith('r'))
+                {
+                    // The second read-back. What was said of the first is kept, and the models that
+                    // objected to it judge this one.
+                    ans.Put("REREAD", "yes");
+                    foreach (var (model, _) in ans.Objections.Where(o => o.ReadBack).ToList())
+                    {
+                        int i = ans.L.FindIndex(l => l.StartsWith($"PUSHBACK: {model} ", StringComparison.Ordinal));
+                        if (i >= 0) ans.L[i] = "EARLIER " + ans.L[i];
+                        string file = Path.Combine(p.Dir, $"pushback-a{ans.N}-{model}.md");
+                        if (File.Exists(file)) File.Move(file, Path.Combine(p.Dir, $"pushback-a{ans.N}-{model}-first.md"), true);
+                    }
+                    result = "ok (the read-back was written again)";
+                }
+                else if (!None(One("BEYOND")))
+                {
+                    // The person said something about more than this point. It is not made into a rule
+                    // here. It goes into the description in their own words, and the frame is written again.
+                    string typed = ans.Get("AS TYPED") + " " + string.Join(" ", ans.Replies.Select(r => r.Text));
+                    string beyond = Plain(typed).Contains(Plain(One("BEYOND"))) ? One("BEYOND") : ans.Get("AS TYPED");
+                    ans.Put("BEYOND", beyond);
+                    if (Owner.Note(a, beyond, ans.By, $"in answer to {p.Id}")) result = "ok (the owner said something about the whole application: it is in the description)";
+                }
                 p.SaveAnswers();
-                return "ok";
+                return result;
             }
 
             case "builder":

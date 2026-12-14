@@ -47,7 +47,7 @@ static class Flow
     {
         var covered = T.Read(a.Rel("points/collisions/covered.txt")).ToHashSet();
         var entries = new List<string>();
-        foreach (var p in a.Points())
+        foreach (var p in a.Points().Where(p => !p.Dropped && !p.ReadsBack))
         {
             var last = p.Answers.LastOrDefault(x => x.Status is "read back" or "current");
             if (last != null && !covered.Contains($"{p.Id}#{last.N}")) entries.Add($"{p.Id}#{last.N}");
@@ -73,7 +73,7 @@ static class Flow
         // A point raised on the frame, or between answers to such points: the frame states the old
         // rule, so it is written again too.
         var point = new Point(a, pointId);
-        if (a.Has("frame.md") && point.RaisedByRole is "framer" or "collision") T.Append(a.Rel("frame-stale.md"), $"{pointId} {why}");
+        if (a.Has("frame.md") && point.RaisedByRole is "framer" or "collision" or "overseer") T.Append(a.Rel("frame-stale.md"), $"{pointId} {why}");
         // A question that arose between other answers changes what rests on those answers as well.
         var ids = point.Touches.Append(pointId).ToHashSet();
         foreach (var n in a.Nodes())
@@ -155,6 +155,9 @@ static class Flow
 
     static string Plain(string? x) => System.Text.RegularExpressions.Regex.Replace((x ?? "").ToLowerInvariant(), @"[^a-z0-9]+", " ").Trim();
 
+    /// <summary>The model that looks over all the questions at once: the overseer seat, or the framer's where an application has none.</summary>
+    public static Model? Overseer(App a) => a.SeatModels("overseer").FirstOrDefault() ?? a.SeatModels("framer").FirstOrDefault();
+
     /// <summary>True while a person's answer is still being read back or pushed back on.</summary>
     static bool Reading(App a) => a.Points().Any(p => p.State == "open" && p.Last is { Status: "new" });
 
@@ -218,6 +221,9 @@ static class Flow
                     // Left to the application: what was proposed stands, and there is nothing to push back on.
                     bool pushed = last.Deferred || pushers.All(m => last.PushedBy(m.Name) || Stuck(calls, new Job("pushback", p.Id, m.Name, v)));
                     if (!read || !pushed) continue;
+                    // A model objected to the read-back, not to the answer. The answer writer writes it
+                    // again, once, and the person is shown the second one.
+                    if (last.NeedsReread && reader != null && !Stuck(calls, new Job("answer-writer", p.Id, reader.Name, v + "r"))) continue;
                     if (last.SentBack) last.Put("STATUS", "sent back");
                     else
                     {
@@ -288,11 +294,22 @@ static class Flow
     }
 
     /// <summary>The role calls that are ready now. Notes say what is not running and why.</summary>
-    public static List<Job> Ready(App a, List<string> notes)
+    /// <param name="down">The tools that cannot run just now. Nothing waits for a call that only they could make.</param>
+    public static List<Job> Ready(App a, List<string> notes, ISet<string>? down = null)
     {
         var jobs = new List<Job>();
         var calls = a.Calls();
         bool reading = Reading(a);
+
+        // The collision check and the frame rewrite both raise questions, and side by side they raised
+        // the same question twice. So they go one after the other, and each is shown what the other
+        // raised. The collision check goes first. Where the owner has said something about the whole
+        // application the frame goes first, since that may drop the very answers a check would read.
+        var (batch, unread) = CollisionBatch(a);
+        bool frameStale = a.Has("frame.md") && a.FrameStale().Count > 0;
+        bool pivot = frameStale && a.FrameStale().Any(l => l.StartsWith(Owner.Said, StringComparison.Ordinal));
+        bool colliding = !reading && !pivot && unread.Count > 0 && a.Points().Count(p => p.RuleNow.Length > 0) >= 2
+            && a.SeatModels("collision").Any(m => down?.Contains(m.Via) != true && !File.Exists(a.Rel($"points/collisions/{batch}-{m.Name}.md")) && !Stuck(calls, new Job("collision", "app", m.Name, batch)));
 
         void Add(string role, string target, Model? m, string variant = "")
         {
@@ -349,10 +366,11 @@ static class Flow
             // An answer changed a rule the frame states: the framer writes the frame again.
             // It waits for every answer to be read back, so that one rewrite takes them all in.
             int before = jobs.Count;
-            bool stale = a.FrameStale().Count > 0;
+            bool stale = frameStale;
             if (stale && reading) notes.Add("The frame is written again once every answer has been read back.");
+            else if (stale && colliding) notes.Add("The frame is written again once the collision check has run, so that the two do not raise the same question.");
             else if (stale) Add("framer", "app", First("framer"), "revise");
-            bool reframing = stale && (reading || jobs.Count > before);
+            bool reframing = stale && (reading || colliding || jobs.Count > before);
             if (!a.Has("survey.md"))
             {
                 if (!Directory.Exists(a.Platform))
@@ -420,6 +438,10 @@ static class Flow
                 if ((readBack || reader == null || Stuck(calls, new Job("answer-writer", p.Id, reader.Name, v))) && !last.Deferred)
                     foreach (var m in a.SeatModels("pushback"))
                         if (!last.PushedBy(m.Name)) Add("pushback", p.Id, m, v);
+                // Every model has judged it, and one objected to the read-back: it is written again, once.
+                if (readBack && !last.Deferred && last.NeedsReread
+                    && a.SeatModels("pushback").All(m => last.PushedBy(m.Name) || Stuck(calls, new Job("pushback", p.Id, m.Name, v))))
+                    Add("answer-writer", p.Id, reader, v + "r");
             }
             else if (p.Route == "")
             {
@@ -437,6 +459,7 @@ static class Flow
         if (entries.Count > 0 && a.Points().Count(p => p.RuleNow.Length > 0) >= 2)
         {
             if (reading) notes.Add("The collision check runs once every answer has been read back.");
+            else if (pivot) notes.Add("The collision check runs once the frame has been written again for what the owner said.");
             else
                 foreach (var m in a.SeatModels("collision"))
                 {
@@ -445,6 +468,15 @@ static class Flow
                     Add("collision", "app", m, key);
                     if (jobs.Count > before) break;
                 }
+        }
+
+        // ---- a look over all the questions, when someone asks for one ----
+        // It comes last, so that it sees every answer and every question the other roles raised.
+        if (a.Has("oversee.md"))
+        {
+            if (reading) notes.Add("The questions are looked over once every answer has been read back.");
+            else if (colliding || frameStale) notes.Add("The questions are looked over once the collision check has run and the frame has been written again.");
+            else Add("overseer", "app", Overseer(a));
         }
 
         // ---- requests to the platform ----

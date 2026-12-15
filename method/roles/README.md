@@ -22,7 +22,7 @@ what its reply holds.
 | surveyor | read the platform | Searching by guessed names missed what the platform had, twice |
 | outfitter | read the platform, web search | Added after the first piece built came back in a language the platform does not use: the pack named one only for the platform's own samples, and nothing said what this application is built with. Run once, after the breakdown: 7 points for 7 lines, 5 decided as details and 2 asked. One detail added a test project to every version, which the pack does not ask for |
 | decomposer | no | |
-| binder | read the platform | |
+| binder | read the platform | Asked to check 17 bindings again after the platform changed, it rewrote 16 with 1 to 26 lines changed and left every spec as it was |
 | question-writer | read, run, web search | Run on two models from different vendors. Where their KINDs differ, the point goes to its owner |
 | pushback | none needed when a brief is attached | Small local models did this well from a brief. Under the program, judging the typed answer alone, the three models sent back 7 of 10 answers, often asking what the read-back had settled. It now judges the read-back. Under that text it sent back two of four answers, each on one model's objection. Over 61 answers it made 25 objections, 22 of them to what the read-back had added and not to the answer. It now says what an objection is against, and gives choices with a question |
 | collision | no | Run on two or three models and take the union. Under the program it found the collisions the test was chosen for. Its notes ran into each other and were listed under every point they named, so each is now a question of its own. Of five findings in the next run, two were folded into another's point for lying between the same answers, and lost their case and choices. A finding is now folded only when it repeats a question word for word. In the first full run all 8 checks raised at least one question, 16 in all, some of them between answers to earlier collisions. It now says whether a collision is a detail, and which choice it takes |
@@ -30,13 +30,13 @@ what its reply holds.
 | overseer | no | Added after the first full run, where questions raised one at a time by roles that did not see each other's asked the same thing more than once. Run once, on three open questions: it settled two from answers the owner had already given and kept one. Both rules it wrote carried a default the owner had not stated, marked ADDED inside the rule, which its text does not allow |
 | builder | write and run in one folder | A model without tools can build a small leaf by replying with its code |
 | comparer | run | |
-| repair | write in the platform, under its own rules | The maintainer merges, never the role |
+| repair | write in the platform, under its own rules | The maintainer merges, never the role. Run once, on a defect, with the maintainer's word on how to meet it: it did as told, followed the platform's rules, and stopped at a commit on its branch because those rules let it push only when asked |
 
 The notes record what was seen in runs. They are not rules. Three roles were run in the
-two replays: question-writer, pushback and collision. Eleven have been run under the
+two replays: question-writer, pushback and collision. Twelve have been run under the
 program: the cataloger, the framer, the surveyor, the decomposer, the binder, the answer
-writer, pushback, collision, the overseer and, once each, the outfitter and the builder,
-the builder on a model without tools. The comparer and repair have not been run on a
+writer, pushback, collision, the overseer and, once each, the outfitter, repair and the
+builder, the builder on a model without tools. The comparer has not been run on a
 model. The texts of the framer, pushback, collision
 and the answer writer have changed since they ran. Of the changed texts, the answer
 writer's and the framer's have each run on one change of course, where the answer

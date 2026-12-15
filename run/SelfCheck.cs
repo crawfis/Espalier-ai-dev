@@ -758,7 +758,7 @@ static class SelfCheck
         string againDir = LastCall("*-binder-tree-extra-first-*");
         string reboundTask = T.ReadText(Path.Combine(againDir, "task.md"));
         Check(reboundTask.Contains("THE BINDING AS IT WAS MADE") && reboundTask.Contains("files the binding names that have changed in the platform since") && reboundTask.Contains("Draw/Draw.cs")
-              && !reboundTask.Contains("is not known")
+              && !reboundTask.Contains("is not known") && reboundTask.Contains("A folder it ignores, such as a second checkout kept inside it, is not the platform")
               && T.Get(T.Read(Path.Combine(againDir, "call.md")), "PLATFORM AT") == "c4",
             "the binder was given the binding as it was made and the files that changed, and its call records the commit it read");
         Check(T.Get(N("tree/extra/first").L, "BOUND AT") == "c4" && T.Get(N("tree/extra/first").L, "PLATFORM CHANGED") == null && N("tree/extra/first").State == "chosen"

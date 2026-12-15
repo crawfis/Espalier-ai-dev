@@ -240,7 +240,7 @@ outfitter the first time already. Read what each one wrote before the next goes:
 | comparer | The comparisons under `.espalier\evidence\`, and the CHOSEN line of each spec |
 | examiner | The EXAMINED line of `.espalier\tree\spec.md`, which names the evidence folder: what was tried of the frame, what broke, and what could not be tried |
 
-Every role but the architect, the examiner and the question writer has run on a model, on one
+Every role but the question writer has run on a model, on one
 application, most of them once. Expect to correct their role texts.
 
 What the application is built with is chosen before anything is broken down or built.

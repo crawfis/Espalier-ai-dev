@@ -404,5 +404,30 @@ are on one platform and one application, and nothing in the method depends on ei
 - **The self-check and the answering page:** the self-check opens an answering page of
   its own for a moment, and it printed that page's address as if it were one to open.
   It says nothing of it now.
-- **Not run:** the question writer under the program; the examiner and the architect
-  on a model; the Project.
+- **The self-check on Windows:** 2026-12-15, on the owner's machine: 167 of 167.
+- **The examiner, on this machine:** once, 2026-12-15, on claude-sonnet, on the
+  finished build. 128 seconds, after two runs stopped at 143 and 36 seconds, whose
+  probe programs it found under `examine/` and used. It went through 14 of the
+  frame's promises, by the application's top-level calls and by the state classes
+  behind each view of the screen, and found all kept but one. The fault is between
+  two systems: a plan's entrance and exit are not carried onto the grown level, so a
+  grown level folded all the way becomes one place. Neither system's spec says whose
+  job that is. This is the result the build's own example had left unexplained. It
+  raised two questions for the owner, with no lettered choices, which its text did
+  not ask for and now does. It said what it had not tried: the screen in a browser.
+- **The architect, on this machine:** once, 2026-12-15, on claude-opus, started by hand
+  on the application already built. 630 seconds, 5,465 words. Three layers: the shared
+  form of a level, the tools a level generator calls, and the screen. The five systems
+  the breakdown had named, each with its layer, what it uses, whose types it works on,
+  its root namespace, and what it offers as signatures in the outfit's language, 42 to
+  92 lines for each of the three tools. Forty words, each for one thing. One change to
+  the shape: label no longer uses grow, so the three tools are peers over the form.
+  One question, for the tech-lead seat, with two lettered choices: whether the
+  application keeps its own type for a level beside the platform's. It gave no
+  interface in more than one form. It had been shown what each system already offers
+  and wrote that down, so this run says nothing on whether it offers a choice where
+  nothing is built yet. Its text had also said that most interfaces have one form,
+  and now asks for a line on why where it gives one. Six specs were marked to be read
+  again. The decomposer has not yet read them.
+- **Not run:** the question writer under the program; the decomposer on specs marked
+  by an architecture; a system built once for each form of its interface; the Project.

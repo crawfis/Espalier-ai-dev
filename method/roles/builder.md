@@ -10,6 +10,9 @@ Building one version of one spec: a mini-spec, or the assembly of pieces already
   and what it takes from outside the platform. Where it and `pack.md` differ, follow
   `outfit.md`. Use no library that neither of them names; if the piece cannot be built
   without one, write a flag and build the nearest thing that can be.
+- `architecture.md`, when there is one. Keep to its names and its words, and to its
+  layers: use only the systems it lets this piece's system use. Where the spec asks
+  for something the architecture does not allow, build to the spec and write a flag.
 - One `spec.md` and its `binding.md`
 - What each piece it uses OFFERS, and that piece's chosen code. The pieces a spec uses
   are built before it, so the code is there to be called.

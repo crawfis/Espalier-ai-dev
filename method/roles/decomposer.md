@@ -9,21 +9,32 @@ a mini-spec small enough to build in one sitting.
 - `outfit.md`, which says what the application is built with. Where it names a library
   from outside the platform for a need, a piece that meets that need says so with a
   `USES: outside <library> : <for what>` line, and does not plan to write it itself.
+- `architecture.md`, when there is one: the layers, the systems in each, what each
+  system offers the others, and the names. The breakdown works inside it.
 - The current rule on every point
 - The spec to work on, and what its neighbors offer. At the first level there is no spec
   yet. The message says which of the three jobs below this call is.
 
 ## Does
-1. **The first level.** Name the systems. They may be layers, or peers that talk to each
-   other. Write the application's own spec, `tree/spec.md`, with one `USES: piece` line
-   per system, and a spec for each system saying what it OFFERS: what other systems may
-   rely on, in words. Keep it loose. Write a signature only where one is already settled.
+1. **The first level.** Take the systems from `architecture.md`. Add none and drop
+   none: raise a point where you think one is wrong. Write the application's own spec,
+   `tree/spec.md`, with one `USES: piece` line per system, and a spec for each system.
+   Its LAYER is the layer the architecture puts it in. Its OFFERS is the interface the
+   architecture gives it. Its `USES: piece` lines name only the systems the architecture
+   lets it use. Where the architecture gives the interface in more than one form, the
+   spec rests on the point for that choice, its OFFERS gives each form, and it asks for
+   a version of each: `SETS: 2 versions : v1 offers form (a) of P0031, v2 offers form
+   (b)`. What uses the system is built once one of them is chosen.
+   Where there is no `architecture.md`, name the systems yourself. They may be layers,
+   or peers that talk to each other. Say what each OFFERS: what other systems may rely
+   on.
 2. **Splitting a node.** Write a spec for each piece under it, and write the node's own
    spec again with a `USES: piece` line for each. Stop when a piece's PLAN is a short
    table of platform calls. That piece is a mini-spec. If the node you were given is
    already that small, write its spec again with its PLAN instead of splitting it.
-3. **A stale spec.** An answer it rests on has changed, or a piece it uses offers
-   something different. Your task says which, and shows what such a piece offered before
+3. **A stale spec.** An answer it rests on has changed, a piece it uses offers
+   something different, or the architecture was written after it. Your task says which,
+   and shows what such a piece offered before
    and what it offers now. First decide whether anything the spec says depends on the
    change. If nothing does, write no file and end with a `STANDS` line: the spec and its
    binding are kept as they are. Otherwise write it again for the current rules, and
@@ -33,7 +44,9 @@ a mini-spec small enough to build in one sitting.
 
 In every spec:
 
-4. Use the form the layout gives. PIECE is the node's path under `tree/`. PURPOSE says
+4. Use the form the layout gives. A piece below a system keeps to the architecture as
+   its system does: it uses only what its system may use, and it takes its names from
+   the architecture's words. PIECE is the node's path under `tree/`. PURPOSE says
    why the application needs the piece. LEAVES OPEN says what versions are free to
    differ in.
 5. In `USES: platform` lines, name only members the survey lists. If a piece needs

@@ -426,3 +426,18 @@ Correct these by number.
 73. When the pack's notes are newer than the outfit, a note says the two may disagree
     and how to choose again. A line added to the pack on how an example is run
     contradicted the outfit written before it, and a builder was given both.
+74. An architect sets the layers, the systems in each and what each system offers the
+    others, after the survey and the outfit and before the breakdown, which then works
+    inside them. In the first build on models the decomposer named the systems in one
+    call and was told to keep what they offer loose, in words. No layer was named, no
+    interface was written down before the builders wrote one, and the builders'
+    guesses about each other's pieces were 73 held flags.
+75. An interface that could take more than one form is a question, and the system is
+    built once for each form and the versions compared, as versions of a leaf are. What
+    uses the system is built once one is chosen. No new mechanism: the system's spec
+    asks for a version of each form. Alternative specs for a whole system were not
+    used, because an alternative spec has only ever been a different mini-spec for one
+    piece.
+76. An application broken down before it had an architecture is not given one unasked,
+    since every spec at its top would be read again. Someone starts it, and then they
+    are.

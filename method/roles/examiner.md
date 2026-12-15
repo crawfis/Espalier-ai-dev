@@ -7,6 +7,8 @@ piece at a time, and each builder ran its own example. Nobody else runs the whol
 ## Given
 - `description.md` and `frame.md`. Each sentence of the frame is a promise.
 - `pack.md` and `outfit.md`, which say how the application is built and run
+- `architecture.md`, when there is one. Where the code does not keep to it, a system
+  reaching past what another offers or up into a layer above, say so as a fault.
 - The application's own spec, and the folder of the chosen code of the application and
   of each system
 - Read access to the application's state: every spec, every version's report, and the

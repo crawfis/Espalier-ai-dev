@@ -15,7 +15,7 @@ static class Roles
     public static readonly string[] All =
     {
         "cataloger", "framer", "surveyor", "decomposer", "binder", "question-writer", "pushback", "collision",
-        "answer-writer", "overseer", "outfitter", "builder", "comparer", "examiner", "repair",
+        "answer-writer", "overseer", "outfitter", "architect", "builder", "comparer", "examiner", "repair",
     };
 
     public static string RoleText(App a, string role)
@@ -70,6 +70,7 @@ static class Roles
         const string Frame = "what is being built and why";
         const string Outfit = "what the application is built with: its language, what it runs on, its tools and its libraries";
         const string Survey = "what the platform provides for each need. It is long: search it, do not read it whole";
+        const string Architecture = "the layers, the systems in each, what each system offers the others, and the names the code keeps to";
 
         string cwd = Path.Combine(callDir, "work");
         string work = "Use it for anything you need to write while you work.";
@@ -257,15 +258,49 @@ static class Roles
                 break;
             }
 
+            case "architect":
+            {
+                Give("description.md", "what the owner wants, in their own words");
+                Give("frame.md", Frame);
+                Give("survey.md", Survey + ". It marks each need EXISTS, PARTIAL or MISSING, and names what the platform has for it");
+                if (a.Has("outfit.md")) Give("outfit.md", Outfit);
+                GivePack("pack.md", "how an application on the platform is written and built. What it says of names and of kinds of project holds for the architecture too");
+                Body("current rules", a.RulesText());
+                var raised = a.Points().Where(p => p.RaisedByRole == "architect").Select(p => p.Id).ToList();
+                if (a.Has("architecture.md"))
+                {
+                    Give("architecture.md", "THE ARCHITECTURE AS IT STANDS");
+                    Body("the points already raised on the architecture, and the rule in force for each", raised.Count > 0 ? a.RulesText(raised) : "None.");
+                }
+                // An application broken down before any architecture was written: the role is shown the systems it has.
+                var systems = a.Nodes().Where(n => !n.IsAlt && n.ParentKey == "tree").Select(n => $"{n.Piece}: {T.Get(n.L, "OFFERS")}").ToList();
+                if (systems.Count > 0)
+                    Body("the systems the application is already broken into, and what each offers. " + (a.Has("architecture.md") ? "" : "They were named with no architecture written. ") +
+                         "Keep a system where it fits. No spec is changed by this call: the specs are read again against what you write", string.Join("\n", systems));
+                var changed = a.ArchitectureStale();
+                T.Write(Path.Combine(callDir, "architecture-stale-given.txt"), changed);
+                Body("what to write", job.Variant == "revise"
+                    ? "The rule changed on: " + (changed.Count > 0 ? string.Join("; ", changed) : "nothing; it was started by hand") + ".\n" +
+                      "Write _out/architecture.md again in full so that it states the rules now in force. Keep every line the change\n" +
+                      "does not touch, word for word. Never raise again a point listed above."
+                    : a.Has("architecture.md")
+                    ? "It was started by hand. Bring the architecture in line with your role as it reads now, and write\n" +
+                      "_out/architecture.md again in full. Never raise again a point listed above."
+                    : "Write _out/architecture.md, and a point for each interface you give in more than one form.");
+                break;
+            }
+
             case "decomposer":
                 Give("frame.md", Frame);
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit);
+                if (a.Has("architecture.md")) Give("architecture.md", Architecture + ". The breakdown works inside it");
                 Give("survey.md", Survey);
                 Body("current rules", a.RulesText());
                 if (job.Target == "tree" && a.FindNode("tree") == null)
                     Body("what to write",
                         $"This is the first level. Write tree/spec.md for the application as a whole (PIECE: {a.Name}), with one\n" +
-                        "USES: piece line per system, and tree/<system>/spec.md for each system.");
+                        "USES: piece line per system, and tree/<system>/spec.md for each system." +
+                        (a.Has("architecture.md") ? "\nThe systems, the layer of each and what each offers are the ones architecture.md gives." : ""));
                 else
                 {
                     var n = Need();
@@ -282,6 +317,8 @@ static class Roles
                             : "No piece it uses offers anything different from when this spec was last written or read again.");
                     Body("what to write", job.Variant == "revise"
                         ? $"The spec {n.Key}/spec.md is stale ({T.Get(n.L, "STALE BECAUSE")}).\n" +
+                          ((T.Get(n.L, "STALE BECAUSE") ?? "").Contains("architecture.md")
+                              ? "Read it against architecture.md: its layer, what it offers and the systems it uses are the ones the architecture gives.\n" : "") +
                           "First decide whether anything it says depends on what changed. Where a piece it uses offers something\n" +
                           "different, the change is shown above: what it offered before, and what it offers now.\n" +
                           "If nothing in the spec depends on the change, write no file, and end your reply with the line\n" +
@@ -450,6 +487,7 @@ static class Roles
                                      "What follows code/ is the file's place inside this version's folder: code/Keep.cs, not code/simplify/keep/Keep.cs.");
                 GivePack("pack.md", "how the platform is worked with, and how an application on it is written and built: its language, what it targets, how it refers to the platform");
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit + ". Where it and pack.md differ, it is the one to follow");
+                if (a.Has("architecture.md")) Give("architecture.md", Architecture);
                 Give($"{n.Key}/spec.md", "THE SPEC TO BUILD");
                 // The versions built before this one were all found at fault: this builder is shown what was wrong.
                 if (T.Get(n.L, "FAULTS") is { Length: > 0 } faults && a.Has($"evidence/{faults}/evidence.md"))
@@ -505,6 +543,7 @@ static class Roles
                 Give("frame.md", Frame + ". Each sentence of it is something the application promises");
                 GivePack("pack.md", "how an application on the platform is built and run");
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit);
+                if (a.Has("architecture.md")) Give("architecture.md", Architecture + ". Say where the code does not keep to it");
                 Give("tree/spec.md", "THE APPLICATION'S OWN SPEC: what it offers as a whole, and the systems it is assembled from");
                 var built = a.Nodes().Where(x => !x.IsAlt && (x.Key == "tree" || x.ParentKey == "tree") && T.Get(x.L, "CHOSEN") is { Length: > 0 })
                     .Select(x => $"{(x.Key == "tree" ? "the application" : x.Piece)}: {Slash(x.CodeDir(T.Get(x.L, "CHOSEN")!.Split('/')[^1]))}").ToList();
@@ -560,6 +599,7 @@ static class Roles
                 "examiner" => "_out/evidence/NEW-1/evidence.md, _out/points/NEW-2/point.md",
                 "cataloger" => "_out/pack/parts.md, _out/pack/purpose-index.md, _out/requests/NEW-1.md",
                 "outfitter" => "_out/outfit.md, _out/points/NEW-1/point.md",
+                "architect" => "_out/architecture.md, _out/points/NEW-1/point.md",
                 "binder" => "_out/tree/<system>/<piece>/binding.md, the spec beside it if a line of it changes, _out/requests/NEW-1.md, _out/points/NEW-2/point.md",
                 _ => "_out/frame.md, _out/tree/<system>/spec.md, _out/points/NEW-1/point.md, _out/pack/vocabulary.md",
             };
@@ -774,6 +814,8 @@ static class Roles
         bool noEvidence = !files.Any(f => f.Path.StartsWith("evidence/") && f.Path.EndsWith("/evidence.md"));
         if (job.Role == "comparer" && (noEvidence || T.Label(rest, "FORWARD") == null)) return "unusable: no evidence file or no FORWARD line";
         if (job.Role == "examiner" && (noEvidence || T.Label(rest, "FAULT") == null)) return "unusable: no evidence file or no FAULT line";
+        if (job.Role == "architect" && !files.Any(f => f.Path == "architecture.md")) return "unusable: no architecture.md in the reply";
+        bool hadArchitecture = a.Has("architecture.md");
 
         // What the outfit said before this reply, to see whether a choice changed.
         string? outfitBefore = job.Role == "outfitter" && a.Has("outfit.md") ? T.ReadText(a.Rel("outfit.md")) : null;
@@ -820,6 +862,7 @@ static class Roles
                 "cataloger" => (job.Target == "pack" ? f.Path is "pack/parts.md" or "pack/pack.md" : f.Path is "pack/purpose-index.md" or "pack/vocabulary.md") || raised,
                 "framer" => f.Path == "frame.md" || raised,
                 "outfitter" => f.Path == "outfit.md" || (raised && PointFile.IsMatch(f.Path)),
+                "architect" => f.Path == "architecture.md" || (raised && PointFile.IsMatch(f.Path)),
                 "surveyor" => f.Path is "survey.md" or "pack/purpose-index.md" or "pack/vocabulary.md" || raised,
                 "decomposer" => spec || raised,
                 "binder" => f.Path == job.Target + "/binding.md" || spec || raised,
@@ -1127,6 +1170,38 @@ static class Roles
                         rebuilt++;
                     }
                 return $"ok ({points} {(points == 1 ? "point" : "points")} raised{(rebuilt > 0 ? $", {rebuilt} built {(rebuilt == 1 ? "piece" : "pieces")} to be built again" : "")})" + extra;
+            }
+
+            case "architect":
+            {
+                var architecture = T.Read(a.Rel("architecture.md"));
+                T.Set(architecture, "ARCHITECTURE", a.Name);
+                T.Write(a.Rel("architecture.md"), architecture);
+                // The changes it was told of are in the architecture now. One recorded since stays for the next writing.
+                var told = T.Read(Path.Combine(callDir, "architecture-stale-given.txt")).ToHashSet();
+                var left = a.ArchitectureStale().Where(l => !told.Contains(l)).ToList();
+                if (left.Count > 0) T.Write(a.Rel("architecture-stale.md"), left);
+                else File.Delete(a.Rel("architecture-stale.md"));
+                // A point it raised is for whoever answers how the application is built, unless the role named another seat.
+                int points = 0;
+                foreach (var id in created.Where(i => i.StartsWith('P')))
+                {
+                    var p = new Point(a, id);
+                    points++;
+                    if (T.Get(p.L, "FOR") is null or "owner") p.Set("FOR", "tech-lead");
+                }
+                // The first architecture of an application already broken down: the application's spec and each
+                // system's are read again against it. A spec that already agrees is left standing by the decomposer.
+                int again = 0;
+                if (!hadArchitecture)
+                    foreach (var n in a.Nodes().Where(n => !n.IsAlt && (n.Key == "tree" || n.ParentKey == "tree") && n.State != "stale"))
+                    {
+                        n.Supersede("the architecture was written");
+                        T.Set(n.L, "STALE BECAUSE", "the architecture was written (architecture.md)");
+                        n.Set("STATE", "stale");
+                        again++;
+                    }
+                return $"ok ({points} {(points == 1 ? "point" : "points")} raised{(again > 0 ? $", {again} {(again == 1 ? "spec" : "specs")} to be read again" : "")})" + extra;
             }
 
             case "decomposer":

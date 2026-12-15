@@ -69,6 +69,7 @@ this layout it writes, and the labeled lines its output must end with.
 | collision | Reads all current answers together and finds where they collide |
 | answer-writer | Reads an answer back as exact wording with its least obvious consequence |
 | overseer | Reads every answer and every open question together, when the owner asks, and leaves the owner the few only they can settle |
+| architect | Sets the layers, the systems in each, and what each system offers the others |
 | builder | Builds one version of one mini-spec |
 | comparer | Compares versions of a piece and sorts the differences |
 | examiner | Tries the assembled application against the frame, and says which piece a fault is in |
@@ -129,6 +130,8 @@ frame.md        what is being built and why
 frame-stale.md  only while the frame waits to be written again: why it must be
 outfit.md       what the application is built with: language, tools, libraries
 outfit-stale.md only while the outfit waits to be written again: why it must be
+architecture.md the layers, the systems in each, and what each system offers the others
+architecture-stale.md only while the architecture waits to be written again: why it must be
 oversee.md      only while the questions wait to be looked over together: who asked
 roles.md        who holds each seat for this application
 survey.md       what the platform already provides for each need
@@ -221,6 +224,37 @@ written again, and until it has, `outfit-stale.md` lists those points. It is giv
 the decomposer, the binder, the builder and the comparer, and where it and the pack
 differ it is the one a builder follows.
 
+### architecture.md
+
+```
+ARCHITECTURE: <application>
+
+## Layers
+LAYER: <name> : <what belongs in it>            lowest first
+
+## Systems
+SYSTEM: <name> : LAYER <layer> : <what it is for>
+USES: <the systems it uses, or nothing>
+MODEL: <the types it works on, and whose each is: the platform's or the application's own>
+NAMESPACE: <its root namespace, or what the language has in its place>
+OFFERS:
+<the interface: types and operations, what goes in, what comes out, what happens on bad input>
+FORMS: <point> : (a) <one line> (b) <one line>   only where the interface is given in more than one form
+
+## Words
+<word> : <the one thing it names>
+```
+
+Written once the survey is made and the outfit has been written with it, and before
+the breakdown, which works inside it: the systems of the first level are the ones it
+names. An interface in it is what the first versions are built to, and is not final.
+An interface given in more than one form is a point for the `tech-lead` seat, and the
+system is built once for each form and compared. When the rule changes on one of its
+points, it is written again, and until it has, `architecture-stale.md` lists those
+points. It is given to the decomposer, the builder and the examiner. An application
+broken down before it had one is not given one unasked: `espalier call architect app`
+writes it, and the application's spec and each system's are then read again.
+
 ### roles.md
 
 Who holds each seat here. A seat is a role, or an audience that points are sent to. A
@@ -253,7 +287,8 @@ database-designer: claude-opus
 - Where `overseer` is not listed, the framer seat's first model looks the questions over.
   The same holds for `outfitter`.
 - Where `examiner` is not listed, the comparer seat's first model tries the assembled
-  application.
+  application. Where `architect` is not listed, the decomposer seat's first model sets
+  the architecture.
 - `tech-lead` answers how the application is built: its language, its tools and its
   libraries. Give it a model in place of a person where the owner should not be asked
   such things.
@@ -284,6 +319,7 @@ tree/<system>/<piece>/versions/v1/version.md
 PIECE: <system>/<piece>
 STATE: draft | bound | building | compared | chosen | stale
 PURPOSE: <one sentence: why the application needs this>
+LAYER: <the layer the architecture puts it in>      on a system's spec
 OFFERS: <what other pieces may rely on, in words>
 USES: piece <path> : <what it relies on from that piece>
 USES: platform <member> : <for what>

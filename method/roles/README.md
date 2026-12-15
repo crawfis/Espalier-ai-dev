@@ -21,7 +21,8 @@ what its reply holds.
 | framer | no | Run once, on three sentences: 23 proposals and 2 points, because its text then asked for a point only on a contradiction. A third of its tool calls went to finding the form of the files it writes. Told to raise a point for each proposal, it raised 10, then 7 more over seven rewrites, and the frame grew to 10,949 words. It now marks details, aims at a frame of about 600 words, and drops points when the owner changes course. On its first change of course it kept 15 earlier answers as rules and named 6 of them in the new frame. Its frames since have run from 600 to 709 words, and in one call it spent time cutting a draft to fit, so the length is now given as a goal. It now sets aside what the new frame does not rest on |
 | surveyor | read the platform | Searching by guessed names missed what the platform had, twice |
 | outfitter | read the platform, web search | Added after the first piece built came back in a language the platform does not use: the pack named one only for the platform's own samples, and nothing said what this application is built with. Run once, after the breakdown: 7 points for 7 lines, 5 decided as details and 2 asked. One detail added a test project to every version, which the pack does not ask for |
-| decomposer | no | |
+| architect | no | Added after the first build on models, where the breakdown named five systems in one call, no spec but one spoke of a layer, no interface between systems was written down or offered in more than one form, and 73 guesses by builders about each other's pieces were left held. Not run on a model |
+| decomposer | no | In the first build on models it gave every system one version and wrote no alternative spec at any level |
 | binder | read the platform | Asked to check 17 bindings again after the platform changed, it rewrote 16 with 1 to 26 lines changed and left every spec as it was |
 | question-writer | read, run, web search | Run on two models from different vendors. Where their KINDs differ, the point goes to its owner |
 | pushback | none needed when a brief is attached | Small local models did this well from a brief. Under the program, judging the typed answer alone, the three models sent back 7 of 10 answers, often asking what the read-back had settled. It now judges the read-back. Under that text it sent back two of four answers, each on one model's objection. Over 61 answers it made 25 objections, 22 of them to what the read-back had added and not to the answer. It now says what an objection is against, and gives choices with a question |
@@ -38,8 +39,8 @@ two replays: question-writer, pushback and collision. Twelve have been run under
 program: the cataloger, the framer, the surveyor, the decomposer, the binder, the answer
 writer, pushback, collision, the overseer and, once each, the outfitter, repair and the
 builder, the builder on a model without tools. The first build on models has since
-run the builder with tools and the comparer. The examiner has run with scripted replies
-only. The texts of the framer, pushback, collision
+run the builder with tools and the comparer. The examiner and the architect have run with scripted
+replies only. The texts of the framer, pushback, collision
 and the answer writer have changed since they ran. Of the changed texts, the answer
 writer's and the framer's have each run on one change of course, where the answer
 writer handed the owner's words on and the framer dropped 15 of 33 points and kept the

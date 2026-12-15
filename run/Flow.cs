@@ -177,6 +177,8 @@ static class Flow
         if (a.Has("frame.md") && point.RaisedByRole is "framer" or "collision" or "overseer") T.Append(a.Rel("frame-stale.md"), $"{pointId} {why}");
         // A point on what the application is built with: the outfit states the old rule, so it is written again.
         if (a.Has("outfit.md") && point.RaisedByRole == "outfitter") T.Append(a.Rel("outfit-stale.md"), $"{pointId} {why}");
+        // A point on the layers or on what a system offers: the architecture states the old rule, so it is written again.
+        if (a.Has("architecture.md") && point.RaisedByRole == "architect") T.Append(a.Rel("architecture-stale.md"), $"{pointId} {why}");
         // A question that arose between other answers changes what rests on those answers as well.
         var ids = point.Touches.Append(pointId).ToHashSet();
         foreach (var n in a.Nodes())
@@ -260,6 +262,9 @@ static class Flow
 
     /// <summary>The model that says what the application is built with: the outfitter seat, or the framer's where an application has none.</summary>
     public static Model? Outfitter(App a) => a.SeatModels("outfitter").FirstOrDefault() ?? a.SeatModels("framer").FirstOrDefault();
+
+    /// <summary>The model that sets the layers and what each system offers: the architect seat, or the decomposer's where an application has none.</summary>
+    public static Model? Architect(App a) => a.SeatModels("architect").FirstOrDefault() ?? a.SeatModels("decomposer").FirstOrDefault();
 
     /// <summary>The model that tries the assembled application: the examiner seat, or the comparer's where an application has none.</summary>
     public static Model? Examiner(App a) => a.SeatModels("examiner").FirstOrDefault() ?? a.SeatModels("comparer").FirstOrDefault();
@@ -605,10 +610,25 @@ static class Flow
         // ---- the tree ----
         // The breakdown names what each piece uses, so it starts once the outfit says what comes from outside the platform.
         var nodes = a.Nodes();
-        if (a.Has("frame.md") && a.Has("survey.md") && nodes.All(n => n.Key != "tree"))
+        bool brokenDown = nodes.Any(n => n.Key == "tree");
+        // ---- the architecture ----
+        // The layers, the systems in each and what each offers the others are set before the breakdown, which
+        // then works inside them. It needs the survey, and the outfit as written with the survey.
+        if (a.Has("frame.md") && a.Has("survey.md") && Outfitted(a))
         {
-            if (Outfitted(a)) Add("decomposer", "tree", First("decomposer"));
-            else notes.Add("The breakdown starts once what the application is built with has been checked against the survey (outfit.md).");
+            if (a.ArchitectureStale().Count > 0) Add("architect", "app", Architect(a), "revise");
+            else if (!a.Has("architecture.md"))
+            {
+                if (!brokenDown) Add("architect", "app", Architect(a));
+                else notes.Add("This application was broken down with no architecture written: no layers, and nothing set on what each system offers the others. " +
+                               "To write one: espalier call architect app. The application's spec and each system's are then read again against it.");
+            }
+        }
+        if (a.Has("frame.md") && a.Has("survey.md") && !brokenDown)
+        {
+            if (!Outfitted(a)) notes.Add("The breakdown starts once what the application is built with has been checked against the survey (outfit.md).");
+            else if (a.Has("architecture.md")) Add("decomposer", "tree", First("decomposer"));
+            else notes.Add("The breakdown starts once the architecture is written: the layers, the systems, and what each offers the others (architecture.md).");
         }
 
         var afterOthers = new List<(string Piece, string Uses)>();

@@ -41,6 +41,7 @@ static class Program
                                                      settles, and details are taken off your list
           espalier flag <flag> confirmed|overturned  a guess a builder made
           espalier request <request> merged|declined what the platform maintainer decided
+          espalier request <request> say "<words>"   how the maintainer wants it met; repair is given it
           espalier requests                          write every open request to the platform in full into
                                                      requests.md: the one file to give to whoever works there
           espalier stale <piece>                     have a piece specified and built again
@@ -167,6 +168,11 @@ static class Program
 
             case "confirm":
                 Console.WriteLine(Owner.Confirm(a, FindPoint(a, Arg(1, "a point id")), opt.GetValueOrDefault("by")));
+                return 0;
+
+            case "request" when pos.Count > 2 && pos[2].Equals("say", StringComparison.OrdinalIgnoreCase):
+                // How the maintainer wants a request met, in their words. It goes to repair with the request.
+                Console.WriteLine(Owner.Told(a, pos[1], string.Join(" ", pos.Skip(3)), opt.GetValueOrDefault("by")));
                 return 0;
 
             case "flag":

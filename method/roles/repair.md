@@ -5,6 +5,8 @@ Making one requested change in the platform, at its source.
 
 ## Given
 - One request, and the briefs on the point behind it where there is one
+- What the maintainer has said about how the request is to be met, where they have said
+  anything. Where it and the steps below differ, do as the maintainer said.
 - `pack.md`, which says how to work in the platform: its branch and review rules, how
   to build and run it, and how its documents are changed
 - Write access to the platform, under those rules. You are working in the platform's
@@ -12,7 +14,8 @@ Making one requested change in the platform, at its source.
 
 ## Does
 1. Make the platform right where it is wrong. Change the existing member. Do not add a
-   second one beside it.
+   second one beside it, unless the maintainer has said to: changing a member can break
+   what already relies on it, and that choice is theirs.
 2. Follow the platform's own rules for branches, reviews and compatibility notes.
 3. Find the existing callers the change affects and say what happens to each.
 4. Correct the documentation where it now disagrees with the source.

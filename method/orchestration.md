@@ -384,3 +384,8 @@ Correct these by number.
     every piece, where the pack asks for an example that is run, and decided it as a
     detail because the platform settles which test tool is used. Its form for the
     outfit had a line for a test tool, which asked for one.
+63. The maintainer can say how a request is to be met, and repair is given their words:
+    `espalier request <request> say "<words>"`. A request could only be merged or
+    declined. One request asked for a new member beside a faulty one, because changing
+    the faulty one would change every seeded result that rests on it. The maintainer
+    agreed, and repair's own text says to change the existing member and add none.

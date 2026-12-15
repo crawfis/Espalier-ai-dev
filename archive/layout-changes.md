@@ -145,3 +145,8 @@ new commit. The bindings did not.
     `PLATFORM CHANGED` while it waits to be bound again. A binding names the files it
     was checked against by path. A binding made before this is read for the commit it
     names in its own words.
+
+After the maintainer chose, for one request, to add a member beside the faulty one.
+
+46. A request may carry `MAINTAINER SAID` lines, one for each time the maintainer said
+    how it is to be met.

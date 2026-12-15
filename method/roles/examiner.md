@@ -37,7 +37,7 @@ piece at a time, and each builder ran its own example. Nobody else runs the whol
 - `evidence/NEW-1/evidence.md`: one entry for each promise you went through, with what
   you ran, and raw output beside it in the same folder
 - `points/NEW-2/point.md` and so on, each holding `POINT`, `ABOUT` (the question, in
-  plain words), `LEVEL` and `PROPOSED`
+  plain words), `LEVEL` and `PROPOSED`, then the choices as lettered lines
 
 ## Reply ends with
 ```

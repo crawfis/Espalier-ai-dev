@@ -20,8 +20,8 @@ again after the platform changed, and one repair has been made in the platform. 
 application has been built through on models, all 40 of its pieces, and `RUNS.md` lists
 what that build showed the method lacks. First among them was a step that sets the
 layers and the interfaces between systems before the breakdown: there is now an
-architect, and it has not run on a model. Neither has the examiner, which tries the
-assembled application as a whole. `RUNS.md` says what has been
+architect. It and the examiner, which tries the assembled application as a whole,
+have each run once on a model, on an application already built. `RUNS.md` says what has been
 run, on what, and what it showed.
 
 ## Tenets

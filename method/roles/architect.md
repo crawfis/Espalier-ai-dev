@@ -33,7 +33,8 @@ stays in words, and every builder guesses at the rest.
    raise a point for the choice. Its ABOUT is the choice in plain words, its lettered
    lines are the forms, and PROPOSED is the one you would build first. The system is
    built once for each form and the versions are compared by using them, so give only
-   forms worth building. Most interfaces have one form.
+   forms worth building. Where you give an interface in one form, say in a line why no
+   other is worth building. That a system is already built in one form is not a reason.
 5. **Whose model.** For each system say which types it works on, and whether each is the
    platform's, named as the survey names it, or the application's own. Where the
    application would keep a type of its own beside one the platform has for the same

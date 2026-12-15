@@ -514,9 +514,11 @@ WAITING: <the pieces that wait on it, each by its path, such as label/apply; or 
 STATE: open | sent | merged | declined
 RAISED BY: <role> on <its target>
 PLATFORM AT: <the commit the platform was at when its files and lines were read>
+MAINTAINER SAID: <their words> (<who>, <date>)      one line each time; repair is given them
 ```
 
-Espalier writes the last two lines. A piece on the WAITING line is not built until the
+Espalier writes the last three lines. What the maintainer says about how a request is to
+be met decides nothing: the request stays open until it is merged or declined. A piece on the WAITING line is not built until the
 request is merged or declined. It is named by its path below `tree/`; `tree/label/apply`
 is read as `label/apply`. Below the labeled lines a request holds a list, one
 item for each thing asked. Each item names every file by its full path from the

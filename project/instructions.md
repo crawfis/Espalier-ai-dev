@@ -35,7 +35,7 @@ When the owner says something about the whole application, that the questions ar
 
 When the owner agrees with a read-back, desk: `espalier confirm <point>`. If they do not agree, record what they say with `reply` when it corrects the answer, and as a new answer when it replaces it.
 
-When the owner decides a held guess, desk: `espalier flag <flag> confirmed` or `overturned`. When the maintainer decides a request, desk: `espalier request <request> merged` or `declined`.
+When the owner decides a held guess, desk: `espalier flag <flag> confirmed` or `overturned`. When the maintainer decides a request, desk: `espalier request <request> merged` or `declined`. When the maintainer says how a request is to be met, desk: `espalier request <request> say "<the maintainer's words, exactly as typed>"`.
 
 A repair changes the platform. Start one only when the maintainer says to, as a thread in the platform's folder, not in APP, with the task: "Run `APP\.espalier\espalier.cmd begin repair <request>` and follow the four steps it prints."
 

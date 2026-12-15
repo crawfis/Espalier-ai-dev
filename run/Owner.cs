@@ -223,6 +223,32 @@ static class Owner
     }
 
     /// <summary>A held guess is confirmed or overturned; a request to the platform is merged or declined.</summary>
+    /// <summary>
+    /// What the maintainer says about how a request is to be met: which of the ways open they want,
+    /// or a limit on the change. It is kept on the request in their own words and repair is given
+    /// it. It decides nothing. The request stays as it was until it is merged or declined.
+    /// </summary>
+    public static string Told(App a, string id, string words, string? by = null)
+    {
+        id = id.ToUpperInvariant();
+        words = T.OneLine(words);
+        if (words.Length == 0) throw new EspalierError("Say what the maintainer said, in quotes: espalier request <request> say \"<their words>\"");
+        var file = a.Rel($"requests/{id}.md");
+        if (!File.Exists(file)) throw new EspalierError($"No request {id}.");
+        using (a.Lock())
+        {
+            var l = T.Read(file);
+            string who = by ?? Environment.UserName;
+            T.Add(l, MaintainerSaid, $"{words} ({who}, {DateTime.Now:yyyy-MM-dd})");
+            T.Write(file, l);
+            a.Ledger("platform-maintainer", who, id, "", 0, "said how it is to be met");
+        }
+        return $"{id}: kept on the request, and given to repair. To start the change: espalier call repair {id}";
+    }
+
+    /// <summary>The line of a request that holds what the maintainer said about it.</summary>
+    public const string MaintainerSaid = "MAINTAINER SAID";
+
     public static string Decide(App a, bool flag, string id, string decided, string? by = null)
     {
         id = id.ToUpperInvariant();

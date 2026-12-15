@@ -493,6 +493,9 @@ static class Roles
                 ownRules = true;
                 Give($"requests/{job.Target}.md", "THE REQUEST");
                 GivePack("pack.md", "how to work on the platform");
+                if (T.All(T.Read(file), Owner.MaintainerSaid) is { Count: > 0 } said)
+                    Body("WHAT THE MAINTAINER SAID about how this request is to be met. Where it and your role differ, do as the maintainer said",
+                        string.Join("\n", said));
                 if (T.Get(T.Read(file), "POINT") is { } pid)
                 {
                     var p = new Point(a, pid.Split(' ')[0]);

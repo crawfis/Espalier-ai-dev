@@ -4,7 +4,7 @@ A record of every run of Espalier so far: what was run, on what, and what it sho
 "This machine" is the Windows machine the method is being developed on. The runs so far
 are on one platform and one application, and nothing in the method depends on either.
 
-- **The program:** the self-check, 148 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 150 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
 - **The answering page, on this machine:** in two layouts, 2026-12-13 and 14. The first
   listed every point on one page and put an earlier answer back in its box: four of
@@ -236,9 +236,18 @@ are on one platform and one application, and nothing in the method depends on ei
   when the platform or the frame settles it and did not say what a choice is that adds
   to them, and its form for the outfit had a line for a test tool. Both were changed:
   what goes beyond the pack and the frame is asked, and that line now asks only how the
-  pack says a version is run. The changed text has not run. With the outfit written,
-  two builders became ready, for the two pieces that use no other. An outfit written
-  again after an answer has not run on a model.
-- **Not run:** an outfit written again; a binding checked again by the binder; the
-  builder on a model with tools, the comparer and repair; the question writer under the
-  program; the Project.
+  pack says a version is run. With the outfit written, two builders became ready, for
+  the two pieces that use no other.
+- **An outfit written again after an answer, on this machine:** once, 2026-12-14. The
+  owner answered the test-project detail with the choice that keeps only the console
+  example. The answer was read back in 8 seconds with nothing added, the three pushback
+  models each gave a notice and no objection, in 13, 13 and 114 seconds, and the
+  outfitter wrote the outfit again in 27 seconds under the changed text. Its line now
+  says how the pack says a version is shown to work, and names no test tool. It
+  reported the test tool as replaced, so the one version built so far, the JavaScript
+  one, was superseded and its piece went back to be built.
+- **What the maintainer says about a request:** added 2026-12-14 and run with scripted
+  replies only. The maintainer chose, for the request a piece waits on, to add a member
+  beside the faulty one, and a request could only be merged or declined.
+- **Not run:** a binding checked again by the binder; the builder on a model with
+  tools, the comparer and repair; the question writer under the program; the Project.

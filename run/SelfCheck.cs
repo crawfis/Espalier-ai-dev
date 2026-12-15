@@ -831,6 +831,22 @@ static class SelfCheck
         Check(without.All(j => j.Role != "builder") && without.Any(j => j.Role == "outfitter") && unbuilt.Any(n => n.Contains("Nothing is built until what the application is built with has been chosen")),
             "with no outfit nothing is built, the role that writes it is next, and a note says why");
 
+        // 12. The maintainer says how a request is to be met. Their words are kept on the request and go to repair.
+        string told = Owner.Told(a, "r0001", "Add a member beside it.  Leave the old one as it is.", "Tester");
+        var toldOn = T.Read(a.Rel("requests/R0001.md"));
+        Requests.Write(a, always: true);
+        var mend = new Job("repair", "R0001", "s-opus", "");
+        var (mendDir, mendReply) = await Scheduler.Start(a, mend, CancellationToken.None);
+        string mendTask = T.ReadText(Path.Combine(mendDir, "task.md"));
+        string mended = Scheduler.Finish(a, mend, mendDir, mendReply);
+        Check(told.StartsWith("R0001: kept") && T.All(toldOn, Owner.MaintainerSaid).Count == 1 && T.Get(toldOn, Owner.MaintainerSaid)!.StartsWith("Add a member beside it. Leave the old one as it is. (Tester, ")
+              && T.Get(toldOn, "STATE") == "open" && toldOn.Any(l => l.StartsWith("- docs/draw.md:3"))
+              && T.ReadText(a.Rel("requests.md")).Contains("- The maintainer said: Add a member beside it."),
+            "what the maintainer says about a request is kept on it in their words, decides nothing, and is in the file handed to the platform");
+        Check(mendTask.Contains("WHAT THE MAINTAINER SAID about how this request is to be met") && mendTask.Contains("Add a member beside it. Leave the old one as it is.")
+              && mended == "ok" && T.Get(T.Read(a.Rel("requests/R0001.md")), "STATE") == "sent" && T.Get(T.Read(a.Rel("requests/R0001.md")), "CHANGE") == "branch fix/r0001",
+            "repair is given what the maintainer said, and its change is recorded on the request, which is then sent");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");
@@ -1082,6 +1098,9 @@ static class SelfCheck
                      + (guess ? File_("flags/NEW-1.md", "FLAG: NEW-1", "ASSUMED: walls on the outer edge are drawn too", "STATE: held") : "")
                      + $"VERSION: {job.Target}/{v}\nCODE: here\nUSED: Lib.Grid{(job.Target == "tree/draw" ? ", Lib.Draw.Line" : "")}\nNOT USED: NONE\n" +
                        $"ASSUMES: {(guess ? "P0001=" + (blocks ? "blocks" : "lines") : "NONE")}\nFLAGS: {(guess ? "NEW-1" : "NONE")}\nRAN: built and ran on one maze\n";
+
+            case "repair":
+                return $"The change is on a branch.\nREQUEST: {job.Target}\nCHANGE: branch fix/{job.Target.ToLowerInvariant()}\nBREAKS: NOTHING\nDOCS: NONE\nSOURCE WRONG: NONE\n";
 
             case "outfitter":
             {

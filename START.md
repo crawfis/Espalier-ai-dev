@@ -271,7 +271,10 @@ Three kinds of thing can come back to you while pieces are built:
 - **A request to change the platform.** It is for whoever maintains the platform, and
   nothing is changed until they start it: `.espalier\espalier call repair R0001`. When
   the change is merged or turned down: `.espalier\espalier request R0001 merged` or
-  `declined`.
+  `declined`. Where a request can be met in more than one way, the maintainer says which
+  before starting it: `.espalier\espalier request R0001 say "<their words>"`. Repair is
+  given those words, and they come before its own rule, which is to change the member
+  that is wrong and add none beside it.
 
   Reading the platform usually leaves many requests at once, most of them places where a
   document and the source disagree. The board gives each one line. `.espalier\requests.md`

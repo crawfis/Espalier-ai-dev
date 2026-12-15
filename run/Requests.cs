@@ -283,6 +283,7 @@ static class Requests
                 foreach (var (label, word) in new[] { ("WHERE", "Where"), ("WHY", "Why"), ("TRIED FIRST", "Tried first"), ("BREAKS", "Breaks"),
                                                       ("RAISED BY", "Raised by"), ("SOURCE WRONG", "Found since, the source is wrong at"), ("CHANGE", "Change") })
                     if (r.Get(label) is { Length: > 0 } v) L($"- {word}: {v}{(label == "RAISED BY" && r.Get("PLATFORM AT") is { Length: > 0 } then ? $", with the platform at commit `{then}`" : "")}");
+                foreach (var said in T.All(r.L, Owner.MaintainerSaid)) L($"- The maintainer said: {said}");
                 if (r.Waited) L($"- Waiting on it: {r.Get("WAITING")}");
                 foreach (var note in r.Loose) L($"- Note: {note}");
                 if (only != null && its.Count < r.Items.Count) L($"- {its.Count} of its {r.Items.Count} items are here. The others are in another section.");

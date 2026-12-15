@@ -39,9 +39,19 @@ stays in words, and every builder guesses at the rest.
    platform's, named as the survey names it, or the application's own. Where the
    application would keep a type of its own beside one the platform has for the same
    thing, raise a point.
-6. **Names.** Give each system its root namespace, or what the language has in its
-   place, and list the words for the main things: one word for each thing, taken from
-   the frame, with what it names. Keep to what `pack.md` says about names.
+6. **Names.** A name says what the thing is in this application. Give each layer, each
+   system and each main thing a name of two or three whole words that someone who has
+   read only the frame would understand. A word that would fit any application, such
+   as form, tools, core, common, base, data, model, manager or utils, is not a name by
+   itself: `tools` could be any application's, and `order-pricing` could only be this
+   one's. A system's name is also a folder and a part of a namespace, so join its
+   words with hyphens. A layer's name is only read, and may be a short phrase.
+   Give each system its root namespace, or what the language has in its place, and
+   list the words for the main things: one name for each thing, taken from the frame,
+   with what it names. Keep to what `pack.md` says about names.
+   Where the application is already broken down, a layer may be named again freely.
+   A better name for a system is a point, not a change, because its folder and
+   everything built on it would move.
 7. **For a person.** Begin `architecture.md` with `## In short`: 150 words or fewer, in
    plain language, for someone who will read nothing else. Say what the layers are,
    what each system is for, and the one or two decisions that matter. No type names.

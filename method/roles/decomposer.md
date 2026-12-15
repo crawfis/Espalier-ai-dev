@@ -46,7 +46,10 @@ In every spec:
 
 4. Use the form the layout gives. A piece below a system keeps to the architecture as
    its system does: it uses only what its system may use, and it takes its names from
-   the architecture's words. PIECE is the node's path under `tree/`. PURPOSE says
+   the architecture's words. Name a new piece as the architecture names a system: two
+   or three whole words joined by hyphens that say what it is in this application,
+   never one word that would fit any application. Do not rename a piece that is
+   already built. PIECE is the node's path under `tree/`. PURPOSE says
    why the application needs the piece. LEAVES OPEN says what versions are free to
    differ in.
 5. In `USES: platform` lines, name only members the survey lists. If a piece needs

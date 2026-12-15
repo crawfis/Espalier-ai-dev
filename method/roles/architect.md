@@ -21,17 +21,21 @@ is in words.
    application, a console program, a part of a host. For its architecture: layered,
    client and server, event-driven, pipes and filters, plug-in, and the like. For each
    candidate say what it gives and what it costs for these walk-throughs and qualities,
-   and what the platform already has for it. Recommend one. Raise a point for how it is
-   delivered, for the owner, and one for the architecture, `FOR: tech-lead`, each with
-   a lettered line for every candidate, yours first. Where two are cheap to carry, such
-   as two front ends over the same libraries, say so: both can be built.
+   and what the platform already has for it.
+   An application may need several targets at once, such as a phone application and a
+   web portal. Say which targets the walk-throughs call for, which architecture you
+   recommend for each, and what the targets share. Raise a point for the targets, for
+   the owner, with a lettered line for each candidate, of which more than one may be
+   chosen. Raise one for the architecture of each, `FOR: tech-lead`, yours first.
+   Targets that are needed together are all built. Where two are alternatives and cheap
+   to carry, say so: both can be built and compared.
 2. **Level 0: what is outside.** The people who use the application, the programs that
    call it, the platform, other services, and anything kept. Write an `EXTERNAL` or a
    `STORE` line for each, and a `FLOW` line for each thing that passes: from, to, and
    what passes in two or three words. Add nothing the frame does not have.
 3. **The levels below follow the boundaries.** Where the architecture has more than one
    part that runs separately, name each with a `PART` line and say what passes between
-   them. Inside each running part, or inside the application when it is one program,
+   them. Each target is one, and so is anything they share that runs on its own. Inside each running part, or inside the application when it is one program,
    name the layers, lowest first, and the systems in each (`LAYER`, `SYSTEM`, `USES`),
    with a `FLOW` line for what passes between two systems. The architecture you chose
    supplies these parts. Do not invent a structure it does not have.

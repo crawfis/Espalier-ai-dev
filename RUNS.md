@@ -4,7 +4,7 @@ A record of every run of Espalier so far: what was run, on what, and what it sho
 "This machine" is the Windows machine the method is being developed on. The runs so far
 are on one platform and one application, and nothing in the method depends on either.
 
-- **The program:** the self-check, 150 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 153 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
 - **The answering page, on this machine:** in two layouts, 2026-12-13 and 14. The first
   listed every point on one page and put an earlier answer back in its box: four of
@@ -293,5 +293,22 @@ are on one platform and one application, and nothing in the method depends on ei
   rate measured, 534 seconds, the local builds alone are about two and a half hours,
   one at a time. No reply came from a model, so this shows the order and nothing about
   the code.
-- **Not run:** the builder on a model with tools, and the comparer; the question
-  writer under the program; the Project.
+- **The first build on models, on this machine:** 2026-12-15, and it stopped after ten
+  calls, with one piece chosen of 40. What ran well: a builder with tools built the
+  first leaf in 49 seconds, ran its example, and wrote nothing into the platform's
+  folder; builds took 49 to 118 seconds on the two tools; the comparer ran two versions
+  of one leaf on 600 generated inputs each, found a fault in one (53 of 600), sent the
+  other forward and raised the one difference a person should settle. What stopped it:
+  the comparer's FORWARD line gave the folder of the version's code and the program
+  expected the version's name, so nothing was chosen; the local model's two finished
+  versions were both found at fault, one because a part of its namespace hid a type of
+  the same name, and nothing built a piece again when its only version had a fault; and
+  the local model returned an empty reply twice for a third leaf, nine minutes each,
+  with 7,414 tokens written and none of them in the reply. Three leaves of the system
+  that nearly every other piece uses were left with nothing chosen, so the run ended.
+  The program now reads either form of the line, mends a comparison left that way,
+  builds a piece again when every version had a fault, and passes over a model that
+  twice gives nothing. On a copy of the stopped state the next step is then three
+  builds on a model with tools and one leaf chosen from the reply already on record.
+  The local model has given no usable version in four tries.
+- **Not run:** the question writer under the program; the Project.

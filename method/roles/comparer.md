@@ -26,7 +26,11 @@ need only do what the spec OFFERS. They are free to differ in what it LEAVES OPE
      should settle. Raise a point.
 3. Give counts and one concrete input for every difference.
 4. Say which versions should go forward and why, best first. Leave out any version with
-   a bug. Choosing among them is not your job when the difference is a point.
+   a bug. Choosing among them is not your job when the difference is a point: raise the
+   point, and still send forward every version without a bug, the one you would build on
+   first. It is built on until a person answers. Send none forward only when every
+   version has a bug. The piece is then built again, and the next builder is given your
+   evidence, so say in it exactly what was wrong and where.
 
 ## Writes
 - `evidence/NEW-1/evidence.md`, with raw output beside it in the same folder
@@ -37,6 +41,6 @@ need only do what the spec OFFERS. They are free to differ in what it LEAVES OPE
 EVIDENCE: NEW-1
 INPUTS: <count real>, <count generated>
 DIFFERENCE: <BUG, TRADE-OFF or POINT>: <count of inputs>: <one sentence>     one line each
-FORWARD: <version paths, best first; or NONE>
+FORWARD: <the versions that go forward, best first, each as its VERSION line names it, such as grid/cells/v2; or NONE>
 POINTS: <ids, or NONE>
 ```

@@ -451,6 +451,9 @@ static class Roles
                 GivePack("pack.md", "how the platform is worked with, and how an application on it is written and built: its language, what it targets, how it refers to the platform");
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit + ". Where it and pack.md differ, it is the one to follow");
                 Give($"{n.Key}/spec.md", "THE SPEC TO BUILD");
+                // The versions built before this one were all found at fault: this builder is shown what was wrong.
+                if (T.Get(n.L, "FAULTS") is { Length: > 0 } faults && a.Has($"evidence/{faults}/evidence.md"))
+                    Give($"evidence/{faults}/evidence.md", "WHAT THE COMPARER FOUND WRONG in every version built before this one. They were set aside. Do not repeat their faults");
                 Give($"{n.Key}/binding.md", "how each platform member it names was checked");
                 var uses = new List<string>();
                 foreach (var u in n.UsesPieces.Concat(a.Nodes().Where(c => c.ParentKey == n.Key && !c.IsAlt).Select(c => c.Piece)).Distinct())
@@ -1417,12 +1420,7 @@ static class Roles
                 if (n == null || evidence == null || Val("FORWARD") == null) return "unusable: no evidence file or no FORWARD line" + extra;
                 T.Set(n.L, "EVIDENCE", evidence);
                 n.Set("STATE", "compared");
-                var live = a.Nodes().Where(x => x.Key == n.Key || (x.ParentKey == n.Key && x.IsAlt))
-                    .SelectMany(s => s.Live().Select(v => $"{s.Piece}/{v.Name}")).ToList();
-                var forward = Regex.Split(One("FORWARD"), @"[,;\s]+").Select(x => x.Trim('`', '.'))
-                    .Select(x => live.FirstOrDefault(l => l == x || l.EndsWith("/" + x))).FirstOrDefault(x => x != null);
-                if (forward != null) Flow.Choose(a, n, forward);
-                return "ok" + (forward == null ? " (no version went forward)" : "") + extra;
+                return "ok" + Flow.Compared(a, a.FindNode(job.Target)!, One("FORWARD"), evidence, created.Any(i => i[0] == 'P')) + extra;
             }
 
             case "repair":

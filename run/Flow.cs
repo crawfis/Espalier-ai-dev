@@ -114,6 +114,58 @@ static class Flow
     public static void Choose(App a, Node n, string version) =>
         Choose(n, a.Nodes().Where(k => k.ParentKey == n.Key && k.IsAlt), version);
 
+    /// <summary>Why a version was set aside when the comparer found a fault in every version it was given.</summary>
+    public const string Faulty = "the comparer found a fault in every version";
+
+    /// <summary>
+    /// What a comparison leaves a node in. The comparer names the versions that go forward, best
+    /// first, by the version's name or by the folder its code is in. The first one that is a live
+    /// version is chosen. Where none goes forward and no question was raised for a person, every
+    /// version had a fault: they are set aside and the piece is built again, by the next model in
+    /// turn, which is given the evidence. After two such rounds it waits for the owner.
+    /// </summary>
+    public static string Compared(App a, Node n, string forwardLine, string evidence, bool raisedPoint)
+    {
+        var alts = a.Nodes().Where(k => k.ParentKey == n.Key && k.IsAlt).ToList();
+        var live = alts.Prepend(n).SelectMany(s => s.Live().Select(v => $"{s.Piece}/{v.Name}")).ToList();
+        string? forward = System.Text.RegularExpressions.Regex.Split(forwardLine, @"[,;\s]+")
+            .Select(x => x.Trim('`', '.', '"', '\'').Replace('\\', '/').TrimEnd('/'))
+            .Select(x => live.FirstOrDefault(l => l == x || l.EndsWith("/" + x) || x.EndsWith("/" + l)))
+            .FirstOrDefault(x => x != null);
+        if (forward != null) { Choose(n, alts, forward); return ""; }
+        if (raisedPoint) return " (no version went forward: a person is asked)";
+        int rounds = n.Versions().Count(v => (T.Get(v.L, "SUPERSEDED") ?? "").StartsWith(Faulty)) / Math.Max(1, n.Sets);
+        if (rounds >= 2) return " (no version went forward, after it was built again twice: it waits for the owner)";
+        foreach (var s in alts.Prepend(n))
+        {
+            s.Supersede($"{Faulty}: {evidence}");
+            if (s.Key == n.Key) T.Set(s.L, "FAULTS", evidence);
+            s.Set("STATE", "bound");
+        }
+        return " (no version went forward: it is built again)";
+    }
+
+    /// <summary>
+    /// A node that was compared and has nothing chosen, where the comparer's reply is on record: the
+    /// reply is read again. It mends a comparison whose FORWARD line was not understood when it came in.
+    /// </summary>
+    static void TidyCompared(App a)
+    {
+        List<CallRecord>? calls = null;
+        foreach (var n in a.Nodes())
+        {
+            if (n.IsAlt || n.State != "compared" || T.Get(n.L, "CHOSEN") != null || T.Get(n.L, "EVIDENCE") is not { } evidence) continue;
+            calls ??= a.Calls();
+            var last = calls.LastOrDefault(c => c.Role == "comparer" && c.Target == n.Key && c.Result.StartsWith("ok"));
+            if (last == null) continue;
+            string reply = T.ReadText(a.Rel($"calls/{last.Folder}/reply.md"));
+            if (T.Label(reply, "FORWARD") is not { } forward) continue;
+            Compared(a, n, T.OneLine(forward), evidence, !IsNone(T.OneLine(T.Label(reply, "POINTS"))));
+        }
+    }
+
+    static bool IsNone(string s) => s.Length == 0 || s.Trim().TrimEnd('.').Equals("NONE", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>A rule changed: every spec that rests on the point is stale and is written again.</summary>
     public static void Spread(App a, string pointId, string why)
     {
@@ -301,6 +353,7 @@ static class Flow
     {
         TidyPack(a);
         TidyBindings(a);
+        TidyCompared(a);
         var calls = a.Calls();
         for (int round = 0; round < 20; round++)
         {
@@ -569,6 +622,8 @@ static class Flow
                 else if (n.UsesPlatform.Count > 0) Add("binder", n.Key, First("binder"));
                 continue;
             }
+            if (n.State == "compared" && !n.IsAlt && T.Get(n.L, "CHOSEN") == null)
+                notes.Add($"{n.Piece} was compared and no version went forward. The evidence is {T.Get(n.L, "EVIDENCE")}. It waits for the owner.");
             if (n.State is not ("bound" or "building")) continue;
             if (waiting.Contains(n.Piece)) { notes.Add($"{n.Piece} waits on a request to the platform."); continue; }
             if (kids.Any(k => k.State != "chosen")) continue;          // its parts are not built yet
@@ -687,6 +742,10 @@ static class Flow
         var seat = n.Plan > 0 && n.Plan <= a.SmallPlan && small.Count > 0 ? small.Concat(a.SeatModels("builder")).ToList() : a.SeatModels("builder");
         var tooBig = calls.Where(c => c.Role == "builder" && c.Target == n.Key && c.Result.StartsWith("did not fit")).Select(c => c.Model).ToHashSet();
         seat = seat.Where(m => !tooBig.Contains(m.Name)).DistinctBy(m => m.Name).ToList();
+        // A model that gave nothing usable for this version twice is passed over, so the version goes to the next one.
+        // Where every model has, the version stays with the one whose turn it was, and a note says it stopped.
+        var able = seat.Where(m => !Stuck(calls, new Job("builder", n.Key, m.Name, $"v{k}"))).ToList();
+        if (able.Count > 0) seat = able;
         return seat.Count == 0 ? null : seat[(k - 1) % seat.Count];
     }
 }

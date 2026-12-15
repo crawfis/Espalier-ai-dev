@@ -396,3 +396,14 @@ Correct these by number.
 65. Repair stops at a commit on its branch where the platform's rules let it push only
     when asked, and says what is left for the maintainer. Its text had told it to open
     the change for review, and the platform's rules had told it not to without asking.
+66. When the comparer sends no version forward and raises no question, every version
+    had a fault: they are set aside and the piece is built again by the next model in
+    turn, which is given the evidence. After two such rounds it waits for the owner. A
+    piece whose only version did not compile had been left compared, with nothing chosen
+    and nothing to do next, and everything that used it waited.
+67. A FORWARD line is read whether it names a version or the folder its code is in, and
+    a comparison left with nothing chosen is read again from its reply. The first real
+    comparison named the folder, and its choice was lost.
+68. A version that a model twice gives nothing usable for goes to the next model in the
+    seat. The local model returned an empty reply twice for one leaf, after nine minutes
+    each time, and the leaf stopped there.

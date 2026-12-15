@@ -294,6 +294,7 @@ STALE BECAUSE: <what changed>            kept by Espalier, while the spec is sta
 STATE BEFORE: <its state before that>    kept by Espalier, while the spec is stale
 REVISED: <times it was written again>    kept by Espalier
 BOUND AT: <the platform's commit>        kept by Espalier, from the binder's call
+FAULTS: <evidence id>                    kept by Espalier: what the comparer found wrong in the versions set aside
 PLATFORM CHANGED: <files>                kept by Espalier, while the piece waits to be bound again
 PLAN:
 | step | call |

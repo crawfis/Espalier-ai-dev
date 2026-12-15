@@ -36,8 +36,8 @@ The notes record what was seen in runs. They are not rules. Three roles were run
 two replays: question-writer, pushback and collision. Twelve have been run under the
 program: the cataloger, the framer, the surveyor, the decomposer, the binder, the answer
 writer, pushback, collision, the overseer and, once each, the outfitter, repair and the
-builder, the builder on a model without tools. The comparer has not been run on a
-model. The texts of the framer, pushback, collision
+builder, the builder on a model without tools. The first build on models has since
+run the builder with tools and the comparer. The texts of the framer, pushback, collision
 and the answer writer have changed since they ran. Of the changed texts, the answer
 writer's and the framer's have each run on one change of course, where the answer
 writer handed the owner's words on and the framer dropped 15 of 33 points and kept the

@@ -150,3 +150,8 @@ After the maintainer chose, for one request, to add a member beside the faulty o
 
 46. A request may carry `MAINTAINER SAID` lines, one for each time the maintainer said
     how it is to be met.
+
+After the first build on models stopped at three pieces.
+
+47. A spec carries `FAULTS`, the evidence of what was wrong with the versions the
+    comparer set aside, and the next builder is given that evidence.

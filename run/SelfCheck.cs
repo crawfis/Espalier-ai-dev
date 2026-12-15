@@ -847,6 +847,48 @@ static class SelfCheck
               && mended == "ok" && T.Get(T.Read(a.Rel("requests/R0001.md")), "STATE") == "sent" && T.Get(T.Read(a.Rel("requests/R0001.md")), "CHANGE") == "branch fix/r0001",
             "repair is given what the maintainer said, and its change is recorded on the request, which is then sent");
 
+        // 13. A comparison that sends nothing forward, one that names a folder, and a model that gives nothing twice.
+        async Task<string> ByHand(Job j) { var (d, r) = await Scheduler.Start(a, j, CancellationToken.None); return Scheduler.Finish(a, j, d, r); }
+        var faulty = Flow.Ready(a, new List<string>()).First(j => j.Role == "builder" && j.Target == "tree/extra/first");
+        await ByHand(faulty);
+        forwardAs = "none";
+        string sentBackToBuild = await ByHand(new Job("comparer", "tree/extra/first", "s-opus"));
+        var afterFault = N("tree/extra/first");
+        bool setAside = afterFault.State == "bound" && afterFault.Live().Count == 0 && T.Get(afterFault.L, "FAULTS") is { Length: > 0 }
+                        && (T.Get(T.Read(afterFault.VersionFile(faulty.Variant)), "SUPERSEDED") ?? "").StartsWith(Flow.Faulty);
+        var next13 = Flow.Ready(a, new List<string>()).FirstOrDefault(j => j.Role == "builder" && j.Target == "tree/extra/first") ?? faulty;
+        var (nextDir, nextReply) = await Scheduler.Start(a, next13, CancellationToken.None);
+        string nextTask = T.ReadText(Path.Combine(nextDir, "task.md"));
+        Scheduler.Finish(a, next13, nextDir, nextReply);
+        forwardAs = "";
+        if (N("tree/extra/first").State != "chosen") await ByHand(new Job("comparer", "tree/extra/first", "s-opus"));
+        Flow.Tidy(a);
+        Check(sentBackToBuild.Contains("it is built again") && setAside && next13.Variant != faulty.Variant && next13.Model != faulty.Model
+              && nextTask.Contains("WHAT THE COMPARER FOUND WRONG in every version built before this one")
+              && N("tree/extra/first").State == "chosen" && T.Get(N("tree/extra/first").L, "CHOSEN") == $"extra/first/{next13.Variant}",
+            "a piece whose only version had a fault was built again by the next model, which was shown what was wrong, and that version was chosen");
+        var byFolder = Flow.Ready(a, new List<string>()).First(j => j.Role == "builder" && j.Target == "tree/extra/second");
+        await ByHand(byFolder);
+        forwardAs = "folder";
+        string folderResult = await ByHand(new Job("comparer", "tree/extra/second", "s-opus"));
+        forwardAs = "";
+        bool chosenByFolder = N("tree/extra/second").State == "chosen" && T.Get(N("tree/extra/second").L, "CHOSEN") == $"extra/second/{byFolder.Variant}";
+        // As an older program left such a comparison: compared, and nothing chosen. Its reply is still on record.
+        var parked = N("tree/extra/second");
+        T.Remove(parked.L, "CHOSEN");
+        parked.Set("STATE", "compared");
+        Flow.Tidy(a);
+        Check(folderResult == "ok" && chosenByFolder && N("tree/extra/second").State == "chosen" && T.Get(N("tree/extra/second").L, "CHOSEN") == $"extra/second/{byFolder.Variant}",
+            "a FORWARD line that gives the folder of a version's code chooses that version, and a comparison an older program left parked is read again from its reply");
+        var leaf = N("tree/extra/first");
+        var noCalls = new List<CallRecord>();
+        int turn = Enumerable.Range(1, 6).First(k => Flow.PickBuilder(a, leaf, k, noCalls)?.Name == "s-small");
+        var empty = new CallRecord("builder", leaf.Key, "s-small", $"v{turn}", "unusable: the reply was empty");
+        var twice = new List<CallRecord> { empty, empty };
+        Check(Flow.PickBuilder(a, leaf, turn, new List<CallRecord> { empty })?.Name == "s-small" && Flow.PickBuilder(a, leaf, turn, twice) is { } stoodIn && stoodIn.Name != "s-small"
+              && Flow.PickBuilder(a, leaf, turn + 1, twice)?.Name == Flow.PickBuilder(a, leaf, turn + 1, noCalls)?.Name,
+            "a version that a model twice gave nothing usable for goes to the next model in the seat, and the other versions keep their turn");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");
@@ -873,6 +915,9 @@ static class SelfCheck
     static string File_(string path, params string[] lines) => $"=== FILE: {path} ===\n{string.Join("\n", lines)}\n=== END FILE ===\n";
 
     /// <summary>What the scripted model says for each call.</summary>
+    /// <summary>How the scripted comparer writes its FORWARD line: by name, by the folder of the code, or NONE.</summary>
+    static string forwardAs = "";
+
     static string Reply(App a, Job job, string message)
     {
         // One call that takes a while, to show what the scheduler does meanwhile.
@@ -1121,8 +1166,12 @@ static class SelfCheck
 
             case "comparer":
                 var versions = Regex.Matches(message, @"VERSION (\S+/v\d+):").Select(m => m.Groups[1].Value).ToList();
+                if (forwardAs == "none")
+                    return File_("evidence/NEW-1/evidence.md", "The only version does not build: a name in it means two things.")
+                         + "EVIDENCE: NEW-1\nINPUTS: 0 real, 0 generated\nDIFFERENCE: BUG: 1: it does not build\nFORWARD: NONE\nPOINTS: NONE\n";
+                string sent = forwardAs == "folder" ? $"{a.Code.Replace('\\', '/')}/{versions.LastOrDefault()}" : versions.LastOrDefault() ?? "";
                 return File_("evidence/NEW-1/evidence.md", "Ran each version on 3 mazes, twice.", "No bug. One trade-off: time.")
-                     + $"EVIDENCE: NEW-1\nINPUTS: 0 real, 3 generated\nDIFFERENCE: TRADE-OFF: 3: the second is faster\nFORWARD: {versions.LastOrDefault()}\nPOINTS: NONE\n";
+                     + $"EVIDENCE: NEW-1\nINPUTS: 0 real, 3 generated\nDIFFERENCE: TRADE-OFF: 3: the second is faster\nFORWARD: {sent}\nPOINTS: NONE\n";
         }
         return "";
     }

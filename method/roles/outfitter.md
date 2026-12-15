@@ -53,8 +53,9 @@ rest is a choice, and every choice is a point that someone can answer otherwise.
    built both ways.
 7. Do not design the application: no systems, no pieces and no interfaces.
 
-What the application runs as is settled in the frame, as one of its areas. Take it from
-there, and raise a point where the frame leaves it open.
+How the application is delivered is chosen with its architecture, from its
+requirements. Take it from `architecture.md` where there is one, and raise a point
+where it is still open.
 
 ## Writes
 - `outfit.md`, in full each time. Aim for 300 words or fewer.

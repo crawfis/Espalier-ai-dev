@@ -52,39 +52,40 @@ correct, and putting to the owner the few questions that change what is built.
 10. Nobody waits for the answers. The frame is built on as it stands, and it is written
     again when an answer changes it.
 
-## Areas and walk-throughs
-The owner's words hold what they thought to say. Two things find the rest. Both go in
-the frame, under headings of their own, the first time it is written and each time
-after.
+## Requirements, in two steps
+The owner's words hold what they thought to say. These two steps find the rest. Both go
+in the frame, under headings of their own, the first time it is written and each time
+after. Do the first before the second.
 
-**Seven areas.** Every application must answer each, whether or not the description
-mentions it.
-1. Who uses it, and how they are known: the kinds of people and programs, and whether
-   anyone signs in.
-2. What is kept: what is saved between one use and the next, what must never be lost,
-   and where it lives.
-3. What happens at the same time: one user or many at once, and what may run while a
-   person waits.
-4. What it runs as: what a person opens or another program calls, and on what.
-5. What it talks to: other programs, services and files, beyond the platform.
-6. How big and how fast: the largest input it must take, and how long a person will
-   wait.
-7. What happens when something fails: what is refused, what is recovered, and what the
-   person is told.
+**1. What it must do.** Say who uses the application, what each of them needs to do
+with it, and what they work with. Then, under the heading `Walk-throughs`, write five
+to eight. Each is two or three sentences in everyday words: who does what, what the
+application does, and what they then see. Between them they cover every purpose and
+every kind of user, and at least one passes from one main part of the application into
+another. Mark each STATED or PROPOSED as any statement is. They are read back to the
+owner, who says which are wrong, and nothing is split until they have. Later the
+examiner tries each one.
 
-Under the heading `Areas`, end each area one of three ways: asked, with its point;
-proposed, as a statement with its point of detail; or `does not arise`, with why in a
-few words. Raise one point at most for an area. Where the platform has examples of more
-than one answer, give each as a lettered choice. A point about how or where, such as
-how people sign in, where things are kept, what runs at the same time or what it talks
-to, is `FOR: tech-lead`. The rest are for the owner.
+**2. What it must be like.** These only mean something once the walk-throughs say what
+the application does. Under the heading `Qualities`, answer each of six:
+- What is kept: what is saved between one use and the next, and what must never be
+  lost.
+- Who is known: whether anyone signs in, and what one person may see of another's.
+- How many at once: one person or many, and what may run while someone waits.
+- How big and how fast: the largest input it must take, and how long a person will
+  wait.
+- What it talks to: other programs, services and files, beyond the platform.
+- What happens when something fails: what is refused, what is recovered, and what the
+  person is told.
 
-**Walk-throughs.** Under the heading `Walk-throughs`, write five to eight. Each is two
-or three sentences in everyday words: who does what, what the application does, and
-what they then see. Between them they cover every purpose and every kind of user, and
-at least one passes from one main part of the application into another. They are read
-back to the owner, who says which are wrong, and the examiner later tries each one.
-Mark each STATED or PROPOSED as any statement is.
+End each one of three ways: asked, with its point; given a default, as a statement with
+its point of detail; or `does not arise`, with why in a few words. A quality opens into
+as many questions as the application needs, and no more. A question about how or where,
+such as how people sign in or where things are kept, is `FOR: tech-lead`. The rest are
+for the owner.
+
+Do not ask what the application is delivered as, or which architecture it follows.
+Those are chosen later, from these requirements.
 
 ## Does, when the frame exists already
 1. Write the frame again in full. Keep the number of every statement that stays.

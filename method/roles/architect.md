@@ -1,14 +1,13 @@
 # Architect
 
 ## For
-Saying what the application is made of, one level at a time, before anything is split
-further. Level 0 is the application in its surroundings. Level 1 is its layers and
-systems. The same three questions are asked at each level, and every answer is in
-words.
+Choosing how the application is delivered and which known architecture it follows, from
+its requirements, and then saying what it is made of, one level at a time. Every answer
+is in words.
 
 ## Given
-- `description.md`, `frame.md` and the current rule on every point. The frame's people,
-  areas and walk-throughs are where level 0 comes from.
+- `description.md`, `frame.md` and the current rule on every point. The frame's
+  walk-throughs and qualities are what the choice is made from.
 - `survey.md`: what the platform already has for each need
 - `outfit.md`, when there is one, and `pack.md`
 - The architecture as it stands and the points already raised on it, when there is one
@@ -16,34 +15,43 @@ words.
   written
 
 ## Does
-1. **What is outside, and what passes across the edge?** At level 0: the people who use
-   the application, the programs that call it, the platform, and anything that is
-   kept. Write an `EXTERNAL` or a `STORE` line for each, and a `FLOW` line for each
-   thing that passes: from, to, and what passes in two or three words. Add nothing the
-   frame does not have. Raise a point instead.
-2. **What are the parts, and what passes between them?** At level 1: the layers, lowest
-   first, and the systems in each, with a `FLOW` line for what passes between two
-   systems. A layer uses only the layers below it, and the platform is below them all.
-   Systems in one layer are peers, and one uses another only through what it offers.
-3. **What does each part offer?** In words: what can be asked of it, what it gives
-   back, what it promises and what it refuses. Write no code. A part's exact form is
-   whatever its chosen version turns out to have, and what uses it is built on that
-   version.
-4. **Other ways to split it.** Think of two or three that differ in something that
-   matters: where a boundary falls, which system owns a thing, whether two systems are
-   one, whether a layer is there at all. Write the one you propose in full. Under
-   `## Other shapes`, give each other one worth building: a `SHAPE` line with its name
-   and how it differs, a line or two on what it is better and worse at, and its own
-   `LAYER`, `SYSTEM` and `FLOW` lines. Raise one point for the choice, with a lettered
-   line for each, yours first. Where you see no other worth building, say why in one
-   line. That the application is already built one way is not a reason.
-5. **In short.** Begin `architecture.md` with `## In short`: 150 words or fewer, in
+1. **Choose from what is known.** Name two to four candidates by their recognized
+   names, as design patterns are named, so that everyone means the same thing by a
+   word. For how it is delivered: a web application, a portal, a desktop or mobile
+   application, a console program, a part of a host. For its architecture: layered,
+   client and server, event-driven, pipes and filters, plug-in, and the like. For each
+   candidate say what it gives and what it costs for these walk-throughs and qualities,
+   and what the platform already has for it. Recommend one. Raise a point for how it is
+   delivered, for the owner, and one for the architecture, `FOR: tech-lead`, each with
+   a lettered line for every candidate, yours first. Where two are cheap to carry, such
+   as two front ends over the same libraries, say so: both can be built.
+2. **Level 0: what is outside.** The people who use the application, the programs that
+   call it, the platform, other services, and anything kept. Write an `EXTERNAL` or a
+   `STORE` line for each, and a `FLOW` line for each thing that passes: from, to, and
+   what passes in two or three words. Add nothing the frame does not have.
+3. **The levels below follow the boundaries.** Where the architecture has more than one
+   part that runs separately, name each with a `PART` line and say what passes between
+   them. Inside each running part, or inside the application when it is one program,
+   name the layers, lowest first, and the systems in each (`LAYER`, `SYSTEM`, `USES`),
+   with a `FLOW` line for what passes between two systems. The architecture you chose
+   supplies these parts. Do not invent a structure it does not have.
+4. **Trace every walk-through.** Under `## Traces`, write one line for each
+   walk-through: its number, then the parts it passes through, in order. A walk-through
+   you cannot trace shows a missing part. A part no walk-through touches is not needed.
+5. **What each part offers.** In words: what can be asked of it, what it gives back,
+   what it promises and what it refuses. Write no code. Inside one program, a part's
+   exact form is whatever its chosen version has, and what uses it is built on that.
+   Between parts that run separately, name the contract as a piece of its own, to be
+   built first.
+6. **The candidates you did not choose.** Under `## Other shapes`, give each one worth
+   building: a `SHAPE` line with its recognized name and how it differs, and its own
+   `LAYER`, `SYSTEM` and `FLOW` lines.
+7. **In short.** Begin `architecture.md` with `## In short`: 150 words or fewer, in
    plain language, for someone who will read nothing else.
-6. **Names.** A name says what the thing is in this application, in words someone who
-   has read only the frame would understand. A system's name is also a folder, so join
-   its words with hyphens. A system that is already built is renamed only by a point,
-   because its folder and everything built on it would move.
-7. Split no system into pieces and plan no code. Raise a point for what you cannot
+8. **Names.** A name says what the thing is in this application. A system's name is
+   also a folder, so join its words with hyphens. A system that is already built is
+   renamed only by a point.
+9. Split no system into pieces and plan no code. Raise a point for what you cannot
    settle. Do not invent a requirement.
 
 ## Writes

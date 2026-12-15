@@ -407,3 +407,22 @@ Correct these by number.
 68. A version that a model twice gives nothing usable for goes to the next model in the
     seat. The local model returned an empty reply twice for one leaf, after nine minutes
     each time, and the leaf stopped there.
+69. A reply that lacks what its role must end with is not applied in part: no file it
+    wrote is kept. A comparison came back without its last lines after a command it ran
+    never ended. The question it had written stayed in the state, and the second try
+    wrote the same question again.
+70. A point written without its `ABOUT` line is given its first sentence as the
+    question. Both of those points had none, so the page had a question to show for
+    neither.
+71. The models of the builder seat take turns from a different place for each piece.
+    A piece that asks for one version always went to the model the seat lists first: in
+    the first build on models that was 31 builds to 2.
+72. Once the application is assembled, an examiner tries it as a whole against the
+    frame, once for each assembled version, and says which piece a fault is in. Nothing
+    is built again from what it finds and nothing waits on it: the evidence and the
+    questions it raises are for the owner. In the first build on models every piece was
+    chosen, each on its own example, and nothing had run the whole against what was
+    asked for.
+73. When the pack's notes are newer than the outfit, a note says the two may disagree
+    and how to choose again. A line added to the pack on how an example is run
+    contradicted the outfit written before it, and a builder was given both.

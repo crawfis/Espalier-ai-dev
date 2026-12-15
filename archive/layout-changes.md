@@ -155,3 +155,10 @@ After the first build on models stopped at three pieces.
 
 47. A spec carries `FAULTS`, the evidence of what was wrong with the versions the
     comparer set aside, and the next builder is given that evidence.
+
+After the first build on models finished, with every piece chosen and the whole never run.
+
+48. The application's spec carries `EXAMINED`: the assembled version the examiner tried,
+    the evidence, and how many faults it named. The line is dropped when a version is
+    chosen again. There is an `examiner` role and an `examiner` seat, which falls to the
+    comparer's.

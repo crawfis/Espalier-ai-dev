@@ -250,6 +250,7 @@ static class Ask
         "framer" => c.Variant == "revise" ? "writing the frame again" : "writing the frame",
         "overseer" => "looking the questions over together",
         "outfitter" => "choosing what the application is built with",
+        "examiner" => "trying the assembled application",
         "question-writer" => $"preparing {c.Target} ({c.Model})",
         _ => $"{c.Role} on {c.Target} ({c.Model})",
     };

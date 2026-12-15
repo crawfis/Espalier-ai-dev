@@ -335,6 +335,7 @@ static class Program
             "cataloger" => Flow.PickCataloger(a, part == null ? 0 : pack!.Parts.IndexOf(part))?.Name,
             "overseer" => Flow.Overseer(a)?.Name,
             "outfitter" => Flow.Outfitter(a)?.Name,
+            "examiner" => Flow.Examiner(a)?.Name,
             _ => a.SeatModels(role).FirstOrDefault()?.Name,
         };
         return new Job(role, target, model ?? throw new EspalierError($"No model holds the {role} seat in roles.md; name one with --model."), variant);

@@ -16,10 +16,12 @@ does not cut vertical slices.
 breakdown and binding have run on real models, on one application. One piece has been
 built, by a local model, and what that showed changed how building is done. What an
 application is built with has been chosen once on a model, bindings have been checked
-again after the platform changed, and one repair has been made in the platform. A builder
-with tools and the comparer have not run on a model: the order of the whole build has
-been run through with stand-in replies. `RUNS.md` says what has been run, on
-what, and what it showed.
+again after the platform changed, and one repair has been made in the platform. One
+application has been built through on models, all 40 of its pieces, and `RUNS.md` lists
+what that build showed the method lacks, first among them a step that sets the layers
+and the interfaces between systems before the breakdown. The examiner, which tries the
+assembled application as a whole, has not run on a model. `RUNS.md` says what has been
+run, on what, and what it showed.
 
 ## Tenets
 
@@ -108,6 +110,7 @@ platform. An application goes through these steps:
 | 6. Bind each piece to the platform | binder | `binding.md`: every named use checked against the platform. Where they disagree, the spec is fixed first |
 | 7. Build each mini-spec several times | builder | Versions of the piece, from different models |
 | 8. Compare the versions | comparer | Evidence, and the version that is chosen |
+| 9. Try the assembled application | examiner | Evidence for each promise of the frame: kept, broken, or not tried. It reports, and nothing is rebuilt from it |
 | When a point on a piece must be put to someone | question-writer | A brief, written twice, by models from two vendors |
 | When the platform itself must change | repair | A change at the platform's source. It is held until the maintainer starts it |
 

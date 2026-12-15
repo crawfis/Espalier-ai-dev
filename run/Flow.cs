@@ -14,7 +14,7 @@ record Job(string Role, string Target, string Model, string Variant = "")
 /// </summary>
 static class Flow
 {
-    public static readonly string[] NeedTools = { "cataloger", "surveyor", "outfitter", "binder", "question-writer", "comparer", "repair" };
+    public static readonly string[] NeedTools = { "cataloger", "surveyor", "outfitter", "binder", "question-writer", "comparer", "examiner", "repair" };
 
     /// <summary>
     /// Tries of this call that came to nothing since it last worked. A call that could not run at
@@ -72,6 +72,8 @@ static class Flow
 
     static void Choose(Node n, IEnumerable<Node> alts, string version)
     {
+        // A version chosen now has not been tried as a whole, even where it carries the name of one that was.
+        T.Remove(n.L, "EXAMINED");
         T.Set(n.L, "CHOSEN", version);
         n.Set("STATE", "chosen");
         foreach (var x in alts) x.Set("STATE", "chosen");
@@ -258,6 +260,9 @@ static class Flow
 
     /// <summary>The model that says what the application is built with: the outfitter seat, or the framer's where an application has none.</summary>
     public static Model? Outfitter(App a) => a.SeatModels("outfitter").FirstOrDefault() ?? a.SeatModels("framer").FirstOrDefault();
+
+    /// <summary>The model that tries the assembled application: the examiner seat, or the comparer's where an application has none.</summary>
+    public static Model? Examiner(App a) => a.SeatModels("examiner").FirstOrDefault() ?? a.SeatModels("comparer").FirstOrDefault();
 
     /// <summary>The outfit has been written with the survey in hand: it says what comes from outside the platform.</summary>
     public static bool Outfitted(App a) => a.Has("outfit.md") && T.Get(T.Read(a.Rel("outfit.md")), "AFTER SURVEY") != null;
@@ -592,6 +597,9 @@ static class Flow
             else if (a.Has("survey.md") && !Outfitted(a)) Add("outfitter", "app", Outfitter(a), "survey");
             else if (!reframing && File.GetLastWriteTimeUtc(a.Rel("frame.md")) > File.GetLastWriteTimeUtc(a.Rel("outfit.md")))
                 notes.Add("The frame was written again after what the application is built with was chosen. To choose again: espalier call outfitter app");
+            // The outfit starts from the pack's notes on building. When they change, the two can come to disagree.
+            else if (File.Exists(Path.Combine(a.PackDir, "pack.md")) && File.GetLastWriteTimeUtc(Path.Combine(a.PackDir, "pack.md")) > File.GetLastWriteTimeUtc(a.Rel("outfit.md")))
+                notes.Add("The pack's notes were changed after what the application is built with was chosen, so the two may disagree. To choose again: espalier call outfitter app");
         }
 
         // ---- the tree ----
@@ -643,6 +651,14 @@ static class Flow
             if (complete && live.Count + alts.Sum(x => x.Live().Count) > 1) Add("comparer", n.Key, First("comparer"));
             // One version, from a model that could not run what it wrote: the comparer builds and runs it.
             else if (complete && live.Count == 1 && alts.Count == 0 && !WasRun(a, live[0].L)) Add("comparer", n.Key, First("comparer"));
+        }
+        // The assembled application is tried against what was asked for, once for each version of it that is chosen.
+        if (nodes.FirstOrDefault(x => x.Key == "tree") is { State: "chosen" } whole && T.Get(whole.L, "CHOSEN") is { Length: > 0 } assembled)
+        {
+            string examined = T.Get(whole.L, "EXAMINED") ?? "";
+            if (!examined.StartsWith(assembled + " ")) Add("examiner", "tree", Examiner(a));
+            else if (examined[(assembled.Length + 1)..].Split(' ') is [var evidence, "faults", var count])
+                notes.Add($"The assembled application was examined, and {(count == "1" ? "1 fault was" : count + " faults were")} named. What was tried, and what could not be, is in evidence/{evidence}/evidence.md");
         }
         if (noOutfit) notes.Add(a.Has("outfit.md")
             ? "Nothing is built while what the application is built with is being written again (outfit.md)."
@@ -739,7 +755,15 @@ static class Flow
     public static Model? PickBuilder(App a, Node n, int k, List<CallRecord> calls)
     {
         var small = a.SeatModels("builder small");
-        var seat = n.Plan > 0 && n.Plan <= a.SmallPlan && small.Count > 0 ? small.Concat(a.SeatModels("builder")).ToList() : a.SeatModels("builder");
+        // The builder seat's models take turns from a different place for each piece, so that pieces asking for
+        // one version are not all built by the model the seat lists first.
+        var builders = a.SeatModels("builder");
+        if (builders.Count > 1)
+        {
+            int start = n.Key.Sum(c => (int)c) % builders.Count;
+            builders = builders.Skip(start).Concat(builders.Take(start)).ToList();
+        }
+        var seat = n.Plan > 0 && n.Plan <= a.SmallPlan && small.Count > 0 ? small.Concat(builders).ToList() : builders;
         var tooBig = calls.Where(c => c.Role == "builder" && c.Target == n.Key && c.Result.StartsWith("did not fit")).Select(c => c.Model).ToHashSet();
         seat = seat.Where(m => !tooBig.Contains(m.Name)).DistinctBy(m => m.Name).ToList();
         // A model that gave nothing usable for this version twice is passed over, so the version goes to the next one.

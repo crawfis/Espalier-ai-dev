@@ -71,6 +71,7 @@ this layout it writes, and the labeled lines its output must end with.
 | overseer | Reads every answer and every open question together, when the owner asks, and leaves the owner the few only they can settle |
 | builder | Builds one version of one mini-spec |
 | comparer | Compares versions of a piece and sorts the differences |
+| examiner | Tries the assembled application against the frame, and says which piece a fault is in |
 | repair | Makes a requested change in the platform, at its source |
 
 ## A pack
@@ -242,8 +243,8 @@ tech-lead: Roger
 database-designer: claude-opus
 ```
 
-- Versions of one spec go to the builder seat's models in turn, so two versions come
-  from two models. A leaf whose plan has `small plan` steps or fewer goes to the
+- Versions of one spec go to the builder seat's models in turn, starting at a different
+  model for each piece, so two versions come from two models. A leaf whose plan has `small plan` steps or fewer goes to the
   `builder small` seat first.
 - A point marked `FOR: <seat>` waits for the people in that seat and is built on
   meanwhile. If the seat holds only models, the point is settled without anyone, by the
@@ -251,6 +252,8 @@ database-designer: claude-opus
 - A role listed after `hold:` is never started by an orchestration. Someone starts it.
 - Where `overseer` is not listed, the framer seat's first model looks the questions over.
   The same holds for `outfitter`.
+- Where `examiner` is not listed, the comparer seat's first model tries the assembled
+  application.
 - `tech-lead` answers how the application is built: its language, its tools and its
   libraries. Give it a model in place of a person where the owner should not be asked
   such things.
@@ -295,6 +298,7 @@ STATE BEFORE: <its state before that>    kept by Espalier, while the spec is sta
 REVISED: <times it was written again>    kept by Espalier
 BOUND AT: <the platform's commit>        kept by Espalier, from the binder's call
 FAULTS: <evidence id>                    kept by Espalier: what the comparer found wrong in the versions set aside
+EXAMINED: <version> <evidence id> faults <count>   kept by Espalier, on the application's spec: the assembled version the examiner tried
 PLATFORM CHANGED: <files>                kept by Espalier, while the piece waits to be bound again
 PLAN:
 | step | call |

@@ -34,7 +34,9 @@ need only do what the spec OFFERS. They are free to differ in what it LEAVES OPE
 
 ## Writes
 - `evidence/NEW-1/evidence.md`, with raw output beside it in the same folder
-- `points/NEW-2/point.md` and so on for each difference of the third kind
+- `points/NEW-2/point.md` and so on for each difference of the third kind. Each holds
+  `POINT`, `ABOUT` (the question, in plain words), `LEVEL` and `PROPOSED`, then the
+  choices as lettered lines
 
 ## Reply ends with
 ```

@@ -166,3 +166,7 @@ After the first build on models finished, with every piece chosen and the whole 
     `architecture-stale.md` while it waits to be written again. A system's spec carries
     `LAYER`. There is an `architect` role and an `architect` seat, which falls to the
     decomposer's.
+50. A request carries `PLATFORM CHANGED` while it waits to be looked at again,
+    `CHECKED AT`, `MET IN PART`, and `MET AT` with `MET BECAUSE` when the platform meets
+    it in full. A spec carries `CHOSEN BY` where the owner chose its version by hand.
+    There is a `follow-up` role and a `follow-up` seat, which falls to the cataloger's.

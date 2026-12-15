@@ -441,3 +441,21 @@ Correct these by number.
 76. An application broken down before it had an architecture is not given one unasked,
     since every spec at its top would be read again. Someone starts it, and then they
     are.
+77. When the platform moves, an open request that names a file that changed is looked at
+    again, by a role that only reads. Items the platform now meets are taken off it, and
+    a request met in full is closed as a merged one is, with the commit. A request none
+    of whose files changed is left standing, with no call. One with no commit on record
+    is looked at once. In the first build on models 100 requests stayed open while the
+    platform was changed twice to meet them, and reading the catalog again raised 33
+    more and closed none.
+78. The owner can choose a version by hand: `espalier choose <piece> <version>`. The
+    piece above it and every piece that uses it are built again, since they were built
+    on the other. A piece the comparer had left with nothing chosen could only wait.
+79. The comparer is given the versions from a different place for each piece, and is
+    told the order means nothing. Where two versions both went forward it had named the
+    first one first, five times of five.
+80. A note says when a model on a builder seat has been given three builds or more and
+    none of them is in use. Taking it off the seat is the owner's to do. A local model
+    was given four builds in one run, and nothing it wrote was kept.
+81. A task for a model with tools says that nothing is typed to a command it runs. A
+    comparison ran a command that waited for input, and waited 771 seconds.

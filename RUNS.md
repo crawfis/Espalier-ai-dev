@@ -352,17 +352,21 @@ are on one platform and one application, and nothing in the method depends on ei
   5. An unusable reply left its files behind. Fixed: nothing of such a reply is kept.
   6. Position decided too much. A piece asking for one version always went to the
      seat's first model, 31 builds to 2: the seat's models now take turns by piece.
-     The comparer naming the first version first, five times of five, is open.
+     The comparer naming the first version first, five times of five: it is now given
+     the versions from a different place for each piece. Not run on a model.
   7. The screen takes the pages of some of its pieces by linking or copying their
      files when it builds, where a reference would do if those pieces were libraries.
      What kind of project a piece of a screen is belongs to the platform's pack.
   8. The pack and the outfit disagree on how an example is run. A note now says when
      the pack is newer than the outfit. The outfit itself is the owner's to write again.
   9. 100 requests stay open, and nothing closes one when the platform has already
-     changed. Open.
-  10. The owner cannot choose a version by hand. Open.
-  11. The local model gave no usable version in its four builds here. Open.
-  12. A command that never ends holds a call until the tool limit. Open.
+     changed. A follow-up role now looks again at a request that names a changed file.
+     Not run on a model.
+  10. The owner cannot choose a version by hand. There is now `espalier choose`.
+  11. The local model gave no usable version in its four builds here. A note now says
+      so of a model on a builder seat. The seat is the owner's to change.
+  12. A command that never ends holds a call until the tool limit. A task for a model
+      with tools now says nothing is typed to a command. The limit itself is unchanged.
 - **The examiner and the other changes after that build:** added 2026-12-15, and run
   with scripted replies. On a copy of the finished state, on Linux, the examiner is
   the first call offered, on the comparer seat's model, with the frame, the
@@ -379,5 +383,13 @@ are on one platform and one application, and nothing in the method depends on ei
   and the next look offered those six to the decomposer. No model was called, so
   nothing here says what an architect writes, or whether a system built once for each
   form of its interface is compared well.
-- **Not run:** the question writer under the program; the examiner and the architect
-  on a model; the Project.
+- **Requests looked at again, and the rest of that list:** added 2026-12-15, and run
+  with scripted replies. Counted on the finished state, against the platform's own
+  history, without running anything: of its 100 open requests, 63 have no commit on
+  record, from the first reading of the platform, and would each be looked at once; 4
+  name a file that changed since they were written; and 33, written at the last
+  reading but one, name none of the 20 files changed since and would be left standing
+  with no call. That is 67 calls. No model was called, so nothing here says how well
+  the role tells an item that is met from one whose file merely changed.
+- **Not run:** the question writer under the program; the examiner, the architect and
+  follow-up on a model; the Project.

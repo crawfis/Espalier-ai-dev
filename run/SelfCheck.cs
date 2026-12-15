@@ -267,8 +267,12 @@ static class SelfCheck
         // 6. The platform moves on. One file of Draw changed, and one that was left out.
         commit = "c2";
         changedFiles = new List<string> { "Draw/Draw.cs", "tests/T.cs" };
+        int before6 = a.Calls().Count;
         await Scheduler.Run(a, 8, null, false, log);
-        Check(Catalogings().Count == 5 && a.Calls().Last() is { Role: "cataloger", Target: "pack/Draw", Variant: "refresh" }, "the platform moved: the one part whose file changed was read again, and nothing else ran");
+        var ran6 = a.Calls().Skip(before6).ToList();
+        Check(Catalogings().Count == 5 && ran6.Count(c => c.Role == "cataloger") == 1 && ran6.Any(c => c is { Role: "cataloger", Target: "pack/Draw", Variant: "refresh" })
+              && ran6.Count(c => c.Role == "follow-up") == 1 && ran6.Last() is { Role: "follow-up", Target: "R0001" } && ran6.Last().Result.StartsWith("ok (0 of") && ran6.Count == 2,
+            "the platform moved: the one part whose file changed was read again, then the open request that names the file was looked at again, and nothing else ran");
         Check(Part("Grid").ReadAt == "c2" && a.Pack().PartsAt == "c2" && Part("Draw").ReadAt == "c2", "the part that did not change, and the list of parts, moved to the new commit with no call");
         Check(Index("Draw").Count == 2 && Index("Draw")[0].Contains("of a given width") && Index("Draw")[1].Contains("Lib.Draw.Path"),
             "Draw's section was written again in full, and it kept the line a survey had added");
@@ -954,6 +958,27 @@ static class SelfCheck
         Check(packChanged.Any(n => n.Contains("The pack's notes were changed after what the application is built with was chosen")),
             "when the pack's notes change after the outfit was written, a note says the two may disagree");
 
+        // The owner chooses a version by hand, and what was built on the other is built again.
+        List<string> Candidates(Node x) => a.Nodes().Where(k => k.Key == x.Key || (k.ParentKey == x.Key && k.IsAlt)).SelectMany(k => k.Live().Select(v => $"{k.Piece}/{v.Name}")).ToList();
+        // A piece with two versions that could be chosen, under a piece that has been built on the first of them.
+        var up16 = N("tree/extra");
+        var pick16 = N("tree/extra/first");
+        foreach (var (node, name, by) in new[] { (pick16, "v8", "s-codex"), (up16, "v8", "s-opus") })
+        {
+            Directory.CreateDirectory(Path.Combine(node.Dir, "versions", name));
+            T.Write(Path.Combine(node.Dir, "versions", name, "version.md"), new List<string> { $"VERSION: {node.Piece}/{name}", $"BUILT BY: {by}" });
+        }
+        up16 = N("tree/extra"); T.Set(up16.L, "CHOSEN", "extra/v8"); up16.Set("STATE", "chosen");
+        pick16 = N("tree/extra/first");
+        string other16 = Candidates(pick16).First(v => v != pick16.Chosen);
+        var users16 = a.Nodes().Where(m => !m.IsAlt && m.Key != pick16.Key && (m.UsesPieces.Contains(pick16.Piece) || m.Key == pick16.ParentKey) && m.Live().Count > 0).Select(m => m.Key).ToList();
+        string picked16 = Flow.ChooseByHand(a, pick16.Piece, other16, "Tester");
+        bool refused16 = false;
+        try { Flow.ChooseByHand(a, pick16.Piece, "v99", "Tester"); } catch (EspalierError) { refused16 = true; }
+        Check(picked16.StartsWith($"{other16} is now the chosen version") && N(pick16.Key).Chosen == other16 && (T.Get(N(pick16.Key).L, "CHOSEN BY") ?? "").StartsWith("Tester")
+              && users16.Count > 0 && users16.All(k => N(k).Live().Count == 0 && N(k).State == "bound") && refused16,
+            "the owner chose the other version by hand, the pieces built on the first are built again, and a version the piece does not have is refused");
+
         // 15. The architecture is written again when the rule on one of its points changes, and an application
         // broken down before it had one has its top specs read again.
         architectAsks = true;
@@ -978,6 +1003,39 @@ static class SelfCheck
               && lacking15.StartsWith("unusable") && a.Points().Count == points15,
             "an application broken down with no architecture is not given one unasked; when one is written its top specs are read again; and a reply without the file leaves nothing behind");
 
+        // 16. An open request is looked at again when a file it names changed in the platform, and closed when the
+        // platform now meets it.
+        List<string> Request16(string id, string doc) => new()
+        {
+            $"REQUEST: {id}", "KIND: documents", "WHAT: 2 places where a guide and the source disagree", $"WHERE: {doc}", "WAITING: NONE",
+            "RAISED BY: cataloger on pack/Sound", "PLATFORM AT: c0", "STATE: open", "",
+            $"- {doc}:3: says Note takes a length. Sound.cs:2: takes none. Wrong: document.", $"- {doc}:9: names Rest. Sound.cs: has no Rest. Wrong: cannot tell.",
+        };
+        T.Write(a.Rel("requests/R0090.md"), Request16("R0090", "docs/sound.md"));
+        T.Write(a.Rel("requests/R0091.md"), Request16("R0091", "docs/other.md"));
+        changedFiles.Clear(); changedFiles.Add("docs/sound.md");
+        // The catalog is level with the platform: requests are looked at only once it is.
+        using (a.PackLock()) { var pk = a.Pack(); foreach (var p in pk.Parts) p.ReadAt = commit; pk.PartsAt = commit; pk.Save(); }
+        followUpMet = "1";
+        Flow.Tidy(a);
+        var again16 = Flow.Ready(a, new List<string>()).Where(j => j.Role == "follow-up" && j.Target is "R0090" or "R0091").ToList();
+        var left16 = T.Read(a.Rel("requests/R0091.md"));
+        string part16 = again16.Count == 1 ? await ByHand(again16[0]) : "";
+        var some16 = T.Read(a.Rel("requests/R0090.md"));
+        Check(again16.Count == 1 && again16[0].Target == "R0090" && T.Get(left16, "CHECKED AT") == commit && T.Get(left16, "PLATFORM CHANGED") == null
+              && part16 == "ok (1 of 2 met)" && some16.Count(x => x.StartsWith("- ")) == 1 && some16.Any(x => x.Contains("names Rest")) && T.Get(some16, "MET IN PART") == $"1 of 2 at {commit}"
+              && T.Get(some16, "STATE") == "open" && T.Get(some16, "CHECKED AT") == commit && Flow.Ready(a, new List<string>()).All(j => j.Role != "follow-up" || j.Target is not ("R0090" or "R0091")),
+            "a request that names a file the platform changed is looked at again, the item now met is taken off it, and a request none of whose files changed is left alone");
+        some16.RemoveAll(x => x.StartsWith("CHECKED AT")); T.Write(a.Rel("requests/R0090.md"), some16);
+        followUpMet = "ALL";
+        Flow.Tidy(a);
+        var last16 = Flow.Ready(a, new List<string>()).FirstOrDefault(j => j is { Role: "follow-up", Target: "R0090" });
+        string all16 = last16 == null ? "" : await ByHand(last16);
+        var met16 = T.Read(a.Rel("requests/R0090.md"));
+        string lacking16 = Roles.Apply(a, new Job("follow-up", "R0091", "s-opus"), "The guide was changed.\n", a.NewCallDir("follow-up", "R0091", "s-opus"));
+        Check(all16 == "ok (met)" && T.Get(met16, "STATE") == "merged" && T.Get(met16, "MET AT") == commit && T.Get(met16, "MET BECAUSE") != null
+              && lacking16.StartsWith("unusable") && T.Get(T.Read(a.Rel("requests/R0091.md")), "STATE") == "open",
+            "a request the platform now meets in full is closed and says at which commit it was found so, and a reply without its MET line closes nothing");
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");
@@ -1010,6 +1068,8 @@ static class SelfCheck
     static bool examinerAsks;
     /// <summary>Whether the scripted architect gives an interface in two forms and raises the point for it. It raises none in the main run.</summary>
     static bool architectAsks;
+    /// <summary>Which items of a request the scripted follow-up finds the platform now meets.</summary>
+    static string followUpMet = "NONE";
 
     static string Reply(App a, Job job, string message)
     {
@@ -1236,6 +1296,9 @@ static class SelfCheck
                      + (guess ? File_("flags/NEW-1.md", "FLAG: NEW-1", "ASSUMED: walls on the outer edge are drawn too", "STATE: held") : "")
                      + $"VERSION: {job.Target}/{v}\nCODE: here\nUSED: Lib.Grid{(job.Target == "tree/draw" ? ", Lib.Draw.Line" : "")}\nNOT USED: NONE\n" +
                        $"ASSUMES: {(guess ? "P0001=" + (blocks ? "blocks" : "lines") : "NONE")}\nFLAGS: {(guess ? "NEW-1" : "NONE")}\nRAN: built and ran on one maze\n";
+
+            case "follow-up":
+                return $"MET: {followUpMet}\nBECAUSE: the guide now agrees with the source\n";
 
             case "architect":
                 return File_("architecture.md", "ARCHITECTURE: maze", "", "## Layers", "LAYER: model : the maze and its cells", "LAYER: view : what is drawn", "",

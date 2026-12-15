@@ -40,6 +40,7 @@ static class Program
                                                      the same question asked twice, what an answer already
                                                      settles, and details are taken off your list
           espalier flag <flag> confirmed|overturned  a guess a builder made
+          espalier choose <piece> <version>           choose a version by hand; what was built on the other is built again
           espalier request <request> merged|declined what the platform maintainer decided
           espalier request <request> say "<words>"   how the maintainer wants it met; repair is given it
           espalier requests                          write every open request to the platform in full into
@@ -179,6 +180,10 @@ static class Program
             case "request":
                 Console.WriteLine(Owner.Decide(a, cmd == "flag", Arg(1, cmd == "flag" ? "a flag id" : "a request id"),
                     Arg(2, cmd == "flag" ? "confirmed or overturned" : "merged or declined"), opt.GetValueOrDefault("by")));
+                return 0;
+
+            case "choose":
+                Console.WriteLine(Flow.ChooseByHand(a, Arg(1, "a piece, such as grid/cells"), Arg(2, "a version, such as v2"), opt.GetValueOrDefault("by") ?? "the owner"));
                 return 0;
 
             case "ask":
@@ -338,6 +343,7 @@ static class Program
             "outfitter" => Flow.Outfitter(a)?.Name,
             "examiner" => Flow.Examiner(a)?.Name,
             "architect" => Flow.Architect(a)?.Name,
+            "follow-up" => Flow.FollowUp(a)?.Name,
             _ => a.SeatModels(role).FirstOrDefault()?.Name,
         };
         return new Job(role, target, model ?? throw new EspalierError($"No model holds the {role} seat in roles.md; name one with --model."), variant);

@@ -14,7 +14,7 @@ record Job(string Role, string Target, string Model, string Variant = "")
 /// </summary>
 static class Flow
 {
-    public static readonly string[] NeedTools = { "cataloger", "surveyor", "outfitter", "binder", "question-writer", "comparer", "examiner", "repair" };
+    public static readonly string[] NeedTools = { "cataloger", "surveyor", "outfitter", "binder", "question-writer", "comparer", "examiner", "follow-up", "repair" };
 
     /// <summary>
     /// Tries of this call that came to nothing since it last worked. A call that could not run at
@@ -74,6 +74,7 @@ static class Flow
     {
         // A version chosen now has not been tried as a whole, even where it carries the name of one that was.
         T.Remove(n.L, "EXAMINED");
+        T.Remove(n.L, "CHOSEN BY");
         T.Set(n.L, "CHOSEN", version);
         n.Set("STATE", "chosen");
         foreach (var x in alts) x.Set("STATE", "chosen");
@@ -352,6 +353,62 @@ static class Flow
         }
     }
 
+    /// <summary>
+    /// The platform moved to a new commit and the pack is level with it. An open request names the files
+    /// of the platform it is about. Where one of those has changed since the request was written or last
+    /// looked at, the platform may now meet it: it is looked at again, and whoever looks is told which
+    /// files. A request none of whose files changed stands as it is. Where the commit a request was
+    /// written at is not known, it is looked at once.
+    /// </summary>
+    static void TidyRequests(App a)
+    {
+        if (!Directory.Exists(a.Platform)) return;
+        string at = a.PlatformAt();
+        if (at.Length == 0 || at == Pack.Unversioned) return;
+        var pack = a.Pack();
+        if ((pack.PartsAt.Length > 0 && pack.PartsAt != at) || pack.Parts.Any(p => p.ReadAt != at)) return;
+        foreach (var r in a.Items("requests", "R"))
+        {
+            if ((T.Get(r.L, "STATE") ?? "open") is not ("open" or "sent") || T.Get(r.L, "PLATFORM CHANGED") != null) continue;
+            string? since = T.Get(r.L, "CHECKED AT") ?? T.Get(r.L, "PLATFORM AT");
+            if (since != null && (since.StartsWith(at) || at.StartsWith(since))) continue;
+            var named = FilesNamed(string.Join("\n", r.L));
+            var changed = since == null ? null : a.Changed(since, at)?.Where(f => named.Contains(f) || Names(named, f)).ToList();
+            if (changed is { Count: 0 }) T.Set(r.L, "CHECKED AT", at);
+            else T.Set(r.L, "PLATFORM CHANGED", changed == null ? NotKnown : string.Join(", ", changed));
+            T.Write(r.File, r.L);
+        }
+    }
+
+    /// <summary>The model that looks at a request again: the follow-up seat, or the cataloger's where an application has none.</summary>
+    public static Model? FollowUp(App a) => a.SeatModels("follow-up").FirstOrDefault() ?? a.SeatModels("cataloger").FirstOrDefault();
+
+    /// <summary>
+    /// The owner chooses a version by hand. What was built on the version chosen before is built again:
+    /// the piece above it and every piece that uses it.
+    /// </summary>
+    public static string ChooseByHand(App a, string piece, string version, string by)
+    {
+        var n = a.FindNode(piece.StartsWith("tree") ? piece : "tree/" + piece) ?? throw new EspalierError($"No piece {piece}.");
+        string full = version.Contains('/') ? version : $"{n.Piece}/{version}";
+        var live = a.Nodes().Where(s => s.Key == n.Key || (s.ParentKey == n.Key && s.IsAlt)).SelectMany(s => s.Live().Select(v => $"{s.Piece}/{v.Name}")).ToList();
+        if (!live.Contains(full))
+            throw new EspalierError($"{n.Piece} has no version {full} that could be chosen. It has: {(live.Count > 0 ? string.Join(", ", live) : "none")}.");
+        string? was = n.Chosen;
+        if (was == full && n.State == "chosen") return $"{full} is already the chosen version of {n.Piece}.";
+        Choose(a, n, full);
+        n.Set("CHOSEN BY", $"{by}, {DateTime.Now:yyyy-MM-dd}");
+        int again = 0;
+        if (was != null && was != full)
+            foreach (var m in a.Nodes().Where(m => !m.IsAlt && m.Key != n.Key && (m.UsesPieces.Contains(n.Piece) || m.Key == n.ParentKey) && m.Live().Count > 0))
+            {
+                m.Supersede($"{n.Piece} was chosen again by hand");
+                if (m.State is "building" or "compared" or "chosen") m.Set("STATE", "bound"); else m.Save();
+                again++;
+            }
+        return $"{full} is now the chosen version of {n.Piece}." + (again > 0 ? $" Built again, since they were built on {was}: {again} {(again == 1 ? "piece" : "pieces")}." : "");
+    }
+
     /// <summary>The model that looks over all the questions at once: the overseer seat, or the framer's where an application has none.</summary>
     public static Model? Overseer(App a) => a.SeatModels("overseer").FirstOrDefault() ?? a.SeatModels("framer").FirstOrDefault();
 
@@ -363,6 +420,7 @@ static class Flow
     {
         TidyPack(a);
         TidyBindings(a);
+        TidyRequests(a);
         TidyCompared(a);
         var calls = a.Calls();
         for (int round = 0; round < 20; round++)
@@ -631,6 +689,11 @@ static class Flow
             else notes.Add("The breakdown starts once the architecture is written: the layers, the systems, and what each offers the others (architecture.md).");
         }
 
+        // ---- requests the platform may already meet ----
+        foreach (var r in a.Items("requests", "R"))
+            if ((T.Get(r.L, "STATE") ?? "open") is "open" or "sent" && T.Get(r.L, "PLATFORM CHANGED") != null)
+                Add("follow-up", r.Id, FollowUp(a));
+
         var afterOthers = new List<(string Piece, string Uses)>();
         bool noOutfit = false;
         var waiting = new HashSet<string>();
@@ -679,6 +742,13 @@ static class Flow
             if (!examined.StartsWith(assembled + " ")) Add("examiner", "tree", Examiner(a));
             else if (examined[(assembled.Length + 1)..].Split(' ') is [var evidence, "faults", var count])
                 notes.Add($"The assembled application was examined, and {(count == "1" ? "1 fault was" : count + " faults were")} named. What was tried, and what could not be, is in evidence/{evidence}/evidence.md");
+        }
+        // A model on a builder seat that has been given builds here, none of which is in use.
+        foreach (string m in a.SeatModels("builder").Concat(a.SeatModels("builder small")).Select(m => m.Name).Distinct())
+        {
+            int given = calls.Count(c => c.Role == "builder" && c.Model == m);
+            if (given >= 3 && !nodes.Any(x => x.Live().Any(v => T.Get(v.L, "BUILT BY") == m)))
+                notes.Add($"{m} has been given {given} builds here and none of them is in use. roles.md says which seats it holds.");
         }
         if (noOutfit) notes.Add(a.Has("outfit.md")
             ? "Nothing is built while what the application is built with is being written again (outfit.md)."

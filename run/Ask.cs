@@ -252,6 +252,7 @@ static class Ask
         "outfitter" => "choosing what the application is built with",
         "examiner" => "trying the assembled application",
         "architect" => "setting the layers and what each system offers",
+        "follow-up" => "looking at a request again",
         "question-writer" => $"preparing {c.Target} ({c.Model})",
         _ => $"{c.Role} on {c.Target} ({c.Model})",
     };

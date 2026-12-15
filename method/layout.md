@@ -73,6 +73,7 @@ this layout it writes, and the labeled lines its output must end with.
 | builder | Builds one version of one mini-spec |
 | comparer | Compares versions of a piece and sorts the differences |
 | examiner | Tries the assembled application against the frame, and says which piece a fault is in |
+| follow-up | Looks at an open request again after the platform changed, and says which items it now meets |
 | repair | Makes a requested change in the platform, at its source |
 
 ## A pack
@@ -288,7 +289,8 @@ database-designer: claude-opus
   The same holds for `outfitter`.
 - Where `examiner` is not listed, the comparer seat's first model tries the assembled
   application. Where `architect` is not listed, the decomposer seat's first model sets
-  the architecture.
+  the architecture. Where `follow-up` is not listed, the cataloger seat's first model
+  looks at requests again.
 - `tech-lead` answers how the application is built: its language, its tools and its
   libraries. Give it a model in place of a person where the owner should not be asked
   such things.
@@ -328,6 +330,7 @@ RESTS ON: <point id> : <the rule it relies on>
 LEAVES OPEN: <what versions are free to differ in>
 SETS: <number> versions : <why>
 CHOSEN: <version path>                   kept by Espalier
+CHOSEN BY: <who>, <date>                 kept by Espalier, only where the owner chose it by hand
 EVIDENCE: <evidence id>                  kept by Espalier
 STALE BECAUSE: <what changed>            kept by Espalier, while the spec is stale
 STATE BEFORE: <its state before that>    kept by Espalier, while the spec is stale
@@ -556,6 +559,10 @@ STATE: open | sent | merged | declined
 RAISED BY: <role> on <its target>
 PLATFORM AT: <the commit the platform was at when its files and lines were read>
 MAINTAINER SAID: <their words> (<who>, <date>)      one line each time; repair is given them
+PLATFORM CHANGED: <files it names that changed>     kept by Espalier, while the request waits to be looked at again
+CHECKED AT: <the commit it was last looked at, or left standing at>     kept by Espalier
+MET IN PART: <count> of <count> at <commit>         kept by Espalier: items the platform now meets were taken off it
+MET AT: <commit>                                    kept by Espalier, with MET BECAUSE, on a request the platform now meets in full
 ```
 
 Espalier writes the last three lines. What the maintainer says about how a request is to

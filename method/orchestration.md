@@ -507,3 +507,16 @@ Correct these by number.
 92. The kind of program is never a detail. The outfitter gives each kind the platform
     has examples of as a choice for the owner. The first outfit made the application a
     page in a browser as a detail nobody was asked about, on a line of the pack.
+93. Framing answers seven areas for every application, and writes five to eight
+    walk-throughs, because the owner's words hold only what they thought to say. The
+    first application was framed, broken down and built with no question about how
+    work is saved, and its screen was made a page in a browser without anyone asking.
+    This replaces 92.
+94. The architect asks the same three questions at level 0 and at level 1, in words:
+    what is outside and what passes, what the parts are, and what each offers. It
+    replaces the ten steps that grew from single events, and with them 89 and 91. The
+    same pass below level 1, in place of the decomposer's own rules, is designed and
+    not built.
+95. Tenet 7 now says that nothing waits on a person once the first requirements are
+    gathered. The program does not yet hold the breakdown back for the owner's reading
+    of the frame.

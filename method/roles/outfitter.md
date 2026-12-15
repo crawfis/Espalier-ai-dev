@@ -53,13 +53,8 @@ rest is a choice, and every choice is a point that someone can answer otherwise.
    built both ways.
 7. Do not design the application: no systems, no pieces and no interfaces.
 
-The kind of program is never a detail. It is what a person opens or another program
-calls: a console program, a page in a browser, a window, a part of a host such as a game
-engine or an editor. Find every kind the platform has examples of, and any other the
-frame points to. Raise one point of shape for the choice, with a lettered line for each
-kind: what the owner would see and do with it, what it rules out, and what the platform
-already has for it. Propose one. Where the frame's people need more than one kind, say
-so, and say what the kinds would share.
+What the application runs as is settled in the frame, as one of its areas. Take it from
+there, and raise a point where the frame leaves it open.
 
 ## Writes
 - `outfit.md`, in full each time. Aim for 300 words or fewer.

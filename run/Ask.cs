@@ -249,6 +249,7 @@ static class Ask
         "collision" => $"checking your answers against each other ({c.Model})",
         "framer" => c.Variant == "revise" ? "writing the frame again" : "writing the frame",
         "overseer" => "looking the questions over together",
+        "outfitter" => "choosing what the application is built with",
         "question-writer" => $"preparing {c.Target} ({c.Model})",
         _ => $"{c.Role} on {c.Target} ({c.Model})",
     };

@@ -4,7 +4,7 @@ A record of every run of Espalier so far: what was run, on what, and what it sho
 "This machine" is the Windows machine the method is being developed on. The runs so far
 are on one platform and one application, and nothing in the method depends on either.
 
-- **The program:** the self-check, 129 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 148 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
 - **The answering page, on this machine:** in two layouts, 2026-12-13 and 14. The first
   listed every point on one page and put an earlier answer back in its box: four of
@@ -136,7 +136,8 @@ are on one platform and one application, and nothing in the method depends on ei
   the piece with `tree/` before its path. The program read only the path, so the piece
   was not held and its builder was listed as ready. That is changed, and has been run
   with scripted replies and on Linux on a copy of that state, where the builder is no
-  longer offered. It has not been run on this machine. Nothing has been built.
+  longer offered. It has since run on this machine: the piece is not offered to the
+  builder, and the board says that it waits on a request. Nothing has been built.
 - **Writing specs again after the binding, on this machine:** the same day, on Claude
   Opus. The five stale specs were written again in 66 to 148 seconds each. At least four
   of those rewritings changed the wording of what their piece offers, and 20 of the 40
@@ -151,7 +152,28 @@ are on one platform and one application, and nothing in the method depends on ei
   for three of the stale specs each showed the one sentence that had changed. With a
   reply typed in place of the decomposer, a bound spec stayed bound with its text
   untouched, and one that had been written again since its binding went back to the
-  binder. It has not been run on a model.
+  binder. It then ran on this machine, on Claude Opus. One stale spec, tried by hand,
+  was left standing in 36 seconds, where a rewriting had taken 66 to 148. The other 21
+  went in one run of under two minutes, 8 to 63 seconds each: 20 were left standing and
+  one was written again with its offer kept word for word, so nothing else went stale.
+  Five of the reasons given were read, and each named what had changed and why the spec
+  did not depend on it. No spec was stale at the end: 37 were bound and three were
+  drafts, the three whose text had changed since their binding.
+- **The builder, on this machine:** once, 2026-12-14, on the local model, which has no
+  tools, on one leaf that names no platform member. It took 534 seconds and wrote 90
+  lines. They were JavaScript: nothing it was given said what an application on the
+  platform is written in. The piece it uses was not built, so it made up its own form
+  for what that piece would hand it. It could not run what it wrote, and as the spec
+  asked for one version the piece was marked chosen. It flagged the two things the spec
+  leaves open, and also sent them as questions under the same numbers, which were
+  refused. Four things were changed for this. The pack says how an application is
+  written and built, and the builder and the comparer are given it. A piece is built
+  after the pieces it uses, and a builder without tools is given their code. A single
+  version from a model without tools is built and run by the comparer before it can be
+  chosen. A flag and a point may share a number. These have been run with scripted
+  replies, and on Linux on a copy of that state, where two of the 33 leaves were offered
+  to the builder, the two that use no other piece, and 29 were listed as coming after
+  the pieces they use. They have not been run on a model.
 - **The requests a first reading of a platform left:** 63, with 510 items, from the
   cataloger and the survey. 52 are about documents that disagree with the source: the
   document believed wrong in 339 items, the source in 64, and 61 where it could not be
@@ -175,5 +197,29 @@ are on one platform and one application, and nothing in the method depends on ei
   process. The listing of what was ready left that call out and said why, a call by hand
   for it was refused and opened no folder, and it was offered again once the process had
   ended. It has not come up on this machine.
-- **Not run:** the builder, comparer and repair; the decomposer leaving a stale spec
-  standing; the question writer under the program; the Project.
+- **What an application is built with, and a platform that changes under a binding:**
+  added 2026-12-14, after the first piece was built, and run with scripted replies only.
+  The pack named a language because the platform's samples use one, and that was the
+  only place one was named. A role now chooses what the application is built with at
+  framing, from what the pack says, and again once the survey shows what the platform
+  lacks; each choice is a question for a `tech-lead` seat; the breakdown and the builders
+  wait for it. Separately, while 24 bindings stood, the platform moved 58 commits and
+  changed 556 files, 172 of them under its source folder, and nothing would have looked
+  at a binding again: the catalog followed the platform and the specs did not. A piece
+  is now bound again when its binding names a file that changed. Tried on Linux on a
+  copy of that state, beside a stand-in for the platform that held its file names at
+  both commits and the real list of what changed between them. With the catalog not yet
+  level, 40 parts were offered to be read again, every part having a changed file, and
+  no binding was touched. With every part marked as read, which stood in for those 40
+  calls, 23 bindings were looked at, the 24th being for a piece that names no member of
+  the platform: 6 were good for the new commit as they were, 13 went back to the binder
+  with the files named, one to three each, and 4 went back because they say nowhere
+  which commit they were read at. The other 20 bindings say it in their own words, in
+  five wordings. The binder's call now records it. A binding that
+  gives a file's own name after giving its path was first taken for a generated copy of
+  the same file in a folder the catalog leaves out; a shortened name is no longer taken
+  for a file there. The outfitter and a binding checked again have not been run on a
+  model, and neither has run on this machine.
+- **Not run:** the outfitter; a binding checked again by the binder; the builder on a
+  model with tools, the comparer and repair; the question writer under the program; the
+  Project.

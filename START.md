@@ -90,6 +90,12 @@ reads each part, and drafts what `pack.md` lacks: the platform's rule file, its 
 command and notes on its guides. Read that draft, correct it, and delete its
 `DRAFTED BY` line. A pack cannot be inside Espalier's folder.
 
+Check that the notes say, under "Building on it", how an application on the platform is
+written and built: its language, what it targets, how it refers to the platform's
+libraries, and how one piece is laid out so that it builds alone. That is the platform's
+half of the choice, and the same for every application on it. What this application is
+built with is chosen from it in step 4, and written in `.espalier\outfit.md`.
+
 The catalog is made once for a platform. Later applications on the same pack start
 from it. When the platform is under git and moves to a new commit, the next run reads
 again only the parts whose files changed.
@@ -138,7 +144,9 @@ time, with a list of all of them on the left, grouped by what is needed from you
 - **Dropped.** Questions that no longer arise. Any of them can be brought back.
 
 The first time, the framer writes the frame from your description, which takes several
-minutes, and its questions then appear. A strip under the header says what is running.
+minutes, and its questions then appear. The outfitter then chooses what the application
+is built with, in `.espalier\outfit.md`, and the choices that are yours to make appear
+as questions too. A strip under the header says what is running.
 
 #### Changing course
 
@@ -192,7 +200,8 @@ top of the page shows what is running.
 ### 4. Go on past the questions
 
 When the page has nothing left for you, the questions are settled for now. The page runs
-only the roles that deal with answers. The rest are started from the console:
+only the roles that deal with answers, and the outfitter. The rest are started from the
+console:
 
 ```
 .espalier\espalier ready                  what is ready now, without starting anything
@@ -215,19 +224,43 @@ decomposer`. How many go at once through each tool is the `PARALLEL` line of `ma
 The run goes on until nothing is ready for that role, which for the decomposer means down
 to the smallest pieces, not one level. `Ctrl+C` stops it.
 
-Take a first application one role at a time, in this order: surveyor, decomposer, binder,
-builder, comparer. Read what each one wrote before the next goes:
+Take a first application one role at a time, in this order: outfitter, surveyor,
+outfitter again, decomposer, binder, builder, comparer. The page has usually run the
+outfitter the first time already. Read what each one wrote before the next goes:
 
 | After | Read |
 |---|---|
+| outfitter | `.espalier\outfit.md`: the language, what it runs on, how it is built and tested |
 | surveyor | `.espalier\survey.md` |
+| outfitter, the second time | `.espalier\outfit.md` again: which needs the survey marks missing are met by a library from outside the platform |
 | decomposer | The specs under `.espalier\tree\`: one `spec.md` for the application, one per system, one per piece |
 | binder | The `binding.md` beside each spec |
 | builder | The code under `code\`, one folder per version of a piece, each with its `version.md` |
 | comparer | The comparisons under `.espalier\evidence\`, and the CHOSEN line of each spec |
 
 The surveyor, the decomposer and the binder have run on a model, on one application. The
-builder and comparer have not, so expect to correct their role texts.
+builder has run once, on a local model. The outfitter and the comparer have not run, so
+expect to correct their role texts.
+
+What the application is built with is chosen before anything is broken down or built.
+The outfitter starts from what the pack says an application on the platform is written
+in, and raises each choice as a question. Those questions go to the `tech-lead` seat in
+`roles.md`. It is you until you put another name there, and it can be a model: then such
+a question is settled without a person. A choice the platform settles is not asked. It
+is built on and listed, and you overturn it by answering it. The breakdown waits for the
+second writing, and when an answer replaces a language, a tool or a library, everything
+that was built is built again.
+
+When the platform moves to a new commit, a run first reads again the parts whose files
+changed. Then each piece whose `binding.md` names a file that changed goes back to the
+binder, which is shown its binding and those files, and the piece is built again. A
+piece whose binding names no changed file keeps its binding and its code.
+
+Pieces are built in order. A piece is built after the pieces it uses, against their
+code, so at first only the pieces that use no other are ready, and the board says how
+many come after. A piece that waits on a request holds back the pieces that use it. A
+version from a model without tools was never run by its builder, so the comparer builds
+and runs it before it can be chosen.
 
 Three kinds of thing can come back to you while pieces are built:
 
@@ -271,8 +304,8 @@ every command.
 - `run --only cataloger` reads the platform and does nothing else. It needs no
   description, so it can run while you write one.
 - `run --only framer` runs one role and stops. Read what it wrote, then let the next
-  role go. Six of the thirteen roles have never run on a model, so the first
-  application is best taken one role at a time.
+  role go. The outfitter, the comparer and repair have never run on a model, and the
+  builder only once, so the first application is best taken one role at a time.
 - `call framer app` writes the frame again by hand. It keeps the points already raised.
 - A call's log, `log.jsonl` in its folder under `.espalier\calls\`, can be read while
   the call is still running.

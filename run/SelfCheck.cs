@@ -688,6 +688,149 @@ static class SelfCheck
         var held = new List<string>();
         Check(Flow.Ready(a, held).All(j => j.Role != "cataloger") && held.Any(n => n.Contains("on hold") && n.Contains("pack/Sound")), "with the cataloger on hold, an unread part is noted and not read");
 
+        // 9. Building in order. A piece is built after the piece it uses, and is given that piece's code. What a model
+        // without tools wrote is built and run by the comparer before it can be chosen. A flag and a point may share a number.
+        void Spec(string key, params string[] lines)
+        {
+            Directory.CreateDirectory(a.Rel(key));
+            T.Write(Path.Combine(a.Rel(key), "spec.md"), lines);
+        }
+        Spec("tree/extra", "PIECE: extra", "STATE: bound", "PURPOSE: Count things.", "OFFERS: a count", "USES: piece extra/first : its number",
+            "USES: piece extra/second : its total", "SETS: 1 version : it is assembled from its pieces");
+        Spec("tree/extra/first", "PIECE: extra/first", "STATE: bound", "PURPOSE: Give a number.", "OFFERS: a number", "USES: platform Lib.Draw.Line : to show the number", "SETS: 1 version : a direct table of calls",
+            "PLAN:", "| step | call |", "|---|---|", "| 1 | none |");
+        Spec("tree/extra/second", "PIECE: extra/second", "STATE: bound", "PURPOSE: Add numbers up.", "OFFERS: a total", "USES: piece extra/first : the number to add", "USES: platform Lib.Grid : to hold the numbers",
+            "SETS: 1 version : a direct table of calls", "PLAN:", "| step | call |", "|---|---|", "| 1 | none |");
+        var waitsFor = new List<string>();
+        var buildable = Flow.Ready(a, waitsFor);
+        Check(buildable.Any(j => j.Role == "builder" && j.Target == "tree/extra/first") && buildable.All(j => j.Target != "tree/extra/second" && j.Target != "tree/extra")
+              && waitsFor.Any(n => n.Contains("extra/second is built after extra/first, which it uses")),
+            "a piece is not built until the piece it uses has been, and a note says which one it comes after");
+        int pointCount = a.Points().Count, flagCount = a.Items("flags", "F").Count;
+        await Scheduler.Run(a, 8, new HashSet<string> { "builder", "comparer" }, false, log);
+        int Started(string role, string target) => a.Calls().FindIndex(c => c.Role == role && c.Target == target);
+        // The folder of the last call that matches. One that does not exist reads as empty, so a check fails where a call is missing.
+        string LastCall(string pattern) => Directory.GetDirectories(a.Rel("calls"), pattern).OrderBy(d => d).LastOrDefault() ?? a.Rel("calls/none");
+        string usesTask = T.ReadText(Path.Combine(LastCall("*-builder-tree-extra-second-*"), "task.md"));
+        Check(T.Get(T.Read(N("tree/extra/first").VersionFile("v1")), "BUILT BY") == "s-small" && Started("comparer", "tree/extra/first") > Started("builder", "tree/extra/first")
+              && N("tree/extra/first").State == "chosen" && T.Get(N("tree/extra/first").L, "EVIDENCE") != null,
+            "a single version from a model without tools was built and run by the comparer, and only then chosen");
+        Check(Started("builder", "tree/extra/second") > Started("comparer", "tree/extra/first") && usesTask.Contains("the code of extra/first, which this piece is written against")
+              && usesTask.Contains("=== Cells.cs ===") && usesTask.Contains("pack/pack.md, how the platform is worked with, and how an application on it is written and built"),
+            "the piece that uses it was built afterwards, and its builder, which has no tools, was given that piece's code and the pack's file on how an application is built");
+        var total = a.Points().LastOrDefault(p => p.About == "Where does the total start?") ?? P("none");
+        var guessed = a.Items("flags", "F").LastOrDefault(f => (T.Get(f.L, "ASSUMED") ?? "").Contains("the total starts at zero"));
+        Check(a.Points().Count == pointCount + 1 && a.Items("flags", "F").Count == flagCount + 1 && total.Id.StartsWith("P") && T.Get(total.L, "POINT") == total.Id && total.Decided
+              && guessed.Id != null && T.Get(guessed.L, "FLAG") == guessed.Id && T.Get(guessed.L, "BY") == "extra/second/v1"
+              && a.Calls().LastOrDefault(c => c.Role == "builder" && c.Target == "tree/extra/second") is { } secondBuild && !secondBuild.Result.Contains("not applied"),
+            "a flag and a point that the builder gave the same number each got an id of its own kind, and neither was refused");
+        Check(N("tree/extra").State == "chosen" && a.Calls().Count(c => c.Role == "comparer" && c.Target == "tree/extra") == 0 && N("tree").State == "chosen",
+            "the assembly was built last, by a model that could run it, and was chosen without the comparer");
+
+        // 10. The platform changes under a binding. A binding names the files it was checked against. The piece whose
+        // binding names a changed file goes back to the binder, once the catalog is level with the platform again.
+        a.Seats.RemoveAll(l => l == "hold: cataloger");
+        using (a.PackLock()) { var pk = a.Pack(); pk.Find("Sound")!.ReadAt = "c3"; pk.Save(); }
+        // The binding names the file by its own name only, as a binder does after the first mention.
+        T.WriteText(Path.Combine(N("tree/extra/first").Dir, "binding.md"), "USES: platform Lib.Draw.Line: bound as written (`Draw.cs:1-4`).\n");
+        N("tree/extra/first").Set("BOUND AT", "c3");
+        // A binding made before the commit was kept on the spec says in its own words which commit it was checked at.
+        T.WriteText(Path.Combine(N("tree/extra/second").Dir, "binding.md"), "Checked against the platform's source at commit `0abc123`.\nUSES: platform Lib.Grid.Cells: bound as written (`Grid.cs:4`).\n");
+        commit = "c4";
+        // The same file name changed in a folder the catalog leaves out. A shortened name is not taken for that one.
+        changedFiles = new List<string> { "Draw/Draw.cs", "tests/Grid.cs" };
+        int firstBuilds = N("tree/extra/first").Versions().Count, secondBuilds = N("tree/extra/second").Versions().Count;
+        Flow.Tidy(a);
+        Check(N("tree/extra/first").State == "chosen" && T.Get(N("tree/extra/first").L, "BOUND AT") == "c3",
+            "while a part of the platform is still to be read again, no binding is looked at");
+        await Scheduler.Run(a, 8, new HashSet<string> { "cataloger" }, false, log);
+        Flow.Tidy(a);
+        Check(Part("Draw").ReadAt == "c4" && N("tree/extra/first").State == "draft" && T.Get(N("tree/extra/first").L, "PLATFORM CHANGED") == "Draw/Draw.cs" && N("tree/extra/first").Live().Count == 0,
+            "a piece whose binding names a file that changed went back to be bound, and what was built from it was set aside");
+        var shortNames = Flow.FilesNamed("See `Views/GraphView.cs:132-158`, LoopSkeleton.cs, and src\\Maze\\Maze.cs (`Maze.cs:40`). Not a file: v1.2 of e.g. the plan.");
+        Check(Flow.Names(shortNames, "src/GraphAlgorithms/Views/GraphView.cs") && Flow.Names(shortNames, "src/GraphAlgorithms/LoopSkeleton.cs") && Flow.Names(shortNames, "src/Maze/Maze.cs")
+              && !Flow.Names(shortNames, "src/Other/GraphView.cs") && !Flow.Names(shortNames, "src/GraphAlgorithms/XLoopSkeleton.cs") && !Flow.Names(shortNames, "src/Maze/MazeBuilder.cs")
+              && !Flow.Names(shortNames, "copy/Maze/Maze.cs") && Flow.Names(shortNames, "copy/LoopSkeleton.cs"),
+            "a binding names a file by its path, by the end of its path, or by its own name; a name it also gives with its folders means that file only");
+        Check(N("tree/extra/second").State == "chosen" && T.Get(N("tree/extra/second").L, "BOUND AT") == "c4" && N("tree/extra/second").Live().Count == 1,
+            "a piece whose binding names no changed file kept its binding and its code, and is marked as good for the new commit");
+        await Scheduler.Run(a, 8, new HashSet<string> { "binder", "builder", "comparer" }, false, log);
+        string againDir = LastCall("*-binder-tree-extra-first-*");
+        string reboundTask = T.ReadText(Path.Combine(againDir, "task.md"));
+        Check(reboundTask.Contains("THE BINDING AS IT WAS MADE") && reboundTask.Contains("files the binding names that have changed in the platform since") && reboundTask.Contains("Draw/Draw.cs")
+              && !reboundTask.Contains("is not known")
+              && T.Get(T.Read(Path.Combine(againDir, "call.md")), "PLATFORM AT") == "c4",
+            "the binder was given the binding as it was made and the files that changed, and its call records the commit it read");
+        Check(T.Get(N("tree/extra/first").L, "BOUND AT") == "c4" && T.Get(N("tree/extra/first").L, "PLATFORM CHANGED") == null && N("tree/extra/first").State == "chosen"
+              && N("tree/extra/first").Versions().Count == firstBuilds + 1 && N("tree/extra/second").Versions().Count == secondBuilds && N("tree/extra").State == "chosen",
+            "the piece was bound at the new commit and built again, the piece that uses it was left alone, and their parent was assembled again");
+
+        // A binding that says nowhere which commit it was read at is checked again in full, once.
+        var noCommit = N("tree/grid/cells");
+        T.Remove(noCommit.L, "BOUND AT");
+        noCommit.Save();
+        int cellBinds = a.Calls().Count(c => c.Role == "binder" && c.Target == "tree/grid/cells");
+        Flow.Tidy(a);
+        bool sentBack = N("tree/grid/cells").State == "draft" && T.Get(N("tree/grid/cells").L, "PLATFORM CHANGED") == Flow.NotKnown;
+        await Scheduler.Run(a, 8, new HashSet<string> { "binder", "builder", "comparer" }, false, log);
+        string unknownTask = T.ReadText(Path.Combine(LastCall("*-binder-tree-grid-cells-s-*"), "task.md"));
+        Flow.Tidy(a);
+        Check(sentBack && unknownTask.Contains("which files changed under it is not known") && !unknownTask.Contains("files the binding names that have changed")
+              && a.Calls().Count(c => c.Role == "binder" && c.Target == "tree/grid/cells") == cellBinds + 1 && T.Get(N("tree/grid/cells").L, "BOUND AT") == "c4"
+              && N("tree/grid/cells").State == "chosen" && N("tree").State == "chosen",
+            "a binding with no commit on record was checked again in full, once, and is then bound at the platform's commit");
+
+        // 11. What the application is built with. It was chosen beside the frame, and looked at again after the survey.
+        var folders = Directory.GetDirectories(a.Rel("calls")).OrderBy(d => d).Select(d => Path.GetFileName(d)!).ToList();
+        int brokenDown = folders.FindIndex(d => d.Contains("-decomposer-")), framed = folders.FindIndex(d => d.Contains("-framer-"));
+        var beforeBreakdown = folders.Take(Math.Max(brokenDown, 0)).Where(d => d.Contains("-outfitter-")).ToList();
+        string builtWith = T.ReadText(Path.Combine(LastCall("*-builder-tree-extra-first-*"), "task.md"));
+        Check(beforeBreakdown.Count is 1 or 2 && folders.IndexOf(beforeBreakdown[0]) > framed && File.Exists(a.Rel($"calls/{beforeBreakdown[^1]}/survey-given.txt"))
+              && T.Get(T.Read(a.Rel("outfit.md")), "AFTER SURVEY") == "yes" && T.ReadText(a.Rel("outfit.md")).Contains("The survey marks no need MISSING")
+              && a.Points().All(p => p.RaisedByRole != "outfitter"),
+            "what the application is built with was chosen after the frame was written, and with the survey in hand before the breakdown began");
+        Check(builtWith.Contains("outfit.md, what the application is built with") && builtWith.Contains("Where it and pack.md differ, it is the one to follow"),
+            "the builder is given the outfit, and told that it comes before the pack where the two differ");
+        // An outfit written before the survey was made is looked at again once there is one, and nothing is built meanwhile.
+        var kept = T.Read(a.Rel("outfit.md"));
+        T.Write(a.Rel("outfit.md"), kept.Where(l => !l.StartsWith("AFTER SURVEY")));
+        var tried = N("tree/extra/first");
+        tried.Supersede("to try the outfit");
+        tried.Set("STATE", "bound");
+        var meanwhile = new List<string>();
+        var next = Flow.Ready(a, meanwhile);
+        bool waited = next.Any(j => j is { Role: "outfitter", Variant: "survey" }) && next.All(j => j.Role != "builder") && meanwhile.Any(n => n.Contains("Nothing is built while what the application is built with is being written again"));
+        await Scheduler.Run(a, 8, new HashSet<string> { "outfitter", "builder", "comparer" }, false, log);
+        Check(waited && a.Calls().Last(c => c.Role == "outfitter").Variant == "survey" && Flow.Outfitted(a) && N("tree/extra/first").State == "chosen" && N("tree/extra").State == "chosen",
+            "an outfit written before the survey is written again with the survey in hand, and building waits for it and then goes on");
+        firstBuilds = N("tree/extra/first").Versions().Count;
+        // The owner now wants a choice made in the open: the role raises it as a point, for the seat that answers how it is built.
+        T.Append(a.Rel("description.md"), "It may need a second language later.");
+        int builtPieces = a.Nodes().Count(n => n.Live().Count > 0);
+        var byHand = new Job("outfitter", "app", "s-opus", "");
+        var (handDir, handReply) = await Scheduler.Start(a, byHand, CancellationToken.None);
+        string handResult = Scheduler.Finish(a, byHand, handDir, handReply);
+        var lang = a.Points().FirstOrDefault(p => p.RaisedByRole == "outfitter") ?? P("none");
+        string handTask = T.ReadText(Path.Combine(handDir, "task.md"));
+        Check(handTask.Contains("the pieces already specified") && handTask.Contains("extra/second: Add numbers up.") && handTask.Contains("THE OUTFIT AS IT STANDS") && handTask.Contains("survey.md"),
+            "an outfit written after the breakdown is given the pieces already specified, the outfit as it stands and the survey");
+        Check(handResult.StartsWith("ok (1 point raised)") && T.Get(lang.L, "FOR") == "tech-lead" && lang.Decided && T.ReadText(a.Rel("outfit.md")).Contains($"C#. The platform is written in it. ({lang.Id})")
+              && T.Get(T.Read(a.Rel("outfit.md")), "AFTER SURVEY") == "yes" && a.Nodes().Count(n => n.Live().Count > 0) == builtPieces,
+            "a choice the outfit makes is a point for the tech-lead seat, built on as proposed, and writing the outfit again with nothing replaced rebuilt nothing");
+        // It is answered otherwise: the outfit is written again, and what was built is built again.
+        Owner.Answer(a, lang, "TypeScript", "Tester");
+        await Scheduler.Run(a, 8, new HashSet<string> { "answer-writer", "pushback", "outfitter" }, false, log);
+        var rewrite = a.Calls().LastOrDefault(c => c.Role == "outfitter") ?? a.Calls().Last();
+        Check(rewrite.Variant == "revise" && a.OutfitStale().Count == 0 && T.ReadText(a.Rel("outfit.md")).Contains("- Language: TypeScript") && rewrite.Result.Contains($"{builtPieces} built pieces to be built again")
+              && a.Nodes().All(n => n.Live().Count == 0) && N("tree/extra/first").State == "bound" && N("tree/extra/first").Versions().Count == firstBuilds,
+            "an answer that replaces a choice had the outfit written again, once, and every piece that was built goes back to be built again");
+        var unbuilt = new List<string>();
+        File.Move(a.Rel("outfit.md"), a.Rel("outfit.kept"));
+        var without = Flow.Ready(a, unbuilt);
+        File.Move(a.Rel("outfit.kept"), a.Rel("outfit.md"));
+        Check(without.All(j => j.Role != "builder") && without.Any(j => j.Role == "outfitter") && unbuilt.Any(n => n.Contains("Nothing is built until what the application is built with has been chosen")),
+            "with no outfit nothing is built, the role that writes it is next, and a note says why");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");
@@ -869,6 +1012,10 @@ static class SelfCheck
                            "PLAN:", "| step | call |", "|---|---|", "| 1 | Lib.Grid.Cells |", "| 2 | Lib.Draw.Line |", "| 3 | a |", "| 4 | b |", "| 5 | c |", "| 6 | d |")
                      + "NODES: tree/draw\nLEAVES: tree/draw\nPOINTS: NONE\n";
 
+            case "binder" when message.Contains("THE BINDING AS IT WAS MADE"):
+                return File_($"{job.Target}/binding.md", "USES: platform Lib.Draw.Line: bound as written. Draw/Draw.cs:1, read again.")
+                     + "BOUND: 1\nREBOUND: 0\nRESHAPED: 0\nASKED: NONE\nADAPTERS: NONE\nREQUESTS: NONE\n";
+
             case "binder":
                 bool thick = T.ReadText(a.FindNode(job.Target)!.SpecPath).Contains("Lib.Draw.Thick");   // a role with tools opens the file itself
                 return File_($"{job.Target}/binding.md", "USES: platform (each line): bound as written")
@@ -889,6 +1036,9 @@ static class SelfCheck
             case "pushback" when job.Target == "P0012" && job.Model == "s-codex" && message.Contains("THE PERSON HAS REPLIED ONCE ALREADY"):
                 return "It is still not a color that was offered.\nRULE AS READ: Walls are grey.\nVERDICT: OBJECT\nOBJECTS TO: ANSWER\nCHANGES: NOTHING\nFOLLOW-UP: NONE\nCHOICES: NONE\nEVIDENCE: NONE\n";
 
+            case "pushback" when message.Contains("Which language"):
+                return "It can be built.\nRULE AS READ: The application is written in TypeScript.\nVERDICT: ACCEPT\nCHANGES: NOTHING\nFOLLOW-UP: NONE\nEVIDENCE: NONE\n";
+
             case "pushback":
                 return message.Contains("GIVEN BY: nobody yet")
                     ? "It can be built.\nRULE AS READ: A maze with no cells draws nothing.\nVERDICT: ACCEPT\nCHANGES: NOTHING\nFOLLOW-UP: NONE\nEVIDENCE: NONE\n"
@@ -906,6 +1056,9 @@ static class SelfCheck
             case "answer-writer" when message.Contains("unsure"):
                 return "AS TYPED: b. unsure, really & truly\nRULE AS READ: One unit.\nADDED: NONE\nDEFERS: yes\nCONSEQUENCE: None.\nWHY IT CHANGED: FIRST ANSWER\nRESTS: NONE\n";
 
+            case "answer-writer" when message.Contains("Which language"):
+                return "AS TYPED: TypeScript\nRULE AS READ: The application is written in TypeScript.\nADDED: NONE\nDEFERS: no\nCONSEQUENCE: None.\nWHY IT CHANGED: FIRST ANSWER\nRESTS: NONE\n";
+
             case "answer-writer":
                 return "AS TYPED: blocks\nRULE AS READ: Walls are drawn as filled blocks.\nADDED: NONE\nDEFERS: no\n" +
                        "CONSEQUENCE: Two walls that meet at a corner overlap, so the corner is drawn twice.\nWHY IT CHANGED: FIRST ANSWER\nRESTS: draw\n";
@@ -919,10 +1072,33 @@ static class SelfCheck
             case "builder":
                 string v = job.Variant;
                 bool guess = job.Target == "tree/draw" && v == "v1";
+                // As a model did on its first real run: a flag and a question about the same guess, under one number.
+                if (job.Target == "tree/extra/second")
+                    return File_("code/Total.cs", "// the total, by the small model")
+                         + File_("flags/NEW-1.md", "FLAG: NEW-1", "ASSUMED: the total starts at zero")
+                         + File_("points/NEW-1/point.md", "POINT: NEW-1", "ABOUT: Where does the total start?", "LEVEL: detail", "PROPOSED: At zero.")
+                         + $"VERSION: {job.Target}/{v}\nCODE: here\nUSED: NONE\nNOT USED: NONE\nASSUMES: NEW-1=at zero\nFLAGS: NEW-1\nRAN: could not run without tools\n";
                 return (job.Model == "s-small" ? File_("code/Cells.cs", "// cells, by the small model") : "")
                      + (guess ? File_("flags/NEW-1.md", "FLAG: NEW-1", "ASSUMED: walls on the outer edge are drawn too", "STATE: held") : "")
                      + $"VERSION: {job.Target}/{v}\nCODE: here\nUSED: Lib.Grid{(job.Target == "tree/draw" ? ", Lib.Draw.Line" : "")}\nNOT USED: NONE\n" +
                        $"ASSUMES: {(guess ? "P0001=" + (blocks ? "blocks" : "lines") : "NONE")}\nFLAGS: {(guess ? "NEW-1" : "NONE")}\nRAN: built and ran on one maze\n";
+
+            case "outfitter":
+            {
+                // A role with tools opens the files itself. A point is raised only once the description asks for a second
+                // language, so that the points of the main run keep their numbers.
+                bool asked = T.ReadText(a.Rel("description.md")).Contains("a second language");
+                var language = a.Points().FirstOrDefault(p => p.RaisedByRole == "outfitter");
+                bool other = job.Variant == "revise" && language != null && language.RuleNow.Contains("TypeScript");
+                bool surveyed = message.Contains("survey.md");
+                string onPoint = language != null ? $" ({language.Id})" : asked ? " (NEW-1)" : "";
+                return File_("outfit.md", "OUTFIT: demo", "",
+                           (other ? "- Language: TypeScript. The answer asks for it." : "- Language: C#. The platform is written in it.") + onPoint,
+                           "- Runs on: what the platform's samples run on.",
+                           surveyed ? "- From outside the platform: nothing. The survey marks no need MISSING." : "- From outside the platform: not known before the survey.")
+                     + (asked && language == null ? File_("points/NEW-1/point.md", "POINT: NEW-1", "ABOUT: Which language is the application written in?", "LEVEL: detail", "PROPOSED: C#, as the platform is.") : "")
+                     + $"REPLACED: {(other ? "C#, by TypeScript" : "NONE")}\nPOINTS: {(asked && language == null ? "NEW-1" : "NONE")}\n";
+            }
 
             case "comparer":
                 var versions = Regex.Matches(message, @"VERSION (\S+/v\d+):").Select(m => m.Groups[1].Value).ToList();

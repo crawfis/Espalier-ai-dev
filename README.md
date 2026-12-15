@@ -13,9 +13,11 @@ on an answer, and it is not agile, since it works breadth-first across systems a
 does not cut vertical slices.
 
 **Where it stands.** The catalog of a platform, the whole question phase, the survey, the
-breakdown and binding have run on real models, on one application. Building and comparing
-have run only with scripted replies. `RUNS.md` says what has been run, on what, and what
-it showed.
+breakdown and binding have run on real models, on one application. One piece has been
+built, by a local model, and what that showed changed how building is done. Choosing what
+an application is built with, binding a piece again when the platform changes under it,
+and comparing have run only with scripted replies. `RUNS.md` says what has been run, on
+what, and what it showed.
 
 ## Tenets
 
@@ -98,6 +100,7 @@ platform. An application goes through these steps:
 | 1. Read the platform, once | cataloger | The pack: the platform's parts, an index of what each offers by purpose, and a vocabulary |
 | 2. Frame the application | framer | `frame.md`: what is being built and why, in about 600 words, and a point for each proposal the owner could want otherwise |
 | 3. Settle the questions | answer-writer, pushback, collision, overseer | Each answer read back, pushed back on by every model in the seat, and checked against the other answers. Details are decided and listed, not asked |
+| Beside 2 and 3, and again after 4 | outfitter | `outfit.md`: what the application is built with. Its language, its tools, and after the survey the libraries it takes from outside the platform. Each choice is a question for the tech-lead seat |
 | 4. Survey the platform for this application | surveyor | `survey.md`: what the platform already provides for each need |
 | 5. Break it down | decomposer | The spec tree: the application, its systems, their pieces, down to mini-specs |
 | 6. Bind each piece to the platform | binder | `binding.md`: every named use checked against the platform. Where they disagree, the spec is fixed first |

@@ -125,3 +125,23 @@ lost its binding. The run was stopped by hand after eight rewritings.
     `STANDS` line in place of a rewriting. `REVISED` is kept by Espalier across a
     rewriting, where before it was kept only if the role copied the line.
 
+After the first piece was built on a model. It came back in a language the platform does
+not use, written against a form of its own for what a piece it used would hand it, and
+never run.
+
+43. `pack.md` says, under "Building on it", how an application on the platform is
+    written and built. A piece is built after the pieces it uses. A flag and a point may
+    share a `NEW-` number.
+
+After the same build, and while the platform was being changed under 24 bindings. The
+pack named a language only because the platform's samples use one, and nothing said what
+this application takes from outside the platform. The catalog followed the platform to a
+new commit. The bindings did not.
+
+44. `outfit.md` holds what the application is built with, and `outfit-stale.md` the
+    points whose rule changed since it was written. `roles.md` has an `outfitter` seat
+    and a `tech-lead` seat. A spec may carry `USES: outside <library>` lines.
+45. A spec carries `BOUND AT`, the platform's commit when it was bound, and
+    `PLATFORM CHANGED` while it waits to be bound again. A binding names the files it
+    was checked against by path. A binding made before this is read for the commit it
+    names in its own words.

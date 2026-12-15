@@ -15,7 +15,7 @@ static class Roles
     public static readonly string[] All =
     {
         "cataloger", "framer", "surveyor", "decomposer", "binder", "question-writer", "pushback", "collision",
-        "answer-writer", "overseer", "builder", "comparer", "repair",
+        "answer-writer", "overseer", "outfitter", "builder", "comparer", "repair",
     };
 
     public static string RoleText(App a, string role)
@@ -68,6 +68,7 @@ static class Roles
                     Give($"requests/{r.Id}.md", "a request already made about the platform's documents. Do not list again what it lists");
         }
         const string Frame = "what is being built and why";
+        const string Outfit = "what the application is built with: its language, what it runs on, its tools and its libraries";
         const string Survey = "what the platform provides for each need. It is long: search it, do not read it whole";
 
         string cwd = Path.Combine(callDir, "work");
@@ -205,8 +206,53 @@ static class Roles
                 DocumentRequests();
                 break;
 
+            case "outfitter":
+            {
+                Reach(code: false);
+                Give("description.md", "what the owner wants, in their own words");
+                Give("frame.md", Frame);
+                GivePack("pack.md", "how the platform is worked with. Under \"Building on it\" it says what an application on it is usually written in and how it is built");
+                GivePack("parts.md", "the platform's parts, with one line on what each is for");
+                // Whether this writing had the survey to read is kept with the call: an outfit written with it is not written for it again.
+                if (a.Has("survey.md"))
+                {
+                    Give("survey.md", Survey + ". It marks each need EXISTS, PARTIAL or MISSING");
+                    T.WriteText(Path.Combine(callDir, "survey-given.txt"), "yes\n");
+                }
+                var raised = a.Points().Where(p => p.RaisedByRole == "outfitter").Select(p => p.Id).ToList();
+                if (a.Has("outfit.md"))
+                {
+                    Give("outfit.md", "THE OUTFIT AS IT STANDS");
+                    Body("the points already raised on the outfit, and the rule in force for each", raised.Count > 0 ? a.RulesText(raised) : "None.");
+                }
+                // An application that was broken down before its outfit was written: the role says which pieces a
+                // library from outside would do the work of, so that the owner can have those specified again.
+                var pieces = a.Nodes().Where(n => !n.IsAlt && n.Key != "tree").Select(n => $"{n.Piece}: {T.Get(n.L, "PURPOSE")}").ToList();
+                if (pieces.Count > 0)
+                    Body("the pieces already specified. For each library from outside the platform, say on its line which of these it would do the work of. No piece is changed by this call",
+                        string.Join("\n", pieces));
+                var why = a.OutfitStale();
+                T.Write(Path.Combine(callDir, "outfit-stale-given.txt"), why);
+                Body("what to write", job.Variant switch
+                {
+                    "survey" => "The survey has been made since the outfit was written. Go through the needs it marks MISSING or PARTIAL, as\n" +
+                                "your role says for after the survey, and write _out/outfit.md again in full. Keep every line the survey\n" +
+                                "does not touch, word for word. Raise a point only for a new choice. Never raise again a point listed above.",
+                    "revise" => "The rule changed on: " + (why.Count > 0 ? string.Join("; ", why) : "nothing; it was started by hand") + ".\n" +
+                                "Write _out/outfit.md again in full so that it states the rules now in force. Keep every line the change\n" +
+                                "does not touch, word for word. Never raise again a point listed above.",
+                    _ when a.Has("outfit.md") => "It was started by hand. Bring the outfit in line with your role as it reads now, and write _out/outfit.md\n" +
+                                "again in full. Never raise again a point listed above.",
+                    _ when a.Has("survey.md") => "The survey has been made already. Write _out/outfit.md, and a point for each choice, doing both what your\n" +
+                                "role says for before the survey and what it says for after it.",
+                    _ => "Write _out/outfit.md, and a point for each choice, as your role says for before the survey.",
+                });
+                break;
+            }
+
             case "decomposer":
                 Give("frame.md", Frame);
+                if (a.Has("outfit.md")) Give("outfit.md", Outfit);
                 Give("survey.md", Survey);
                 Body("current rules", a.RulesText());
                 if (job.Target == "tree" && a.FindNode("tree") == null)
@@ -249,8 +295,25 @@ static class Roles
                 var n = Need();
                 Reach(code: false);
                 Give($"{n.Key}/spec.md", "THE SPEC TO BIND");
+                if (a.Has("outfit.md")) Give("outfit.md", Outfit);
                 Give("survey.md", Survey);
                 GivePack("purpose-index.md", "what the platform provides, one line per purpose");
+                // The platform changed under a binding that was already made: the binder is told where.
+                if (T.Get(n.L, "PLATFORM CHANGED") is { Length: > 0 } moved && a.Has($"{n.Key}/binding.md"))
+                {
+                    Give($"{n.Key}/binding.md", "THE BINDING AS IT WAS MADE, against the platform as it was then");
+                    bool known = moved != Flow.NotKnown;
+                    if (known) Body("files the binding names that have changed in the platform since", moved.Replace(", ", "\n"));
+                    Body("what to write",
+                        (known
+                            ? "This piece was bound already, and the platform has changed since in the files listed above. Check again every\n" +
+                              "entry of the binding that names one of them, against the source as it is now."
+                            : "This piece was bound already, and the platform has changed since. Nothing on record says which commit the\n" +
+                              "binding was checked at, so which files changed under it is not known. Check every entry of the binding again,\n" +
+                              "against the source as it is now.") +
+                        " Keep an entry that still holds,\nword for word. Where a member now does something else, go through your role's steps for that entry. Write\n" +
+                        $"_out/{n.Key}/binding.md again in full, and the spec only if a line of it must change.");
+                }
                 Body("current rules", a.RulesText(n.RestsOn));
                 break;
             }
@@ -376,7 +439,10 @@ static class Roles
                 int k = Node.VersionNumber(job.Variant);
                 head.Add($"VERSION: {n.Piece}/{job.Variant}");
                 head.Add($"VERSION INDEX: {(k - 1) % n.Sets + 1} of {n.Sets}. If the SETS line gives each version something different to build, build the one for this index.");
-                if (!files) head.Add("YOU HAVE NO TOOLS. Reply with each code file as a FILE block whose path starts with code/ .");
+                if (!files) head.Add("YOU HAVE NO TOOLS. Reply with each code file as a FILE block whose path starts with code/ . " +
+                                     "What follows code/ is the file's place inside this version's folder: code/Keep.cs, not code/simplify/keep/Keep.cs.");
+                GivePack("pack.md", "how the platform is worked with, and how an application on it is written and built: its language, what it targets, how it refers to the platform");
+                if (a.Has("outfit.md")) Give("outfit.md", Outfit + ". Where it and pack.md differ, it is the one to follow");
                 Give($"{n.Key}/spec.md", "THE SPEC TO BUILD");
                 Give($"{n.Key}/binding.md", "how each platform member it names was checked");
                 var uses = new List<string>();
@@ -384,6 +450,11 @@ static class Roles
                     if (a.FindNode(u) is { } x)
                         uses.Add($"{x.Piece}\n    OFFERS: {T.Get(x.L, "OFFERS")}\n    CODE: {(x.Chosen is { } c ? Slash(ChosenCode(a, x, c)) : "not built yet; rely on what it offers")}");
                 if (uses.Count > 0) Body("the pieces it uses", string.Join("\n", uses));
+                // A model without tools cannot open the code of a piece it uses, so it is given that code.
+                if (!files)
+                    foreach (var u in n.UsesPieces.Distinct())
+                        if (a.FindNode(u) is { Chosen: { } c } x && CodeText(ChosenCode(a, x, c)) is { Length: > 0 } code)
+                            Body($"the code of {x.Piece}, which this piece is written against", code);
                 if (files) GivePack("purpose-index.md", "what the platform provides. Search it for the members the spec names");
                 else
                 {
@@ -401,6 +472,8 @@ static class Roles
                 cwd = Path.GetDirectoryName(n.CodeDir("v1"))!;
                 work = "It holds each version's code. Put what you write to run the comparison under compare/ here.";
                 Reach();
+                GivePack("pack.md", "how an application on the platform is written, built and run");
+                if (a.Has("outfit.md")) Give("outfit.md", Outfit);
                 Give($"{n.Key}/spec.md", "THE SPEC THE VERSIONS WERE BUILT FROM");
                 foreach (var s in a.Nodes().Where(x => x.Key == n.Key || (x.ParentKey == n.Key && x.IsAlt)))
                 {
@@ -451,6 +524,8 @@ static class Roles
                 "builder" => "_out/flags/NEW-1.md, _out/points/NEW-1/point.md. The code itself goes in the working folder, not under _out/",
                 "comparer" => "_out/evidence/NEW-1/evidence.md, with raw output beside it, and _out/points/NEW-2/point.md",
                 "cataloger" => "_out/pack/parts.md, _out/pack/purpose-index.md, _out/requests/NEW-1.md",
+                "outfitter" => "_out/outfit.md, _out/points/NEW-1/point.md",
+                "binder" => "_out/tree/<system>/<piece>/binding.md, the spec beside it if a line of it changes, _out/requests/NEW-1.md, _out/points/NEW-2/point.md",
                 _ => "_out/frame.md, _out/tree/<system>/spec.md, _out/points/NEW-1/point.md, _out/pack/vocabulary.md",
             };
             text.Append($"WRITE the files your role names under {Slash(Path.Combine(cwd, "_out"))}/ , each at its own path. For example:\n" +
@@ -553,6 +628,25 @@ static class Roles
         return T.OneLine(string.Join(" ", text));
     }
 
+    /// <summary>
+    /// The text files of a built version, one after another, for a model that cannot open them. Build
+    /// output is left out, and so is any file that is large or is not text.
+    /// </summary>
+    static string CodeText(string dir)
+    {
+        if (!Directory.Exists(dir)) return "";
+        var sb = new StringBuilder();
+        foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal))
+        {
+            string rel = Path.GetRelativePath(dir, f).Replace('\\', '/');
+            if (rel.Split('/').Any(p => p is "bin" or "obj" or "node_modules" or ".git" or ".vs") || new FileInfo(f).Length > 60_000) continue;
+            string text = File.ReadAllText(f);
+            if (text.Contains('\0')) continue;
+            sb.Append($"=== {rel} ===\n").Append(text.TrimEnd()).Append("\n\n");
+        }
+        return sb.ToString();
+    }
+
     static string ChosenCode(App a, Node x, string chosen)
     {
         var v = chosen.Split('/')[^1];
@@ -567,10 +661,6 @@ static class Roles
     static readonly Regex RequestFile = new(@"^requests/R\d+\.md$");
     static readonly Regex EvidenceFile = new(@"^evidence/E\d+/.+$");
 
-    /// <summary>
-    /// Turns a reply into state. Returns "ok", or the reason the reply could not be used.
-    /// Takes the application's lock itself, so a thread of a Project can call it too.
-    /// </summary>
     /// <summary>
     /// For each piece a spec uses, what that piece offered when the spec was last written or read
     /// again, and what it offers now, where the two differ. Taken from the record of calls, so it
@@ -623,6 +713,10 @@ static class Roles
         n.Set("STATE", before == "draft" ? "draft" : "bound");
     }
 
+    /// <summary>
+    /// Turns a reply into state. Returns "ok", or the reason the reply could not be used.
+    /// Takes the application's lock itself, so a thread of a Project can call it too.
+    /// </summary>
     public static string Apply(App a, Job job, string rawReply, string callDir)
     {
         var reply = T.Clean(rawReply);
@@ -640,18 +734,30 @@ static class Roles
         }
         files = files.Select(f => new FileBlock(Norm(f.Path), f.Content)).ToList();
 
-        // New ids. A role writes NEW-1, NEW-2 and so on; Espalier gives each its real id.
-        var ids = new Dictionary<string, string>();
+        // What the outfit said before this reply, to see whether a choice changed.
+        string? outfitBefore = job.Role == "outfitter" && a.Has("outfit.md") ? T.ReadText(a.Rel("outfit.md")) : null;
+        bool outfitHadSurvey = outfitBefore != null && T.Get(outfitBefore.Split('\n'), "AFTER SURVEY") != null;
+
+        // New ids. A role writes NEW-1, NEW-2 and so on; Espalier gives each its real id. A role may
+        // give a flag and a point the same number: flags/NEW-1.md and points/NEW-1/point.md are two
+        // things, and each gets an id of its own kind.
+        static string Kind(string path) => path.StartsWith("points/") ? "P" : path.StartsWith("flags/") ? "F"
+            : path.StartsWith("requests/") ? "R" : path.StartsWith("evidence/") ? "E" : "";
+        var ids = new Dictionary<string, string>();          // a kind and a number, to the id given
+        var firstId = new Dictionary<string, string>();      // a number, to the first id given under it
         foreach (var f in files)
             foreach (Match m in Regex.Matches(f.Path, @"NEW-\d+"))
-                if (!ids.ContainsKey(m.Value))
-                {
-                    string letter = f.Path.StartsWith("points/") ? "P" : f.Path.StartsWith("flags/") ? "F"
-                        : f.Path.StartsWith("requests/") ? "R" : f.Path.StartsWith("evidence/") ? "E" : "";
-                    if (letter.Length > 0) ids[m.Value] = a.NewId(letter);
-                }
-        string Real(string s) => Regex.Replace(s, @"\bNEW-\d+\b", m => ids.TryGetValue(m.Value, out var id) ? id : m.Value);
-        files = files.Select(f => new FileBlock(Real(f.Path), Real(f.Content))).ToList();
+            {
+                string letter = Kind(f.Path);
+                if (letter.Length == 0 || ids.ContainsKey(letter + m.Value)) continue;
+                ids[letter + m.Value] = a.NewId(letter);
+                firstId.TryAdd(m.Value, ids[letter + m.Value]);
+            }
+        // In a file's path and in its own text, a number means the thing that file holds. Anywhere else
+        // it means the first thing that was given the number.
+        string Real(string s, string kind = "") => Regex.Replace(s, @"\bNEW-\d+\b",
+            m => ids.TryGetValue(kind + m.Value, out var own) ? own : firstId.TryGetValue(m.Value, out var id) ? id : m.Value);
+        files = files.Select(f => new FileBlock(Real(f.Path, Kind(f.Path)), Real(f.Content, Kind(f.Path)))).ToList();
         rest = Real(rest);
         var created = ids.Values.ToHashSet();
 
@@ -672,6 +778,7 @@ static class Roles
             {
                 "cataloger" => (job.Target == "pack" ? f.Path is "pack/parts.md" or "pack/pack.md" : f.Path is "pack/purpose-index.md" or "pack/vocabulary.md") || raised,
                 "framer" => f.Path == "frame.md" || raised,
+                "outfitter" => f.Path == "outfit.md" || (raised && PointFile.IsMatch(f.Path)),
                 "surveyor" => f.Path is "survey.md" or "pack/purpose-index.md" or "pack/vocabulary.md" || raised,
                 "decomposer" => spec || raised,
                 "binder" => f.Path == job.Target + "/binding.md" || spec || raised,
@@ -711,7 +818,7 @@ static class Roles
                 if (revised != null) T.Set(n.L, "REVISED", revised);
                 if (T.Get(n.L, "PIECE") == null) T.Set(n.L, "PIECE", n.Piece);
                 if (offered != null && Plain(offered) != Plain(T.Get(n.L, "OFFERS"))) offersChanged.Add(n.Piece);
-                if (job.Role == "decomposer") { n.Supersede("the spec was written again"); n.Set("STATE", "draft"); }
+                if (job.Role == "decomposer") { T.Remove(n.L, "BOUND AT"); T.Remove(n.L, "PLATFORM CHANGED"); n.Supersede("the spec was written again"); n.Set("STATE", "draft"); }
                 else n.Set("STATE", n.Key == job.Target ? "draft" : (T.Get(n.L, "STATE") ?? "draft"));
             }
             else if (PointFile.IsMatch(f.Path))
@@ -942,6 +1049,41 @@ static class Roles
                 return a.Has("survey.md") ? $"ok ({(added == 1 ? "1 line" : added + " lines")} added to the pack)" + extra : "unusable: no survey.md in the reply" + extra;
             }
 
+            case "outfitter":
+            {
+                if (!written.Contains("outfit.md")) return "unusable: no outfit.md in the reply" + extra;
+                var outfit = T.Read(a.Rel("outfit.md"));
+                T.Set(outfit, "OUTFIT", a.Name);
+                // Espalier keeps this line: once the survey has been read, it is not read for the outfit again.
+                T.Remove(outfit, "AFTER SURVEY");
+                if (File.Exists(Path.Combine(callDir, "survey-given.txt")) || outfitHadSurvey) T.Set(outfit, "AFTER SURVEY", "yes");
+                T.Write(a.Rel("outfit.md"), outfit);
+                // The changes it was told of are in the outfit now. One recorded since stays for the next writing.
+                var told = T.Read(Path.Combine(callDir, "outfit-stale-given.txt")).ToHashSet();
+                var left = a.OutfitStale().Where(l => !told.Contains(l)).ToList();
+                if (left.Count > 0) T.Write(a.Rel("outfit-stale.md"), left);
+                else File.Delete(a.Rel("outfit-stale.md"));
+                // A point it raised is for whoever answers how the application is built, unless the role named another seat.
+                int points = 0;
+                foreach (var id in created.Where(i => i.StartsWith('P')))
+                {
+                    var p = new Point(a, id);
+                    points++;
+                    if (T.Get(p.L, "FOR") is null or "owner") p.Set("FOR", "tech-lead");
+                }
+                // What was built is built again when the outfit no longer names something it named: a language, a tool or
+                // a library. The role says so itself. Something added takes nothing away from code already written.
+                int rebuilt = 0;
+                if (outfitBefore != null && !None(One("REPLACED")))
+                    foreach (var n in a.Nodes().Where(n => n.Live().Count > 0))
+                    {
+                        n.Supersede($"what the application is built with changed: {One("REPLACED")}");
+                        if (n.State is "building" or "compared" or "chosen") n.Set("STATE", "bound"); else n.Save();
+                        rebuilt++;
+                    }
+                return $"ok ({points} {(points == 1 ? "point" : "points")} raised{(rebuilt > 0 ? $", {rebuilt} built {(rebuilt == 1 ? "piece" : "pieces")} to be built again" : "")})" + extra;
+            }
+
             case "decomposer":
             {
                 var n = a.FindNode(job.Target);
@@ -976,6 +1118,10 @@ static class Roles
             {
                 var n = a.FindNode(job.Target);
                 if (n == null || !a.Has(job.Target + "/binding.md")) return "unusable: no binding.md in the reply" + extra;
+                // The commit the platform was at when the binding was checked, so that a later change under it is seen.
+                T.Remove(n.L, "PLATFORM CHANGED");
+                string boundAt = T.Get(T.Read(Path.Combine(callDir, "call.md")), "PLATFORM AT") is { Length: > 0 } began ? began : a.PlatformAt();
+                if (boundAt.Length > 0 && boundAt != Pack.Unversioned) T.Set(n.L, "BOUND AT", boundAt); else T.Remove(n.L, "BOUND AT");
                 n.Set("STATE", "bound");
                 return "ok" + extra;
             }

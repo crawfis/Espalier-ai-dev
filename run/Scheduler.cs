@@ -22,7 +22,8 @@ static class Scheduler
         string callDir;
         Prepared prep;
         // A reading of the platform is good for the commit the platform was at when it began.
-        string? platformAt = job.Role == "cataloger" ? (a.PlatformAt() is { Length: > 0 } at ? at : Pack.Unversioned) : null;
+        // So is a binding: it was checked against the platform as it stood then.
+        string? platformAt = job.Role is "cataloger" or "binder" ? (a.PlatformAt() is { Length: > 0 } at ? at : Pack.Unversioned) : null;
         using (a.Lock())
         {
             // Two consoles can ask for the same call in the same moment. The check and the record

@@ -14,7 +14,7 @@ record Job(string Role, string Target, string Model, string Variant = "")
 /// </summary>
 static class Flow
 {
-    public static readonly string[] NeedTools = { "cataloger", "surveyor", "binder", "question-writer", "comparer", "repair" };
+    public static readonly string[] NeedTools = { "cataloger", "surveyor", "outfitter", "binder", "question-writer", "comparer", "repair" };
 
     /// <summary>
     /// Tries of this call that came to nothing since it last worked. A call that could not run at
@@ -77,6 +77,40 @@ static class Flow
         foreach (var x in alts) x.Set("STATE", "chosen");
     }
 
+    /// <summary>
+    /// True if the model that built a version could run it. A model without tools writes code that it
+    /// cannot build or run, so what it wrote is run by the comparer before it can be chosen.
+    /// </summary>
+    public static bool WasRun(App a, List<string> version) =>
+        !(T.Get(version, "BUILT BY") is { Length: > 0 } by && a.Machine.Models.TryGetValue(by.Trim(), out var m) && m != null && !m.Tools);
+
+    /// <summary>
+    /// The pieces a spec uses that are not built yet. A piece is built against the code of what it
+    /// uses, so those go first. One that could not be built before this spec, because it uses this
+    /// spec in turn or holds it as one of its parts, is not waited for: this spec is then built
+    /// against what that piece offers.
+    /// </summary>
+    public static List<Node> UnbuiltUses(Node n, List<Node> nodes)
+    {
+        var byPiece = nodes.ToDictionary(x => x.Piece, x => x);
+        List<Node> Needs(Node x) => x.UsesPieces.Where(byPiece.ContainsKey).Select(u => byPiece[u])
+            .Concat(nodes.Where(k => k.ParentKey == x.Key && !k.IsAlt)).Where(y => y.Key != x.Key).DistinctBy(y => y.Key).ToList();
+        bool Reaches(Node from, Node to)
+        {
+            var seen = new HashSet<string>();
+            var todo = new Stack<Node>(new[] { from });
+            while (todo.Count > 0)
+                foreach (var next in Needs(todo.Pop()))
+                {
+                    if (next.Key == to.Key) return true;
+                    if (seen.Add(next.Key)) todo.Push(next);
+                }
+            return false;
+        }
+        return n.UsesPieces.Where(byPiece.ContainsKey).Select(u => byPiece[u])
+            .Where(x => x.Key != n.Key && x.ParentKey != n.Key && x.State != "chosen" && !Reaches(x, n)).DistinctBy(x => x.Key).ToList();
+    }
+
     public static void Choose(App a, Node n, string version) =>
         Choose(n, a.Nodes().Where(k => k.ParentKey == n.Key && k.IsAlt), version);
 
@@ -87,6 +121,8 @@ static class Flow
         // rule, so it is written again too.
         var point = new Point(a, pointId);
         if (a.Has("frame.md") && point.RaisedByRole is "framer" or "collision" or "overseer") T.Append(a.Rel("frame-stale.md"), $"{pointId} {why}");
+        // A point on what the application is built with: the outfit states the old rule, so it is written again.
+        if (a.Has("outfit.md") && point.RaisedByRole == "outfitter") T.Append(a.Rel("outfit-stale.md"), $"{pointId} {why}");
         // A question that arose between other answers changes what rests on those answers as well.
         var ids = point.Touches.Append(pointId).ToHashSet();
         foreach (var n in a.Nodes())
@@ -168,6 +204,92 @@ static class Flow
 
     static string Plain(string? x) => System.Text.RegularExpressions.Regex.Replace((x ?? "").ToLowerInvariant(), @"[^a-z0-9]+", " ").Trim();
 
+    /// <summary>The model that says what the application is built with: the outfitter seat, or the framer's where an application has none.</summary>
+    public static Model? Outfitter(App a) => a.SeatModels("outfitter").FirstOrDefault() ?? a.SeatModels("framer").FirstOrDefault();
+
+    /// <summary>The outfit has been written with the survey in hand: it says what comes from outside the platform.</summary>
+    public static bool Outfitted(App a) => a.Has("outfit.md") && T.Get(T.Read(a.Rel("outfit.md")), "AFTER SURVEY") != null;
+
+    /// <summary>
+    /// The files a binding names that have changed in the platform since the binding was checked.
+    /// Null when that cannot be told: no commit is on record for the binding, or git does not know
+    /// the one that is.
+    /// </summary>
+    public static List<string>? ChangedUnder(App a, Node n, string at)
+    {
+        string binding = T.ReadText(Path.Combine(n.Dir, "binding.md"));
+        // A binding made before the commit was kept on the spec may say in its own words which commit it was read at.
+        string? boundAt = T.Get(n.L, "BOUND AT")
+            ?? (SaysCommit.Match(binding) is { Success: true } m ? m.Groups[1].Value : null);
+        if (boundAt == null) return null;
+        if (boundAt.StartsWith(at) || at.StartsWith(boundAt)) return new();
+        var named = FilesNamed(binding);
+        // A shortened name is not taken for a file in a folder the catalog leaves out, such as a generated copy
+        // of the source. A binding that means such a file names it in full.
+        var leftOut = a.Pack().LeftOut;
+        return a.Changed(boundAt, at)?.Where(f => named.Contains(f) || (!leftOut.Any(x => Pack.Under(f, x)) && Names(named, f))).ToList();
+    }
+
+    static readonly System.Text.RegularExpressions.Regex SaysCommit =
+        new(@"\b(?:commit|AT)\b[:\s`]*([0-9a-f]{7,40})\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    static readonly System.Text.RegularExpressions.Regex PathLike = new(@"[\w./\\-]+");
+
+    /// <summary>
+    /// Every word of a text that could be a file: it has a dot in it, and may have folders before it.
+    /// A file's own name, where the text also gives that file with its folders, is the same file said
+    /// shortly, and is left out.
+    /// </summary>
+    public static HashSet<string> FilesNamed(string text)
+    {
+        var all = PathLike.Matches(text)
+            .Select(m => m.Value.Replace('\\', '/').TrimStart('.', '/').TrimEnd('.'))
+            .Where(t => t.Contains('.') && !t.EndsWith('/')).ToHashSet(StringComparer.Ordinal);
+        return all.Where(t => !all.Any(longer => longer.EndsWith("/" + t, StringComparison.Ordinal))).ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Whether one of those names a file of the platform: by its path from the platform's root, or by
+    /// the end of that path where a binding shortened it, down to the file's own name. A short name
+    /// can fit more than one file. That costs a binding one more reading, and misses none.
+    /// </summary>
+    public static bool Names(HashSet<string> named, string file)
+    {
+        for (int i = 0; i >= 0 && i < file.Length; i = file.IndexOf('/', i) is var slash and >= 0 ? slash + 1 : -1)
+            if (named.Contains(file[i..])) return true;
+        return false;
+    }
+
+    /// <summary>What a spec carries while it waits to be bound again and nobody can say which files changed.</summary>
+    public const string NotKnown = "not known";
+
+    /// <summary>
+    /// The platform moved to a new commit and the pack has been brought level with it. A binding names
+    /// the files of the platform it was checked against. Where one of those has changed since, the
+    /// piece goes back to the binder, which is told which files; what was built from it is built
+    /// again. A binding none of whose files changed is good for the new commit as it is. Where the
+    /// commit a binding was checked at is not known, it is checked again in full, once.
+    /// </summary>
+    static void TidyBindings(App a)
+    {
+        if (!Directory.Exists(a.Platform)) return;
+        string at = a.PlatformAt();
+        if (at.Length == 0) return;
+        var pack = a.Pack();
+        // The catalog comes first: while a part is still to be read again, no binding is looked at.
+        if ((pack.PartsAt.Length > 0 && pack.PartsAt != at) || pack.Parts.Any(p => p.ReadAt != at)) return;
+        foreach (var n in a.Nodes())
+        {
+            // Only a piece that calls the platform has a binding to check, and only the binder binds it again.
+            if (n.State is not ("bound" or "building" or "compared" or "chosen") || n.UsesPlatform.Count == 0 || !File.Exists(Path.Combine(n.Dir, "binding.md"))) continue;
+            if (T.Get(n.L, "BOUND AT") == at) continue;
+            var changed = ChangedUnder(a, n, at);
+            if (changed is { Count: 0 }) { n.Set("BOUND AT", at); continue; }
+            n.Supersede("the platform changed under its binding");
+            T.Set(n.L, "PLATFORM CHANGED", changed == null ? NotKnown : string.Join(", ", changed));
+            n.Set("STATE", "draft");
+        }
+    }
+
     /// <summary>The model that looks over all the questions at once: the overseer seat, or the framer's where an application has none.</summary>
     public static Model? Overseer(App a) => a.SeatModels("overseer").FirstOrDefault() ?? a.SeatModels("framer").FirstOrDefault();
 
@@ -178,6 +300,7 @@ static class Flow
     public static void Tidy(App a)
     {
         TidyPack(a);
+        TidyBindings(a);
         var calls = a.Calls();
         for (int round = 0; round < 20; round++)
         {
@@ -209,7 +332,8 @@ static class Flow
                     var alts = Alts(n);
                     var live = n.Live();
                     bool complete = live.Count >= n.Sets && alts.All(x => x.Live().Count >= x.Sets);
-                    if (complete && alts.Count == 0 && live.Count == 1)
+                    // A version its builder could not run is run by the comparer first.
+                    if (complete && alts.Count == 0 && live.Count == 1 && WasRun(a, live[0].L))
                     {
                         Choose(n, alts, $"{n.Piece}/{live[0].Name}");
                         changed = true;
@@ -402,13 +526,32 @@ static class Flow
             }
             else if (File.GetLastWriteTimeUtc(a.Rel("frame.md")) > File.GetLastWriteTimeUtc(a.Rel("survey.md")))
                 notes.Add("The frame was written again after the survey was made. To survey again: espalier call surveyor app");
+
+            // ---- what the application is built with ----
+            // Chosen beside the framer's first questions, and looked at again once the survey has said
+            // what the platform lacks.
+            if (!a.Has("outfit.md"))
+            {
+                if (reframing) notes.Add("What the application is built with is chosen when the frame has been written again.");
+                else Add("outfitter", "app", Outfitter(a));
+            }
+            else if (a.OutfitStale().Count > 0) Add("outfitter", "app", Outfitter(a), "revise");
+            else if (a.Has("survey.md") && !Outfitted(a)) Add("outfitter", "app", Outfitter(a), "survey");
+            else if (!reframing && File.GetLastWriteTimeUtc(a.Rel("frame.md")) > File.GetLastWriteTimeUtc(a.Rel("outfit.md")))
+                notes.Add("The frame was written again after what the application is built with was chosen. To choose again: espalier call outfitter app");
         }
 
         // ---- the tree ----
+        // The breakdown names what each piece uses, so it starts once the outfit says what comes from outside the platform.
         var nodes = a.Nodes();
         if (a.Has("frame.md") && a.Has("survey.md") && nodes.All(n => n.Key != "tree"))
-            Add("decomposer", "tree", First("decomposer"));
+        {
+            if (Outfitted(a)) Add("decomposer", "tree", First("decomposer"));
+            else notes.Add("The breakdown starts once what the application is built with has been checked against the survey (outfit.md).");
+        }
 
+        var afterOthers = new List<(string Piece, string Uses)>();
+        bool noOutfit = false;
         var waiting = new HashSet<string>();
         foreach (var r in a.Items("requests", "R"))
             if ((T.Get(r.L, "STATE") ?? "open") is "open" or "sent")
@@ -429,6 +572,10 @@ static class Flow
             if (n.State is not ("bound" or "building")) continue;
             if (waiting.Contains(n.Piece)) { notes.Add($"{n.Piece} waits on a request to the platform."); continue; }
             if (kids.Any(k => k.State != "chosen")) continue;          // its parts are not built yet
+            // Nothing is built before it is known what the application is built with, or while that is being written again.
+            if (!Outfitted(a) || a.OutfitStale().Count > 0) { noOutfit = true; continue; }
+            // It is built against the code of the pieces it uses, so they are built first.
+            if (UnbuiltUses(n, nodes) is { Count: > 0 } first) { afterOthers.Add((n.Piece, first[0].Piece)); continue; }
 
             var live = n.Live();
             int from = n.Versions().Where(v => T.Get(v.L, "SUPERSEDED") != null).Select(v => Node.VersionNumber(v.Name)).DefaultIfEmpty(0).Max();
@@ -439,7 +586,16 @@ static class Flow
             if (n.IsAlt) continue;
             bool complete = live.Count >= n.Sets && alts.All(x => x.Live().Count >= x.Sets);
             if (complete && live.Count + alts.Sum(x => x.Live().Count) > 1) Add("comparer", n.Key, First("comparer"));
+            // One version, from a model that could not run what it wrote: the comparer builds and runs it.
+            else if (complete && live.Count == 1 && alts.Count == 0 && !WasRun(a, live[0].L)) Add("comparer", n.Key, First("comparer"));
         }
+        if (noOutfit) notes.Add(a.Has("outfit.md")
+            ? "Nothing is built while what the application is built with is being written again (outfit.md)."
+            : "Nothing is built until what the application is built with has been chosen: its language, its tools and its libraries (outfit.md).");
+        if (afterOthers.Count is > 0 and <= 3)
+            notes.Add(string.Join("; ", afterOthers.Select(w => $"{w.Piece} is built after {w.Uses}, which it uses")) + ".");
+        else if (afterOthers.Count > 3)
+            notes.Add($"{afterOthers.Count} pieces are built after the pieces they use, which are not built yet. The first is {afterOthers[0].Piece}, after {afterOthers[0].Uses}.");
 
         // ---- points ----
         var writers = a.SeatModels("question-writer");

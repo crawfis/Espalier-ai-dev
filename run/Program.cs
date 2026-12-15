@@ -178,8 +178,9 @@ static class Program
             case "ask":
             {
                 // The answering page. While it is open it also runs the roles that deal with an answer,
-                // unless told otherwise, so a read-back appears on the page soon after the answer.
-                string runs = opt.GetValueOrDefault("run") ?? "answer-writer,pushback,collision,framer,overseer";
+                // unless told otherwise, so a read-back appears on the page soon after the answer. The
+                // outfitter is one of them: its choices are questions, and an answer has it write the outfit again.
+                string runs = opt.GetValueOrDefault("run") ?? "answer-writer,pushback,collision,framer,overseer,outfitter";
                 HashSet<string>? roles = runs == "none" ? null : runs == "all" ? new HashSet<string>() : runs.Split(',').Select(x => x.Trim()).ToHashSet();
                 return await Ask.Run(a, runs != "none", roles, int.TryParse(opt.GetValueOrDefault("port"), out var port) ? port : 0, !opt.ContainsKey("no-open"), CancellationToken.None);
             }
@@ -313,6 +314,8 @@ static class Program
                 "cataloger" => pack!.Parts.Count > 0 ? "refresh" : "",
                 "builder" when node != null => "v" + (node.Versions().Select(v => Node.VersionNumber(v.Name)).DefaultIfEmpty(0).Max() + 1),
                 "decomposer" when node is { State: "stale" } => "revise",
+                "outfitter" when a.OutfitStale().Count > 0 => "revise",
+                "outfitter" when a.Has("outfit.md") && a.Has("survey.md") && !Flow.Outfitted(a) => "survey",
                 "framer" when a.Has("frame.md") => "revise",
                 "pushback" or "answer-writer" => $"a{FindPoint(a, target).Last?.N ?? 0}",
                 "collision" => Flow.CollisionBatch(a).Key,
@@ -325,6 +328,7 @@ static class Program
             "pushback" when FindPoint(a, target).Last is { ByMethod: true } => Flow.SettlePusher(a, FindPoint(a, target))?.Name,
             "cataloger" => Flow.PickCataloger(a, part == null ? 0 : pack!.Parts.IndexOf(part))?.Name,
             "overseer" => Flow.Overseer(a)?.Name,
+            "outfitter" => Flow.Outfitter(a)?.Name,
             _ => a.SeatModels(role).FirstOrDefault()?.Name,
         };
         return new Job(role, target, model ?? throw new EspalierError($"No model holds the {role} seat in roles.md; name one with --model."), variant);
@@ -405,10 +409,13 @@ static class Program
                 $"pushback: {Pick("claude-sonnet", "codex", "qwen3.6-27b")}", $"collision: {Pick("claude-sonnet", "codex")}",
                 $"answer-writer: {Pick("claude-sonnet")}", $"builder: {Pick("claude-sonnet", "codex")}",
                 $"builder small: {Pick("qwen3.6-27b")}", "small plan: 5", $"comparer: {Pick("claude-sonnet")}",
-                $"overseer: {Pick("claude-opus")}", $"repair: {Pick("claude-opus")}", "hold: repair", "",
+                $"overseer: {Pick("claude-opus")}", $"outfitter: {Pick("claude-opus")}", $"repair: {Pick("claude-opus")}", "hold: repair", "",
+                $"tech-lead: {owner}", "",
                 "A seat holds models from Espalier's machine.md, people, or both. A point marked FOR a seat that holds a",
                 "person waits for that person, and is built on meanwhile. A point for a seat that holds only models is",
                 "settled without anyone. Add seats as the application needs them, for example:   database-designer: claude-opus",
+                "The tech-lead seat answers how the application is built: its language, its tools and its libraries. Give it a",
+                "model in place of a person where the owner should not be asked such things.",
                 "Roles named after 'hold:' are never started by the scheduler; someone starts them by hand.",
                 "The cataloger reads the platform part by part, and the parts are shared out among the models in its seat.",
             });

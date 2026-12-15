@@ -91,8 +91,10 @@ them, by number.
 20. **The method is generic.** What is specific to a platform lives in its pack.
 21. **The method is applied to building the method.**
 
-Tenets 1 to 5 and 18 have run under the program. Tenets 9 to 13 rest on a pilot that was
-run by hand: the program has not yet broken an application down or built one.
+One application has been taken from a description to an assembled build under the
+program, on one platform, with one owner. `RUNS.md` says which tenets that run bore out
+and which it did not: choices from sets, tenet 12, have so far been made only at the
+leaves.
 
 ## How it works
 

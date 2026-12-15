@@ -1057,7 +1057,7 @@ static class SelfCheck
             x = N("tree/extra/first"); T.Set(x.L, "CHOSEN", $"extra/first/{name}"); x.Set("STATE", "chosen");
         }
         if (N("tree/extra/first").Live().Count == 0) Rebuilt17("v20");
-        examinerNames = "extra/first/v8, nosuch AND extra/first";
+        examinerNames = "extra/first/v8, nosuch AND extra/first (the piece, not extra/v1)";
         string named17 = await ByHand(new Job("examiner", "tree", "s-opus", ""));
         var sent17 = N("tree/extra/first");
         bool first17 = named17.Contains("built again: extra/first") && sent17.Live().Count == 0 && sent17.State == "bound" && (T.Get(sent17.L, "FAULTS") ?? "").StartsWith("E")

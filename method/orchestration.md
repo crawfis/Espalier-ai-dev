@@ -499,3 +499,11 @@ Correct these by number.
     builder is told, not a condition a piece must meet. In three examinations every
     fault it named was real and was placed, and with only a report nothing would have
     built the four pieces of a screen whose buttons did nothing.
+91. The architect writes no code. What a system offers is said in words, and its exact
+    form is whatever its chosen version has: the systems that use it are built on that
+    version. The first architectures gave each interface as signatures, 42 to 92 lines
+    for a system, which fixed first what the method says is loosely designed, and which
+    the owner did not expect to find there.
+92. The kind of program is never a detail. The outfitter gives each kind the platform
+    has examples of as a choice for the owner. The first outfit made the application a
+    page in a browser as a detail nobody was asked about, on a line of the pack.

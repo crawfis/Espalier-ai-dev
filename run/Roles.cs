@@ -1609,7 +1609,8 @@ static class Roles
                 var sentBack = new List<string>();
                 foreach (string fault in faults)
                 {
-                    string named = fault.Split(": ", 2)[0];
+                    // What the role adds in brackets beside a name is not a name.
+                    string named = Regex.Replace(fault.Split(": ", 2)[0], @"\([^)]*\)", " ");
                     if (named.StartsWith("BETWEEN", StringComparison.OrdinalIgnoreCase) || named.StartsWith("UNKNOWN", StringComparison.OrdinalIgnoreCase)) continue;
                     foreach (string word in Regex.Split(named, @",|\s+(?:AND|and)\s+").Select(w => Regex.Replace(w.Trim().Trim('`'), @"/v\d+$", "")).Where(w => w.Length > 0).Distinct())
                     {

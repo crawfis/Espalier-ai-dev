@@ -466,3 +466,20 @@ Correct these by number.
 83. The architect gives the other shapes the application could take, each with its own
     diagram, and the choice between them is a question. The first architecture gave one
     shape and no interface in more than one form.
+84. A version is built again when a piece it uses, or a piece under it, has a chosen
+    version written after it. Its spec and its binding are left as they are. After an
+    architecture was written for an application already built, the pieces whose specs
+    changed were rebuilt and the pieces that used them were left standing, with code
+    that still referred to the versions set aside. All 40 pieces were chosen and the
+    application did not build, which the examiner found. The rule goes by the time
+    each version's file was written.
+85. A Claude model is asked for an effort where `machine.md` gives one, for all of them
+    or by name. With none given, two models at the same default effort did very
+    different amounts of work on the same framing: one thought nine times as long.
+86. Choices a model letters A. and B., or a) and b), are written (a) and (b). One model
+    lettered every choice of ten questions that way, and the answering page would have
+    shown no boxes to tick.
+87. The diagram is leveled. From outside, the application is one circle with what
+    stands around it. Inside, only what passes between systems is drawn, one arrow for
+    each pair and direction, and what crosses the edge is listed under it. With 31
+    flows on one picture nothing could be read.

@@ -380,6 +380,25 @@ static class Flow
         }
     }
 
+    /// <summary>
+    /// The piece that this one uses, or that sits under it, whose chosen version was written after one of this
+    /// piece's own versions. Such a version cannot have been built on it. Null where there is none.
+    /// </summary>
+    static string? BuiltBefore(App a, List<Node> nodes, Node n)
+    {
+        var oldest = n.Live().Min(v => File.GetLastWriteTimeUtc(n.VersionFile(v.Name)));
+        foreach (string piece in n.UsesPieces.Concat(nodes.Where(k => k.ParentKey == n.Key && !k.IsAlt).Select(k => k.Piece)).Distinct())
+        {
+            if (a.FindNode(piece) is not { State: "chosen", Chosen: { } chosen } u) continue;
+            string name = chosen.Split('/')[^1];
+            // The chosen version may be one of a different spec for the same piece.
+            var holder = nodes.FirstOrDefault(x => (x.Key == u.Key || (x.ParentKey == u.Key && x.IsAlt)) && chosen == $"{x.Piece}/{name}") ?? u;
+            string file = holder.VersionFile(name);
+            if (File.Exists(file) && File.GetLastWriteTimeUtc(file) > oldest) return piece;
+        }
+        return null;
+    }
+
     /// <summary>The model that looks at a request again: the follow-up seat, or the cataloger's where an application has none.</summary>
     public static Model? FollowUp(App a) => a.SeatModels("follow-up").FirstOrDefault() ?? a.SeatModels("cataloger").FirstOrDefault();
 
@@ -436,6 +455,13 @@ static class Flow
                 // Nothing to check against the platform.
                 if (n.State == "draft" && (n.Plan > 0 || kids.Count > 0) && n.UsesPlatform.Count == 0)
                 {
+                    n.Set("STATE", "bound");
+                    changed = true;
+                }
+                // A piece it was built on has been built again since. Its code still refers to the version that was set aside.
+                else if (!n.IsAlt && n.State is "building" or "compared" or "chosen" && n.Live().Count > 0 && BuiltBefore(a, nodes, n) is { } newer)
+                {
+                    n.Supersede($"{newer} was built again after it");
                     n.Set("STATE", "bound");
                     changed = true;
                 }

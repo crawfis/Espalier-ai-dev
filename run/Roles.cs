@@ -751,6 +751,21 @@ static class Roles
     static readonly Regex PointFile = new(@"^points/P\d+/point\.md$");
     static readonly Regex FlagFile = new(@"^flags/F\d+\.md$");
     static readonly Regex RequestFile = new(@"^requests/R\d+\.md$");
+    static readonly Regex OtherLetter = new(@"^(\s*)(?:\*\*)?([A-Ha-h])[.)](?:\*\*)?\s+");
+
+    /// <summary>
+    /// A point's choices are lettered (a), (b), which is what the answering page ticks and an answer names.
+    /// A model that letters them A. B. or a) b) means the same, and they are written the one way.
+    /// </summary>
+    static string Lettered(string path, string content)
+    {
+        if (!Regex.IsMatch(path, @"^points/[^/]+/point\.md$")) return content;
+        var lines = content.Split('\n');
+        var at = Enumerable.Range(0, lines.Length).Where(i => OtherLetter.IsMatch(lines[i])).ToList();
+        if (at.Count < 2 || lines.Any(l => Regex.IsMatch(l, @"^\s*\([a-h]\)\s")) || char.ToLowerInvariant(OtherLetter.Match(lines[at[0]]).Groups[2].Value[0]) != 'a') return content;
+        foreach (int i in at) lines[i] = OtherLetter.Replace(lines[i], m => $"{m.Groups[1].Value}({m.Groups[2].Value.ToLowerInvariant()}) ");
+        return string.Join("\n", lines);
+    }
     static readonly Regex EvidenceFile = new(@"^evidence/E\d+/.+$");
 
     /// <summary>
@@ -824,7 +839,7 @@ static class Roles
                 if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) path = path[prefix.Length..];
             return path;
         }
-        files = files.Select(f => new FileBlock(Norm(f.Path), f.Content)).ToList();
+        files = files.Select(f => new FileBlock(Norm(f.Path), Lettered(Norm(f.Path), f.Content))).ToList();
 
         // A reply that lacks what its role must end with is not applied in part. Nothing it wrote is kept,
         // so a second try does not leave the same question in the state twice.

@@ -56,9 +56,26 @@ static class Callers
         var args = new List<string> { "-p" };
         if (Safe(a)) args.Add("--safe-mode");
         args.AddRange(new[] { "--disallowedTools", "*", "--no-session-persistence", "--model", m.Id, "--system-prompt-file", roleFile });
+        Effort(a, m, args);
         var outFile = Path.Combine(callDir, "stdout.txt");
         var (rc, secs) = await Proc(a, Exe(a, "CLAUDE", "claude"), args, msg, prep.Cwd, outFile, Path.Combine(callDir, "stderr.txt"), m.Limit, ct, ClaudeEnv(a));
         return new CallResult(rc, secs, rc == null ? Unfinished(m.Limit, "") : T.ReadText(outFile), "");
+    }
+
+    /// <summary>
+    /// How hard a Claude model is asked to think. machine.md says: "CLAUDE EFFORT: high" for every Claude model, or
+    /// "CLAUDE EFFORT: claude-fable high, claude-opus xhigh" for the ones named. With no line, the model's own default.
+    /// </summary>
+    static void Effort(App a, Model m, List<string> args)
+    {
+        string? forAll = null, forThis = null;
+        foreach (string part in a.Machine.Setting("CLAUDE EFFORT", "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            var w = part.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (w.Length == 1) forAll = w[0];
+            else if (w.Length == 2 && w[0] == m.Name) forThis = w[1];
+        }
+        if ((forThis ?? forAll) is { } level) args.AddRange(new[] { "--effort", level });
     }
 
     static async Task<CallResult> ClaudeTool(App a, Model m, Prepared prep, string roleFile, byte[] msg, string callDir, int limit, CancellationToken ct)
@@ -70,6 +87,7 @@ static class Callers
         args.AddRange(new[] { "--no-session-persistence", "--permission-mode", "dontAsk", "--allowedTools" });
         args.AddRange(a.Machine.List("CLAUDE TOOLS", "Read, Glob, Grep, Edit, Write, Bash, PowerShell, WebSearch, WebFetch, Skill"));
         args.AddRange(new[] { "--model", m.Id, "--append-system-prompt-file", roleFile });
+        Effort(a, m, args);
         if (prep.Protect.Count > 0)
         {
             var deny = prep.Protect.Select(p => p.EndsWith("*.md")

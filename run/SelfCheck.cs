@@ -175,7 +175,7 @@ static class SelfCheck
             "the layers and what each system offers were set once, after the survey and the outfit and before the breakdown, and the breakdown and the builders were given them");
         string page2 = File.Exists(a.Rel(Architecture.PageName)) ? T.ReadText(a.Rel(Architecture.PageName)) : "";
         var drawn2 = Architecture.Parse(T.Read(a.Rel("architecture.md")));
-        Check(page2.Contains("A maze is made as cells") && page2.Split("<svg").Length == 3 && page2.Split("<circle").Length == 4 && page2.Split("<path d=\"M").Length >= 5 && page2.Contains(">the cells</text>") && page2.Contains(">player</text>")
+        Check(page2.Contains("A maze is made as cells") && page2.Split("<svg").Length == 4 && page2.Split("<circle").Length == 5 && page2.Contains("<h2>From outside</h2>") && page2.Contains("<td>player</td><td>draw</td><td>a size</td>") && page2.Split("<path d=\"M").Length >= 5 && page2.Contains(">the cells</text>") && page2.Contains(">player</text>")
               && page2.Contains("layer: view") && page2.IndexOf("layer: view") < page2.IndexOf("layer: model") && page2.Contains("<h3>one system</h3>") && page2.Contains("Less to join up.")
               && drawn2.Proposed.Systems.Count == 2 && drawn2.Proposed.Flows.Count == 3 && drawn2.Others.Count == 1 && drawn2.Others[0].Systems.Count == 1,
             "the architecture is also written for a person: in short, a diagram with a circle for each system and an arrow for what passes, the highest layer at the top, and the other shape it could take");
@@ -237,7 +237,8 @@ static class SelfCheck
         Check(N("tree/grid/cells/alt-2").Versions().Count == 2 && N("tree/grid/cells").Chosen!.EndsWith("v2"), "the different spec for cells was written again and rebuilt too, and a new version was chosen: " + N("tree/grid/cells").Chosen);
         Check(T.Get(N("tree/grid").L, "REVISED") == "1", "grid uses cells, so it was written again once");
         Check(N("tree/grid").State == "chosen" && N("tree/grid").Versions().Count == 2, "grid was assembled again");
-        Check(T.Get(N("tree/draw").L, "REVISED") == "1" && N("tree/draw").Versions().Count == 4, "draw uses grid, whose offer did not change, so draw was left alone");
+        Check(T.Get(N("tree/draw").L, "REVISED") == "1" && N("tree/draw").Versions().Count == 6 && N("tree/draw").State == "chosen" && N("tree/draw").Live().Count == 2,
+            "draw uses grid, whose offer did not change: draw's spec was left alone, and its code was built again on the grid that was built again");
         Check(N("tree").State == "chosen" && N("tree").Versions().Count == 3, "the application was assembled a third time");
         Flow.Tidy(a);
         Check(Flow.Ready(a, new List<string>()).Count == 0, "nothing is ready after that either");
@@ -265,8 +266,8 @@ static class SelfCheck
               && T.Get(N("tree/grid").L, "OFFERS") == "The cells, and which walls each has.",
             "the decomposer answered that the spec stands: it was not written again, and that is not counted as a rewriting");
         Check(N("tree/grid").State == "chosen" && N("tree/grid").Versions().Count == gridBuilds + 1 && a.Calls().Count(c => c.Role == "binder" && c.Target == "tree/grid") == gridBindings
-              && N("tree/draw").Versions().Count == drawBuilds && T.Get(N("tree/draw").L, "REVISED") == "1" && N("tree").State == "chosen",
-            "a spec left standing is not bound again; it is assembled again, since a piece under it was rebuilt, and what uses it is left alone");
+              && N("tree/draw").Versions().Count == drawBuilds + 2 && T.Get(N("tree/draw").L, "REVISED") == "1" && N("tree").State == "chosen",
+            "a spec left standing is not bound again; it is assembled again, since a piece under it was rebuilt, and what uses it is built again on it with its spec as it was");
         Flow.Tidy(a);
         Check(Flow.Ready(a, new List<string>()).Count == 0, "nothing is ready after a spec was left standing");
 
@@ -784,8 +785,8 @@ static class SelfCheck
               && T.Get(T.Read(Path.Combine(againDir, "call.md")), "PLATFORM AT") == "c4",
             "the binder was given the binding as it was made and the files that changed, and its call records the commit it read");
         Check(T.Get(N("tree/extra/first").L, "BOUND AT") == "c4" && T.Get(N("tree/extra/first").L, "PLATFORM CHANGED") == null && N("tree/extra/first").State == "chosen"
-              && N("tree/extra/first").Versions().Count == firstBuilds + 1 && N("tree/extra/second").Versions().Count == secondBuilds && N("tree/extra").State == "chosen",
-            "the piece was bound at the new commit and built again, the piece that uses it was left alone, and their parent was assembled again");
+              && N("tree/extra/first").Versions().Count == firstBuilds + 1 && N("tree/extra/second").Versions().Count == secondBuilds + 1 && N("tree/extra/second").State == "chosen" && N("tree/extra").State == "chosen",
+            "the piece was bound at the new commit and built again, the piece that uses it was built again on it, and their parent was assembled again");
 
         // A binding that says nowhere which commit it was read at is checked again in full, once.
         var noCommit = N("tree/grid/cells");
@@ -1008,6 +1009,11 @@ static class SelfCheck
               && N("tree").State == "stale" && (T.Get(N("tree").L, "STALE BECAUSE") ?? "").Contains("architecture") && N("tree/grid").State == "stale"
               && lacking15.StartsWith("unusable") && a.Points().Count == points15,
             "an application broken down with no architecture is not given one unasked; when one is written its top specs are read again; and a reply without the file leaves nothing behind");
+        Roles.Apply(a, new Job("architect", "app", "s-opus"), File_("architecture.md", "ARCHITECTURE: maze") + File_("points/NEW-1/point.md", "Which form?", "", "A. One list.", "B. One at a time.", "", "The frame builds on B.")
+            + "SYSTEMS: 2\nFORMS: NONE\nPOINTS: NEW-1\n", a.NewCallDir("architect", "app", "s-opus"));
+        var lettered15 = a.Points().Last(p => p.RaisedByRole == "architect").L;
+        Check(lettered15.Contains("(a) One list.") && lettered15.Contains("(b) One at a time.") && lettered15.Contains("The frame builds on B."),
+            "choices a model lettered A. and B. are written (a) and (b), as the answering page and an answer expect, and nothing else in the question is changed");
 
         // 16. An open request is looked at again when a file it names changed in the platform, and closed when the
         // platform now meets it.

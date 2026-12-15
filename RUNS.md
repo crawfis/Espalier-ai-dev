@@ -429,6 +429,22 @@ are on one platform and one application, and nothing in the method depends on ei
   nothing is built yet. Its text had also said that most interfaces have one form,
   and now asks for a line on why where it gives one. Six specs were marked to be read
   again. The decomposer has not yet read them.
+- **The build after the first architecture, on this machine:** 2026-12-15, 93 calls in
+  51 minutes, none failed, all 40 pieces chosen. The examiner then tried the whole, in
+  142 seconds, and it did not build: a piece left standing still referred to the old
+  version of a piece that had been built again, and through it to the old form of a
+  level. It could try 4 of the frame's promises. Every piece had passed on its own.
+  Rule 84 in `method/orchestration.md` came from this. Not yet run again.
+- **The architect and the framer on a stronger model, on this machine:** 2026-12-15.
+  The architect on claude-fable, on a copy of the application, under the text that asks
+  for flows and other shapes: 160 seconds against 630, the same three layers and five
+  systems, 31 flows, one interface in two forms and two other shapes. The text had
+  changed between the two runs, so this does not say what the model changed. The
+  framer on each model, on a fresh application from the same 332 words: 94 seconds and
+  980 words against 353 and 1,079, ten points each, six and seven decided as details.
+  Neither call asked for an effort. One model took 10 turns and 2,589 thinking tokens,
+  the other 38 and 22,845. The owner read both frames and judged the slower one
+  better. One model lettered its choices A. B. C., which the page could not tick.
 - **The architecture for a person:** added 2026-12-15, and run with scripted replies.
   The page and its diagram have not been looked at by a person. The one architecture
   written so far has no flows and no other shapes, so its page shows only which system

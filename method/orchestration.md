@@ -389,3 +389,10 @@ Correct these by number.
     declined. One request asked for a new member beside a faulty one, because changing
     the faulty one would change every seeded result that rests on it. The maintainer
     agreed, and repair's own text says to change the existing member and add none.
+64. A task that names the platform says that the platform is what its version control
+    tracks, and that a folder it ignores is not. The first repair kept its branch in a
+    checkout inside the platform's folder, as the platform's rules have it, so the
+    folder held a second copy of the source with a member not yet in the platform.
+65. Repair stops at a commit on its branch where the platform's rules let it push only
+    when asked, and says what is left for the maintainer. Its text had told it to open
+    the change for review, and the platform's rules had told it not to without asking.

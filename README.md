@@ -15,8 +15,10 @@ does not cut vertical slices.
 **Where it stands.** The catalog of a platform, the whole question phase, the survey, the
 breakdown and binding have run on real models, on one application. One piece has been
 built, by a local model, and what that showed changed how building is done. What an
-application is built with has been chosen once on a model. Binding a piece again when the
-platform changes under it, and comparing, have run only with scripted replies. `RUNS.md` says what has been run, on
+application is built with has been chosen once on a model, bindings have been checked
+again after the platform changed, and one repair has been made in the platform. A builder
+with tools and the comparer have not run on a model: the order of the whole build has
+been run through with stand-in replies. `RUNS.md` says what has been run, on
 what, and what it showed.
 
 ## Tenets

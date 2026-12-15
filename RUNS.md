@@ -249,5 +249,49 @@ are on one platform and one application, and nothing in the method depends on ei
 - **What the maintainer says about a request:** added 2026-12-14 and run with scripted
   replies only. The maintainer chose, for the request a piece waits on, to add a member
   beside the faulty one, and a request could only be merged or declined.
-- **Not run:** a binding checked again by the binder; the builder on a model with
-  tools, the comparer and repair; the question writer under the program; the Project.
+- **The platform moved under the catalog and the bindings, on this machine:**
+  2026-12-14. The platform had gone on 89 commits and 645 files, 192 of them under its
+  source folder. Every one of the 40 parts had a changed file, so all 40 were read
+  again: 20 calls on each of two tools, 26 to 198 seconds each, eleven minutes in all.
+  Eleven sections came back unchanged. The reading raised 33 new requests with 125
+  items, 31 about documents and 2 of kind missing, none holding a piece, and closed
+  none: 101 were then open, many of the first 68 already met in the platform. Nothing
+  yet closes a request but the maintainer, one request at a time. Then 17 of the 23
+  bindings went back to the binder, 13 with their changed files named and 4 with no
+  commit on record, and 6 were marked good as they stood, the split a trial on a copy
+  had given. The 17 calls took 22 to 54 seconds each and two minutes in all. Sixteen
+  bindings were written again with 1 to 26 lines changed of 27 to 75, one came back as
+  it was, and no spec was changed, so nothing went stale.
+- **Repair, on this machine:** once, 2026-12-14, on claude-opus, for the defect a piece
+  waits on, after the maintainer had said to add a member beside the faulty one. It
+  took 1,375 seconds and 64 turns. It followed the platform's rules: a branch in a
+  checkout of its own, the whole solution built, 19 test projects run, the change to
+  the public surface classed as compatible at source and binary level. It added the
+  member, left the faulty one as it was, corrected the comments and the library's
+  guide, added or renamed six tests and broke the code three ways to see them fail. It committed
+  on its branch and did not push or open a review, because the platform's rules allow
+  that only when its maintainer asks and nobody could be asked; its text now says to
+  stop there and say what is left to do. A note in a rules folder was refused by the
+  tool's permissions and is not done. The new member's arithmetic was copied out and
+  run apart from the role's own check: over the 300 pairs the request counted, and 300
+  sibling streams, at five seeds, no two streams were the same or within a thousand
+  draws of each other. Its checkout is inside the platform's folder, in a folder the
+  platform's version control ignores, so the folder now holds a second copy of the
+  source with a member the platform does not have yet. A role that searches the folder
+  would find it. Every task that names the platform now says that only what its version
+  control tracks is the platform.
+- **The whole build, with stand-in replies:** on Linux, on a copy of that state,
+  2026-12-14, to see the order of work before any model is called. A script started
+  whatever the program listed for the builder and the comparer and handed in a stand-in
+  for each reply. It ran 18 rounds and 59 calls, 41 builds and 18 comparisons, and
+  stopped with 34 of 40 nodes chosen and the rest waiting on the one request, as they
+  should. With the request marked merged, six more rounds of one build each took it to
+  the application, and all 40 were chosen. Of the 47 builds, 17 went to the local
+  model, 29 to one model of the builder seat and one to the other: a piece that asks
+  for one version always goes to the seat's first model. Each of the 17 local builds
+  is followed by a comparison, since that model cannot run what it writes. At the one
+  rate measured, 534 seconds, the local builds alone are about two and a half hours,
+  one at a time. No reply came from a model, so this shows the order and nothing about
+  the code.
+- **Not run:** the builder on a model with tools, and the comparer; the question
+  writer under the program; the Project.

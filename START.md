@@ -307,8 +307,8 @@ every command.
 - `run --only cataloger` reads the platform and does nothing else. It needs no
   description, so it can run while you write one.
 - `run --only framer` runs one role and stops. Read what it wrote, then let the next
-  role go. The comparer and repair have never run on a model, and the builder and the
-  outfitter only once, so the first application is best taken one role at a time.
+  role go. The comparer has never run on a model, and the builder, the outfitter and
+  repair only once, so the first application is best taken one role at a time.
 - `call framer app` writes the frame again by hand. It keeps the points already raised.
 - A call's log, `log.jsonl` in its folder under `.espalier\calls\`, can be read while
   the call is still running.

@@ -93,7 +93,14 @@ static class Roles
         }
         void Reach(bool code = true)
         {
-            if (Directory.Exists(a.Platform)) { add.Add(a.Platform); protect.Add(a.Platform); head.Add($"PLATFORM (read only): {Slash(a.Platform)}"); }
+            // A second checkout of the platform kept inside its folder, for a change still under review, is a
+            // copy of the source that is not the platform yet. A role that searches the folder would find it.
+            if (Directory.Exists(a.Platform))
+            {
+                add.Add(a.Platform); protect.Add(a.Platform);
+                head.Add($"PLATFORM (read only): {Slash(a.Platform)}. The platform is what its own version control tracks there. " +
+                         "A folder it ignores, such as a second checkout kept inside it, is not the platform: read nothing in one, and build nothing inside the platform's folder.");
+            }
             if (code && a.Code.Length > 0) { add.Add(a.Code); head.Add($"APPLICATION CODE: {Slash(a.Code)}"); }
         }
 

@@ -26,7 +26,10 @@ Making one requested change in the platform, at its source.
    rules say, and generate again whatever the platform generates. Where the source is
    what is wrong, leave it alone and name the place on the SOURCE WRONG line. A change
    to code needs a request of its own.
-6. Open the change for review. The maintainer merges it. You never do.
+6. Open the change for review. The maintainer merges it. You never do. Where the
+   platform's rules do not let you push or open a review without being asked, commit on
+   your branch and stop there, and say on the CHANGE line where the commit is and what
+   the maintainer has to do to put it up for review.
 
 ## Writes
 Nothing in the state folder. The change goes on a branch in the platform.

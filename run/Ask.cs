@@ -16,7 +16,7 @@ namespace Espalier;
 /// </summary>
 static class Ask
 {
-    public static async Task<int> Run(App a, bool runs, HashSet<string>? roles, int port, bool open, CancellationToken stop, Action<string>? started = null)
+    public static async Task<int> Run(App a, bool runs, HashSet<string>? roles, int port, bool open, CancellationToken stop, Action<string>? started = null, TextWriter? says = null)
     {
         if (runs) using (a.Running()) { }             // says so now, if a run is already going here
         var listener = new TcpListener(IPAddress.Loopback, port);
@@ -29,8 +29,10 @@ static class Ask
         Task<int>? work = null;
         try
         {
-            Console.WriteLine($"The answering page for {a.Name} is at {url}\nLeave this window open while you answer. Ctrl+C closes the page.");
-            Console.WriteLine(runs
+            // Where the page is said to be. The self-check opens a page of its own for a moment and says nothing of it.
+            says ??= Console.Out;
+            says.WriteLine($"The answering page for {a.Name} is at {url}\nLeave this window open while you answer. Ctrl+C closes the page.");
+            says.WriteLine(runs
                 ? $"While it is open, these run as they become ready: {(roles is { Count: > 0 } ? string.Join(", ", roles) : "every role")}.\n"
                 : "Nothing is run from here. Answers are recorded, and the next 'espalier run' takes them up.\n");
             if (runs) work = Task.Run(() => Scheduler.Run(a, 6, roles is { Count: > 0 } ? roles : null, false, Console.Out, null, true, cts.Token));

@@ -361,7 +361,7 @@ are on one platform and one application, and nothing in the method depends on ei
      the pack is newer than the outfit. The outfit itself is the owner's to write again.
   9. 100 requests stay open, and nothing closes one when the platform has already
      changed. A follow-up role now looks again at a request that names a changed file.
-     Not run on a model.
+     It has run once since, and closed 32.
   10. The owner cannot choose a version by hand. There is now `espalier choose`.
   11. The local model gave no usable version in its four builds here. A note now says
       so of a model on a builder seat. The seat is the owner's to change.
@@ -391,5 +391,18 @@ are on one platform and one application, and nothing in the method depends on ei
   reading but one, name none of the 20 files changed since and would be left standing
   with no call. That is 67 calls. No model was called, so nothing here says how well
   the role tells an item that is met from one whose file merely changed.
-- **Not run:** the question writer under the program; the examiner, the architect and
-  follow-up on a model; the Project.
+- **Follow-up, on this machine:** once, 2026-12-15, on claude-sonnet, over the
+  finished state's 100 open requests. 67 were looked at again, in under four minutes:
+  a median of 12 seconds a call, 133 the longest, 1,129 seconds of model time in all.
+  32 were met in full and closed. 22 were met in part, and 222 of their 278 items were
+  taken off them. 13 had nothing met. The other 33 named no file that had changed and
+  were left standing with no call, as counted beforehand. 68 requests stay open, with
+  222 items between them. Two verdicts were checked by hand against the platform,
+  three items in each, on one request closed in full and one met in part: all six
+  were right, and the lines taken off the second were the ones the role named. The
+  other 65 verdicts were not checked.
+- **The self-check and the answering page:** the self-check opens an answering page of
+  its own for a moment, and it printed that page's address as if it were one to open.
+  It says nothing of it now.
+- **Not run:** the question writer under the program; the examiner and the architect
+  on a model; the Project.

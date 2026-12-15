@@ -4,7 +4,7 @@ A record of every run of Espalier so far: what was run, on what, and what it sho
 "This machine" is the Windows machine the method is being developed on. The runs so far
 are on one platform and one application, and nothing in the method depends on either.
 
-- **The program:** the self-check, 134 checks, on Linux with .NET 8. An earlier version
+- **The program:** the self-check, 148 checks, on Linux with .NET 8. An earlier version
   of it, with 59 checks, passed on this machine, on Windows with the .NET 11 SDK.
 - **The answering page, on this machine:** in two layouts, 2026-12-13 and 14. The first
   listed every point on one page and put an earlier answer back in its box: four of
@@ -197,5 +197,29 @@ are on one platform and one application, and nothing in the method depends on ei
   process. The listing of what was ready left that call out and said why, a call by hand
   for it was refused and opened no folder, and it was offered again once the process had
   ended. It has not come up on this machine.
-- **Not run:** the builder on a model with tools, the comparer and repair; the question
-  writer under the program; the Project.
+- **What an application is built with, and a platform that changes under a binding:**
+  added 2026-12-14, after the first piece was built, and run with scripted replies only.
+  The pack named a language because the platform's samples use one, and that was the
+  only place one was named. A role now chooses what the application is built with at
+  framing, from what the pack says, and again once the survey shows what the platform
+  lacks; each choice is a question for a `tech-lead` seat; the breakdown and the builders
+  wait for it. Separately, while 24 bindings stood, the platform moved 58 commits and
+  changed 556 files, 172 of them under its source folder, and nothing would have looked
+  at a binding again: the catalog followed the platform and the specs did not. A piece
+  is now bound again when its binding names a file that changed. Tried on Linux on a
+  copy of that state, beside a stand-in for the platform that held its file names at
+  both commits and the real list of what changed between them. With the catalog not yet
+  level, 40 parts were offered to be read again, every part having a changed file, and
+  no binding was touched. With every part marked as read, which stood in for those 40
+  calls, 23 bindings were looked at, the 24th being for a piece that names no member of
+  the platform: 6 were good for the new commit as they were, 13 went back to the binder
+  with the files named, one to three each, and 4 went back because they say nowhere
+  which commit they were read at. The other 20 bindings say it in their own words, in
+  five wordings. The binder's call now records it. A binding that
+  gives a file's own name after giving its path was first taken for a generated copy of
+  the same file in a folder the catalog leaves out; a shortened name is no longer taken
+  for a file there. The outfitter and a binding checked again have not been run on a
+  model, and neither has run on this machine.
+- **Not run:** the outfitter; a binding checked again by the binder; the builder on a
+  model with tools, the comparer and repair; the question writer under the program; the
+  Project.

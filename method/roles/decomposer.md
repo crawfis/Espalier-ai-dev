@@ -6,6 +6,9 @@ a mini-spec small enough to build in one sitting.
 
 ## Given
 - `frame.md` and `survey.md`
+- `outfit.md`, which says what the application is built with. Where it names a library
+  from outside the platform for a need, a piece that meets that need says so with a
+  `USES: outside <library> : <for what>` line, and does not plan to write it itself.
 - The current rule on every point
 - The spec to work on, and what its neighbors offer. At the first level there is no spec
   yet. The message says which of the three jobs below this call is.

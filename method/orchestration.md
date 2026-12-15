@@ -73,11 +73,15 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | The owner said something about the whole application, and no answer is still being read back | framer, to write the frame again from the description, before any collision check | The frame; the points that no longer arise, dropped; the earlier points the new frame does not rest on, set aside; and a point that reads back to the owner what their words were taken to mean |
 | A point raised on the frame, or between answers, has a new rule, no answer is still being read back, and the collision check has read every answer so far | framer, to write the frame again | The frame with the answer in it, and any point the answer opens |
 | A frame that is not waiting to be written again, no `survey.md`, and no part still to be read | surveyor | The survey; lines added to the pack's purpose index and vocabulary; one request for the documents that disagree with the source |
-| A frame and a survey, no tree | decomposer, first level | The application's spec and one per system, all `draft` |
+| A frame that is not waiting to be written again, and no `outfit.md` | outfitter, on the outfitter seat's first model or else the framer's | The outfit: what the application is built with, starting from what the pack says, and a point for each choice, for the `tech-lead` seat |
+| An outfit written before there was a survey, and now a survey | outfitter, with the survey | The outfit again, saying which needs the survey marks missing are met from outside the platform |
+| A point raised on the outfit has a new rule | outfitter, to write the outfit again | The outfit with the answer in it. If it no longer names something it named, every piece that was built goes back to `bound` |
+| A frame, a survey, and an outfit written with the survey in hand, no tree | decomposer, first level | The application's spec and one per system, all `draft` |
 | A `draft` node with no plan and no pieces | decomposer on that node | Its pieces, or its plan |
-| A `draft` node that names platform members | binder | `binding.md`; the node is `bound` |
+| A `draft` node that names platform members | binder | `binding.md`; the node is `bound`, and its spec records the platform's commit |
+| The platform at a new commit, every part read again, and a binding that names a file that changed | no call | The node is `draft` again and its versions superseded. The binder is next, and is given the binding as it was made and the files that changed |
 | A `draft` node that names none | no call | `bound` |
-| A `bound` node, its pieces all `chosen`, with fewer versions than SETS asks | builder, one call per missing version | The code, and `version.md`; the node is `building` |
+| A `bound` node, its pieces all `chosen`, with fewer versions than SETS asks, and an outfit that is not waiting to be written again | builder, one call per missing version | The code, and `version.md`; the node is `building` |
 | Every version in, and more than one | comparer | Evidence. Its first FORWARD version is `chosen` |
 | Every version in, and only one | no call | That version is `chosen` |
 | A `stale` node | decomposer, to write it again | `draft`; what was built from it is superseded |
@@ -166,7 +170,8 @@ Four things do wait, and none of them on an answer:
 | A piece that is no longer `chosen` | Every assembly above it: its versions are superseded, and it is built again when its parts are chosen |
 | A request, merged or declined | Nothing. The pieces that waited are released |
 | A guess, overturned | The piece that made it |
-| The platform, at a new commit | No spec. The parts whose files changed are read again, and the pack is brought up to date |
+| The platform, at a new commit | No spec. The parts whose files changed are read again, and the pack is brought up to date. Then each piece whose `binding.md` names a file that changed is bound again, and built again |
+| An answer to a point raised on the outfit | The outfit. If it no longer names something it named, everything that was built |
 
 A stale spec is written again by the decomposer, then bound and built as if new. Its
 old versions are kept and marked superseded. A spec that has been written again three
@@ -352,3 +357,24 @@ Correct these by number.
     version was marked chosen with code nobody had run.
 56. A flag and a point may be given the same number. The builder's text showed `NEW-1`
     for both, a model did as it showed, and the point was refused.
+57. What the application is built with is chosen at framing, by a role of its own, and
+    written in `outfit.md`: its language, its tools and what it takes from outside the
+    platform. It starts from what the pack says and is written again once the survey
+    shows what the platform lacks. The pack can only say what the platform's own
+    samples use. It cannot say what this application should use, and it was the only
+    place a language was named.
+58. Each choice in the outfit is a point for a `tech-lead` seat, which falls to the
+    owner where nobody holds it and can be given to a model. An owner who is not a
+    programmer is then not asked which test tool to use. A choice the platform settles
+    is a detail, built on as proposed.
+59. The breakdown waits for the outfit to be written with the survey in hand, and
+    nothing is built before it. A piece that a library from outside will meet is
+    specified as using it, and is not planned as something to write.
+60. A rewritten outfit rebuilds what was built only when it no longer names something it
+    named, and the role says so on a `REPLACED` line. Comparing the two texts would
+    rebuild everything whenever a sentence was reworded.
+61. A binding records the commit it was checked at and names the platform's files it
+    read. When the platform moves and the catalog has caught up, a piece is bound again
+    only if its binding names a file that changed, and the binder is told which. The
+    catalog was brought up to date at a new commit and no spec was touched, so a piece
+    could stay bound to a member that had since changed under it.

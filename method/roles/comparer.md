@@ -5,7 +5,8 @@ Running the versions of one piece side by side and sorting how they differ. Vers
 need only do what the spec OFFERS. They are free to differ in what it LEAVES OPEN.
 
 ## Given
-- `pack.md`, which says how an application on the platform is written, built and run
+- `pack.md`, which says how an application on the platform is written, built and run,
+  and `outfit.md`, which says what this application is built with
 - The piece's `spec.md`, and any different spec written for the same piece
 - Each version: what built it, where its code is, what it assumed
 - A working folder that holds the versions' code

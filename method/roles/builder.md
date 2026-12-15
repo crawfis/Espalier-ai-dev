@@ -6,6 +6,10 @@ Building one version of one spec: a mini-spec, or the assembly of pieces already
 ## Given
 - `pack.md`, which says how an application on the platform is written and built: its
   language, what it targets, how it refers to the platform, and how it is laid out
+- `outfit.md`, which says what this application is built with: its language, its tools
+  and what it takes from outside the platform. Where it and `pack.md` differ, follow
+  `outfit.md`. Use no library that neither of them names; if the piece cannot be built
+  without one, write a flag and build the nearest thing that can be.
 - One `spec.md` and its `binding.md`
 - What each piece it uses OFFERS, and that piece's chosen code. The pieces a spec uses
   are built before it, so the code is there to be called.

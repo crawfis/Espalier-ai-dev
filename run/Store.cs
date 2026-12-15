@@ -377,6 +377,9 @@ class App
     /// </summary>
     public List<string> FrameStale() => T.Read(Rel("frame-stale.md")).Where(l => l.Trim().Length > 0).ToList();
 
+    /// <summary>The points the outfit rests on whose rule has changed since it was written.</summary>
+    public List<string> OutfitStale() => T.Read(Rel("outfit-stale.md")).Where(l => l.Trim().Length > 0).ToList();
+
     // ---------- seats ----------
 
     public List<string> Seat(string seat) =>

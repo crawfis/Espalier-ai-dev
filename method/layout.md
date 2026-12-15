@@ -126,6 +126,8 @@ app.md          which pack it is built on, and where its code goes
 description.md  what the owner wants, in the owner's words, with what they have said since
 frame.md        what is being built and why
 frame-stale.md  only while the frame waits to be written again: why it must be
+outfit.md       what the application is built with: language, tools, libraries
+outfit-stale.md only while the outfit waits to be written again: why it must be
 oversee.md      only while the questions wait to be looked over together: who asked
 roles.md        who holds each seat for this application
 survey.md       what the platform already provides for each need
@@ -193,6 +195,31 @@ framer writes the frame again, and until it has, `frame-stale.md` lists those po
 It also holds, as a line that starts `OWNER SAID:`, anything the owner has said about
 the whole application since the frame was written.
 
+### outfit.md
+
+What the application is built with: its language and what it runs on, the kind of
+program it is, how it is built, run and tested, and each library that comes from outside
+the platform, with the need it meets. One line per choice, each naming the point it
+rests on:
+
+```
+OUTFIT: <application>
+AFTER SURVEY: yes                        kept by Espalier, once it was written with the survey in hand
+
+- Language: <the choice>. <why> (P0012)
+- From outside the platform: <a library, the need it meets, what was checked>, or nothing
+- Left open: <what a piece may choose, or be built both ways>, or nothing
+```
+
+It starts from what the pack says an application on the platform is built with, and is
+written beside the framer's first questions. Once there is a survey it is written again
+with the survey in hand, and only then says what comes from outside the platform. The
+breakdown starts after that, and nothing is built before it. Every choice in it is a
+point for the `tech-lead` seat. When the rule changes on one of them, the outfit is
+written again, and until it has, `outfit-stale.md` lists those points. It is given to
+the decomposer, the binder, the builder and the comparer, and where it and the pack
+differ it is the one a builder follows.
+
 ### roles.md
 
 Who holds each seat here. A seat is a role, or an audience that points are sent to. A
@@ -208,8 +235,10 @@ builder: claude-sonnet, codex
 builder small: qwen3.6-27b
 small plan: 5
 overseer: claude-opus
+outfitter: claude-opus
 repair: claude-opus
 hold: repair
+tech-lead: Roger
 database-designer: claude-opus
 ```
 
@@ -221,6 +250,10 @@ database-designer: claude-opus
   briefs and a pushback. A seat that is not listed falls to the owner.
 - A role listed after `hold:` is never started by an orchestration. Someone starts it.
 - Where `overseer` is not listed, the framer seat's first model looks the questions over.
+  The same holds for `outfitter`.
+- `tech-lead` answers how the application is built: its language, its tools and its
+  libraries. Give it a model in place of a person where the owner should not be asked
+  such things.
 
 ### survey.md
 
@@ -251,6 +284,7 @@ PURPOSE: <one sentence: why the application needs this>
 OFFERS: <what other pieces may rely on, in words>
 USES: piece <path> : <what it relies on from that piece>
 USES: platform <member> : <for what>
+USES: outside <library> : <for what>     only a library that outfit.md names
 RESTS ON: <point id> : <the rule it relies on>
 LEAVES OPEN: <what versions are free to differ in>
 SETS: <number> versions : <why>
@@ -259,6 +293,8 @@ EVIDENCE: <evidence id>                  kept by Espalier
 STALE BECAUSE: <what changed>            kept by Espalier, while the spec is stale
 STATE BEFORE: <its state before that>    kept by Espalier, while the spec is stale
 REVISED: <times it was written again>    kept by Espalier
+BOUND AT: <the platform's commit>        kept by Espalier, from the binder's call
+PLATFORM CHANGED: <files>                kept by Espalier, while the piece waits to be bound again
 PLAN:
 | step | call |
 |---|---|
@@ -266,12 +302,16 @@ PLAN:
 
 STATE, CHOSEN and EVIDENCE are kept by Espalier. A role leaves them out.
 
-- A piece stops splitting when its PLAN is a short table of platform calls. That is a
-  leaf, and a leaf is a mini-spec.
+- A piece stops splitting when its PLAN is a short table of platform calls, or of calls
+  to a library that `outfit.md` names. That is a leaf, and a leaf is a mini-spec.
+- The binder checks the `USES: platform` lines. A `USES: outside` line is not checked
+  against anything: the builder finds out whether the library does what the line says.
 - A parent's `USES: piece` lines name its children, so assembling is the parent's job.
 - `binding.md` has one entry per `USES: platform` line: bound as written, rebound to
   another member, reshaped, asked (a point id), adapter (a piece path), or requested (a
-  request id). It records what was tried, in that order.
+  request id). It records what was tried, in that order. Each entry names the file of
+  the platform it was checked against, by its path from the platform's root, with the
+  line. Those paths are how a later change to the platform finds the binding.
 
 `version.md`:
 
@@ -548,8 +588,10 @@ state. A request has one line here, with where it applies; its items are in
 | What the owner says about the whole application | `description.md` | The frame is written again from it, points that no longer arise are dropped, and what was understood is read back |
 | A point dropped, or brought back | `RESTS ON: <point id>` | Mark those specs stale; they are rebuilt |
 | What a system offers | `USES: piece <path>` | Mark stale; raise a point with `INTERRUPT: yes` |
-| A platform member, or a merged request | `USES: platform <member>` | Mark stale, or release the pieces that were waiting |
+| A merged request | `WAITING: <piece>` in the request | Release the pieces that were waiting |
 | The platform, to a new commit | The FILES lines in the pack's `parts.md` | Read again the parts whose files changed |
+| The same, once those parts are read | The platform's files named in each `binding.md` | A piece whose binding names a changed file is bound again by the binder, which is told which files; what was built from it is built again. Any other binding is marked good for the new commit |
+| A point raised on the outfit | `RAISED BY: outfitter` | The outfit is written again. If it no longer names something it named, everything built is built again |
 
 A stale spec is read again by the decomposer, which is shown what changed: for each
 piece the spec uses, what that piece offered when the spec was last written or read, and

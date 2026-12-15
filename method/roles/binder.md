@@ -6,8 +6,13 @@ fixing the spec first when it does not.
 
 ## Given
 - One `spec.md`, and the current rule on each point it rests on
+- `outfit.md`, which names what the application uses from outside the platform. A
+  `USES` line that names one of those libraries is not the platform's: leave it as it is.
 - `survey.md` and the pack's `purpose-index.md`
 - Read access to the platform
+- When the piece was bound before and the platform has changed since: the binding as it
+  was made, and the files it names that have changed. Check again every entry that
+  names one of them, and keep an entry that still holds word for word.
 
 ## Does
 For each `USES: platform` line, open the member and check it against what the piece
@@ -30,6 +35,11 @@ needs. Then take the first of these that applies, in this order:
 
 Record what you tried, in that order, even when the first step succeeded. A piece that
 waits on a request does not hold up its siblings.
+
+In every entry, name the file you checked the member in, by its path from the platform's
+root, with the line: `src/Graphs/GraphBuilder.cs:41`. When the platform changes, a
+binding is checked again only if it names a file that changed, so a member with no path
+beside it is never checked again.
 
 ## Writes
 - `<the spec's folder>/binding.md`, one entry per `USES: platform` line

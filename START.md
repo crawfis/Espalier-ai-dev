@@ -225,7 +225,7 @@ The run goes on until nothing is ready for that role, which for the decomposer m
 to the smallest pieces, not one level. `Ctrl+C` stops it.
 
 Take a first application one role at a time, in this order: outfitter, surveyor,
-outfitter again, decomposer, binder, builder, comparer, examiner. The page has usually run the
+outfitter again, architect, decomposer, binder, builder, comparer, examiner. The page has usually run the
 outfitter the first time already. Read what each one wrote before the next goes:
 
 | After | Read |
@@ -233,13 +233,14 @@ outfitter the first time already. Read what each one wrote before the next goes:
 | outfitter | `.espalier\outfit.md`: the language, what it runs on, how it is built and tested |
 | surveyor | `.espalier\survey.md` |
 | outfitter, the second time | `.espalier\outfit.md` again: which needs the survey marks missing are met by a library from outside the platform |
+| architect | `.espalier\architecture.md`: the layers, the systems, what each offers the others, and the questions it raised on interfaces that could take more than one form |
 | decomposer | The specs under `.espalier\tree\`: one `spec.md` for the application, one per system, one per piece |
 | binder | The `binding.md` beside each spec |
 | builder | The code under `code\`, one folder per version of a piece, each with its `version.md` |
 | comparer | The comparisons under `.espalier\evidence\`, and the CHOSEN line of each spec |
 | examiner | The EXAMINED line of `.espalier\tree\spec.md`, which names the evidence folder: what was tried of the frame, what broke, and what could not be tried |
 
-Every role but the examiner and the question writer has run on a model, on one
+Every role but the architect, the examiner and the question writer has run on a model, on one
 application, most of them once. Expect to correct their role texts.
 
 What the application is built with is chosen before anything is broken down or built.

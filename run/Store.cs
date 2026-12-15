@@ -379,6 +379,8 @@ class App
 
     /// <summary>The points the outfit rests on whose rule has changed since it was written.</summary>
     public List<string> OutfitStale() => T.Read(Rel("outfit-stale.md")).Where(l => l.Trim().Length > 0).ToList();
+    /// <summary>The points whose rule changed since the architecture was written: it states the old rule, so it is written again.</summary>
+    public List<string> ArchitectureStale() => T.Read(Rel("architecture-stale.md")).Where(l => l.Trim().Length > 0).ToList();
 
     // ---------- seats ----------
 

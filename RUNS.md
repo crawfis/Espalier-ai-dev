@@ -338,7 +338,8 @@ are on one platform and one application, and nothing in the method depends on ei
      offered in more than one form, and the application's spec leaves open how its
      tools are called from code. Versions were made only at the leaves. Breaking down
      by systems and layers, with choices at the interfaces between them, is one of the
-     main things the method is for, and this run did not do it. Open.
+     main things the method is for, and this run did not do it. There is now an
+     architect, which sets them before the breakdown. Not run on a model.
   2. Pieces guess at each other and nobody reads the guesses: the 73 held flags. This
      follows from 1, since what a system offers the others was left to its builders.
      Open.
@@ -369,5 +370,14 @@ are on one platform and one application, and nothing in the method depends on ei
   stand-in reply was recorded against the assembled version, and the next look offered
   no second examination. The same copy shows the note that the pack is newer than the
   outfit. No model was called, so nothing here says what an examiner finds.
-- **Not run:** the question writer under the program; the examiner on a model; the
-  Project.
+- **The architect:** added 2026-12-15, and run with scripted replies. On a copy of the
+  finished state, on Linux, a look at what is ready offers no architect and says the
+  application was broken down without an architecture. Started by hand, it is given
+  the frame, the survey, the outfit, the pack's notes, every rule in force and what
+  the five systems offer now, 7,547 words in all, on the decomposer seat's model. A
+  stand-in reply marked the application's spec and the five systems' to be read again,
+  and the next look offered those six to the decomposer. No model was called, so
+  nothing here says what an architect writes, or whether a system built once for each
+  form of its interface is compared well.
+- **Not run:** the question writer under the program; the examiner and the architect
+  on a model; the Project.

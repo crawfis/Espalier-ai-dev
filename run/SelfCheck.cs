@@ -166,6 +166,13 @@ static class SelfCheck
         string examined2 = T.Get(N("tree").L, "EXAMINED") ?? "";
         Check(examined2.StartsWith(N("tree").Chosen + " E") && examined2.EndsWith("faults 1") && !again2 && noted2.Any(n => n.Contains("The assembled application was examined")),
             "the assembled application was tried as a whole, the spec says which version was tried and where the evidence is, and it is not tried again");
+        var order2 = a.Calls().Select(c => c.Role).ToList();
+        string firstSplit = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-decomposer-tree-s-opus").OrderBy(d => d).First(), "task.md"));
+        string firstBuild = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-builder-tree-grid-cells-*").OrderBy(d => d).First(), "task.md"));
+        Check(order2.Count(r => r == "architect") == 1 && order2.IndexOf("architect") > order2.LastIndexOf("outfitter") && order2.IndexOf("architect") > order2.IndexOf("surveyor")
+              && order2.IndexOf("architect") < order2.IndexOf("decomposer") && T.Get(T.Read(a.Rel("architecture.md")), "ARCHITECTURE") == "maze"
+              && firstSplit.Contains("architecture.md, the layers") && firstSplit.Contains("are the ones architecture.md gives") && firstBuild.Contains("architecture.md, the layers"),
+            "the layers and what each system offers were set once, after the survey and the outfit and before the breakdown, and the breakdown and the builders were given them");
         Check(a.Items("flags", "F").Count == 1, "one builder guessed and wrote a flag");
 
         // 3. The owner answers P0001 differently from what was built on.
@@ -947,6 +954,30 @@ static class SelfCheck
         Check(packChanged.Any(n => n.Contains("The pack's notes were changed after what the application is built with was chosen")),
             "when the pack's notes change after the outfit was written, a note says the two may disagree");
 
+        // 15. The architecture is written again when the rule on one of its points changes, and an application
+        // broken down before it had one has its top specs read again.
+        architectAsks = true;
+        string asked15 = await ByHand(new Job("architect", "app", "s-opus", ""));
+        var form15 = a.Points().LastOrDefault(p => p.RaisedByRole == "architect");
+        Flow.Spread(a, form15?.Id ?? "none", "the rule changed");
+        var revise15 = Flow.Ready(a, new List<string>()).FirstOrDefault(j => j.Role == "architect");
+        int stale15 = a.ArchitectureStale().Count;
+        architectAsks = false;
+        string revised15 = revise15 == null ? "" : await ByHand(revise15);
+        Check(asked15.StartsWith("ok (1 point raised)") && form15 != null && T.Get(form15.L, "FOR") == "tech-lead" && stale15 == 1 && revise15 is { Variant: "revise" }
+              && revised15.StartsWith("ok") && a.ArchitectureStale().Count == 0 && Flow.Ready(a, new List<string>()).All(j => j.Role != "architect"),
+            "an interface given in two forms is a question for the tech-lead seat, and when its rule changes the architecture is written again, once");
+        File.Delete(a.Rel("architecture.md"));
+        var none15 = new List<string>();
+        bool offered15 = Flow.Ready(a, none15).Any(j => j.Role == "architect");
+        string first15 = await ByHand(new Job("architect", "app", "s-opus", ""));
+        int points15 = a.Points().Count;
+        string lacking15 = Roles.Apply(a, new Job("architect", "app", "s-opus"), File_("points/NEW-1/point.md", "Which form?") + "SYSTEMS: 2\nFORMS: NONE\nPOINTS: NEW-1\n", a.NewCallDir("architect", "app", "s-opus"));
+        Check(!offered15 && none15.Any(n => n.Contains("broken down with no architecture written")) && first15.Contains("to be read again")
+              && N("tree").State == "stale" && (T.Get(N("tree").L, "STALE BECAUSE") ?? "").Contains("architecture") && N("tree/grid").State == "stale"
+              && lacking15.StartsWith("unusable") && a.Points().Count == points15,
+            "an application broken down with no architecture is not given one unasked; when one is written its top specs are read again; and a reply without the file leaves nothing behind");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");
@@ -977,6 +1008,8 @@ static class SelfCheck
     static string forwardAs = "";
     /// <summary>Whether the scripted examiner raises a point. It raises none in the main run, so that the points there keep their numbers.</summary>
     static bool examinerAsks;
+    /// <summary>Whether the scripted architect gives an interface in two forms and raises the point for it. It raises none in the main run.</summary>
+    static bool architectAsks;
 
     static string Reply(App a, Job job, string message)
     {
@@ -1203,6 +1236,13 @@ static class SelfCheck
                      + (guess ? File_("flags/NEW-1.md", "FLAG: NEW-1", "ASSUMED: walls on the outer edge are drawn too", "STATE: held") : "")
                      + $"VERSION: {job.Target}/{v}\nCODE: here\nUSED: Lib.Grid{(job.Target == "tree/draw" ? ", Lib.Draw.Line" : "")}\nNOT USED: NONE\n" +
                        $"ASSUMES: {(guess ? "P0001=" + (blocks ? "blocks" : "lines") : "NONE")}\nFLAGS: {(guess ? "NEW-1" : "NONE")}\nRAN: built and ran on one maze\n";
+
+            case "architect":
+                return File_("architecture.md", "ARCHITECTURE: maze", "", "## Layers", "LAYER: model : the maze and its cells", "LAYER: view : what is drawn", "",
+                             "## Systems", "SYSTEM: grid : LAYER model : the cells of a maze", "USES: nothing", "OFFERS: Cells(width, height) gives the cells, row by row",
+                             "SYSTEM: draw : LAYER view : the picture of a maze", "USES: grid", "OFFERS: Draw(cells) gives the picture as text")
+                     + (architectAsks ? File_("points/NEW-1/point.md", "Should grid hand out its cells as one list or one at a time?", "", "(a) One list.", "(b) One at a time.") : "")
+                     + $"SYSTEMS: 2\nFORMS: {(architectAsks ? "grid" : "NONE")}\nPOINTS: {(architectAsks ? "NEW-1" : "NONE")}\n";
 
             case "examiner":
                 return File_("evidence/NEW-1/evidence.md", "Promise 1: kept. Ran the top level on one maze, twice: the same picture both times.",

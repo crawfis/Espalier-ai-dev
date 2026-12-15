@@ -251,6 +251,7 @@ static class Ask
         "overseer" => "looking the questions over together",
         "outfitter" => "choosing what the application is built with",
         "examiner" => "trying the assembled application",
+        "architect" => "setting the layers and what each system offers",
         "question-writer" => $"preparing {c.Target} ({c.Model})",
         _ => $"{c.Role} on {c.Target} ({c.Model})",
     };

@@ -162,3 +162,7 @@ After the first build on models finished, with every piece chosen and the whole 
     the evidence, and how many faults it named. The line is dropped when a version is
     chosen again. There is an `examiner` role and an `examiner` seat, which falls to the
     comparer's.
+49. There is an `architecture.md`, written before the breakdown, and an
+    `architecture-stale.md` while it waits to be written again. A system's spec carries
+    `LAYER`. There is an `architect` role and an `architect` seat, which falls to the
+    decomposer's.

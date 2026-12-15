@@ -321,6 +321,7 @@ static class Program
                 "builder" when node != null => "v" + (node.Versions().Select(v => Node.VersionNumber(v.Name)).DefaultIfEmpty(0).Max() + 1),
                 "decomposer" when node is { State: "stale" } => "revise",
                 "outfitter" when a.OutfitStale().Count > 0 => "revise",
+                "architect" when a.ArchitectureStale().Count > 0 => "revise",
                 "outfitter" when a.Has("outfit.md") && a.Has("survey.md") && !Flow.Outfitted(a) => "survey",
                 "framer" when a.Has("frame.md") => "revise",
                 "pushback" or "answer-writer" => $"a{FindPoint(a, target).Last?.N ?? 0}",
@@ -336,6 +337,7 @@ static class Program
             "overseer" => Flow.Overseer(a)?.Name,
             "outfitter" => Flow.Outfitter(a)?.Name,
             "examiner" => Flow.Examiner(a)?.Name,
+            "architect" => Flow.Architect(a)?.Name,
             _ => a.SeatModels(role).FirstOrDefault()?.Name,
         };
         return new Job(role, target, model ?? throw new EspalierError($"No model holds the {role} seat in roles.md; name one with --model."), variant);

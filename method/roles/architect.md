@@ -35,10 +35,15 @@ is in words.
    what passes in two or three words. Add nothing the frame does not have.
 3. **The levels below follow the boundaries.** Where the architecture has more than one
    part that runs separately, name each with a `PART` line and say what passes between
-   them. Each target is one, and so is anything they share that runs on its own. Inside each running part, or inside the application when it is one program,
-   name the layers, lowest first, and the systems in each (`LAYER`, `SYSTEM`, `USES`),
-   with a `FLOW` line for what passes between two systems. The architecture you chose
-   supplies these parts. Do not invent a structure it does not have.
+   them. Each target is one, and so is anything they share that runs on its own. Inside
+   each running part, or inside the application when it is one program, name the
+   layers, lowest first, and the systems in each (`LAYER`, `SYSTEM`, `USES`), with a
+   `FLOW` line for what passes between two systems. The architecture you chose supplies
+   these parts. Do not invent a structure it does not have.
+   Then ask of each target, and of the top layer when the application is one program:
+   which of the things it does would another target or another view need unchanged?
+   Those are not the target's. Name each as a system in what is shared, below the
+   target, even when there is one target today.
 4. **Trace every walk-through.** Under `## Traces`, write one line for each
    walk-through: its number, then the parts it passes through, in order. A walk-through
    you cannot trace shows a missing part. A part no walk-through touches is not needed.

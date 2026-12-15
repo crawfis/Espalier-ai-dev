@@ -31,7 +31,12 @@ piece at a time, and each builder ran its own example. Nobody else runs the whol
    do what their spec offers and the fault is between them, say so and name both.
 5. Where the application does something the frame does not speak of and a person should
    settle it, raise a point.
-6. Fix nothing.
+6. Fix nothing. A piece you name alone in a FAULT line is built again with your
+   evidence, so name the piece whose code must change, by its path with no version,
+   and not the system above it when you know the piece. Write in the evidence what its
+   builder needs: what you ran, what came out, and what you think is wrong. A fault
+   between two pieces, or one you cannot place, is built again by no one: it is for a
+   person, so raise a point for it.
 
 ## Writes
 - `evidence/NEW-1/evidence.md`: one entry for each promise you went through, with what

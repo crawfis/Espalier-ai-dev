@@ -1603,7 +1603,27 @@ static class Roles
                 var faults = T.LabelAll(rest, "FAULT").SelectMany(x => x.Split('\n')).Select(T.OneLine).Where(x => !None(x)).ToList();
                 // Which assembled version was tried, where the evidence is, and how many faults it names.
                 n.Set("EXAMINED", $"{T.Get(n.L, "CHOSEN")} {evidence} faults {faults.Count}");
-                return $"ok ({faults.Count} {(faults.Count == 1 ? "fault" : "faults")})" + extra;
+                // A fault that names a piece goes back to that piece's builders: its versions are set aside and it is
+                // built again with the evidence, twice at most. A fault between two pieces, or with no piece named,
+                // is for a person: nothing is built again from it.
+                var sentBack = new List<string>();
+                foreach (string fault in faults)
+                {
+                    string named = fault.Split(": ", 2)[0];
+                    if (named.StartsWith("BETWEEN", StringComparison.OrdinalIgnoreCase) || named.StartsWith("UNKNOWN", StringComparison.OrdinalIgnoreCase)) continue;
+                    foreach (string word in Regex.Split(named, @",|\s+(?:AND|and)\s+").Select(w => Regex.Replace(w.Trim().Trim('`'), @"/v\d+$", "")).Where(w => w.Length > 0).Distinct())
+                    {
+                        if (a.FindNode(word) is not { IsAlt: false } atFault || atFault.Key == "tree" || sentBack.Contains(atFault.Piece) || atFault.Live().Count == 0) continue;
+                        // One round for each examination that sent it back, however many versions it had then.
+                        int rounds = atFault.Versions().Select(v => T.Get(v.L, "SUPERSEDED") ?? "").Where(r => r.StartsWith(Flow.FoundByExaminer)).Distinct().Count();
+                        if (rounds >= 2) continue;
+                        atFault.Supersede($"{Flow.FoundByExaminer}: {evidence}");
+                        T.Set(atFault.L, "FAULTS", evidence);
+                        atFault.Set("STATE", "bound");
+                        sentBack.Add(atFault.Piece);
+                    }
+                }
+                return $"ok ({faults.Count} {(faults.Count == 1 ? "fault" : "faults")}{(sentBack.Count > 0 ? ", built again: " + string.Join(", ", sentBack) : "")})" + extra;
             }
 
             case "repair":

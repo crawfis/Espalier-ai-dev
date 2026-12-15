@@ -119,6 +119,8 @@ static class Flow
 
     /// <summary>Why a version was set aside when the comparer found a fault in every version it was given.</summary>
     public const string Faulty = "the comparer found a fault in every version";
+    /// <summary>Why a version is set aside when the examiner, trying the whole application, names its piece as the one at fault.</summary>
+    public const string FoundByExaminer = "the examiner found a fault in it";
 
     /// <summary>
     /// What a comparison leaves a node in. The comparer names the versions that go forward, best

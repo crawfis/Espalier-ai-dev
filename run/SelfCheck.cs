@@ -1048,6 +1048,30 @@ static class SelfCheck
         Check(all16 == "ok (met)" && T.Get(met16, "STATE") == "merged" && T.Get(met16, "MET AT") == commit && T.Get(met16, "MET BECAUSE") != null
               && lacking16.StartsWith("unusable") && T.Get(T.Read(a.Rel("requests/R0091.md")), "STATE") == "open",
             "a request the platform now meets in full is closed and says at which commit it was found so, and a reply without its MET line closes nothing");
+        // 17. A fault the examiner pins on a piece goes back to that piece's builders with the evidence, twice at most.
+        void Rebuilt17(string name)
+        {
+            var x = N("tree/extra/first");
+            Directory.CreateDirectory(Path.Combine(x.Dir, "versions", name));
+            T.Write(Path.Combine(x.Dir, "versions", name, "version.md"), new List<string> { $"VERSION: extra/first/{name}", "BUILT BY: s-codex" });
+            x = N("tree/extra/first"); T.Set(x.L, "CHOSEN", $"extra/first/{name}"); x.Set("STATE", "chosen");
+        }
+        if (N("tree/extra/first").Live().Count == 0) Rebuilt17("v20");
+        examinerNames = "extra/first/v8, nosuch AND extra/first";
+        string named17 = await ByHand(new Job("examiner", "tree", "s-opus", ""));
+        var sent17 = N("tree/extra/first");
+        bool first17 = named17.Contains("built again: extra/first") && sent17.Live().Count == 0 && sent17.State == "bound" && (T.Get(sent17.L, "FAULTS") ?? "").StartsWith("E")
+            && sent17.Versions().Any(v => (T.Get(v.L, "SUPERSEDED") ?? "").StartsWith(Flow.FoundByExaminer));
+        string builderTask17 = Roles.Prepare(a, new Job("builder", "tree/extra/first", "s-opus", "v21"), a.NewCallDir("builder", "tree/extra/first", "s-opus")).Message;
+        Rebuilt17("v21");
+        string second17 = await ByHand(new Job("examiner", "tree", "s-opus", ""));
+        Rebuilt17("v22");
+        string third17 = await ByHand(new Job("examiner", "tree", "s-opus", ""));
+        examinerNames = "UNKNOWN";
+        Check(first17 && builderTask17.Contains($"evidence/{T.Get(sent17.L, "FAULTS")}/evidence.md") && second17.Contains("built again: extra/first")
+              && !third17.Contains("built again") && N("tree/extra/first").Live().Count == 1 && N("tree/extra/first").State == "chosen",
+            "a fault the examiner pins on a piece sets its versions aside and gives its builder the evidence; after two rounds the piece is left as it is; a name that is no piece is passed over");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");
@@ -1078,6 +1102,8 @@ static class SelfCheck
     static string forwardAs = "";
     /// <summary>Whether the scripted examiner raises a point. It raises none in the main run, so that the points there keep their numbers.</summary>
     static bool examinerAsks;
+    /// <summary>The piece the scripted examiner names as the one at fault. It names none in the main run.</summary>
+    static string examinerNames = "UNKNOWN";
     /// <summary>Whether the scripted architect gives an interface in two forms and raises the point for it. It raises none in the main run.</summary>
     static bool architectAsks;
     /// <summary>Which items of a request the scripted follow-up finds the platform now meets.</summary>
@@ -1325,7 +1351,7 @@ static class SelfCheck
                 return File_("evidence/NEW-1/evidence.md", "Promise 1: kept. Ran the top level on one maze, twice: the same picture both times.",
                              "Promise 2: broken. A maze of one cell gives no picture.")
                      + (examinerAsks ? File_("points/NEW-2/point.md", "A maze of one cell: should it give an empty picture or be refused?", "", "(a) An empty picture.", "(b) Refused.") : "")
-                     + $"EVIDENCE: NEW-1\nTRIED: 2\nFAULT: draw: a maze of one cell gives no picture\nNOT TRIED: the screen, which no tool here can open\nPOINTS: {(examinerAsks ? "NEW-2" : "NONE")}\n";
+                     + $"EVIDENCE: NEW-1\nTRIED: 2\nFAULT: {examinerNames}: a maze of one cell gives no picture\nNOT TRIED: the screen, which no tool here can open\nPOINTS: {(examinerAsks ? "NEW-2" : "NONE")}\n";
 
             case "repair":
                 return $"The change is on a branch.\nREQUEST: {job.Target}\nCHANGE: branch fix/{job.Target.ToLowerInvariant()}\nBREAKS: NOTHING\nDOCS: NONE\nSOURCE WRONG: NONE\n";

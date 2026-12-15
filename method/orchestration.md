@@ -492,3 +492,10 @@ Correct these by number.
     form and tools, and an earlier breakdown named a piece form, which its owner read
     as a kind of window. A system or piece already built is not renamed without asking,
     since its folder would move.
+90. A fault the examiner pins on a piece goes back to that piece's builders: its
+    versions are set aside and it is built again with the evidence, for two
+    examinations at most. A fault between two pieces, or with no piece named, is built
+    again by no one and is for a person. Nothing waits on the examiner: this is what a
+    builder is told, not a condition a piece must meet. In three examinations every
+    fault it named was real and was placed, and with only a report nothing would have
+    built the four pieces of a screen whose buttons did nothing.

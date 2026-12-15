@@ -248,7 +248,7 @@ USES: <the systems it uses, or nothing>
 MODEL: <the types it works on, and whose each is: the platform's or the application's own>
 NAMESPACE: <its root namespace, or what the language has in its place>
 OFFERS:
-<the interface: types and operations, what goes in, what comes out, what happens on bad input>
+<in words, with no code: what another system can ask of it, what it gets back, what is promised and refused>
 FORMS: <point> : (a) <one line> (b) <one line>   only where the interface is given in more than one form
 
 ## Words
@@ -355,7 +355,7 @@ STALE BECAUSE: <what changed>            kept by Espalier, while the spec is sta
 STATE BEFORE: <its state before that>    kept by Espalier, while the spec is stale
 REVISED: <times it was written again>    kept by Espalier
 BOUND AT: <the platform's commit>        kept by Espalier, from the binder's call
-FAULTS: <evidence id>                    kept by Espalier: what the comparer found wrong in the versions set aside
+FAULTS: <evidence id>                    kept by Espalier: what the comparer or the examiner found wrong in the versions set aside
 EXAMINED: <version> <evidence id> faults <count>   kept by Espalier, on the application's spec: the assembled version the examiner tried
 PLATFORM CHANGED: <files>                kept by Espalier, while the piece waits to be bound again
 PLAN:

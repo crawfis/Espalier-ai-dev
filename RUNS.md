@@ -435,6 +435,14 @@ are on one platform and one application, and nothing in the method depends on ei
   version of a piece that had been built again, and through it to the old form of a
   level. It could try 4 of the frame's promises. Every piece had passed on its own.
   Rule 84 in `method/orchestration.md` came from this. Not yet run again.
+- **The build after rule 84, on this machine:** 2026-12-15. The six stale pieces and
+  what sits above them were built again, 33 calls in 20 minutes, none failed. The
+  examiner then tried the whole in 298 seconds, 14 of the frame's promises, by code
+  and by a browser with no window on the built screen. The application builds and its
+  tools work. One fault: the screen does nothing when used, which it traced to four
+  pieces of the screen that lack the file that brings in event handling. The pack's
+  line on what a piece of a screen is had not said such a piece needs it. Nothing
+  built those pieces again, since the examiner only reported. Rule 90 came from this.
 - **The architect and the framer on a stronger model, on this machine:** 2026-12-15.
   The architect on claude-fable, on a copy of the application, under the text that asks
   for flows and other shapes: 160 seconds against 630, the same three layers and five

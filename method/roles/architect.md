@@ -24,10 +24,13 @@ stays in words, and every builder guesses at the rest.
    each offers. Where two peers each need the other, say which is built first: the
    second is built against it, and the first reaches the second only through an
    interface the first one owns.
-3. **What each system offers.** Write it as an interface that can be built against, in
-   the language `outfit.md` names: the types and the operations, what goes in, what
-   comes out, and what happens on input it cannot take. It is what the first versions
-   are built to, and it is not final.
+3. **What each system offers.** Say it in words: what another system can ask of it,
+   what it must be given, what it gets back, what is promised, and what is refused.
+   Use the names from your list of words. Write no code: no signature, no type name, no
+   method name. An interface is loosely designed here on purpose. Its exact form is
+   whatever the chosen version of the system turns out to have, and the systems that
+   use it are built on that version once it is chosen. Two versions that keep what you
+   wrote may differ in every signature.
 4. **More than one form.** Where an interface could reasonably take two or three forms,
    and the choice changes what the systems that use it must do, give each form and
    raise a point for the choice. Its ABOUT is the choice in plain words, its lettered
@@ -35,10 +38,10 @@ stays in words, and every builder guesses at the rest.
    built once for each form and the versions are compared by using them, so give only
    forms worth building. Where you give an interface in one form, say in a line why no
    other is worth building. That a system is already built in one form is not a reason.
-5. **Whose model.** For each system say which types it works on, and whether each is the
-   platform's, named as the survey names it, or the application's own. Where the
-   application would keep a type of its own beside one the platform has for the same
-   thing, raise a point.
+5. **Whose model.** For each system say which things it works on, by their names in your
+   list of words, and whether each is one the platform already has or the application's
+   own. Where the application would keep a thing of its own beside one the platform has
+   for the same purpose, raise a point.
 6. **Names.** A name says what the thing is in this application. Give each layer, each
    system and each main thing a name of two or three whole words that someone who has
    read only the frame would understand. A word that would fit any application, such

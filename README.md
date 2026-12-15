@@ -91,8 +91,10 @@ them, by number.
 20. **The method is generic.** What is specific to a platform lives in its pack.
 21. **The method is applied to building the method.**
 
-Tenets 1 to 5 and 18 have run under the program. Tenets 9 to 13 rest on a pilot that was
-run by hand: the program has not yet broken an application down or built one.
+One application has been taken from a description to an assembled build under the
+program, on one platform, with one owner. `RUNS.md` says which tenets that run bore out
+and which it did not: choices from sets, tenet 12, have so far been made only at the
+leaves.
 
 ## How it works
 
@@ -112,7 +114,7 @@ platform. An application goes through these steps:
 | 6. Bind each piece to the platform | binder | `binding.md`: every named use checked against the platform. Where they disagree, the spec is fixed first |
 | 7. Build each mini-spec several times | builder | Versions of the piece, from different models |
 | 8. Compare the versions | comparer | Evidence, and the version that is chosen |
-| 9. Try the assembled application | examiner | Evidence for each promise of the frame: kept, broken, or not tried. It reports, and nothing is rebuilt from it |
+| 9. Try the assembled application | examiner | Evidence for each promise of the frame: kept, broken, or not tried. A fault it pins on one piece sends that piece back to its builders with the evidence, twice at most. Any other fault is for a person |
 | When a point on a piece must be put to someone | question-writer | A brief, written twice, by models from two vendors |
 | When the platform has changed under an open request | follow-up | Which of the request's items the platform now meets. They are taken off it, and a request met in full is closed |
 | When the platform itself must change | repair | A change at the platform's source. It is held until the maintainer starts it |

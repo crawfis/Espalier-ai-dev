@@ -218,8 +218,27 @@ are on one platform and one application, and nothing in the method depends on ei
   five wordings. The binder's call now records it. A binding that
   gives a file's own name after giving its path was first taken for a generated copy of
   the same file in a folder the catalog leaves out; a shortened name is no longer taken
-  for a file there. The outfitter and a binding checked again have not been run on a
-  model, and neither has run on this machine.
-- **Not run:** the outfitter; a binding checked again by the binder; the builder on a
-  model with tools, the comparer and repair; the question writer under the program; the
-  Project.
+  for a file there. A binding checked again has not run on a model or on this machine.
+- **The outfitter, on this machine:** once, 2026-12-14, on claude-opus, for an
+  application that was already surveyed and broken down, so one call did both
+  writings. It took 247 seconds and 40 turns, read 16 files and searched the web once.
+  The outfit is 297 words, and it raised 7 points, one for each line. Five were details
+  and were decided as proposed. Two were asked of the tech-lead seat, which nobody
+  holds, so they went to the owner: what the libraries target, because the pack names
+  the target of the platform's samples and the platform's own libraries have another;
+  and whether a library from outside the platform lays out the screen's pictures. For
+  that library it named the one piece it would do the work of, and said what it had
+  checked about it and what it had not. For the nine other needs the survey marks
+  partial or missing it proposed nothing from outside. One detail went beyond the pack:
+  the pack asks for a console example with each version, and the outfit added a test
+  project to every version folder and decided it without asking, on the ground that the
+  platform settles which test tool is used. The role's text called a choice a detail
+  when the platform or the frame settles it and did not say what a choice is that adds
+  to them, and its form for the outfit had a line for a test tool. Both were changed:
+  what goes beyond the pack and the frame is asked, and that line now asks only how the
+  pack says a version is run. The changed text has not run. With the outfit written,
+  two builders became ready, for the two pieces that use no other. An outfit written
+  again after an answer has not run on a model.
+- **Not run:** an outfit written again; a binding checked again by the binder; the
+  builder on a model with tools, the comparer and repair; the question writer under the
+  program; the Project.

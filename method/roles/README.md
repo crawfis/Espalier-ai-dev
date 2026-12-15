@@ -20,7 +20,7 @@ what its reply holds.
 | cataloger | read the platform | Run once, on a platform of 26 libraries: 44 calls. Until its text said otherwise it split a large sample into four parts and listed the sample's types beside library members |
 | framer | no | Run once, on three sentences: 23 proposals and 2 points, because its text then asked for a point only on a contradiction. A third of its tool calls went to finding the form of the files it writes. Told to raise a point for each proposal, it raised 10, then 7 more over seven rewrites, and the frame grew to 10,949 words. It now marks details, aims at a frame of about 600 words, and drops points when the owner changes course. On its first change of course it kept 15 earlier answers as rules and named 6 of them in the new frame. Its frames since have run from 600 to 709 words, and in one call it spent time cutting a draft to fit, so the length is now given as a goal. It now sets aside what the new frame does not rest on |
 | surveyor | read the platform | Searching by guessed names missed what the platform had, twice |
-| outfitter | read the platform, web search | Added after the first piece built came back in a language the platform does not use: the pack named one only for the platform's own samples, and nothing said what this application is built with. Not run on a model |
+| outfitter | read the platform, web search | Added after the first piece built came back in a language the platform does not use: the pack named one only for the platform's own samples, and nothing said what this application is built with. Run once, after the breakdown: 7 points for 7 lines, 5 decided as details and 2 asked. One detail added a test project to every version, which the pack does not ask for |
 | decomposer | no | |
 | binder | read the platform | |
 | question-writer | read, run, web search | Run on two models from different vendors. Where their KINDs differ, the point goes to its owner |
@@ -33,10 +33,11 @@ what its reply holds.
 | repair | write in the platform, under its own rules | The maintainer merges, never the role |
 
 The notes record what was seen in runs. They are not rules. Three roles were run in the
-two replays: question-writer, pushback and collision. Ten have been run under the
+two replays: question-writer, pushback and collision. Eleven have been run under the
 program: the cataloger, the framer, the surveyor, the decomposer, the binder, the answer
-writer, pushback, collision, the overseer and, once and on a model without tools, the
-builder. The outfitter, the comparer and repair have not been run on a model. The texts of the framer, pushback, collision
+writer, pushback, collision, the overseer and, once each, the outfitter and the builder,
+the builder on a model without tools. The comparer and repair have not been run on a
+model. The texts of the framer, pushback, collision
 and the answer writer have changed since they ran. Of the changed texts, the answer
 writer's and the framer's have each run on one change of course, where the answer
 writer handed the owner's words on and the framer dropped 15 of 33 points and kept the

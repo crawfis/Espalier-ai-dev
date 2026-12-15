@@ -25,7 +25,11 @@ rest is a choice, and every choice is a point that someone can answer otherwise.
    layout, propose them, unless the frame gives a reason not to. Say the reason.
 2. Say, in this order: the language and what it runs on; the kind of program it is (a
    library, a console program, a screen, and written with what); how it is built and
-   run; how it is tested; each library from outside the platform.
+   run; how a version is shown to work; each library from outside the platform.
+   A version is shown to work the way the pack says: usually an example that is run.
+   Propose no test project and no test tool unless the pack names one or the frame asks
+   for tests. Versions are compared by running them side by side, not by tests each
+   builder writes for its own.
 3. Propose a library from outside the platform only for a need, and name the need.
    Before the survey you do not know what the platform lacks, so propose none then,
    unless the frame asks for something no platform of this kind would hold.
@@ -36,9 +40,12 @@ rest is a choice, and every choice is a point that someone can answer otherwise.
    library's line which of the listed pieces it would do the work of. Those specs are
    not changed by your call: the owner has them specified again.
 5. Raise one point for each choice. A choice that the platform or the frame settles is
-   `LEVEL: detail`: it is built on as proposed, listed, and can be overturned. A choice
-   between real options, which changes what is built or what someone must install or
-   pay for, is `LEVEL: shape`, with the options as lettered choices and your proposal.
+   `LEVEL: detail`: it is built on as proposed, listed, and can be overturned. They
+   settle only what they say. Whatever you propose beyond what the pack and the frame
+   say, such as a tool neither names, is `LEVEL: shape`: it is asked, never decided. A
+   choice between real options, which changes what is built or what someone must
+   install or pay for, is `LEVEL: shape` too, with the options as lettered choices and
+   your proposal.
    Write each in plain words, with what the choice changes for the person using the
    application.
 6. Do not choose what can be left open. Where two libraries would do and nothing forces
@@ -55,7 +62,7 @@ rest is a choice, and every choice is a point that someone can answer otherwise.
   - Runs on: <the choice>. <why> (P0012)
   - Kind of program: <the choice>. <why> (P0013)
   - Built and run with: <the choice>. <why> (P0014)
-  - Tested with: <the choice>. <why> (P0014)
+  - Shown to work by: <what the pack says a version is run with>. <why> (P0014)
   - From outside the platform: <a library, the need it meets and what was checked>, or nothing
   - Left open: <what a piece may choose, or be built both ways>, or nothing
   ```

@@ -239,8 +239,8 @@ outfitter the first time already. Read what each one wrote before the next goes:
 | comparer | The comparisons under `.espalier\evidence\`, and the CHOSEN line of each spec |
 
 The surveyor, the decomposer and the binder have run on a model, on one application. The
-builder has run once, on a local model. The outfitter and the comparer have not run, so
-expect to correct their role texts.
+builder has run once, on a local model, and the outfitter once. The comparer has not
+run, so expect to correct their role texts.
 
 What the application is built with is chosen before anything is broken down or built.
 The outfitter starts from what the pack says an application on the platform is written
@@ -304,8 +304,8 @@ every command.
 - `run --only cataloger` reads the platform and does nothing else. It needs no
   description, so it can run while you write one.
 - `run --only framer` runs one role and stops. Read what it wrote, then let the next
-  role go. The outfitter, the comparer and repair have never run on a model, and the
-  builder only once, so the first application is best taken one role at a time.
+  role go. The comparer and repair have never run on a model, and the builder and the
+  outfitter only once, so the first application is best taken one role at a time.
 - `call framer app` writes the frame again by hand. It keeps the points already raised.
 - A call's log, `log.jsonl` in its folder under `.espalier\calls\`, can be read while
   the call is still running.

@@ -378,3 +378,9 @@ Correct these by number.
     only if its binding names a file that changed, and the binder is told which. The
     catalog was brought up to date at a new commit and no spec was touched, so a piece
     could stay bound to a member that had since changed under it.
+62. The outfit adds nothing to the pack and the frame without asking. What it proposes
+    beyond them is a question, never a detail, and it proposes no test tool the pack
+    does not name. On its first run the role added a test project to every version of
+    every piece, where the pack asks for an example that is run, and decided it as a
+    detail because the platform settles which test tool is used. Its form for the
+    outfit had a line for a test tool, which asked for one.

@@ -312,7 +312,7 @@ static class SelfCheck
             "the answering page shows one question, with a box to tick for every choice, and lists the others beside it");
         using var closePage = new CancellationTokenSource();
         string? url = null;
-        var serving = Ask.Run(a, false, null, 0, false, closePage.Token, u => url = u);
+        var serving = Ask.Run(a, false, null, 0, false, closePage.Token, u => url = u, TextWriter.Null);
         for (int i = 0; i < 200 && url == null; i++) await Task.Delay(25);
         using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
         var front = await http.GetAsync(url);

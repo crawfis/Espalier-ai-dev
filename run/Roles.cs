@@ -15,7 +15,7 @@ static class Roles
     public static readonly string[] All =
     {
         "cataloger", "framer", "surveyor", "decomposer", "binder", "question-writer", "pushback", "collision",
-        "answer-writer", "overseer", "outfitter", "builder", "comparer", "repair",
+        "answer-writer", "overseer", "outfitter", "builder", "comparer", "examiner", "repair",
     };
 
     public static string RoleText(App a, string role)
@@ -494,6 +494,27 @@ static class Roles
                 break;
             }
 
+            case "examiner":
+            {
+                var top = a.FindNode("tree") ?? throw new EspalierError("The application is not broken down yet.");
+                if (a.Code.Length == 0) throw new EspalierError("The application has no code folder.");
+                cwd = a.Code;
+                work = "It holds the code of every piece. Put what you write to try the application under examine/ here.";
+                Reach();
+                Give("description.md", "what the owner asked for, in their own words");
+                Give("frame.md", Frame + ". Each sentence of it is something the application promises");
+                GivePack("pack.md", "how an application on the platform is built and run");
+                if (a.Has("outfit.md")) Give("outfit.md", Outfit);
+                Give("tree/spec.md", "THE APPLICATION'S OWN SPEC: what it offers as a whole, and the systems it is assembled from");
+                var built = a.Nodes().Where(x => !x.IsAlt && (x.Key == "tree" || x.ParentKey == "tree") && T.Get(x.L, "CHOSEN") is { Length: > 0 })
+                    .Select(x => $"{(x.Key == "tree" ? "the application" : x.Piece)}: {Slash(x.CodeDir(T.Get(x.L, "CHOSEN")!.Split('/')[^1]))}").ToList();
+                Body("the chosen code of the application and of each system", string.Join("\n", built));
+                int held = a.Items("flags", "F").Count(f => T.Get(f.L, "STATE") == "held");
+                Body("what nobody has checked", $"{held} guesses the builders made are held in flags/ under the application state, one file each.\n" +
+                    "Where what you find turns on one of them, name it.");
+                break;
+            }
+
             case "repair":
             {
                 var file = a.Rel($"requests/{job.Target}.md");
@@ -536,6 +557,7 @@ static class Roles
             {
                 "builder" => "_out/flags/NEW-1.md, _out/points/NEW-1/point.md. The code itself goes in the working folder, not under _out/",
                 "comparer" => "_out/evidence/NEW-1/evidence.md, with raw output beside it, and _out/points/NEW-2/point.md",
+                "examiner" => "_out/evidence/NEW-1/evidence.md, _out/points/NEW-2/point.md",
                 "cataloger" => "_out/pack/parts.md, _out/pack/purpose-index.md, _out/requests/NEW-1.md",
                 "outfitter" => "_out/outfit.md, _out/points/NEW-1/point.md",
                 "binder" => "_out/tree/<system>/<piece>/binding.md, the spec beside it if a line of it changes, _out/requests/NEW-1.md, _out/points/NEW-2/point.md",
@@ -747,6 +769,12 @@ static class Roles
         }
         files = files.Select(f => new FileBlock(Norm(f.Path), f.Content)).ToList();
 
+        // A reply that lacks what its role must end with is not applied in part. Nothing it wrote is kept,
+        // so a second try does not leave the same question in the state twice.
+        bool noEvidence = !files.Any(f => f.Path.StartsWith("evidence/") && f.Path.EndsWith("/evidence.md"));
+        if (job.Role == "comparer" && (noEvidence || T.Label(rest, "FORWARD") == null)) return "unusable: no evidence file or no FORWARD line";
+        if (job.Role == "examiner" && (noEvidence || T.Label(rest, "FAULT") == null)) return "unusable: no evidence file or no FAULT line";
+
         // What the outfit said before this reply, to see whether a choice changed.
         string? outfitBefore = job.Role == "outfitter" && a.Has("outfit.md") ? T.ReadText(a.Rel("outfit.md")) : null;
         bool outfitHadSurvey = outfitBefore != null && T.Get(outfitBefore.Split('\n'), "AFTER SURVEY") != null;
@@ -798,7 +826,7 @@ static class Roles
                 "question-writer" => raised,
                 "overseer" => raised && PointFile.IsMatch(f.Path),
                 "builder" => raised || f.Path.StartsWith("code/"),
-                "comparer" => raised || (mine && EvidenceFile.IsMatch(f.Path)),
+                "comparer" or "examiner" => raised || (mine && EvidenceFile.IsMatch(f.Path)),
                 _ => false,
             };
             if (!ok)
@@ -840,6 +868,10 @@ static class Roles
                 T.Set(p.L, "POINT", p.Id);
                 if (T.Get(p.L, "RAISED BY") == null) T.Set(p.L, "RAISED BY", $"{job.Role} on {piece}");
                 if (T.Get(p.L, "FOR") == null) T.Set(p.L, "FOR", "owner");
+                // A point is a question. One written without its ABOUT line is given its first sentence as the question.
+                if (T.OneLine(T.Get(p.L, "ABOUT")).Length == 0
+                    && f.Content.Split('\n').Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0 && !T.AnyLabel.IsMatch(x) && !x.StartsWith('#')) is { } first)
+                    T.Set(p.L, "ABOUT", first.Length > 240 ? first[..240] : first);
                 // What the role proposes is built on from now, until the point is answered.
                 if (T.Get(p.L, "PROPOSED") is { Length: > 0 } proposed && !None(proposed)) T.Set(p.L, "RULE NOW", T.OneLine(proposed));
                 // A detail is not asked. What was proposed is built on, and the owner may overturn it.
@@ -1421,6 +1453,17 @@ static class Roles
                 T.Set(n.L, "EVIDENCE", evidence);
                 n.Set("STATE", "compared");
                 return "ok" + Flow.Compared(a, a.FindNode(job.Target)!, One("FORWARD"), evidence, created.Any(i => i[0] == 'P')) + extra;
+            }
+
+            case "examiner":
+            {
+                var n = a.FindNode("tree");
+                var evidence = created.FirstOrDefault(i => i[0] == 'E');
+                if (n == null || evidence == null) return "unusable: no evidence file or no FAULT line" + extra;
+                var faults = T.LabelAll(rest, "FAULT").SelectMany(x => x.Split('\n')).Select(T.OneLine).Where(x => !None(x)).ToList();
+                // Which assembled version was tried, where the evidence is, and how many faults it names.
+                n.Set("EXAMINED", $"{T.Get(n.L, "CHOSEN")} {evidence} faults {faults.Count}");
+                return $"ok ({faults.Count} {(faults.Count == 1 ? "fault" : "faults")})" + extra;
             }
 
             case "repair":

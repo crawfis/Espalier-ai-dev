@@ -225,7 +225,7 @@ The run goes on until nothing is ready for that role, which for the decomposer m
 to the smallest pieces, not one level. `Ctrl+C` stops it.
 
 Take a first application one role at a time, in this order: outfitter, surveyor,
-outfitter again, decomposer, binder, builder, comparer. The page has usually run the
+outfitter again, decomposer, binder, builder, comparer, examiner. The page has usually run the
 outfitter the first time already. Read what each one wrote before the next goes:
 
 | After | Read |
@@ -237,10 +237,10 @@ outfitter the first time already. Read what each one wrote before the next goes:
 | binder | The `binding.md` beside each spec |
 | builder | The code under `code\`, one folder per version of a piece, each with its `version.md` |
 | comparer | The comparisons under `.espalier\evidence\`, and the CHOSEN line of each spec |
+| examiner | The EXAMINED line of `.espalier\tree\spec.md`, which names the evidence folder: what was tried of the frame, what broke, and what could not be tried |
 
-The surveyor, the decomposer and the binder have run on a model, on one application. The
-builder has run once, on a local model, and the outfitter once. The comparer has not
-run, so expect to correct their role texts.
+Every role but the examiner and the question writer has run on a model, on one
+application, most of them once. Expect to correct their role texts.
 
 What the application is built with is chosen before anything is broken down or built.
 The outfitter starts from what the pack says an application on the platform is written
@@ -307,8 +307,8 @@ every command.
 - `run --only cataloger` reads the platform and does nothing else. It needs no
   description, so it can run while you write one.
 - `run --only framer` runs one role and stops. Read what it wrote, then let the next
-  role go. The comparer has never run on a model, and the builder, the outfitter and
-  repair only once, so the first application is best taken one role at a time.
+  role go. The examiner has never run on a model, and the outfitter and repair only
+  once, so the first application is best taken one role at a time.
 - `call framer app` writes the frame again by hand. It keeps the points already raised.
 - A call's log, `log.jsonl` in its folder under `.espalier\calls\`, can be read while
   the call is still running.

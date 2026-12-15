@@ -311,4 +311,63 @@ are on one platform and one application, and nothing in the method depends on ei
   twice gives nothing. On a copy of the stopped state the next step is then three
   builds on a model with tools and one leaf chosen from the reply already on record.
   The local model has given no usable version in four tries.
-- **Not run:** the question writer under the program; the Project.
+- **The first build on models, finished, on this machine:** 2026-12-15. Started again
+  at 09:04 with those changes and a third tool model in the small-leaf seat, it was
+  complete at 09:47: 51 calls in 43 minutes, and all 40 pieces chosen. The code is 114
+  projects and 9,850 lines. Builds, over both starts: 31 by the builder seat's first
+  model (median 50 seconds, 23 chosen), 15 by the small-leaf model (167 seconds, 15
+  chosen), 2 by the seat's second model (104 seconds, both chosen), and 4 by the local
+  model (2 empty replies and 2 that did not compile, none chosen, 2,050 seconds in
+  all). Ten comparisons, nine usable, median 84 seconds; one waited 771 seconds on a
+  command that never ended and came back without its last lines. The comparer found a
+  fault in four versions by running them: 53 of 600 inputs in one, 870 of 1,740 in
+  another, and the local model's two. Of 127 references from one piece to another,
+  none is to a version that was set aside. No library file has a hand-written queue or
+  stack for a search, in 130 files, and the platform's breadth-first distances are
+  called six times: the binding to the platform held. Where two versions both went
+  forward, the first one named was taken, five times of five. The application's own
+  example ran grow, label, write, read and simplify on one plan of three places, with
+  one result nobody has explained. The screen compiles and has never been opened, and
+  the application's library does not include it. 75 guesses were written as flags and
+  73 are still held. 101 requests were raised for the platform; one is merged.
+- **What the finished build showed the method lacks:** in the order they matter.
+  1. No step sets the architecture. The frame and the survey never use the word layer,
+     and one spec of 40 does. The breakdown named five systems and what each uses, and
+     that is all the layering there is. Every system asks for one version and no
+     alternative spec was written at any level, so no interface between systems was
+     offered in more than one form, and the application's spec leaves open how its
+     tools are called from code. Versions were made only at the leaves. Breaking down
+     by systems and layers, with choices at the interfaces between them, is one of the
+     main things the method is for, and this run did not do it. Open.
+  2. Pieces guess at each other and nobody reads the guesses: the 73 held flags. This
+     follows from 1, since what a system offers the others was left to its builders.
+     Open.
+  3. Names and models were never settled either: one piece's name read to the owner as
+     a kind of window, six root namespaces came from the pieces' own names and twice a
+     part of one hid a type of the same name, and the application has its own model of
+     a level beside the platform's with no one asked whether it should. Open, with 1.
+  4. Nothing ran the whole against what was asked for. An examiner now does, once for
+     each assembled version. Not run on a model.
+  5. An unusable reply left its files behind. Fixed: nothing of such a reply is kept.
+  6. Position decided too much. A piece asking for one version always went to the
+     seat's first model, 31 builds to 2: the seat's models now take turns by piece.
+     The comparer naming the first version first, five times of five, is open.
+  7. The screen takes the pages of some of its pieces by linking or copying their
+     files when it builds, where a reference would do if those pieces were libraries.
+     What kind of project a piece of a screen is belongs to the platform's pack.
+  8. The pack and the outfit disagree on how an example is run. A note now says when
+     the pack is newer than the outfit. The outfit itself is the owner's to write again.
+  9. 100 requests stay open, and nothing closes one when the platform has already
+     changed. Open.
+  10. The owner cannot choose a version by hand. Open.
+  11. The local model gave no usable version in its four builds here. Open.
+  12. A command that never ends holds a call until the tool limit. Open.
+- **The examiner and the other changes after that build:** added 2026-12-15, and run
+  with scripted replies. On a copy of the finished state, on Linux, the examiner is
+  the first call offered, on the comparer seat's model, with the frame, the
+  application's spec and the chosen code of the application and its five systems; a
+  stand-in reply was recorded against the assembled version, and the next look offered
+  no second examination. The same copy shows the note that the pack is newer than the
+  outfit. No model was called, so nothing here says what an examiner finds.
+- **Not run:** the question writer under the program; the examiner on a model; the
+  Project.

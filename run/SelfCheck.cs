@@ -161,6 +161,11 @@ static class SelfCheck
             "a merged request is left out of requests.md, which is written again when a request changes");
         Check(N("tree/draw").Live().Select(v => T.Get(v.L, "BUILT BY")).Distinct().Count() == 2, "the two versions came from two models");
         Check(N("tree").State == "chosen", "the application is assembled");
+        var noted2 = new List<string>();
+        bool again2 = Flow.Ready(a, noted2).Any(j => j.Role == "examiner");
+        string examined2 = T.Get(N("tree").L, "EXAMINED") ?? "";
+        Check(examined2.StartsWith(N("tree").Chosen + " E") && examined2.EndsWith("faults 1") && !again2 && noted2.Any(n => n.Contains("The assembled application was examined")),
+            "the assembled application was tried as a whole, the spec says which version was tried and where the evidence is, and it is not tried again");
         Check(a.Items("flags", "F").Count == 1, "one builder guessed and wrote a flag");
 
         // 3. The owner answers P0001 differently from what was built on.
@@ -889,6 +894,59 @@ static class SelfCheck
               && Flow.PickBuilder(a, leaf, turn + 1, twice)?.Name == Flow.PickBuilder(a, leaf, turn + 1, noCalls)?.Name,
             "a version that a model twice gave nothing usable for goes to the next model in the seat, and the other versions keep their turn");
 
+        // 14. The whole application is tried once it is assembled; a reply that lacks its last lines leaves nothing
+        // behind; and the builder seat's models share the pieces that ask for one version.
+        var examinations = a.Calls().Where(c => c.Role == "examiner").ToList();
+        int assembledAt = a.Calls().FindIndex(c => c.Role == "builder" && c.Target == "tree");
+        string triedTask = examinations.Count > 0 ? T.ReadText(Path.Combine(LastCall("*-examiner-tree-*"), "task.md")) : "";
+        var order14 = a.Calls().Select((c, i) => (c, i)).ToList();
+        var triedAt = order14.Where(x => x.c.Role == "examiner").Select(x => x.i).ToList();
+        var builtAt = order14.Where(x => x.c.Role == "builder" && x.c.Target == "tree" && x.c.Result.StartsWith("ok")).Select(x => x.i).ToList();
+        bool onceEach = triedAt.Zip(triedAt.Skip(1)).All(p => builtAt.Any(b => b > p.First && b < p.Second));
+        Check(examinations.Count >= 2 && examinations[0].Result == "ok (1 fault)" && assembledAt >= 0 && triedAt[0] > assembledAt && onceEach
+              && triedTask.Contains("frame.md") && triedTask.Contains("the chosen code of the application and of each system") && triedTask.Contains("guesses the builders made"),
+            "once assembled the application was tried as a whole against the frame, and not again until it had been assembled again");
+        var top14 = N("tree");
+        top14.Set("CHOSEN", "demo/v1");
+        top14.Set("STATE", "chosen");
+        var offered14 = Flow.Ready(a, new List<string>()).FirstOrDefault(j => j.Role == "examiner");
+        examinerAsks = true;
+        int pointsBefore = a.Points().Count;
+        string examined14 = offered14 == null ? "" : await ByHand(offered14);
+        examinerAsks = false;
+        var asked14 = a.Points().LastOrDefault();
+        Check(examined14 == "ok (1 fault)" && (T.Get(N("tree").L, "EXAMINED") ?? "").StartsWith("demo/v1 E")
+              && a.Points().Count == pointsBefore + 1 && asked14 != null && T.Get(asked14.L, "ABOUT") == "A maze of one cell: should it give an empty picture or be refused?",
+            "the examination is recorded against the version it tried, and a point written without its question line takes its first sentence as the question");
+        Flow.Choose(a, N("tree"), "demo/v1");
+        Check(T.Get(N("tree").L, "EXAMINED") == null, "a version chosen anew under the name of one that was examined is not taken as examined");
+        int evidenceBefore = a.Items("evidence", "E").Count + Directory.GetDirectories(a.Rel("evidence")).Length;
+        pointsBefore = a.Points().Count;
+        string lacking = Roles.Apply(a, new Job("comparer", "tree/extra/first", "s-opus"),
+            File_("evidence/NEW-1/evidence.md", "Ran both.") + File_("points/NEW-2/point.md", "ABOUT: Which one?") + "EVIDENCE: NEW-1\nINPUTS: 0 real, 1 generated\n",
+            a.NewCallDir("comparer", "tree/extra/first", "s-opus"));
+        Check(lacking.StartsWith("unusable") && a.Points().Count == pointsBefore && a.Items("evidence", "E").Count + Directory.GetDirectories(a.Rel("evidence")).Length == evidenceBefore
+              && N("tree/extra/first").State == "chosen",
+            "a comparison that came back without its FORWARD line left no point and no evidence behind, and the piece stayed as it was");
+        string lackingToo = Roles.Apply(a, new Job("examiner", "tree", "s-codex"),
+            File_("evidence/NEW-1/evidence.md", "Tried nothing.") + File_("points/NEW-2/point.md", "Which one?") + "EVIDENCE: NEW-1\nTRIED: 0\n",
+            a.NewCallDir("examiner", "tree", "s-codex"));
+        Check(lackingToo.StartsWith("unusable") && a.Points().Count == pointsBefore && a.Items("evidence", "E").Count + Directory.GetDirectories(a.Rel("evidence")).Length == evidenceBefore
+              && T.Get(N("tree").L, "EXAMINED") == null,
+            "an examination that came back without its FAULT line left nothing behind either, and nothing was recorded as examined");
+        var oneVersion = a.Nodes().Where(n => !n.IsAlt && !(n.Plan > 0 && n.Plan <= a.SmallPlan)).ToList();
+        var firstModels = oneVersion.Select(n => Flow.PickBuilder(a, n, 1, noCalls)?.Name).Distinct().ToList();
+        Check(firstModels.Count > 1 && oneVersion.All(n => Flow.PickBuilder(a, n, 1, noCalls)?.Name != Flow.PickBuilder(a, n, 2, noCalls)?.Name),
+            "pieces that are not small start at different models of the builder seat, and two versions of one piece still come from two models");
+        string packNotes = Path.Combine(a.PackDir, "pack.md");
+        var packWas = File.GetLastWriteTimeUtc(packNotes);
+        File.SetLastWriteTimeUtc(packNotes, DateTime.UtcNow.AddMinutes(5));
+        var packChanged = new List<string>();
+        Flow.Ready(a, packChanged);
+        File.SetLastWriteTimeUtc(packNotes, packWas);
+        Check(packChanged.Any(n => n.Contains("The pack's notes were changed after what the application is built with was chosen")),
+            "when the pack's notes change after the outfit was written, a note says the two may disagree");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");
@@ -917,6 +975,8 @@ static class SelfCheck
     /// <summary>What the scripted model says for each call.</summary>
     /// <summary>How the scripted comparer writes its FORWARD line: by name, by the folder of the code, or NONE.</summary>
     static string forwardAs = "";
+    /// <summary>Whether the scripted examiner raises a point. It raises none in the main run, so that the points there keep their numbers.</summary>
+    static bool examinerAsks;
 
     static string Reply(App a, Job job, string message)
     {
@@ -1143,6 +1203,12 @@ static class SelfCheck
                      + (guess ? File_("flags/NEW-1.md", "FLAG: NEW-1", "ASSUMED: walls on the outer edge are drawn too", "STATE: held") : "")
                      + $"VERSION: {job.Target}/{v}\nCODE: here\nUSED: Lib.Grid{(job.Target == "tree/draw" ? ", Lib.Draw.Line" : "")}\nNOT USED: NONE\n" +
                        $"ASSUMES: {(guess ? "P0001=" + (blocks ? "blocks" : "lines") : "NONE")}\nFLAGS: {(guess ? "NEW-1" : "NONE")}\nRAN: built and ran on one maze\n";
+
+            case "examiner":
+                return File_("evidence/NEW-1/evidence.md", "Promise 1: kept. Ran the top level on one maze, twice: the same picture both times.",
+                             "Promise 2: broken. A maze of one cell gives no picture.")
+                     + (examinerAsks ? File_("points/NEW-2/point.md", "A maze of one cell: should it give an empty picture or be refused?", "", "(a) An empty picture.", "(b) Refused.") : "")
+                     + $"EVIDENCE: NEW-1\nTRIED: 2\nFAULT: draw: a maze of one cell gives no picture\nNOT TRIED: the screen, which no tool here can open\nPOINTS: {(examinerAsks ? "NEW-2" : "NONE")}\n";
 
             case "repair":
                 return $"The change is on a branch.\nREQUEST: {job.Target}\nCHANGE: branch fix/{job.Target.ToLowerInvariant()}\nBREAKS: NOTHING\nDOCS: NONE\nSOURCE WRONG: NONE\n";

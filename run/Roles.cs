@@ -1249,6 +1249,8 @@ static class Roles
                         n.Set("STATE", "stale");
                         again++;
                     }
+                // The same architecture for a person: in short, with a diagram of each shape.
+                Architecture.Write(a);
                 return $"ok ({points} {(points == 1 ? "point" : "points")} raised{(again > 0 ? $", {again} {(again == 1 ? "spec" : "specs")} to be read again" : "")})" + extra;
             }
 

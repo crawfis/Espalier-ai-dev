@@ -170,3 +170,6 @@ After the first build on models finished, with every piece chosen and the whole 
     `CHECKED AT`, `MET IN PART`, and `MET AT` with `MET BECAUSE` when the platform meets
     it in full. A spec carries `CHOSEN BY` where the owner chose its version by hand.
     There is a `follow-up` role and a `follow-up` seat, which falls to the cataloger's.
+51. `architecture.md` begins with `## In short`, has `## Flows` with `EXTERNAL`, `STORE`
+    and `FLOW` lines, and may end with `## Other shapes`. Espalier writes
+    `architecture.html` from it.

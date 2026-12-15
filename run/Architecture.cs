@@ -78,14 +78,18 @@ static class Architecture
         foreach (var sys in s.Systems) if (!layers.Contains(sys.Layer)) layers.Add(sys.Layer);
         var systems = s.Systems.Select(x => x.Name).ToList();
         // What passes is drawn from the FLOW lines. An architecture with none shows which system uses which.
-        var flows = s.Flows.ToList();
-        bool usesOnly = flows.Count == 0;
+        // Inside the application: what passes between its systems, one arrow for each pair and direction. What
+        // crosses its edge is on the picture from outside and in the list under this one.
+        bool usesOnly = s.Flows.Count == 0;
+        var flows = s.Flows.Where(f => systems.Any(x => Same(x, f.From)) && systems.Any(x => Same(x, f.To)))
+            .GroupBy(f => (f.From.ToLowerInvariant(), f.To.ToLowerInvariant()))
+            .Select(g => (g.First().From, g.First().To, What: string.Join("; ", g.Select(x => x.What).Where(w => w.Length > 0).Distinct()))).ToList();
         if (usesOnly) foreach (var sys in s.Systems) foreach (string u in sys.Uses.Where(u => systems.Any(x => Same(x, u)))) flows.Add((sys.Name, u, ""));
         int LayerOf(string name) => s.Systems.FindIndex(x => Same(x.Name, name)) is >= 0 and var i ? layers.IndexOf(s.Systems[i].Layer) : -1;
         // Someone or something outside stands above the layers when it deals with the upper half of them, and below otherwise.
         var above = new List<string>();
         var below = new List<string>();
-        foreach (string e in s.Externals)
+        foreach (string e in new List<string>())
         {
             var touched = flows.Where(f => Same(f.From, e) || Same(f.To, e)).Select(f => LayerOf(Same(f.From, e) ? f.To : f.From)).Where(i => i >= 0).ToList();
             (touched.Count > 0 && touched.Average() > (layers.Count - 1) / 2.0 ? below : above).Add(e);
@@ -93,12 +97,13 @@ static class Architecture
         var rows = new List<(string Band, List<(string Name, char Kind)> Nodes)>();
         if (above.Count > 0) rows.Add(("", above.Select(e => (e, 'E')).ToList()));
         foreach (string layer in layers) rows.Add((layer, s.Systems.Where(x => x.Layer == layer).Select(x => (x.Name, 'S')).ToList()));
-        if (below.Count + s.Stores.Count > 0) rows.Add(("", below.Select(e => (e, 'E')).Concat(s.Stores.Select(k => (k, 'K'))).ToList()));
+        if (below.Count > 0) rows.Add(("", below.Select(e => (e, 'E')).ToList()));
         var at = new Dictionary<string, (double X, double Y, char Kind)>(StringComparer.OrdinalIgnoreCase);
         var sb = new StringBuilder();
         double height = rows.Count * RowH + 16;
         sb.Append($"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {N(W)} {N(height)}\" role=\"img\" font-family=\"Segoe UI, Arial, sans-serif\">");
         sb.Append("<defs><marker id=\"tip\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\"><path d=\"M0 0L10 5L0 10z\" fill=\"#444\"/></marker></defs>");
+        sb.Append($"<rect width=\"{N(W)}\" height=\"{N(height)}\" fill=\"#fff\"/>");
         for (int r = 0; r < rows.Count; r++)
         {
             double y = 8 + r * RowH + RowH / 2;
@@ -148,6 +153,53 @@ static class Architecture
         return sb.ToString();
     }
 
+    /// <summary>The application from outside: one circle, with who and what stands around it and what passes each way.</summary>
+    public static string Context(Shape s, string app)
+    {
+        bool In(string n) => s.Systems.Any(x => Same(x.Name, n));
+        var around = s.Externals.Select(e => (Name: e, Kind: 'E')).Concat(s.Stores.Select(k => (Name: k, Kind: 'K'))).ToList();
+        if (around.Count == 0) return "";
+        const double W = 940, HalfW = 78, HalfH = 22, R = 62;
+        double H = Math.Max(260, (around.Count + 1) / 2 * 190 + 40), cx = W / 2, cy = H / 2;
+        var sb = new StringBuilder();
+        sb.Append($"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {N(W)} {N(H)}\" role=\"img\" font-family=\"Segoe UI, Arial, sans-serif\">");
+        sb.Append("<defs><marker id=\"tip\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\"><path d=\"M0 0L10 5L0 10z\" fill=\"#444\"/></marker></defs>");
+        sb.Append($"<rect width=\"{N(W)}\" height=\"{N(H)}\" fill=\"#fff\"/>");
+        // What passes one way, as up to three short lines of text set one under the other, starting at height y.
+        string Label(IEnumerable<string> what, double x, double y, bool upward)
+        {
+            var lines = new List<string>();
+            foreach (string w in what.Where(z => z.Length > 0).Distinct())
+                if (lines.Count > 0 && lines[^1].Length + w.Length + 2 <= 36) lines[^1] += "; " + w; else lines.Add(w);
+            if (lines.Count > 3) { lines = lines.Take(3).ToList(); lines[2] += "; ..."; }
+            if (lines.Count == 0) return "";
+            double top = upward ? y - 13 * (lines.Count - 1) : y;
+            return $"<text font-size=\"11.5\" text-anchor=\"middle\" fill=\"#1d2530\" stroke=\"#fff\" stroke-width=\"4\" paint-order=\"stroke\">" +
+                   string.Concat(lines.Select((l, i) => $"<tspan x=\"{N(x)}\" y=\"{N(top + 13 * i)}\">{E(l)}</tspan>")) + "</text>";
+        }
+        for (int i = 0; i < around.Count; i++)
+        {
+            bool left = i % 2 == 0;
+            int inColumn = left ? (around.Count + 1) / 2 : around.Count / 2;
+            double x = left ? 96 : W - 96, y = H * (i / 2 + 1) / (inColumn + 1), ex = left ? x + HalfW : x - HalfW;
+            string name = around[i].Name;
+            var into = s.Flows.Where(f => Same(f.From, name) && In(f.To)).Select(f => f.What).ToList();
+            var outOf = s.Flows.Where(f => Same(f.To, name) && In(f.From)).Select(f => f.What).ToList();
+            double dx = cx - ex, dy = cy - y, len = Math.Sqrt(dx * dx + dy * dy);
+            double ax = cx - dx / len * R, ay = cy - dy / len * R, mx = ex + (ax - ex) * 0.36, my = y + (ay - y) * 0.36;   // nearer the outside, where the lines are furthest apart
+            if (into.Count > 0)
+                sb.Append($"<line x1=\"{N(ex)}\" y1=\"{N(y - 9)}\" x2=\"{N(ax)}\" y2=\"{N(ay - 9)}\" stroke=\"#444\" stroke-width=\"1.4\" marker-end=\"url(#tip)\"/>").Append(Label(into, mx, my - 17, true));
+            if (outOf.Count > 0)
+                sb.Append($"<line x1=\"{N(ax)}\" y1=\"{N(ay + 9)}\" x2=\"{N(ex)}\" y2=\"{N(y + 9)}\" stroke=\"#444\" stroke-width=\"1.4\" marker-end=\"url(#tip)\"/>").Append(Label(outOf, mx, my + 25, false));
+            sb.Append(around[i].Kind == 'E'
+                ? $"<rect x=\"{N(x - HalfW)}\" y=\"{N(y - HalfH)}\" width=\"{N(2 * HalfW)}\" height=\"{N(2 * HalfH)}\" fill=\"#fff\" stroke=\"#333\" stroke-width=\"1.6\"/>"
+                : $"<path d=\"M{N(x - HalfW)} {N(y - HalfH)}h{N(2 * HalfW)}M{N(x - HalfW)} {N(y + HalfH)}h{N(2 * HalfW)}\" stroke=\"#333\" stroke-width=\"1.6\"/>");
+            sb.Append($"<text x=\"{N(x)}\" y=\"{N(y + 4)}\" font-size=\"12.5\" text-anchor=\"middle\" fill=\"#111\">{E(name)}</text>");
+        }
+        sb.Append($"<circle cx=\"{N(cx)}\" cy=\"{N(cy)}\" r=\"{N(R)}\" fill=\"#fff\" stroke=\"#1f4e79\" stroke-width=\"2\"/><text x=\"{N(cx)}\" y=\"{N(cy + 4)}\" font-size=\"12.5\" text-anchor=\"middle\" fill=\"#111\">{E(app)}</text></svg>");
+        return sb.ToString();
+    }
+
     /// <summary>The page: in short, the diagram, the other shapes, and the questions the architect raised.</summary>
     public static string Html(App a)
     {
@@ -155,14 +207,23 @@ static class Architecture
         var sb = new StringBuilder();
         sb.Append("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>" + E(a.Name) + ": architecture</title><style>" +
                   "body{font:15px/1.5 Segoe UI,Arial,sans-serif;color:#1d2530;max-width:980px;margin:24px auto;padding:0 16px}h1{font-size:22px}h2{font-size:17px;margin-top:28px}" +
-                  "svg{width:100%;height:auto;border:1px solid #d3d9e0;border-radius:8px;background:#fff}.key{color:#5a6675;font-size:13px}.q{border-left:3px solid #1f4e79;padding:2px 12px;margin:12px 0}code{background:#f3f5f8;padding:1px 4px;border-radius:3px}" +
+                  "svg{width:100%;height:auto;border:1px solid #d3d9e0;border-radius:8px;background:#fff}.key{color:#5a6675;font-size:13px}.q{border-left:3px solid #1f4e79;padding:2px 12px;margin:12px 0}code{background:#f3f5f8;padding:1px 4px;border-radius:3px}table{border-collapse:collapse}td,th{border-bottom:1px solid #e3e7ec;padding:3px 12px 3px 0;text-align:left;font-size:13.5px}" +
                   "</style></head><body>");
         sb.Append($"<h1>{E(a.Name)}: the architecture</h1>");
         sb.Append("<p class=\"key\">Drawn from <code>architecture.md</code>, which has the detail the roles work from. Written again by <code>espalier architecture</code>.</p>");
         if (brief.Count > 0) { sb.Append("<h2>In short</h2>"); foreach (string p in brief) sb.Append($"<p>{E(p)}</p>"); }
-        sb.Append("<h2>The shape proposed</h2>").Append(Svg(proposed));
-        sb.Append("<p class=\"key\">A circle is a system. A box is someone or something outside the application. An open box is something kept. " +
-                  (proposed.Flows.Count > 0 ? "An arrow is what passes." : "No flows are written yet, so a dashed arrow shows only which system uses which.") + " A band is a layer, the highest at the top.</p>");
+        if (Context(proposed, a.Name) is { Length: > 0 } outside)
+            sb.Append("<h2>From outside</h2>").Append(outside).Append("<p class=\"key\">The application as one circle. A box is someone or something outside it, an open box is something kept, and an arrow is what passes.</p>");
+        sb.Append("<h2>Inside: the shape proposed</h2>").Append(Svg(proposed));
+        sb.Append("<p class=\"key\">A circle is a system and a band is a layer, the highest at the top. " +
+                  (proposed.Flows.Count > 0 ? "An arrow is what passes between two systems." : "No flows are written yet, so a dashed arrow shows only which system uses which.") + "</p>");
+        var edge = proposed.Flows.Where(f => !(proposed.Systems.Any(x => Same(x.Name, f.From)) && proposed.Systems.Any(x => Same(x.Name, f.To)))).ToList();
+        if (edge.Count > 0)
+        {
+            sb.Append("<h2>What crosses its edge</h2><table><tr><th>From</th><th>To</th><th>What passes</th></tr>");
+            foreach (var f in edge) sb.Append($"<tr><td>{E(f.From)}</td><td>{E(f.To)}</td><td>{E(f.What)}</td></tr>");
+            sb.Append("</table>");
+        }
         if (others.Count > 0)
         {
             sb.Append("<h2>Other shapes it could take</h2>");

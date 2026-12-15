@@ -429,5 +429,9 @@ are on one platform and one application, and nothing in the method depends on ei
   nothing is built yet. Its text had also said that most interfaces have one form,
   and now asks for a line on why where it gives one. Six specs were marked to be read
   again. The decomposer has not yet read them.
+- **The architecture for a person:** added 2026-12-15, and run with scripted replies.
+  The page and its diagram have not been looked at by a person. The one architecture
+  written so far has no flows and no other shapes, so its page shows only which system
+  uses which.
 - **Not run:** the question writer under the program; the decomposer on specs marked
   by an architecture; a system built once for each form of its interface; the Project.

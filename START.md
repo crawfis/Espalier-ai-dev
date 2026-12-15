@@ -233,7 +233,7 @@ outfitter the first time already. Read what each one wrote before the next goes:
 | outfitter | `.espalier\outfit.md`: the language, what it runs on, how it is built and tested |
 | surveyor | `.espalier\survey.md` |
 | outfitter, the second time | `.espalier\outfit.md` again: which needs the survey marks missing are met by a library from outside the platform |
-| architect | `.espalier\architecture.md`: the layers, the systems, what each offers the others, and the questions it raised on interfaces that could take more than one form |
+| architect | `.espalier\architecture.html` in a browser: the architecture in short, a diagram of the shape proposed and of each other shape it could take, and the questions on it. For the detail, `.espalier\architecture.md`: the layers, the systems, what each offers the others, and the questions it raised on interfaces that could take more than one form |
 | decomposer | The specs under `.espalier\tree\`: one `spec.md` for the application, one per system, one per piece |
 | binder | The `binding.md` beside each spec |
 | builder | The code under `code\`, one folder per version of a piece, each with its `version.md` |

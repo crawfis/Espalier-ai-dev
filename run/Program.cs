@@ -41,6 +41,7 @@ static class Program
                                                      settles, and details are taken off your list
           espalier flag <flag> confirmed|overturned  a guess a builder made
           espalier choose <piece> <version>           choose a version by hand; what was built on the other is built again
+          espalier architecture                       write architecture.html: the architecture in short, with a diagram
           espalier request <request> merged|declined what the platform maintainer decided
           espalier request <request> say "<words>"   how the maintainer wants it met; repair is given it
           espalier requests                          write every open request to the platform in full into
@@ -180,6 +181,12 @@ static class Program
             case "request":
                 Console.WriteLine(Owner.Decide(a, cmd == "flag", Arg(1, cmd == "flag" ? "a flag id" : "a request id"),
                     Arg(2, cmd == "flag" ? "confirmed or overturned" : "merged or declined"), opt.GetValueOrDefault("by")));
+                return 0;
+
+            case "architecture":
+                Console.WriteLine(Architecture.Write(a) is { } page
+                    ? $"The architecture for a person, in short and with a diagram of each shape, is written to {page}\nOpen it in a browser."
+                    : "There is no architecture yet. It is written before the breakdown, or by: espalier call architect app");
                 return 0;
 
             case "choose":

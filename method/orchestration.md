@@ -459,3 +459,10 @@ Correct these by number.
     was given four builds in one run, and nothing it wrote was kept.
 81. A task for a model with tools says that nothing is typed to a command it runs. A
     comparison ran a command that waited for input, and waited 771 seconds.
+82. The architecture is also written for a person, as one page: what it says in short,
+    and a diagram drawn by the program from the architecture's own lines, in the manner
+    of a data flow diagram. The first architecture written was 5,465 words of signatures,
+    which the roles need and a person will not read.
+83. The architect gives the other shapes the application could take, each with its own
+    diagram, and the choice between them is a question. The first architecture gave one
+    shape and no interface in more than one form.

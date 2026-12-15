@@ -42,7 +42,25 @@ stays in words, and every builder guesses at the rest.
 6. **Names.** Give each system its root namespace, or what the language has in its
    place, and list the words for the main things: one word for each thing, taken from
    the frame, with what it names. Keep to what `pack.md` says about names.
-7. Do not split a system into pieces, and plan no code. Raise a point for what you
+7. **For a person.** Begin `architecture.md` with `## In short`: 150 words or fewer, in
+   plain language, for someone who will read nothing else. Say what the layers are,
+   what each system is for, and the one or two decisions that matter. No type names.
+8. **What passes.** Under `## Flows`, name who and what stands outside the application
+   with an `EXTERNAL` line each: the people who use it, the programs that call it, the
+   platform. Name anything it keeps with a `STORE` line. Then one `FLOW` line for each
+   thing that passes between two of them or between two systems: from, to, and what
+   passes, in two or three words. A diagram is drawn from these lines, so a flow that
+   is not written is not shown.
+9. **Other shapes.** Before you settle, think of two or three shapes that differ in
+   something that matters: where a boundary falls, which system owns a type, whether
+   two systems are one, whether a layer is there at all. Write the one you propose in
+   full. Under `## Other shapes`, give each other one worth building: a `SHAPE` line
+   with its name and how it differs, a line or two on what it is better and worse at,
+   and its own `LAYER`, `SYSTEM` and `FLOW` lines, with no interfaces. Raise one point
+   for the choice of shape, with a lettered line for each shape, yours first. Where you
+   see no other shape worth building, say why in one line under that heading. That the
+   application is already built in one shape is not a reason.
+10. Do not split a system into pieces, and plan no code. Raise a point for what you
    cannot settle. Do not invent a requirement.
 
 ## Writes

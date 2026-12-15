@@ -173,6 +173,12 @@ static class SelfCheck
               && order2.IndexOf("architect") < order2.IndexOf("decomposer") && T.Get(T.Read(a.Rel("architecture.md")), "ARCHITECTURE") == "maze"
               && firstSplit.Contains("architecture.md, the layers") && firstSplit.Contains("are the ones architecture.md gives") && firstBuild.Contains("architecture.md, the layers"),
             "the layers and what each system offers were set once, after the survey and the outfit and before the breakdown, and the breakdown and the builders were given them");
+        string page2 = File.Exists(a.Rel(Architecture.PageName)) ? T.ReadText(a.Rel(Architecture.PageName)) : "";
+        var drawn2 = Architecture.Parse(T.Read(a.Rel("architecture.md")));
+        Check(page2.Contains("A maze is made as cells") && page2.Split("<svg").Length == 3 && page2.Split("<circle").Length == 4 && page2.Split("<path d=\"M").Length >= 5 && page2.Contains(">the cells</text>") && page2.Contains(">player</text>")
+              && page2.Contains("layer: view") && page2.IndexOf("layer: view") < page2.IndexOf("layer: model") && page2.Contains("<h3>one system</h3>") && page2.Contains("Less to join up.")
+              && drawn2.Proposed.Systems.Count == 2 && drawn2.Proposed.Flows.Count == 3 && drawn2.Others.Count == 1 && drawn2.Others[0].Systems.Count == 1,
+            "the architecture is also written for a person: in short, a diagram with a circle for each system and an arrow for what passes, the highest layer at the top, and the other shape it could take");
         Check(a.Items("flags", "F").Count == 1, "one builder guessed and wrote a flag");
 
         // 3. The owner answers P0001 differently from what was built on.
@@ -1301,9 +1307,11 @@ static class SelfCheck
                 return $"MET: {followUpMet}\nBECAUSE: the guide now agrees with the source\n";
 
             case "architect":
-                return File_("architecture.md", "ARCHITECTURE: maze", "", "## Layers", "LAYER: model : the maze and its cells", "LAYER: view : what is drawn", "",
+                return File_("architecture.md", "ARCHITECTURE: maze", "", "## In short", "A maze is made as cells, and a picture is drawn of them.", "",
+                             "## Flows", "EXTERNAL: player : whoever asks for a maze", "FLOW: player -> draw : a size", "FLOW: grid -> draw : the cells", "FLOW: draw -> player : a picture", "", "## Layers", "LAYER: model : the maze and its cells", "LAYER: view : what is drawn", "",
                              "## Systems", "SYSTEM: grid : LAYER model : the cells of a maze", "USES: nothing", "OFFERS: Cells(width, height) gives the cells, row by row",
-                             "SYSTEM: draw : LAYER view : the picture of a maze", "USES: grid", "OFFERS: Draw(cells) gives the picture as text")
+                             "SYSTEM: draw : LAYER view : the picture of a maze", "USES: grid", "OFFERS: Draw(cells) gives the picture as text",
+                             "", "## Other shapes", "SHAPE: one system : grid and draw are one system", "Less to join up. Nothing else can use the cells.", "SYSTEM: maze : LAYER model : cells and picture", "FLOW: maze -> player : a picture")
                      + (architectAsks ? File_("points/NEW-1/point.md", "Should grid hand out its cells as one list or one at a time?", "", "(a) One list.", "(b) One at a time.") : "")
                      + $"SYSTEMS: 2\nFORMS: {(architectAsks ? "grid" : "NONE")}\nPOINTS: {(architectAsks ? "NEW-1" : "NONE")}\n";
 

@@ -133,6 +133,7 @@ outfit.md       what the application is built with: language, tools, libraries
 outfit-stale.md only while the outfit waits to be written again: why it must be
 architecture.md the layers, the systems in each, and what each system offers the others
 architecture-stale.md only while the architecture waits to be written again: why it must be
+architecture.html written by Espalier from architecture.md, for a person: in short, with a diagram of each shape
 oversee.md      only while the questions wait to be looked over together: who asked
 roles.md        who holds each seat for this application
 survey.md       what the platform already provides for each need
@@ -230,6 +231,14 @@ differ it is the one a builder follows.
 ```
 ARCHITECTURE: <application>
 
+## In short
+<150 words or fewer, in plain language, for a person who reads nothing else>
+
+## Flows
+EXTERNAL: <name> : <who or what it is, outside the application>
+STORE: <name> : <what is kept>
+FLOW: <from> -> <to> : <what passes, in two or three words>
+
 ## Layers
 LAYER: <name> : <what belongs in it>            lowest first
 
@@ -244,7 +253,17 @@ FORMS: <point> : (a) <one line> (b) <one line>   only where the interface is giv
 
 ## Words
 <word> : <the one thing it names>
+
+## Other shapes
+SHAPE: <name> : <how it differs from the one proposed>
+<a line or two: what it is better at, and worse>
+LAYER, SYSTEM and FLOW lines of its own, with no interfaces
 ```
+
+Espalier draws `architecture.html` from the LAYER, SYSTEM, EXTERNAL, STORE and FLOW lines,
+for the shape proposed and for each other shape: a circle for a system, a box for what is
+outside, an open box for what is kept, an arrow for what passes, and a band for a layer.
+`espalier architecture` writes it again. The choice between shapes is a point.
 
 Written once the survey is made and the outfit has been written with it, and before
 the breakdown, which works inside it: the systems of the first level are the ones it

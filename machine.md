@@ -19,6 +19,7 @@ OLLAMA CONTEXT: 32768
 
 | name | via | id | tools | limit |
 |---|---|---|---|---|
+| claude-fable | claude | claude-fable-5-2 | yes | 1800 |
 | claude-opus | claude | claude-opus-5-5 | yes | 900 |
 | claude-sonnet | claude | sonnet | yes | 900 |
 | claude-haiku | claude | haiku | yes | 900 |

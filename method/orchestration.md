@@ -483,3 +483,12 @@ Correct these by number.
     stands around it. Inside, only what passes between systems is drawn, one arrow for
     each pair and direction, and what crosses the edge is listed under it. With 31
     flows on one picture nothing could be read.
+88. An effort may also be given for a role, and what is given for a role comes before
+    what is given for its model. The roles that plan, the framer, the architect and the
+    decomposer, are asked for more than the model's default on this machine.
+89. A layer, a system, a piece and a main thing are each named in two or three whole
+    words that say what it is in this application, and a word that would fit any
+    application is not a name by itself. The first architectures named their layers
+    form and tools, and an earlier breakdown named a piece form, which its owner read
+    as a kind of window. A system or piece already built is not renamed without asking,
+    since its folder would move.

@@ -15,7 +15,7 @@ static class Roles
     public static readonly string[] All =
     {
         "cataloger", "framer", "surveyor", "decomposer", "binder", "question-writer", "pushback", "collision",
-        "answer-writer", "overseer", "outfitter", "architect", "builder", "comparer", "examiner", "repair",
+        "answer-writer", "overseer", "outfitter", "architect", "builder", "comparer", "examiner", "follow-up", "repair",
     };
 
     public static string RoleText(App a, string role)
@@ -101,6 +101,7 @@ static class Roles
                 add.Add(a.Platform); protect.Add(a.Platform);
                 head.Add($"PLATFORM (read only): {Slash(a.Platform)}. The platform is what its own version control tracks there. " +
                          "A folder it ignores, such as a second checkout kept inside it, is not the platform: read nothing in one, and build nothing inside the platform's folder.");
+                if (files) head.Add("COMMANDS: nothing is typed to a command you run, so one that waits for input never ends. Give each command its input as an argument or a file, and a time limit where it could run on.");
             }
             if (code && a.Code.Length > 0) { add.Add(a.Code); head.Add($"APPLICATION CODE: {Slash(a.Code)}"); }
         }
@@ -526,9 +527,25 @@ static class Roles
                 foreach (var s in a.Nodes().Where(x => x.Key == n.Key || (x.ParentKey == n.Key && x.IsAlt)))
                 {
                     if (s.IsAlt) Give($"{s.Key}/spec.md", "a different spec for the same piece");
-                    foreach (var v in s.Live())
+                    // The versions are listed from a different place for each piece, so that no version is first every time.
+                    var live = s.Live();
+                    int start = live.Count > 0 ? n.Key.Sum(c => (int)c) % live.Count : 0;
+                    foreach (var v in live.Skip(start).Concat(live.Take(start)))
                         Give($"{s.Key}/versions/{v.Name}/version.md", $"VERSION {s.Piece}/{v.Name}: what built it, where its code is, what it assumed");
                 }
+                break;
+            }
+
+            case "follow-up":
+            {
+                Reach(code: false);
+                var file = a.Rel($"requests/{job.Target}.md");
+                if (!File.Exists(file)) throw new EspalierError($"No request {job.Target}");
+                // The commit the platform is at when the request is looked at is kept with the call.
+                T.WriteText(Path.Combine(callDir, "checked-at.txt"), a.PlatformAt() + "\n");
+                Give($"requests/{job.Target}.md", "THE REQUEST: what it says is wrong or missing in the platform, item by item");
+                Body("what changed in the platform since the request was written or last looked at",
+                    T.Get(T.Read(file), "PLATFORM CHANGED") is { Length: > 0 } moved && moved != Flow.NotKnown ? moved.Replace(", ", "\n") : "Not known. Look at every item.");
                 break;
             }
 
@@ -815,6 +832,7 @@ static class Roles
         if (job.Role == "comparer" && (noEvidence || T.Label(rest, "FORWARD") == null)) return "unusable: no evidence file or no FORWARD line";
         if (job.Role == "examiner" && (noEvidence || T.Label(rest, "FAULT") == null)) return "unusable: no evidence file or no FAULT line";
         if (job.Role == "architect" && !files.Any(f => f.Path == "architecture.md")) return "unusable: no architecture.md in the reply";
+        if (job.Role == "follow-up" && T.Label(rest, "MET") == null) return "unusable: no MET line";
         bool hadArchitecture = a.Has("architecture.md");
 
         // What the outfit said before this reply, to see whether a choice changed.
@@ -1170,6 +1188,36 @@ static class Roles
                         rebuilt++;
                     }
                 return $"ok ({points} {(points == 1 ? "point" : "points")} raised{(rebuilt > 0 ? $", {rebuilt} built {(rebuilt == 1 ? "piece" : "pieces")} to be built again" : "")})" + extra;
+            }
+
+            case "follow-up":
+            {
+                var file = a.Rel($"requests/{job.Target}.md");
+                var l = T.Read(file);
+                string met = One("MET") ?? "";
+                string at = T.ReadText(Path.Combine(callDir, "checked-at.txt")).Trim();
+                T.Remove(l, "PLATFORM CHANGED");
+                if (at.Length > 0) T.Set(l, "CHECKED AT", at);
+                var items = l.Select((x, i) => (x, i)).Where(p => p.x.StartsWith("- ")).Select(p => p.i).ToList();
+                var numbers = Regex.Matches(met, @"\d+").Select(m => int.Parse(m.Value)).Where(k => k >= 1 && k <= items.Count).Distinct().ToList();
+                // Every item is met: the request is closed as a merged one is, and says at which commit it was found so.
+                if (met.Trim().StartsWith("ALL", StringComparison.OrdinalIgnoreCase) || (items.Count > 0 && numbers.Count == items.Count))
+                {
+                    T.Set(l, "MET AT", at);
+                    if (!None(One("BECAUSE"))) T.Set(l, "MET BECAUSE", One("BECAUSE")!);
+                    T.Set(l, "STATE", "merged");
+                    T.Write(file, l);
+                    a.Ledger("follow-up", job.Model, job.Target, "", 0, "merged");
+                    return "ok (met)" + extra;
+                }
+                // Some are: those items are taken off the request, and the rest stand.
+                if (numbers.Count > 0)
+                {
+                    foreach (int i in numbers.Select(k => items[k - 1]).OrderByDescending(i => i)) l.RemoveAt(i);
+                    T.Set(l, "MET IN PART", $"{numbers.Count} of {items.Count} at {at}");
+                }
+                T.Write(file, l);
+                return $"ok ({numbers.Count} of {items.Count} met)" + extra;
             }
 
             case "architect":

@@ -114,6 +114,7 @@ platform. An application goes through these steps:
 | 8. Compare the versions | comparer | Evidence, and the version that is chosen |
 | 9. Try the assembled application | examiner | Evidence for each promise of the frame: kept, broken, or not tried. It reports, and nothing is rebuilt from it |
 | When a point on a piece must be put to someone | question-writer | A brief, written twice, by models from two vendors |
+| When the platform has changed under an open request | follow-up | Which of the request's items the platform now meets. They are taken off it, and a request met in full is closed |
 | When the platform itself must change | repair | A change at the platform's source. It is held until the maintainer starts it |
 
 Nothing in this order waits on a person. A step starts as soon as the state shows it is

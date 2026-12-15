@@ -269,13 +269,18 @@ Three kinds of thing can come back to you while pieces are built:
 - **A guess.** A builder that could not wait made one and flagged it. The page lists it
   under "Guesses made while building". From the console:
   `.espalier\espalier flag F0001 confirmed` or `overturned`, and the piece is built again.
+- To choose a version yourself, where the comparer chose another or chose none:
+  `.espalier\espalier choose grid/cells v2`. What was built on the other is built again.
 - **A request to change the platform.** It is for whoever maintains the platform, and
   nothing is changed until they start it: `.espalier\espalier call repair R0001`. When
   the change is merged or turned down: `.espalier\espalier request R0001 merged` or
   `declined`. Where a request can be met in more than one way, the maintainer says which
   before starting it: `.espalier\espalier request R0001 say "<their words>"`. Repair is
   given those words, and they come before its own rule, which is to change the member
-  that is wrong and add none beside it.
+  that is wrong and add none beside it. When the platform changes, an open request that
+  names a file that changed is looked at again without being asked, by `follow-up`,
+  which only reads, and it is closed if the platform now meets it. To start those
+  yourself instead, put `follow-up` on the `hold:` line of `roles.md`.
 
   Reading the platform usually leaves many requests at once, most of them places where a
   document and the source disagree. The board gives each one line. `.espalier\requests.md`

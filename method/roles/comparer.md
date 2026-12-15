@@ -32,6 +32,10 @@ need only do what the spec OFFERS. They are free to differ in what it LEAVES OPE
    version has a bug. The piece is then built again, and the next builder is given your
    evidence, so say in it exactly what was wrong and where.
 
+The order the versions are given in means nothing, and neither do their names. Put
+first in FORWARD the one the evidence favors. Where nothing in the evidence separates
+two that go forward, say so in the evidence.
+
 ## Writes
 - `evidence/NEW-1/evidence.md`, with raw output beside it in the same folder
 - `points/NEW-2/point.md` and so on for each difference of the third kind. Each holds

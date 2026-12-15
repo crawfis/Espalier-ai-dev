@@ -32,6 +32,7 @@ what its reply holds.
 | builder | write and run in one folder | A model without tools can build a small leaf by replying with its code |
 | comparer | run | Run ten times in the first build on models. It found a fault in four versions, by running each on hundreds of generated inputs. One call waited 13 minutes on a command that never ended and came back without its last lines, and the question it had written was left in the state, with no question line, beside the same question from the second try. Where both versions went forward, in five of five it named the first one first |
 | examiner | run, and open a screen where it can | Added after the first build on models, where every piece was chosen and nothing had run the whole against what was asked for. Not run on a model |
+| follow-up | read the platform | Added after the first build on models, where 100 requests stayed open across two changes of the platform and a second reading of the catalog closed none. Not run on a model |
 | repair | write in the platform, under its own rules | The maintainer merges, never the role. Run once, on a defect, with the maintainer's word on how to meet it: it did as told, followed the platform's rules, and stopped at a commit on its branch because those rules let it push only when asked |
 
 The notes record what was seen in runs. They are not rules. Three roles were run in the
@@ -39,8 +40,8 @@ two replays: question-writer, pushback and collision. Twelve have been run under
 program: the cataloger, the framer, the surveyor, the decomposer, the binder, the answer
 writer, pushback, collision, the overseer and, once each, the outfitter, repair and the
 builder, the builder on a model without tools. The first build on models has since
-run the builder with tools and the comparer. The examiner and the architect have run with scripted
-replies only. The texts of the framer, pushback, collision
+run the builder with tools and the comparer. The examiner, the architect and follow-up have run with
+scripted replies only. The texts of the framer, pushback, collision
 and the answer writer have changed since they ran. Of the changed texts, the answer
 writer's and the framer's have each run on one change of course, where the answer
 writer handed the owner's words on and the framer dropped 15 of 33 points and kept the

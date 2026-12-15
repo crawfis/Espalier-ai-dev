@@ -483,3 +483,6 @@ Correct these by number.
     stands around it. Inside, only what passes between systems is drawn, one arrow for
     each pair and direction, and what crosses the edge is listed under it. With 31
     flows on one picture nothing could be read.
+88. An effort may also be given for a role, and what is given for a role comes before
+    what is given for its model. The roles that plan, the framer, the architect and the
+    decomposer, are asked for more than the model's default on this machine.

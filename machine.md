@@ -15,7 +15,7 @@ TOOL LIMIT: 1800
 CLAUDE TOOLS: Read, Glob, Grep, Edit, Write, Bash, PowerShell, WebSearch, WebFetch, Skill
 CLAUDE SAFE MODE: no
 CODEX EFFORT: high
-CLAUDE EFFORT: claude-fable high
+CLAUDE EFFORT: claude-fable high, framer high, architect high, decomposer high
 OLLAMA CONTEXT: 32768
 
 | name | via | id | tools | limit |

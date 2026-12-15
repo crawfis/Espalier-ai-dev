@@ -198,8 +198,8 @@ the whole application since the frame was written.
 ### outfit.md
 
 What the application is built with: its language and what it runs on, the kind of
-program it is, how it is built, run and tested, and each library that comes from outside
-the platform, with the need it meets. One line per choice, each naming the point it
+program it is, how it is built and run, how a version is shown to work, and each library
+that comes from outside the platform, with the need it meets. One line per choice, each naming the point it
 rests on:
 
 ```

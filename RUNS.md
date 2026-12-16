@@ -526,11 +526,32 @@ are on one platform and one application, and nothing in the method depends on ei
   50, against 31 for `qwen3.6:27b`. The Qwen3.8 build printed its reasoning and then a
   closing tag it had never opened, so its reply was not the one word asked for. What a
   local model prints before such a tag is now dropped, and what it printed is kept
-  whole in the call's `stdout.txt`. Neither model has held a seat.
-- **Not run:** a call with tools on the Antigravity CLI, and so its `auto` mode on
-  Windows, where a build has to run inside the tool's sandbox, and what such a call
-  does in a working folder the tool has not been told to trust; a local model's reply
-  through the change above, on a model; rules 96 to 102 on a model; the question
-  writer under the program; the decomposer on specs marked by an architecture; a system built once
+  whole in the call's `stdout.txt`. After that change the Qwen3.8 build answered the
+  same check with the one word.
+- **The Antigravity CLI with tools, on this machine:** 2026-12-16, six builds in `auto`
+  mode, in a run of the same application picked up from the night before. Commands ran
+  in the tool's sandbox without asking. In every build `dotnet` died at its first
+  start there, once or twice: it reads the registry for a telemetry id and was
+  refused. Each model turned telemetry off and went on. The sandbox also refused to
+  read the project files of other pieces. Four builds came back as versions, one was
+  set aside because its spec had been written again, and one ended with no reply after
+  a command was refused. They took 467 seconds on average, against 362 for Claude
+  Sonnet and 208 for Codex in the same run.
+- **Error dialogs on this machine:** several in the night and three in that run, each
+  "dotnet.exe - Application Error" with the code of a .NET program dying of an error it
+  did not handle, and each staying until the owner closed it. In that run the only
+  calls where a program died that way were the six Antigravity builds. In the night
+  seven Codex builds and ten Claude builds ran an example that ended that way, some to
+  say a check had failed. Which of those put up a dialog is not known. The commands
+  seen had returned within seconds, so no call was waiting on a dialog. Espalier now
+  tells Windows to show none, for itself and for what it starts.
+- **Rules 97 and 98, on models:** in that run two builds were set aside because their
+  specs were written again meanwhile, a builder's fault report had the comparer look at
+  the piece it named, and a comparer sent a piece below back to be built again.
+- **The 3-bit Qwen3.8 build on the pushback seat:** two pushbacks, 161 and 274 seconds,
+  against an average of 112 for `qwen3.6:27b` the night before.
+- **Not run:** the setting that stops error dialogs, which cannot be seen to work on
+  Linux; an allow rule in the Antigravity CLI's own settings; rules 96 and 99 to 102
+  on a model; the question writer under the program; the decomposer on specs marked by an architecture; a system built once
   for each form of its interface; an application with more than one target built to
   the end and examined by its owner; the Project.

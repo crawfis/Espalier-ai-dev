@@ -1408,9 +1408,9 @@ static class SelfCheck
         var whole26 = Callers.ReadAgy(events26);
         var cutOff26 = Callers.ReadAgy(events26.Take(4));
         var error26 = Callers.ReadAgy(events26.Take(2).Append("""{"event":"result","result":{"conversation_id":"c3b6","status":"ERROR","error":"quota exhausted","num_turns":1}}"""));
-        Check(whole26.Reply == "apple\n" && !whole26.Failed && whole26.Note == "status=SUCCESS turns=1 mode=request-review"
+        Check(whole26.Reply == "apple\n" && !whole26.Failed && whole26.Note == "status=SUCCESS turns=1 permission=request-review"
               && cutOff26.Reply == "" && cutOff26.Text == "apple\n" && !cutOff26.Failed
-              && error26.Failed && error26.Reply == "" && error26.Note == "status=ERROR turns=1 mode=request-review error=quota exhausted",
+              && error26.Failed && error26.Reply == "" && error26.Note == "status=ERROR turns=1 permission=request-review error=quota exhausted",
             "its reply is the response of the last result it wrote, a call that was cut off keeps the text written so far, and a turn that ended in an error with no response counts as the tool failing");
 
         // 27. A local model's reasoning is not its reply. The first reply below is what one local model printed on

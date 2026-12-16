@@ -210,13 +210,19 @@ static class Callers
     static async Task<CallResult> Agy(App a, Model m, Prepared prep, string roleFile, string callDir, int limit, CancellationToken ct)
     {
         var log = Path.Combine(callDir, "log.jsonl");
+        string errFile = Path.Combine(callDir, "stderr.txt");
         var (rc, secs) = await Proc(a, Exe(a, "AGY", "agy"), AgyArgs(a.Machine, m, prep.Tools), AgyInput(T.ReadText(roleFile), prep.Message),
-            prep.Cwd, log, Path.Combine(callDir, "stderr.txt"), limit, ct);
+            prep.Cwd, log, errFile, limit, ct);
         var read = ReadAgy(T.Read(log));
-        if (rc == null) return new CallResult(null, secs, Unfinished(limit, read.Text), read.Note);
+        string note = read.Note;
+        // When a turn gives nothing, the tool says why on standard error: for one, that it refused an action nobody
+        // was there to approve. The call's record carries that, since an empty reply alone says nothing.
+        string said = read.Reply.Trim().Length == 0 ? T.OneLine(T.ReadText(errFile)) : "";
+        if (said.Length > 0) note += " said=" + (said.Length > 240 ? said[..240] : said);
+        if (rc == null) return new CallResult(null, secs, Unfinished(limit, read.Text), note);
         // The tool ends cleanly when standard input closes, whether or not its turn gave anything. A turn that ended in
         // an error with no response is the tool failing, as a usage limit does, and is reported as one.
-        return new CallResult(rc == 0 && read.Failed ? 1 : rc, secs, read.Reply, read.Note);
+        return new CallResult(rc == 0 && read.Failed ? 1 : rc, secs, read.Reply, note);
     }
 
     /// <summary>
@@ -239,7 +245,8 @@ static class Callers
         Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { @event = "user", message = new { content = role + "\n" + message } }) + "\n");
 
     /// <summary>
-    /// Reads what the tool wrote, one event to a line. The reply is the response of the last result event. Text is what
+    /// Reads what the tool wrote, one event to a line. The reply is the response of the last result event. The note's
+    /// "permission" is the tool's own permission setting as it reports it, which is not the mode the call was given. Text is what
     /// the model had written in its last step, for a call that was cut off before any result. Failed says the last
     /// result was not a success and held no response.
     /// </summary>
@@ -275,7 +282,7 @@ static class Callers
             catch (JsonException) { }
         }
         error = T.OneLine(error);
-        string note = $"status={(status.Length > 0 ? status : "?")} turns={turns} mode={mode}" + (error.Length > 0 ? $" error={(error.Length > 200 ? error[..200] : error)}" : "");
+        string note = $"status={(status.Length > 0 ? status : "?")} turns={turns} permission={mode}" + (error.Length > 0 ? $" error={(error.Length > 200 ? error[..200] : error)}" : "");
         return (reply, text, note, status.Length > 0 && status != "SUCCESS" && reply.Trim().Length == 0);
     }
 

@@ -14,6 +14,7 @@ record CallResult(int? ExitCode, double Seconds, string Reply, string Note);
 /// folders it may read are set per call, a Claude Code tool run is kept from editing the
 /// platform by a deny rule instead of the read confinement that refused shell commands in
 /// the replay, and each Codex call has its own last-message file so calls can run side by side.
+/// The Antigravity CLI was not in those runs: its command line is from the tool's documentation.
 /// No call uses a paid API: the key variables are removed from every call's environment.
 /// </summary>
 static class Callers
@@ -31,9 +32,10 @@ static class Callers
             "claude" => prep.Tools ? await ClaudeTool(a, m, prep, roleFile, msg, callDir, toolLimit, ct)
                                    : await ClaudeText(a, m, prep, roleFile, msg, callDir, ct),
             "codex" => await Codex(a, m, prep, roleFile, msg, callDir, prep.Tools ? toolLimit : m.Limit, ct),
+            "agy" => await Agy(a, m, prep, roleFile, callDir, prep.Tools ? toolLimit : m.Limit, ct),
             "ollama" => await Ollama(a, m, prep, roleFile, msg, callDir, ct),
             "script" => RunScript(job, prep),
-            _ => new CallResult(-1, 0, "", $"machine.md gives '{m.Via}' as the way to call {m.Name}; it must be claude, codex or ollama"),
+            _ => new CallResult(-1, 0, "", $"machine.md gives '{m.Via}' as the way to call {m.Name}; it must be claude, codex, agy or ollama"),
         };
     }
 
@@ -192,6 +194,89 @@ static class Callers
         if (rc == null) reply = Unfinished(limit, lastText);
         else if (reply.Length == 0) reply = lastText;
         return new CallResult(rc, secs, reply, $"items={items}");
+    }
+
+    // ---------- Antigravity CLI ----------
+
+    /// <summary>
+    /// Google's models, through the Antigravity CLI (agy) on the Google sign-in. The role and the message go in on
+    /// standard input as one line of stream-json, because the tool otherwise takes its prompt on the command line, which
+    /// cannot hold a whole message. Standard input is then closed, and the tool exits when the turn is done. It has no
+    /// flag for a role's text, so the role comes first in the message, as it does for Codex and Ollama. No folder is
+    /// added to its workspace, so what it may write without approval stays its working folder. In its auto mode it
+    /// reads outside that folder without asking, which is how it reaches the platform and the state.
+    /// Written from the tool's documentation (antigravity.google/docs/cli/headless). machine.md says what has been run.
+    /// </summary>
+    static async Task<CallResult> Agy(App a, Model m, Prepared prep, string roleFile, string callDir, int limit, CancellationToken ct)
+    {
+        var log = Path.Combine(callDir, "log.jsonl");
+        var (rc, secs) = await Proc(a, Exe(a, "AGY", "agy"), AgyArgs(a.Machine, m, prep.Tools), AgyInput(T.ReadText(roleFile), prep.Message),
+            prep.Cwd, log, Path.Combine(callDir, "stderr.txt"), limit, ct);
+        var read = ReadAgy(T.Read(log));
+        if (rc == null) return new CallResult(null, secs, Unfinished(limit, read.Text), read.Note);
+        // The tool ends cleanly when standard input closes, whether or not its turn gave anything. A turn that ended in
+        // an error with no response is the tool failing, as a usage limit does, and is reported as one.
+        return new CallResult(rc == 0 && read.Failed ? 1 : rc, secs, read.Reply, read.Note);
+    }
+
+    /// <summary>
+    /// The arguments of an Antigravity CLI call. A call with tools is given the mode on machine.md's AGY MODE line, since
+    /// nobody is there to approve what it does: auto, accept-edits, skip-permissions, or default for the tool's own setting.
+    /// </summary>
+    public static List<string> AgyArgs(Machine machine, Model m, bool tools)
+    {
+        var args = new List<string> { "--input-format", "stream-json", "--output-format", "stream-json" };
+        if (m.Id.Length > 0 && m.Id != "default") args.AddRange(new[] { "--model", m.Id });
+        if (!tools) return args;
+        string mode = machine.Setting("AGY MODE", "auto").Trim().ToLowerInvariant();
+        if (mode == "skip-permissions") args.Add("--dangerously-skip-permissions");
+        else if (mode != "default") args.AddRange(new[] { "--mode", mode });
+        return args;
+    }
+
+    /// <summary>The role and the message as the one line the tool reads from standard input.</summary>
+    public static byte[] AgyInput(string role, string message) =>
+        Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { @event = "user", message = new { content = role + "\n" + message } }) + "\n");
+
+    /// <summary>
+    /// Reads what the tool wrote, one event to a line. The reply is the response of the last result event. Text is what
+    /// the model had written in its last step, for a call that was cut off before any result. Failed says the last
+    /// result was not a success and held no response.
+    /// </summary>
+    public static (string Reply, string Text, string Note, bool Failed) ReadAgy(IEnumerable<string> lines)
+    {
+        static string Str(JsonElement e, string name) =>
+            e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+        string reply = "", text = "", status = "", error = "", turns = "?", mode = "?";
+        int step = -1;
+        foreach (var line in lines)
+        {
+            if (!line.StartsWith('{')) continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                var ev = doc.RootElement;
+                string type = Str(ev, "event");
+                if (type == "init" && ev.TryGetProperty("init", out var init)) mode = Str(init, "permission_mode") is { Length: > 0 } pm ? pm : mode;
+                if (type == "step_update" && ev.TryGetProperty("step_update", out var update) && Str(update, "step_type") == "agent_response")
+                {
+                    int index = update.TryGetProperty("step_index", out var si) && si.TryGetInt32(out var i) ? i : step;
+                    if (index != step) { step = index; text = ""; }
+                    text += Str(update, "text_delta");
+                }
+                if (type == "result" && ev.TryGetProperty("result", out var result))
+                {
+                    status = Str(result, "status");
+                    reply = Str(result, "response");
+                    error = Str(result, "error");
+                    turns = result.TryGetProperty("num_turns", out var n) ? n.ToString() : "?";
+                }
+            }
+            catch (JsonException) { }
+        }
+        error = T.OneLine(error);
+        string note = $"status={(status.Length > 0 ? status : "?")} turns={turns} mode={mode}" + (error.Length > 0 ? $" error={(error.Length > 200 ? error[..200] : error)}" : "");
+        return (reply, text, note, status.Length > 0 && status != "SUCCESS" && reply.Trim().Length == 0);
     }
 
     // ---------- Ollama ----------

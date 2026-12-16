@@ -1,9 +1,10 @@
 # Orchestration
 
 Version 3, 2026-12-14. The program has been run end to end with scripted replies in
-place of models, and its calls to Claude Code, Codex and Ollama have been run against
-stand-ins. Five roles have run on models under the program, on one platform: the
-cataloger, the framer, the answer writer, pushback and collision. Version 3 follows
+place of models, and its calls to Claude Code, Codex, the Antigravity CLI and Ollama
+have been run against stand-ins. Five roles have run on models under the program, on
+one platform: the cataloger, the framer, the answer writer, pushback and collision.
+Version 3 follows
 the first full run of questions: only what changes the shape of the application is
 asked, the owner can change course, and the models settle what is between them. It has
 not been run on a model.
@@ -17,7 +18,7 @@ on the state in its `.espalier/`, and writes nothing to Espalier's own folder. T
 things drive it:
 
 - **The scheduler**, `espalier run`. It starts every role call itself, each as its own
-  process, through Claude Code, Codex or Ollama.
+  process, through Claude Code, Codex, the Antigravity CLI or Ollama.
 - **A Claude Project.** Its threads do the role work, and call the same program to learn
   what is ready and to hand in replies.
 
@@ -193,7 +194,7 @@ instead, so two pieces cannot keep changing each other for ever.
 | | Scheduler | Claude Project |
 |---|---|---|
 | Decides what runs next | The program | The program: threads ask it |
-| Does the role work | A process per call: Claude Code, Codex or Ollama | A subagent in a thread for a Claude model. The program's own call for any other model |
+| Does the role work | A process per call: Claude Code, Codex, the Antigravity CLI or Ollama | A subagent in a thread for a Claude model. The program's own call for any other model |
 | Works in parallel | Up to the PARALLEL line in `machine.md` | One thread per system, several subagents in each |
 | Talks to the owner | The answering page, `espalier ask`. Also `board.md`, and the `answer`, `reply`, `confirm`, `say` and `restore` commands | The project conversation; a desk thread runs those commands |
 | Role calls load your Claude Code setup | Yes, unless `machine.md` turns safe mode on | Yes: a thread is a full session in the application's folder |

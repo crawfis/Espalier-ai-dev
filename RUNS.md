@@ -504,7 +504,21 @@ are on one platform and one application, and nothing in the method depends on ei
   the change was undone in a copy and a case of the self-check failed. The program was
   also pointed at a copy of the overnight run's state, with no model called: it offered
   the same calls as the program before it and changed no spec.
-- **Not run:** rules 96 to 102 on a model; the question writer under the program; the
-  decomposer on specs marked by an architecture; a system built once for each form of
-  its interface; an application with more than one target built to the end and
-  examined by its owner; the Project.
+- **A fourth tool, and a longer tool limit:** added 2026-12-16. The Antigravity CLI
+  (`agy`) runs Google's models on a personal Google sign-in, which Gemini CLI has not
+  taken since June 2026. Its call was written from the tool's documentation and run on
+  Linux against a stand-in that writes the events the documentation shows. A turn was
+  answered and read; the role and the message arrived as one line on standard input;
+  the key variables did not reach it. A turn that ended in an error with no response, a
+  call with no sign-in and a call to a program that is not there each came back as a
+  failed call, which is what takes a tool out of a run for 30 minutes. A call that hung
+  was stopped at its limit with the text written so far.
+  The tool limit went from 30 minutes to 60. In the run with nobody answering, four
+  calls were stopped at 30, the fourth after the count above, and each was building or
+  driving a browser. The second try of the fourth finished in 24 minutes.
+- **Not run:** the Antigravity CLI itself, on any account; its `auto` mode on Windows,
+  where a build has to run inside the tool's sandbox; what it does in a working folder
+  it has not been told to trust; rules 96 to 102 on a model; the question writer under
+  the program; the decomposer on specs marked by an architecture; a system built once
+  for each form of its interface; an application with more than one target built to
+  the end and examined by its owner; the Project.

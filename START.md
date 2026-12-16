@@ -32,9 +32,11 @@ Below, `<espalier>` is the folder this repository is in, for example
 - git.
 - Claude Code, signed in with a claude.ai plan.
 - A browser, for the answering page.
-- Better with: the Codex CLI, signed in with ChatGPT, and Ollama with local models.
-  Pushback and the collision check are meant to come from more than one vendor, and a
-  small local model is meant to build the small pieces.
+- Better with: the Codex CLI, signed in with ChatGPT, the Antigravity CLI, signed in
+  with a personal Google account, and Ollama with local models. Pushback and the
+  collision check are meant to come from more than one vendor, and a small local model
+  is meant to build the small pieces. The Antigravity CLI's calls have not yet been run
+  on the tool itself; `machine.md` says what has.
 
 No call uses a paid API. The variables named on the STRIP line of `machine.md`, such as
 `ANTHROPIC_API_KEY`, are removed from the environment of every call.
@@ -348,7 +350,7 @@ open page holds the program. Then run `<espalier>\espalier selfcheck`.
 | "This is an older build of Espalier" on a command, or a banner on the page | The source under `run\` has changed since the program was built, and the roles already use their newer texts | Close the page, delete `<espalier>\run\out`, run the command again |
 | "A run is already going in this application" | One run at a time works on an application. Another `run` is going, or the page is open | Stop that one, or use `call` for a single role call, or open the page with `ask --run none` |
 | "Stopped after two tries", with a command | A call's reply could not be used twice, or it ran out of time twice | Read the call's folder under `.espalier\calls\`: `task.md`, `reply.md` and the tool's log. Then run the command it gives |
-| "Calls through claude cannot run", or codex, or ollama | The tool is signed out, over its limit or not found. The run goes on without it: another model in the same seat takes its builds, and its brief or pushback is not waited for. It is tried again after 30 minutes | Nothing, for a usage limit. Otherwise fix the tool and check it with `espalier models --try` |
+| "Calls through claude cannot run", or codex, agy or ollama | The tool is signed out, over its limit or not found. The run goes on without it: another model in the same seat takes its builds, and its brief or pushback is not waited for. It is tried again after 30 minutes | Nothing, for a usage limit. Otherwise fix the tool and check it with `espalier models --try` |
 | "Stopped early: what is left needs ..." | Everything still ready needs a tool that cannot be called, and no other model holds those seats | Run again when the tool is back, or put another model in the seat |
 | "No model holds the ... seat in roles.md" | A role has nobody to run it | Add the seat to `.espalier\roles.md` with a model named in `machine.md` |
 | "... has no tools and ... needs them" | A model that can only reply holds a role that must read the platform or run code | Give that seat a model with tools |

@@ -2,19 +2,21 @@
 
 The models Espalier may call on this machine, and how. Both orchestrations read it.
 No call uses a paid API: Claude Code runs on the claude.ai sign-in, Codex on the ChatGPT
-sign-in, Ollama on local models. The variables on the STRIP line are removed from the
-environment of every call.
+sign-in, the Antigravity CLI on the Google sign-in, Ollama on local models. The variables
+on the STRIP line are removed from the environment of every call.
 
 CLAUDE: claude
 CODEX: C:/Users/roger/.vscode/extensions/openai.chatgpt-*/bin/windows-x86_64/codex.exe
+AGY: agy
 OLLAMA: ollama
 GIT: git
 STRIP: ANTHROPIC_API_KEY, GEMINI_API_KEY, GOOGLE_API_KEY, OPENAI_API_KEY
-PARALLEL: claude 5, codex 2, ollama 1
-TOOL LIMIT: 1800
+PARALLEL: claude 5, codex 2, agy 2, ollama 1
+TOOL LIMIT: 3600
 CLAUDE TOOLS: Read, Glob, Grep, Edit, Write, Bash, PowerShell, WebSearch, WebFetch, Skill
 CLAUDE SAFE MODE: no
 CODEX EFFORT: high
+AGY MODE: auto
 CLAUDE EFFORT: claude-fable high, framer high, architect high, decomposer high
 OLLAMA CONTEXT: 32768
 
@@ -25,7 +27,10 @@ OLLAMA CONTEXT: 32768
 | claude-sonnet | claude | sonnet | yes | 900 |
 | claude-haiku | claude | haiku | yes | 900 |
 | codex | codex | default | yes | 900 |
+| gemini | agy | default | yes | 900 |
 | qwen3.6-27b | ollama | qwen3.6:27b | no | 2400 |
+| qwen3.8-27b-q3 | ollama | hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL | no | 2400 |
+| gpt-oss-20b | ollama | gpt-oss:20b | no | 2400 |
 | gemma-4-12b | ollama | hf.co/google/gemma-4-12B-it-qat-q4_0-gguf:Q4_0 | no | 2400 |
 | deepseek-r1-14b | ollama | deepseek-r1:14b | no | 2400 |
 | qwen3.5-9b | ollama | qwen3.5:9b | no | 2400 |
@@ -33,13 +38,26 @@ OLLAMA CONTEXT: 32768
 ## What the lines mean
 
 - **name** is what `roles.md` uses. **via** is the tool that runs the model: `claude`,
-  `codex` or `ollama`. **id** is the model's name in that tool. **limit** is the time
-  limit, in seconds, of a call without tools. A call with tools gets TOOL LIMIT.
+  `codex`, `agy` or `ollama`. **id** is the model's name in that tool. **limit** is the
+  time limit, in seconds, of a call without tools. A call with tools gets TOOL LIMIT.
 - **tools: no** means the model can only read a message and reply. It cannot hold a role
   that must read the platform or run code. It can build a small leaf by replying with
   the code.
 - **CODEX** holds a `*` because the folder's name changes when the VS Code extension
   updates. The newest match is used.
+- **AGY** is the Antigravity CLI, which runs Google's models on a personal Google
+  sign-in. Gemini CLI is not used: since June 2026 it serves a personal account only
+  through an API key. Sign in once with `agy login`. `agy login --status` says whether
+  the sign-in is there, `agy models` lists the ids a row may name, and `agy usage` shows
+  what is left of the quota. The id `default` leaves the model to the tool.
+- **AGY MODE** is how much an Antigravity call with tools may do, since nobody is there
+  to approve it. `auto` lets it edit files in its working folder, read outside it, and
+  run commands in the tool's sandbox. `accept-edits` lets it edit there and run nothing.
+  In both, what would need approval is skipped: the call goes on, and the tool names
+  what it skipped in the call's `stderr.txt`. `skip-permissions` approves everything,
+  and nothing then keeps a call off the platform or the state but its own instructions.
+  `default` leaves the mode to the tool's own settings. A call without tools is given
+  no mode.
 - **GIT** is used only to ask which commit a platform is at and which of its files
   changed between two commits. Nothing is written with it.
 - **PARALLEL** is how many calls may run at once through each tool.
@@ -62,6 +80,15 @@ calls on this machine on 2026-12-13. Four things differ and have not been run he
 safe mode is off; `PowerShell` and `Skill` are on the tool list, the first because every
 brief in that run had a PowerShell call refused; a tool run is kept off the platform and
 the state by an edit rule in place of the read-confinement setting, which refused 13
-shell commands in that run; and a tool run may take 30 minutes where that run allowed 15.
+shell commands in that run; and a tool run may take 60 minutes where that run allowed 15.
+It was 30 until 2026-12-16: in the run of 2026-12-15 and 16, four calls were stopped
+at 30 minutes, each of them building or driving a browser. A command that never ends
+now holds its call for 60.
+
+The `agy` lines were written on 2026-12-16 from the tool's documentation. They have been
+run against a stand-in that writes what the documentation shows, and not against the
+tool. The two newest local rows are models that had not been downloaded when the rows
+were written: `ollama pull` each one before `espalier models --try`, which otherwise
+starts the download itself.
 
 Check every model with one line each: `espalier models --try`

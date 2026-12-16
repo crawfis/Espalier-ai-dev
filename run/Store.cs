@@ -427,6 +427,28 @@ class App
         return File.Exists(Path.Combine(Rel(key), "spec.md")) ? new Node(this, key) : null;
     }
 
+    /// <summary>
+    /// The spec a point was raised on: the piece its role was working on, or the application's own
+    /// spec for a point raised on the whole, as the examiner's are. That spec was written before the
+    /// point was, so no RESTS ON line of it names the point. Null for a point raised on the frame,
+    /// the outfit or the architecture, each of which is written again itself, and for one raised
+    /// while the platform was read.
+    /// </summary>
+    public Node? RaisedOnNode(Point p)
+    {
+        if (p.RaisedByRole is "" or "framer" or "collision" or "overseer" or "outfitter" or "architect" or "cataloger" or "surveyor") return null;
+        string on = p.RaisedOn.Trim('`', '.', ',');
+        if (on.Length == 0) return null;
+        return on == Name || on is "app" or "tree" ? FindNode("tree") : FindNode(on);
+    }
+
+    /// <summary>
+    /// The points a spec rests on: the ones its RESTS ON lines name, and the ones raised on it since
+    /// it was written, by a builder, a comparer or the examiner.
+    /// </summary>
+    public List<string> RestsOn(Node n) =>
+        n.RestsOn.Concat(Points().Where(p => !p.Dropped && RaisedOnNode(p)?.Key == n.Key).Select(p => p.Id)).Distinct().ToList();
+
     // ---------- points, requests, flags ----------
 
     public List<Point> Points() =>

@@ -23,9 +23,11 @@ static class Architecture
         public List<(string Name, string Layer, List<string> Uses)> Systems = new();
         public List<string> Externals = new(), Stores = new();
         public List<(string From, string To, string What)> Flows = new();
+        public List<string> Parts = new();                                    // the parts that run separately, where there is more than one
+        public Dictionary<string, string> PartOf = new(StringComparer.OrdinalIgnoreCase);   // a layer, to the part it belongs to
     }
 
-    static readonly Regex Labeled = new(@"^(LAYER|SYSTEM|EXTERNAL|STORE|FLOW|USES|SHAPE):\s*(.*)$");
+    static readonly Regex Labeled = new(@"^(PART|LAYER|SYSTEM|EXTERNAL|STORE|FLOW|USES|SHAPE):\s*(.*)$");
     static readonly Regex Flow = new(@"^(.+?)\s*->\s*(.+?)\s*(?::\s*(.*))?$");
 
     public static (List<string> Short, Shape Proposed, List<Shape> Others) Parse(IEnumerable<string> lines)
@@ -34,14 +36,14 @@ static class Architecture
         var others = new List<Shape>();
         var brief = new List<string>();
         var cur = proposed;
-        string section = "";
+        string section = "", part = "";
         bool code = false;
         foreach (string raw in lines)
         {
             string l = raw.Trim();
             if (l.StartsWith("```")) { code = !code; continue; }
             if (code) continue;
-            if (l.StartsWith("## ")) { section = l[3..].Trim().ToLowerInvariant(); continue; }
+            if (l.StartsWith("## ")) { section = l[3..].Trim().ToLowerInvariant(); part = ""; continue; }
             if (section == "in short") { if (l.Length > 0) brief.Add(l); continue; }
             var m = Labeled.Match(l);
             if (!m.Success)
@@ -54,8 +56,18 @@ static class Architecture
             var parts = value.Split(" : ", 3);
             switch (m.Groups[1].Value)
             {
-                case "SHAPE": cur = new Shape { Name = parts[0].Trim(), Differs = parts.Length > 1 ? string.Join(" : ", parts.Skip(1)).Trim() : "" }; others.Add(cur); break;
-                case "LAYER": cur.Layers.Add(parts[0].Trim()); break;
+                case "SHAPE": cur = new Shape { Name = parts[0].Trim(), Differs = parts.Length > 1 ? string.Join(" : ", parts.Skip(1)).Trim() : "" }; others.Add(cur); part = ""; break;
+                case "PART": part = parts[0].Trim(); if (!cur.Parts.Any(x => Same(x, part))) cur.Parts.Add(part); break;
+                case "LAYER":
+                {
+                    string layer = parts[0].Trim();
+                    cur.Layers.Add(layer);
+                    // A layer belongs to the part whose PART line it stands under. A model has also named the part in brackets, first on the line.
+                    string of = part.Length > 0 ? part
+                        : parts.Length > 1 && Regex.Match(parts[1], @"^\(([^)]+)\)") is { Success: true } named ? cur.Parts.FirstOrDefault(x => Same(x, named.Groups[1].Value.Trim())) ?? "" : "";
+                    if (of.Length > 0) cur.PartOf[layer] = of;
+                    break;
+                }
                 case "SYSTEM": cur.Systems.Add((parts[0].Trim(), parts.Length > 1 ? Regex.Replace(parts[1].Trim(), @"^LAYER\s+", "") : "", new())); break;
                 case "USES": if (cur.Systems.Count > 0) cur.Systems[^1].Uses.AddRange(Regex.Matches(value, @"[\w\-]+").Select(x => x.Value)); break;
                 case "EXTERNAL": cur.Externals.Add(parts[0].Trim()); break;
@@ -115,6 +127,18 @@ static class Architecture
             for (int i = 0; i < rows[r].Nodes.Count; i++)
                 at[rows[r].Nodes[i].Name] = (W * (i + 1) / (rows[r].Nodes.Count + 1), y, rows[r].Nodes[i].Kind);
         }
+        // A part that runs on its own is outlined around its layers, and named at the outline's top right.
+        string PartOfRow(int r) => s.PartOf.TryGetValue(rows[r].Band, out var of) ? of : "";
+        for (int r = 0; r < rows.Count; r++)
+        {
+            string of = PartOfRow(r);
+            if (of.Length == 0 || (r > 0 && PartOfRow(r - 1) == of)) continue;
+            int last = r;
+            while (last + 1 < rows.Count && PartOfRow(last + 1) == of) last++;
+            double top = 8 + r * RowH + 2, bottom = 8 + (last + 1) * RowH - 2;
+            sb.Append($"<rect x=\"3\" y=\"{N(top)}\" width=\"{N(W - 6)}\" height=\"{N(bottom - top)}\" rx=\"12\" fill=\"none\" stroke=\"#1f4e79\" stroke-width=\"1.4\" stroke-dasharray=\"7 5\"/>");
+            sb.Append($"<text x=\"{N(W - 20)}\" y=\"{N(top + 22)}\" font-size=\"12\" text-anchor=\"end\" fill=\"#1f4e79\">runs on its own: {E(of)}</text>");
+        }
         (double X, double Y) Rim((double X, double Y, char Kind) n, double dx, double dy)
         {
             if (n.Kind == 'S') return (n.X + R * dx, n.Y + R * dy);
@@ -156,7 +180,8 @@ static class Architecture
     /// <summary>The application from outside: one circle, with who and what stands around it and what passes each way.</summary>
     public static string Context(Shape s, string app)
     {
-        bool In(string n) => s.Systems.Any(x => Same(x.Name, n));
+        // At this level a flow names the application itself, one of its parts, or one of its systems.
+        bool In(string n) => Same(n, app) || s.Parts.Any(x => Same(x, n)) || s.Systems.Any(x => Same(x.Name, n));
         var around = s.Externals.Select(e => (Name: e, Kind: 'E')).Concat(s.Stores.Select(k => (Name: k, Kind: 'K'))).ToList();
         if (around.Count == 0) return "";
         const double W = 940, HalfW = 78, HalfH = 22, R = 62;
@@ -216,8 +241,17 @@ static class Architecture
             sb.Append("<h2>From outside</h2>").Append(outside).Append("<p class=\"key\">The application as one circle. A box is someone or something outside it, an open box is something kept, and an arrow is what passes.</p>");
         sb.Append("<h2>Inside: the shape proposed</h2>").Append(Svg(proposed));
         sb.Append("<p class=\"key\">A circle is a system and a band is a layer, the highest at the top. " +
+                  (proposed.Parts.Count > 0 ? "A dashed outline is a part that runs on its own. " : "") +
                   (proposed.Flows.Count > 0 ? "An arrow is what passes between two systems." : "No flows are written yet, so a dashed arrow shows only which system uses which.") + "</p>");
-        var edge = proposed.Flows.Where(f => !(proposed.Systems.Any(x => Same(x.Name, f.From)) && proposed.Systems.Any(x => Same(x.Name, f.To)))).ToList();
+        bool IsPart(string n) => proposed.Parts.Any(x => Same(x, n));
+        var between = proposed.Flows.Where(f => IsPart(f.From) && IsPart(f.To)).ToList();
+        if (between.Count > 0)
+        {
+            sb.Append("<h2>Between the parts that run on their own</h2><table><tr><th>From</th><th>To</th><th>What passes</th></tr>");
+            foreach (var f in between) sb.Append($"<tr><td>{E(f.From)}</td><td>{E(f.To)}</td><td>{E(f.What)}</td></tr>");
+            sb.Append("</table>");
+        }
+        var edge = proposed.Flows.Where(f => !(proposed.Systems.Any(x => Same(x.Name, f.From)) && proposed.Systems.Any(x => Same(x.Name, f.To))) && !between.Contains(f)).ToList();
         if (edge.Count > 0)
         {
             sb.Append("<h2>What crosses its edge</h2><table><tr><th>From</th><th>To</th><th>What passes</th></tr>");

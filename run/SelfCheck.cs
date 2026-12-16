@@ -20,6 +20,8 @@ static class SelfCheck
             "PARALLEL: script 4",
             "| name | via | id | tools | limit |", "|---|---|---|---|---|",
             "| s-opus | script | - | yes | 60 |", "| s-codex | script | - | yes | 60 |", "| s-small | script | - | no | 60 |",
+            // A model on a tool that cannot be called. It holds no seat until the last part of the check.
+            "| s-far | far | - | yes | 60 |",
         });
         var platform = Path.Combine(tmp, "platform");
         var platformFiles = new List<string> { "Draw/Draw.cs", "Grid/Grid.cs", "docs/draw.md", "tests/T.cs", "samples/Demo.cs", "README.md" };
@@ -169,10 +171,12 @@ static class SelfCheck
         var order2 = a.Calls().Select(c => c.Role).ToList();
         string firstSplit = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-decomposer-tree-s-opus").OrderBy(d => d).First(), "task.md"));
         string firstBuild = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-builder-tree-grid-cells-*").OrderBy(d => d).First(), "task.md"));
-        Check(order2.Count(r => r == "architect") == 1 && order2.IndexOf("architect") > order2.LastIndexOf("outfitter") && order2.IndexOf("architect") > order2.IndexOf("surveyor")
-              && order2.IndexOf("architect") < order2.IndexOf("decomposer") && T.Get(T.Read(a.Rel("architecture.md")), "ARCHITECTURE") == "maze"
+        string firstOutfit = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-outfitter-*").OrderBy(d => d).First(), "task.md"));
+        Check(order2.Count(r => r == "architect") == 1 && order2.IndexOf("architect") > order2.IndexOf("surveyor") && order2.IndexOf("architect") < order2.IndexOf("outfitter")
+              && order2.IndexOf("outfitter") < order2.IndexOf("decomposer") && T.Get(T.Read(a.Rel("architecture.md")), "ARCHITECTURE") == "maze"
+              && firstOutfit.Contains("architecture.md, how the application is delivered") && firstOutfit.Contains("survey.md")
               && firstSplit.Contains("architecture.md, the layers") && firstSplit.Contains("are the ones architecture.md gives") && firstBuild.Contains("architecture.md, the layers"),
-            "the layers and what each system offers were set once, after the survey and the outfit and before the breakdown, and the breakdown and the builders were given them");
+            "how the application is delivered and what each system offers were set once, after the survey and before the outfit and the breakdown, and the outfitter, the breakdown and the builders were given the architecture");
         string page2 = File.Exists(a.Rel(Architecture.PageName)) ? T.ReadText(a.Rel(Architecture.PageName)) : "";
         var drawn2 = Architecture.Parse(T.Read(a.Rel("architecture.md")));
         Check(page2.Contains("A maze is made as cells") && page2.Split("<svg").Length == 4 && page2.Split("<circle").Length == 5 && page2.Contains("<h2>From outside</h2>") && page2.Contains("<td>player</td><td>draw</td><td>a size</td>") && page2.Split("<path d=\"M").Length >= 5 && page2.Contains(">the cells</text>") && page2.Contains(">player</text>")
@@ -803,15 +807,16 @@ static class SelfCheck
               && N("tree/grid/cells").State == "chosen" && N("tree").State == "chosen",
             "a binding with no commit on record was checked again in full, once, and is then bound at the platform's commit");
 
-        // 11. What the application is built with. It was chosen beside the frame, and looked at again after the survey.
+        // 11. What the application is built with. It was chosen once the architecture said how the application is
+        // delivered, with the survey in hand.
         var folders = Directory.GetDirectories(a.Rel("calls")).OrderBy(d => d).Select(d => Path.GetFileName(d)!).ToList();
         int brokenDown = folders.FindIndex(d => d.Contains("-decomposer-")), framed = folders.FindIndex(d => d.Contains("-framer-"));
         var beforeBreakdown = folders.Take(Math.Max(brokenDown, 0)).Where(d => d.Contains("-outfitter-")).ToList();
         string builtWith = T.ReadText(Path.Combine(LastCall("*-builder-tree-extra-first-*"), "task.md"));
-        Check(beforeBreakdown.Count is 1 or 2 && folders.IndexOf(beforeBreakdown[0]) > framed && File.Exists(a.Rel($"calls/{beforeBreakdown[^1]}/survey-given.txt"))
+        Check(beforeBreakdown.Count == 1 && folders.IndexOf(beforeBreakdown[0]) > framed && File.Exists(a.Rel($"calls/{beforeBreakdown[^1]}/survey-given.txt"))
               && T.Get(T.Read(a.Rel("outfit.md")), "AFTER SURVEY") == "yes" && T.ReadText(a.Rel("outfit.md")).Contains("The survey marks no need MISSING")
               && a.Points().All(p => p.RaisedByRole != "outfitter"),
-            "what the application is built with was chosen after the frame was written, and with the survey in hand before the breakdown began");
+            "what the application is built with was chosen once, after the frame and with the survey in hand, before the breakdown began");
         Check(builtWith.Contains("outfit.md, what the application is built with") && builtWith.Contains("Where it and pack.md differ, it is the one to follow"),
             "the builder is given the outfit, and told that it comes before the pack where the two differ");
         // An outfit written before the survey was made is looked at again once there is one, and nothing is built meanwhile.
@@ -887,7 +892,7 @@ static class SelfCheck
         if (N("tree/extra/first").State != "chosen") await ByHand(new Job("comparer", "tree/extra/first", "s-opus"));
         Flow.Tidy(a);
         Check(sentBackToBuild.Contains("it is built again") && setAside && next13.Variant != faulty.Variant && next13.Model != faulty.Model
-              && nextTask.Contains("WHAT THE COMPARER FOUND WRONG in every version built before this one")
+              && nextTask.Contains("WHAT WAS FOUND WRONG with the versions built before this one")
               && N("tree/extra/first").State == "chosen" && T.Get(N("tree/extra/first").L, "CHOSEN") == $"extra/first/{next13.Variant}",
             "a piece whose only version had a fault was built again by the next model, which was shown what was wrong, and that version was chosen");
         var byFolder = Flow.Ready(a, new List<string>()).First(j => j.Role == "builder" && j.Target == "tree/extra/second");
@@ -1071,6 +1076,291 @@ static class SelfCheck
         Check(first17 && builderTask17.Contains($"evidence/{T.Get(sent17.L, "FAULTS")}/evidence.md") && second17.Contains("built again: extra/first")
               && !third17.Contains("built again") && N("tree/extra/first").Live().Count == 1 && N("tree/extra/first").State == "chosen",
             "a fault the examiner pins on a piece sets its versions aside and gives its builder the evidence; after two rounds the piece is left as it is; a name that is no piece is passed over");
+
+
+        // 18. What came out of the first run with nobody answering (RUNS.md, 2026-12-16). The rest of the check works on a
+        // small tree made by hand: zone, which holds x, u and b; u uses x.
+        string[] Rows(int n) => new[] { "PLAN:", "| step | call |", "|---|---|" }.Concat(Enumerable.Range(1, n).Select(i => $"| {i} | none |")).ToArray();
+        string[] Leaf(string piece, string state, params string[] more) =>
+            new[] { $"PIECE: {piece}", $"STATE: {state}", $"PURPOSE: Be {piece}.", $"OFFERS: what {piece} gives" }.Concat(more).Concat(new[] { "SETS: 1 version : a direct table of calls" }).Concat(Rows(6)).ToArray();
+        void Version(string key, string name, string by, params string[] more)
+        {
+            var x = N(key);
+            T.Write(x.VersionFile(name), new[] { $"VERSION: {x.Piece}/{name}", $"BUILT BY: {by}" }.Concat(more));
+            T.WriteText(Path.Combine(x.CodeDir(name), "Piece.cs"), "// made by hand\n");
+        }
+        void Chosen(string key, string name) { var x = N(key); T.Set(x.L, "CHOSEN", $"{x.Piece}/{name}"); x.Set("STATE", "chosen"); }
+        void State(string key, string state) { var x = N(key); T.Remove(x.L, "STALE BECAUSE"); x.Set("STATE", state); }
+        string NewPoint(string raisedBy, string rule, params string[] more)
+        {
+            string id = a.NewId("P");
+            T.Write(a.Rel($"points/{id}/point.md"), new[] { $"POINT: {id}", "ABOUT: Is a zone round?", "FOR: owner", $"RAISED BY: {raisedBy}", $"RULE NOW: {rule}", "STATE: open" }.Concat(more));
+            return id;
+        }
+        string Rewrite(string key, params string[] offers) => Roles.Apply(a, new Job("decomposer", key, "s-opus", "revise"),
+            File_($"{key}/spec.md", Leaf(key["tree/".Length..], "draft", new[] { $"OFFERS: {(offers.Length > 0 ? offers[0] : "the same")}" }.Concat(key.EndsWith("/u") ? new[] { "USES: piece zone/x : the base it stands on" } : Array.Empty<string>()).ToArray())
+                .Where((l, i) => !(i == 3 && offers.Length > 0)).ToArray())
+            + $"NODES: {key}\nLEAVES: {key}\nPOINTS: NONE\n", a.NewCallDir("decomposer", key, "s-opus"));
+        N("tree").Set("STATE", "bound");
+        Spec("tree/zone", "PIECE: zone", "STATE: bound", "PURPOSE: Hold a zone.", "OFFERS: a zone", "USES: piece zone/x : its base", "USES: piece zone/u : its top", "SETS: 1 version : it is assembled from its pieces");
+        Spec("tree/zone/x", Leaf("zone/x", "bound"));
+        Spec("tree/zone/u", Leaf("zone/u", "bound", "USES: piece zone/x : the base it stands on"));
+        Version("tree/zone/x", "v1", "s-opus", "RAN: built and ran on one zone");
+        Chosen("tree/zone/x", "v1");
+
+        // A version its builder says it could not run is not chosen with nothing checked: the comparer runs it first.
+        Version("tree/zone/u", "v1", "s-codex", "RAN: NOT RUN: the build was denied access to its output folder");
+        State("tree/zone/u", "building");
+        Flow.Tidy(a);
+        bool unrunWaits = N("tree/zone/u").State == "building" && Flow.Ready(a, new List<string>()).Any(j => j.Role == "comparer" && j.Target == "tree/zone/u");
+        Version("tree/zone/u", "v1", "s-codex", "RAN:");
+        Flow.Tidy(a);
+        bool silentWaits = N("tree/zone/u").State == "building";
+        Version("tree/zone/u", "v1", "s-codex", "RAN: built and ran on one zone");
+        Flow.Tidy(a);
+        Check(unrunWaits && silentWaits && N("tree/zone/u").State == "chosen" && Flow.WasRun(a, new List<string> { "BUILT BY: s-codex" }),
+            "a version whose builder says NOT RUN, or says nothing of running it, goes to the comparer before it can be chosen; one that was run is chosen as before");
+
+        // 19. A tool that cannot be called does not stop the run or hold a point.
+        a.Seats.RemoveAll(l => l.StartsWith("builder:")); a.Seats.Add("builder: s-far, s-opus");
+        Spec("tree/zone/b", Leaf("zone/b", "bound").Select(l => l.StartsWith("SETS:") ? "SETS: 2 versions : it could be read two ways" : l).ToArray());
+        var farLog = new StringWriter();
+        int farEnd = await Scheduler.Run(a, 8, new HashSet<string> { "builder" }, false, farLog, under: "tree/zone/b");
+        var builtB = N("tree/zone/b").Live().Select(v => T.Get(v.L, "BUILT BY")).ToList();
+        Check(builtB.Count == 2 && builtB.All(m => m == "s-opus") && a.Calls().Count(c => c.Model == "s-far" && c.Result.StartsWith("failed")) == 1
+              && farLog.ToString().Contains("Calls through far cannot run") && farLog.ToString().Contains("The run goes on without it") && farLog.ToString().Contains("Nothing more is ready.") && farEnd == 0,
+            "a version whose turn falls to a model that cannot be called is built by the next model in the seat, in the same run, which does not end early");
+        a.Seats.RemoveAll(l => l.StartsWith("builder:")); a.Seats.Add("builder: s-opus, s-codex");
+        a.Seats.RemoveAll(l => l.StartsWith("pushback:")); a.Seats.Add("pushback: s-small, s-far");
+        a.Seats.RemoveAll(l => l.StartsWith("question-writer:")); a.Seats.Add("question-writer: s-opus, s-far");
+        var far = new HashSet<string> { "far" };
+        string pushed19 = NewPoint("builder on nowhere", "Round.", "ROUTE: ask");
+        T.Write(a.Rel($"points/{pushed19}/answers.md"), new[] { "ANSWER 1", "BY: Tester    ON: 2026-01-01", "AS TYPED: square", "RULE AS READ: A zone is square.", "PUSHBACK: s-small ACCEPT", "STATUS: new" });
+        string briefed19 = NewPoint("builder on nowhere", "");
+        T.WriteText(P(briefed19).BriefFile("s-opus"), "KIND: CHOICE\nFOR THE OWNER\nIs it round?\nRULE: It is round.\n");
+        Flow.Tidy(a);
+        bool bothWait = P(pushed19).Last!.Status == "new" && P(briefed19).Route == "";
+        Flow.Tidy(a, far);
+        Check(bothWait && P(pushed19).Last!.Status == "read back" && P(pushed19).RuleNow == "A zone is square." && P(briefed19).Route == "ask" && P(briefed19).RuleNow == "It is round.",
+            "an answer is read back, and a question goes to the person, without the pushback and the brief of a model whose tool cannot be called; with the tool up, both are waited for");
+        a.Seats.RemoveAll(l => l.StartsWith("pushback:")); a.Seats.Add("pushback: s-small, s-codex");
+        a.Seats.RemoveAll(l => l.StartsWith("question-writer:")); a.Seats.Add("question-writer: s-opus, s-codex");
+
+        // 20. How often a spec is written again is limited for each piece that sends it back, not for its life, and
+        // overturning the guess Espalier holds writes it again.
+        var none = new List<string>();
+        for (int i = 0; i < 3; i++) { State("tree/zone/u", "bound"); Flow.SpreadOffer(a, "zone/x", none); }
+        bool thrice = N("tree/zone/u").State == "stale" && Flow.TimesStaleFor(N("tree/zone/u"), "zone/x") == 3;
+        string kept20 = Rewrite("tree/zone/u");
+        bool countKept = Flow.TimesStaleFor(N("tree/zone/u"), "zone/x") == 3;
+        State("tree/zone/u", "bound");
+        int flags20 = a.Items("flags", "F").Count;
+        Flow.SpreadOffer(a, "zone/x", none);
+        // The guess Espalier wrote, if it wrote one. Where it did not, the checks below fail and nothing is thrown.
+        (string Id, string File, List<string> L) Newest(int before) => a.Items("flags", "F").Count > before ? a.Items("flags", "F").Last() : ("none", "", new List<string>());
+        var left20 = Newest(flags20);
+        bool leftAsItIs = N("tree/zone/u").State == "bound" && a.Items("flags", "F").Count == flags20 + 1 && T.Get(left20.L, "BY") == "Espalier" && T.Get(left20.L, "ON") == "zone/u" && T.Get(left20.L, "STATE") == "held";
+        var other20 = N("tree/zone/u"); T.Add(other20.L, "USES", "piece zone/b : something else"); other20.Save();
+        Flow.SpreadOffer(a, "zone/b", none);
+        bool otherPiece = N("tree/zone/u").State == "stale" && Flow.TimesStaleFor(N("tree/zone/u"), "zone/b") == 1;
+        State("tree/zone/u", "bound");
+        try { Owner.Decide(a, true, left20.Id, "overturned", "Tester"); } catch (EspalierError) { }
+        bool overturned = N("tree/zone/u").State == "stale" && Flow.TimesStaleFor(N("tree/zone/u"), "zone/x") == 0 && (T.Get(N("tree/zone/u").L, "STALE BECAUSE") ?? "").Contains(left20.Id);
+        flags20 = a.Items("flags", "F").Count;
+        for (int i = 0; i < 4; i++) { State("tree/zone/u", "bound"); Flow.SpreadOffer(a, "zone/x", none); }
+        var held20 = Newest(flags20);
+        Rewrite("tree/zone/u");
+        Check(thrice && kept20.StartsWith("ok") && countKept && leftAsItIs && otherPiece && overturned
+              && held20.Id != left20.Id && T.Get(held20.L, "STATE") == "held" && a.Items("flags", "F").Any(f => f.Id == held20.Id && T.Get(f.L, "STATE") == "superseded"),
+            "a spec is left as it is after the same piece has sent it back three times, is still written again for another piece, and is written again when that guess is overturned; the guess ends when the spec is next written");
+
+        // 21. A reply is applied only if what it was given still stands.
+        State("tree/zone", "stale"); State("tree/zone/u", "stale");
+        var order21 = new List<string>();
+        var ready21 = Flow.Ready(a, order21);
+        bool aboveFirst = ready21.Any(j => j is { Role: "decomposer", Target: "tree/zone", Variant: "revise" }) && ready21.All(j => j.Target != "tree/zone/u")
+                          && order21.Any(n => n.Contains("read again after the stale spec above"));
+        State("tree/zone", "bound"); State("tree/zone/u", "bound");
+        const string Built = "VERSION: zone/u/v9\nCODE: here\nUSED: NONE\nNOT USED: NONE\nASSUMES: NONE\nFLAGS: NONE\nRAN: built and ran on one zone\n";
+        var build21 = new Job("builder", "tree/zone/u", "s-opus", "v30");
+        string inTime = a.NewCallDir("builder", "tree/zone/u", "s-opus");
+        Roles.Prepare(a, build21, inTime);
+        T.WriteText(Path.Combine(N("tree/zone/u").CodeDir("v30"), "Piece.cs"), "// made by hand\n");
+        string taken21 = Roles.Apply(a, build21, Built, inTime);
+        bool keptWhenSame = taken21 == "ok" && N("tree/zone/u").Live().Any(v => v.Name == "v30");
+        var late21 = new Job("builder", "tree/zone/u", "s-opus", "v31");
+        string tooLate = a.NewCallDir("builder", "tree/zone/u", "s-opus");
+        Roles.Prepare(a, late21, tooLate);
+        var bind21 = new Job("binder", "tree/zone/u", "s-codex");
+        string bindDir = a.NewCallDir("binder", "tree/zone/u", "s-codex");
+        Roles.Prepare(a, bind21, bindDir);
+        Rewrite("tree/zone/u");                                      // another call's reply writes the spec meanwhile
+        T.WriteText(Path.Combine(N("tree/zone/u").CodeDir("v31"), "Piece.cs"), "// made by hand\n");
+        string setAside21 = Roles.Apply(a, late21, Built.Replace("v9", "v31"), tooLate);
+        string unbound21 = Roles.Apply(a, bind21, File_("tree/zone/u/binding.md", "USES: platform (each line): bound as written") + "BOUND: 1\nREBOUND: 0\nRESHAPED: 0\nASKED: NONE\nADAPTERS: NONE\nREQUESTS: NONE\n", bindDir);
+        Check(aboveFirst && keptWhenSame && setAside21.Contains("set aside") && N("tree/zone/u").Live().Count == 0
+              && (T.Get(T.Read(N("tree/zone/u").VersionFile("v31")), "SUPERSEDED") ?? "").Contains("written again while it was being built")
+              && unbound21.Contains("set aside") && N("tree/zone/u").State == "draft" && !a.Has("tree/zone/u/binding.md"),
+            "a stale spec is read again after the stale spec above it; a version, and a binding, made from a spec that another call wrote again meanwhile are set aside");
+        Flow.MarkStale(N("tree/zone/u"), "to try it", "reason A");
+        var read21 = new Job("decomposer", "tree/zone/u", "s-opus", "revise");
+        string readDir = a.NewCallDir("decomposer", "tree/zone/u", "s-opus");
+        Roles.Prepare(a, read21, readDir);
+        Flow.MarkStale(N("tree/zone/u"), "", "reason B");
+        bool bothKept = T.Get(N("tree/zone/u").L, "STALE BECAUSE") == "reason A; reason B";
+        string again21 = Roles.Apply(a, read21, File_("tree/zone/u/spec.md", Leaf("zone/u", "draft", "USES: piece zone/x : the base it stands on")) + "NODES: tree/zone/u\nLEAVES: tree/zone/u\nPOINTS: NONE\n", readDir);
+        bool readAgain = again21.Contains("read again for what changed meanwhile: reason B") && N("tree/zone/u").State == "stale" && T.Get(N("tree/zone/u").L, "STALE BECAUSE") == "reason B";
+        string staleDir = a.NewCallDir("decomposer", "tree/zone/u", "s-opus");
+        Roles.Prepare(a, read21, staleDir);
+        Rewrite("tree/zone/u");
+        string lost21 = Roles.Apply(a, read21, File_("tree/zone/u/spec.md", Leaf("zone/u", "draft")) + "NODES: tree/zone/u\nLEAVES: tree/zone/u\nPOINTS: NONE\n", staleDir);
+        Check(bothKept && readAgain && lost21.Contains("set aside") && N("tree/zone/u").State == "stale" && T.Get(N("tree/zone/u").L, "STALE BECAUSE") == "reason B"
+              && N("tree/zone/u").UsesPieces.Contains("zone/x"),
+            "a reason that arrives while a spec is being read again is kept and the spec is read again for it; a reading made from a spec another call wrote meanwhile is set aside and made again");
+
+        // 22. A settled answer reaches the spec it was raised on, and is carried down from there.
+        State("tree/zone/u", "bound");
+        string byComparer = NewPoint("comparer on zone/u", "The top is flat.");
+        string task22 = Roles.Prepare(a, new Job("builder", "tree/zone/u", "s-opus", "v40"), a.NewCallDir("builder", "tree/zone/u", "s-opus")).Message;
+        Flow.Spread(a, byComparer, "answer 1");
+        bool reached = N("tree/zone/u").State == "stale" && (T.Get(N("tree/zone/u").L, "STALE BECAUSE") ?? "").Contains(byComparer) && !N("tree/zone/u").RestsOn.Contains(byComparer);
+        Version("tree/zone/u", "v41", "s-opus", "RAN: built and ran on one zone");
+        Chosen("tree/zone/u", "v41");
+        Flow.Settled(a, P(byComparer), "answer 2");
+        bool chosenStands = N("tree/zone/u").State == "chosen";
+        var parked22 = N("tree/zone/u"); T.Remove(parked22.L, "CHOSEN"); parked22.Set("STATE", "compared");
+        Flow.Settled(a, P(byComparer), "answer 2");
+        bool waitedForIt = N("tree/zone/u").State == "stale";
+        State("tree", "bound");
+        string byExaminer = NewPoint("examiner on maze", "A zone of one cell is refused.");
+        Flow.Settled(a, P(byExaminer), "answer 1");
+        bool fromTheTop = N("tree").State == "stale" && (T.Get(N("tree").L, "STALE BECAUSE") ?? "").Contains("the examiner raised it");
+        State("tree", "bound");
+        Check(task22.Contains("The top is flat.") && task22.Contains("was settled after the spec was written") && reached && chosenStands && waitedForIt && fromTheTop,
+            "a point raised on a piece after its spec was written is given to its builder; when its rule changes the spec is read again; settled as proposed, it moves a comparison that waited for it, and what the examiner raised is read in from the application's spec");
+        Spec("tree/zone/u/k", Leaf("zone/u/k", "bound"));
+        Flow.MarkStale(N("tree/zone"), "to try it", $"{byExaminer} answer 1");
+        State("tree/zone/u", "bound");
+        var down22 = new Job("decomposer", "tree/zone", "s-opus", "revise");
+        string downDir = a.NewCallDir("decomposer", "tree/zone", "s-opus");
+        Roles.Prepare(a, down22, downDir);
+        string carried22 = Roles.Apply(a, down22,
+            File_("tree/zone/spec.md", "PIECE: zone", "PURPOSE: Hold a zone.", "OFFERS: a zone", "USES: piece zone/x : its base", "USES: piece zone/u : its top", $"RESTS ON: {byExaminer} : a zone of one cell is refused", "SETS: 1 version : it is assembled from its pieces")
+            + File_("tree/zone/u/spec.md", Leaf("zone/u", "draft", "USES: piece zone/x : the base it stands on", "USES: piece zone/u/k : its key", $"RESTS ON: {byExaminer} : a zone of one cell is refused"))
+            + "NODES: tree/zone, tree/zone/u\nLEAVES: NONE\nPOINTS: NONE\n", downDir);
+        var next22 = Flow.Ready(a, new List<string>()).FirstOrDefault(j => j is { Role: "decomposer", Target: "tree/zone/u" });
+        string nextTask22 = next22 == null ? "" : Roles.Prepare(a, next22, a.NewCallDir("decomposer", "tree/zone/u", "s-opus")).Message;
+        Check(carried22.Contains("1 below it to be read again in turn") && N("tree/zone/u").State == "stale" && (T.Get(N("tree/zone/u").L, "STALE BECAUSE") ?? "").Contains(Roles.FromAbove)
+              && next22 is { Variant: "revise" } && nextTask22.Contains("It was written again by the reading of the spec above it") && nextTask22.Contains("STANDS:"),
+            "a spec with pieces of its own that the reading above it wrote again is read again in turn, so that a change is carried down level by level");
+        Rewrite("tree/zone/u");
+        State("tree/zone/u", "building"); State("tree/zone/u/k", "chosen");
+        Version("tree/zone/u", "v50", "s-opus", "RAN: built and ran on one zone");
+        string decided22 = Roles.Apply(a, new Job("comparer", "tree/zone/u", "s-codex"),
+            File_("evidence/NEW-1/evidence.md", "The only version spells the key two ways.") + File_("points/NEW-2/point.md", "POINT: NEW-2", "ABOUT: How is the key spelled?", "LEVEL: detail", "PROPOSED: In lower case.")
+            + "EVIDENCE: NEW-1\nINPUTS: 0 real, 1 generated\nDIFFERENCE: BUG: 1: two spellings\nFORWARD: NONE\nPOINTS: NEW-2\n", a.NewCallDir("comparer", "tree/zone/u", "s-codex"));
+        Check(decided22.Contains("it is built again") && !decided22.Contains("a person is asked") && N("tree/zone/u").State == "bound" && N("tree/zone/u").Live().Count == 0,
+            "a comparison that sends nothing forward and raises only a detail it decided asks nobody, so the piece is built again and does not wait for the owner");
+
+        // 23. A fault found in a piece from above goes back to that piece.
+        State("tree/zone", "building"); State("tree/zone/u", "bound");
+        string Below(string v) => Roles.Apply(a, new Job("comparer", "tree/zone", "s-codex"),
+            File_("evidence/NEW-1/evidence.md", "A click takes 100 seconds, nearly all of it in zone/x.")
+            + $"EVIDENCE: NEW-1\nINPUTS: 0 real, 1 generated\nDIFFERENCE: BUG: 1: too slow\nFAULT IN: `zone/x/{v}` (the base): one search for each link\nFAULT IN: nosuch: nothing\nFAULT IN: extra/first: it is not under zone, and zone does not use it\nFORWARD: NONE\nPOINTS: NONE\n",
+            a.NewCallDir("comparer", "tree/zone", "s-codex"));
+        int elsewhere23 = N("tree/extra/first").Live().Count;
+        string first23 = Below("v1");
+        var sent23 = N("tree/zone/x");
+        bool sentDown = first23.Contains("it is built again after zone/x") && sent23.State == "bound" && sent23.Live().Count == 0 && (T.Get(sent23.L, "FAULTS") ?? "").StartsWith("E")
+                        && (T.Get(T.Read(sent23.VersionFile("v1")), "SUPERSEDED") ?? "").StartsWith(Flow.FoundFromAbove) && N("tree/zone").State == "building";
+        string shown23 = Roles.Prepare(a, new Job("builder", "tree/zone/x", "s-opus", "v2"), a.NewCallDir("builder", "tree/zone/x", "s-opus")).Message;
+        Version("tree/zone/x", "v2", "s-opus", "RAN: built and ran on one zone"); Chosen("tree/zone/x", "v2"); State("tree/zone", "building");
+        string second23 = Below("v2");
+        Version("tree/zone/x", "v3", "s-opus", "RAN: built and ran on one zone"); Chosen("tree/zone/x", "v3"); State("tree/zone", "building");
+        string third23 = Below("v3");
+        Check(sentDown && shown23.Contains($"evidence/{T.Get(sent23.L, "FAULTS")}/evidence.md") && shown23.Contains("WHAT WAS FOUND WRONG") && second23.Contains("after zone/x")
+              && !third23.Contains("after zone/x") && N("tree/zone/x").State == "chosen" && N("tree/zone/x").Live().Count == 1
+              && elsewhere23 > 0 && N("tree/extra/first").Live().Count == elsewhere23,
+            "a fault the comparer pins on a piece below the one it compared sends that piece back to its builders with the evidence, twice at most, and the piece compared is built again after it; a piece it neither holds nor uses is left alone");
+        State("tree/zone/u", "bound");
+        // zone/b is chosen too, and is not a piece that zone/u uses: a report on it from zone/u's builder is passed over.
+        Chosen("tree/zone/b", N("tree/zone/b").Live()[0].Name);
+        string Reports(string v) => Roles.Apply(a, new Job("builder", "tree/zone/u", "s-opus", v),
+            Built.Replace("v9", v).Replace("RAN:", "FAULT IN: zone/x (chosen): its project names a folder that is not there\nFAULT IN: zone/b: it is not one this piece uses\nRAN:"), a.NewCallDir("builder", "tree/zone/u", "s-opus"));
+        T.WriteText(Path.Combine(N("tree/zone/u").CodeDir("v60"), "Piece.cs"), "// made by hand\n");
+        string told23 = Reports("v60");
+        var asked23 = N("tree/zone/x");
+        var look23 = Flow.Ready(a, new List<string>()).FirstOrDefault(j => j is { Role: "comparer", Target: "tree/zone/x" });
+        string lookDir = a.NewCallDir("comparer", "tree/zone/x", "s-codex");
+        string lookTask23 = look23 == null ? "" : Roles.Prepare(a, look23, lookDir).Message;
+        bool reported = told23.Contains("a fault reported in zone/x") && !told23.Contains("zone/b") && asked23.State == "chosen" && T.All(asked23.L, Flow.Questioned).Count == 1
+                        && T.All(asked23.L, Flow.Questioned)[0].StartsWith("zone/x/v3 : zone/u/v60 : its project names") && lookTask23.Contains("what a piece that uses it reported") && lookTask23.Contains("its project names a folder that is not there");
+        string stood23 = Roles.Apply(a, new Job("comparer", "tree/zone/x", "s-codex"),
+            File_("evidence/NEW-1/evidence.md", "Built and ran zone/x/v3 alone. The folder is there.") + "EVIDENCE: NEW-1\nINPUTS: 0 real, 1 generated\nDIFFERENCE: NONE\nFORWARD: zone/x/v3\nPOINTS: NONE\n", lookDir);
+        var after23 = N("tree/zone/x");
+        T.WriteText(Path.Combine(N("tree/zone/u").CodeDir("v61"), "Piece.cs"), "// made by hand\n");
+        string again23 = Reports("v61");
+        Check(reported && stood23.Contains("the version reported on stands") && after23.State == "chosen" && after23.Chosen == "zone/x/v3" && T.All(after23.L, Flow.Stood).Contains("zone/x/v3")
+              && T.All(after23.L, Flow.Questioned).Count == 0 && N("tree/zone/u").Live().Any(v => v.Name == "v60") && again23 == "ok" && T.All(N("tree/zone/x").L, Flow.Questioned).Count == 0
+              && Flow.Ready(a, new List<string>()).All(j => !(j.Role == "comparer" && j.Target == "tree/zone/x")),
+            "a fault a builder reports in the chosen version of a piece it uses is looked at by the comparer, with the report, while the version stays chosen; a version that stood is not looked at again on a second report");
+        // The comparer looks at a reported version and asks a person instead of deciding: the version stays chosen meanwhile.
+        Version("tree/zone/x", "v4", "s-opus", "RAN: built and ran on one zone"); Chosen("tree/zone/x", "v4");
+        T.WriteText(Path.Combine(N("tree/zone/u").CodeDir("v62"), "Piece.cs"), "// made by hand\n");
+        Reports("v62");
+        bool reportedAgain = T.All(N("tree/zone/x").L, Flow.Questioned).Any(q => q.StartsWith("zone/x/v4 : zone/u/v62"));
+        string unsure23 = Roles.Apply(a, new Job("comparer", "tree/zone/x", "s-codex"),
+            File_("evidence/NEW-1/evidence.md", "The folder is there on one machine and not on another.") + File_("points/NEW-2/point.md", "ABOUT: Should the folder be there at all?", "", "(a) Yes.", "(b) No.")
+            + "EVIDENCE: NEW-1\nINPUTS: 0 real, 1 generated\nDIFFERENCE: NONE\nFORWARD: NONE\nPOINTS: NEW-2\n", a.NewCallDir("comparer", "tree/zone/x", "s-codex"));
+        Check(reportedAgain && unsure23.Contains("a person is asked") && N("tree/zone/x").State == "chosen" && N("tree/zone/x").Chosen == "zone/x/v4" && N("tree/zone/x").Live().Count == 2,
+            "where the comparer, looking at a reported version, asks a person instead of deciding, the version stays chosen and nothing built on it moves");
+
+        // 24. The architect comes before the outfitter, and the seat it names on a point is kept.
+        var home2 = Path.Combine(tmp, "second");
+        var dir2 = Path.Combine(home2, App.StateFolder);
+        T.Write(Path.Combine(dir2, "app.md"), new[] { "APP: second", "PACK: ../pack", "CODE: code" });
+        T.Write(Path.Combine(dir2, "description.md"), new[] { "A second tool." });
+        T.Write(Path.Combine(dir2, "roles.md"), new[] { "owner: Tester", "cataloger: s-opus", "framer: s-opus", "surveyor: s-opus", "decomposer: s-opus", "hold: cataloger" });
+        T.Write(Path.Combine(dir2, "frame.md"), new[] { "# Frame", "1. STATED: It is a second tool." });
+        T.Write(Path.Combine(dir2, "survey.md"), new[] { "A second tool: EXISTS, Lib.Grid" });
+        var b = new App(espalier, home2);
+        var notes24 = new List<string>();
+        var first24 = Flow.Ready(b, notes24);
+        bool architectFirst = first24.Any(j => j.Role == "architect") && first24.All(j => j.Role is not ("outfitter" or "decomposer")) && notes24.Any(n => n.Contains("once the architecture says how it is delivered"));
+        T.Write(Path.Combine(dir2, "architecture.md"), new[] { "ARCHITECTURE: second" });
+        notes24 = new List<string>();
+        var then24 = Flow.Ready(b, notes24);
+        bool outfitNext = then24.Any(j => j.Role == "outfitter") && then24.All(j => j.Role is not ("architect" or "decomposer")) && notes24.Any(n => n.Contains("with the architecture and the survey in hand"));
+        string seats24 = Roles.Apply(a, new Job("architect", "app", "s-opus"), File_("architecture.md", "ARCHITECTURE: maze")
+            + File_("points/NEW-1/point.md", "ABOUT: Which targets is it delivered to?", "FOR: owner", "", "(a) A page in a browser.", "(b) A console program.")
+            + File_("points/NEW-2/point.md", "ABOUT: Which architecture does the page follow?", "", "(a) Layered.", "(b) Client and server.")
+            + "SYSTEMS: 2\nFORMS: NONE\nPOINTS: NEW-1, NEW-2\n", a.NewCallDir("architect", "app", "s-opus"));
+        var raised24 = a.Points().Where(p => p.RaisedByRole == "architect").TakeLast(2).ToList();
+        Check(architectFirst && outfitNext && seats24.StartsWith("ok (2 points raised") && raised24.Count == 2 && raised24[0].For == "owner" && raised24[1].For == "tech-lead",
+            "with a frame and a survey the architecture is written before the outfit, and the outfit before the breakdown; a point the architect names the owner on stays the owner's, and its others go to the tech-lead seat");
+
+        // 25. The page draws the parts that run on their own and what passes at the top level, and a point is a question.
+        var drawn25 = Architecture.Parse(new[]
+        {
+            "## Flows", "EXTERNAL: player : whoever asks", "FLOW: player -> maze : a size", "FLOW: maze -> player : a picture", "FLOW: core -> screen : compiled in",
+            "## Parts", "PART: core : the steps, inside whatever holds them", "PART: screen : the page",
+            "## Layers", "LAYER: model : (core) the cells", "LAYER: view : (screen) what is drawn",
+            "## Systems", "SYSTEM: grid : LAYER model : the cells", "SYSTEM: draw : LAYER view : the picture",
+            "## Other shapes", "SHAPE: one part : everything in the page", "PART: page : all of it", "LAYER: all : everything", "SYSTEM: maze : LAYER all : cells and picture",
+        });
+        string outside25 = Architecture.Context(drawn25.Proposed, "maze"), inside25 = Architecture.Svg(drawn25.Proposed);
+        Check(drawn25.Proposed.Parts.SequenceEqual(new[] { "core", "screen" }) && drawn25.Proposed.PartOf["model"] == "core" && drawn25.Proposed.PartOf["view"] == "screen"
+              && drawn25.Others.Count == 1 && drawn25.Others[0].PartOf["all"] == "page" && outside25.Split("<line").Length == 3 && outside25.Contains(">a size</tspan>")
+              && inside25.Contains("runs on its own: core") && inside25.Contains("runs on its own: screen") && inside25.Split("stroke-dasharray=\"7 5\"").Length == 3,
+            "the page draws what passes between the application and what is outside it when a flow names the application, and outlines each part that runs on its own around its layers");
+        T.WriteText(Path.Combine(N("tree/zone/u").CodeDir("v70"), "Piece.cs"), "// made by hand\n");
+        Roles.Apply(a, new Job("builder", "tree/zone/u", "s-opus", "v70"),
+            File_("points/NEW-1/point.md", "POINT: NEW-1", "ABOUT: tree/zone/u", "", "How tall is the top of a zone?") + File_("points/NEW-2/point.md", "POINT: NEW-2", "ABOUT: tree/zone/u") + Built.Replace("v9", "v70"),
+            a.NewCallDir("builder", "tree/zone/u", "s-opus"));
+        var named25 = a.Points().TakeLast(2).ToList();
+        Roles.Apply(a, new Job("question-writer", named25[1].Id, "s-opus"), "KIND: CHOICE\nFOR THE OWNER\nHow wide is the top of a zone?\nA: one cell\nRULE: One cell.\n", a.NewCallDir("question-writer", named25[1].Id, "s-opus"));
+        Check(named25[0].About == "How tall is the top of a zone?" && named25[1].About == "tree/zone/u" && P(named25[1].Id).About == "How wide is the top of a zone?",
+            "a point whose question line holds only the path of a piece takes its question from its own first sentence, or from the first brief written for it");
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

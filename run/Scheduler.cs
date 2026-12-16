@@ -94,6 +94,9 @@ static class Scheduler
 
     const string Launched = "launched by process";
 
+    /// <summary>How long a tool that could not be called is left alone before a call is sent to it again.</summary>
+    public static TimeSpan TryAgainAfter = TimeSpan.FromMinutes(30);
+
     /// <summary>
     /// Marks as stopped every call that a run launched, that is still recorded as running, and whose
     /// run is gone. One scheduler runs at a time, so when one starts, what an earlier one left running
@@ -189,7 +192,9 @@ static class Scheduler
         Process? ollama = null;
         bool ollamaChecked = false;
         var told = new HashSet<string>();
-        var down = new HashSet<string>();        // tools whose calls could not run at all; left alone for the rest of the run
+        // Tools whose calls could not run at all, and when that was seen. Nothing waits on one, and it is tried again after a while.
+        var down = new Dictionary<string, DateTime>();
+        var leftForDown = false;
         int done = 0;
         try
         {
@@ -197,10 +202,17 @@ static class Scheduler
             {
                 List<Job> ready;
                 var notes = new List<string>();
+                // A usage limit ends and a sign-in is renewed, so a tool that could not be called is tried again later in the same run.
+                foreach (string via in down.Where(d => DateTime.UtcNow - d.Value >= TryAgainAfter).Select(d => d.Key).ToList())
+                {
+                    down.Remove(via);
+                    log.WriteLine($"  note    Calls through {via} are tried again.");
+                }
+                var downNow = down.Keys.ToHashSet();
                 using (a.Lock())
                 {
-                    Flow.Tidy(a);
-                    ready = Flow.Ready(a, notes, down);
+                    Flow.Tidy(a, downNow);
+                    ready = Flow.Ready(a, notes, downNow);
                     // While it watches with nothing to do, the board is written only when something changed.
                     string state = string.Join("|", ready.Select(j => j.Key)) + "#" + string.Join("|", notes) + "#" + string.Join("|", running.Values.Select(j => j.Key))
                                    + "#" + (File.Exists(a.Rel("ledger.md")) ? new FileInfo(a.Rel("ledger.md")).Length : 0);
@@ -217,7 +229,7 @@ static class Scheduler
                         if (only != null && !only.Contains(job.Role)) continue;
                         if (!InScope(job)) continue;
                         var m = a.Machine.Models[job.Model];
-                        if (down.Contains(m.Via)) continue;
+                        if (down.ContainsKey(m.Via)) continue;
                         if (running.Count >= max || running.Values.Count(r => a.Machine.Models[r.Model].Via == m.Via) >= a.Machine.Parallel(m.Via))
                             continue;
                         if (dry) { log.WriteLine($"  would start  {job}"); continue; }
@@ -237,6 +249,7 @@ static class Scheduler
                     string now = string.Join("\n", notes);
                     if (now != said) foreach (var n in notes) log.WriteLine("  note    " + n);
                     said = now;
+                    leftForDown = ready.Any(j => (only == null || only.Contains(j.Role)) && InScope(j) && down.ContainsKey(a.Machine.Models[j.Model].Via));
                     if (!watch || dry || cts.IsCancellationRequested) break;
                     try { await Task.Delay(2000, cts.Token); } catch (OperationCanceledException) { break; }
                     continue;
@@ -263,10 +276,11 @@ static class Scheduler
                     }
                     else outcome = Finish(a, j, callDir, result);
                     log.WriteLine($"  done    {j}  {result.Seconds:0}s  {outcome}");
-                    if (outcome.StartsWith("failed") && down.Add(a.Machine.Models[j.Model].Via))
+                    if (outcome.StartsWith("failed") && down.TryAdd(a.Machine.Models[j.Model].Via, DateTime.UtcNow))
                     {
                         var err = T.Read(Path.Combine(callDir, "stderr.txt")).FirstOrDefault(l => l.Trim().Length > 0) ?? "";
-                        log.WriteLine($"\n  Calls through {a.Machine.Models[j.Model].Via} cannot run, so no more are started in this run: {T.OneLine(err)}\n  See {callDir}\n");
+                        log.WriteLine($"\n  Calls through {a.Machine.Models[j.Model].Via} cannot run: {T.OneLine(err)}\n  The run goes on without it: what another model in the same seat can do goes to that model, " +
+                                      $"and a brief or a pushback that only it could give is not waited for. It is tried again in {TryAgainAfter.TotalMinutes:0} minutes.\n  See {callDir}\n");
                     }
                 }
                 catch (AlreadyRunning e)
@@ -288,7 +302,7 @@ static class Scheduler
             Console.CancelKeyPress -= onCancel;
             if (ollama is { HasExited: false }) { try { ollama.Kill(true); } catch (InvalidOperationException) { } }
         }
-        if (!dry) log.WriteLine($"\n{done} calls. {(down.Count > 0 ? $"Stopped early: {string.Join(", ", down)} could not be called." : "Nothing more is ready.")} What is waiting on whom: {a.Rel("board.md")}");
-        return down.Count > 0 ? 1 : 0;
+        if (!dry) log.WriteLine($"\n{done} calls. {(leftForDown ? $"Stopped early: what is left needs {string.Join(", ", down.Keys)}, which could not be called." : "Nothing more is ready.")} What is waiting on whom: {a.Rel("board.md")}");
+        return leftForDown ? 1 : 0;
     }
 }

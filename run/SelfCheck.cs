@@ -1378,6 +1378,41 @@ static class SelfCheck
         Check(named25[0].About == "How tall is the top of a zone?" && named25[1].About == "tree/zone/u" && P(named25[1].Id).About == "How wide is the top of a zone?",
             "a point whose question line holds only the path of a piece takes its question from its own first sentence, or from the first brief written for it");
 
+        // 26. The Antigravity CLI's call, as far as it can be checked without the tool: its arguments, the line it is sent,
+        // and what is read from what it writes. The events below are the ones the tool's documentation shows, except the
+        // one that ends in an error, which is made up from the fields the documentation names.
+        var agyRoot = Path.Combine(tmp, "agy");
+        T.Write(Path.Combine(agyRoot, "machine.md"), new[] { "AGY MODE: auto", "| name | via | id | tools | limit |", "|---|---|---|---|---|", "| g | agy | gemini-x | yes | 60 |", "| g-own | agy | default | yes | 60 |" });
+        var agyMachine = new Machine(agyRoot);
+        string withTools = string.Join(" ", Callers.AgyArgs(agyMachine, agyMachine.Models["g"], true));
+        string replyOnly = string.Join(" ", Callers.AgyArgs(agyMachine, agyMachine.Models["g-own"], false));
+        T.Write(Path.Combine(agyRoot, "machine.md"), new[] { "AGY MODE: skip-permissions" });
+        string approved = string.Join(" ", Callers.AgyArgs(new Machine(agyRoot), agyMachine.Models["g-own"], true));
+        Check(withTools == "--input-format stream-json --output-format stream-json --model gemini-x --mode auto"
+              && replyOnly == "--input-format stream-json --output-format stream-json"
+              && approved == "--input-format stream-json --output-format stream-json --dangerously-skip-permissions",
+            "an Antigravity call reads and writes one event to a line, names its model unless the tool is to pick it, and is given machine.md's mode only when it has tools");
+        string sent26 = System.Text.Encoding.UTF8.GetString(Callers.AgyInput("The role.\nIts second line.", "The \"message\"."));
+        using (var sentDoc = System.Text.Json.JsonDocument.Parse(sent26))
+            Check(sent26.EndsWith('\n') && sent26.TrimEnd('\n').IndexOf('\n') < 0 && sentDoc.RootElement.GetProperty("event").GetString() == "user"
+                  && sentDoc.RootElement.GetProperty("message").GetProperty("content").GetString() == "The role.\nIts second line.\nThe \"message\".",
+                "the role and the message go to it as one line on standard input, the role first");
+        var events26 = new[]
+        {
+            """{"event":"init","conversation_id":"c3b6","init":{"cwd":"/home/user/project","tools":["ask_permission","run_command","write_to_file"],"permission_mode":"request-review"}}""",
+            """{"event":"step_update","step_update":{"conversation_id":"c3b6","step_index":0,"state":"DONE","step_type":"user_input"}}""",
+            """{"event":"step_update","step_update":{"conversation_id":"c3b6","step_index":2,"state":"ACTIVE","step_type":"agent_response","text_delta":"apple"}}""",
+            """{"event":"step_update","step_update":{"conversation_id":"c3b6","step_index":2,"state":"DONE","step_type":"agent_response","text_delta":"\n","duration_seconds":1.17,"usage":{"input_tokens":30384,"output_tokens":4,"total_tokens":30388}}}""",
+            """{"event":"result","result":{"conversation_id":"c3b6","status":"SUCCESS","response":"apple\n","duration_seconds":1.43,"num_turns":1,"usage":{"input_tokens":30384,"output_tokens":4,"total_tokens":30388}}}""",
+        };
+        var whole26 = Callers.ReadAgy(events26);
+        var cutOff26 = Callers.ReadAgy(events26.Take(4));
+        var error26 = Callers.ReadAgy(events26.Take(2).Append("""{"event":"result","result":{"conversation_id":"c3b6","status":"ERROR","error":"quota exhausted","num_turns":1}}"""));
+        Check(whole26.Reply == "apple\n" && !whole26.Failed && whole26.Note == "status=SUCCESS turns=1 mode=request-review"
+              && cutOff26.Reply == "" && cutOff26.Text == "apple\n" && !cutOff26.Failed
+              && error26.Failed && error26.Reply == "" && error26.Note == "status=ERROR turns=1 mode=request-review error=quota exhausted",
+            "its reply is the response of the last result it wrote, a call that was cut off keeps the text written so far, and a turn that ended in an error with no response counts as the tool failing");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");

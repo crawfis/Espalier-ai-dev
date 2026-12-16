@@ -53,11 +53,14 @@ OLLAMA CONTEXT: 32768
 - **AGY MODE** is how much an Antigravity call with tools may do, since nobody is there
   to approve it. `auto` lets it edit files in its working folder, read outside it, and
   run commands in the tool's sandbox. `accept-edits` lets it edit there and run nothing.
-  In both, what would need approval is skipped: the call goes on, and the tool names
-  what it skipped in the call's `stderr.txt`. `skip-permissions` approves everything,
-  and nothing then keeps a call off the platform or the state but its own instructions.
-  `default` leaves the mode to the tool's own settings. A call without tools is given
-  no mode.
+  In both, what would need approval is refused, and the call may then end with no
+  reply: the tool says what it refused in the call's `stderr.txt`, and the call's
+  record repeats it. What `auto` may run outside the sandbox without asking is set in
+  the tool's own settings, `~/.gemini/antigravity-cli/settings.json`, as rules under
+  `permissions.allow`. On Windows a rule has to match the whole command line, so it is
+  written as a pattern. `skip-permissions` approves everything, and nothing then keeps
+  a call off the platform or the state but its own instructions. `default` leaves the
+  mode to the tool's own settings. A call without tools is given no mode.
 - **GIT** is used only to ask which commit a platform is at and which of its files
   changed between two commits. Nothing is written with it.
 - **PARALLEL** is how many calls may run at once through each tool.
@@ -87,9 +90,9 @@ now holds its call for 60.
 
 The `agy` lines were written on 2026-12-16 from the tool's documentation, and run
 against a stand-in that writes what the documentation shows. On the tool itself, on
-this machine, one call without tools has been answered. No call with tools has run, so
-`AGY MODE` is untried. The two newest local rows answered `espalier models --try` the
-same day and have held no seat. A local model that has not been downloaded is
-downloaded by that check, so `ollama pull` a new one first.
+this machine, calls without tools have been answered and six builds have run in
+`auto`, all on 2026-12-16. `RUNS.md` says what they showed. The two newest local rows
+answered `espalier models --try` the same day. A local model that has not been
+downloaded is downloaded by that check, so `ollama pull` a new one first.
 
 Check every model with one line each: `espalier models --try`

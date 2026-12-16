@@ -82,8 +82,25 @@ static class Program
             .Where(f => File.GetLastWriteTimeUtc(f) > at).OrderByDescending(File.GetLastWriteTimeUtc).Select(Path.GetFileName).FirstOrDefault();
     }
 
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern uint SetErrorMode(uint mode);
+
+    /// <summary>
+    /// Nobody is there to close a dialog. On Windows a program that dies of an error it did not handle may put one up,
+    /// and it stays until someone closes it. This tells Windows to show none, for this program and for every program
+    /// it starts: a program takes the setting from the one that started it. The program that died still ends with its
+    /// error on standard error and its exit code, which is what a call reads.
+    /// </summary>
+    static void NoErrorDialogs()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        const uint failCriticalErrors = 0x0001, noFaultDialog = 0x0002, noOpenFileDialog = 0x8000;
+        SetErrorMode(failCriticalErrors | noFaultDialog | noOpenFileDialog);
+    }
+
     static async Task<int> Main(string[] argv)
     {
+        NoErrorDialogs();
         try { return await Go(argv); }
         catch (EspalierError e) { Console.Error.WriteLine(e.Message); return 2; }
     }

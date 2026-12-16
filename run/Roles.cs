@@ -35,6 +35,13 @@ static class Roles
     /// </summary>
     public static bool WorksWithFiles(string role, Model m) => m.Tools && role is not ("pushback" or "collision" or "answer-writer");
 
+    /// <summary>The line of a spec that names the call whose reply last wrote it.</summary>
+    public const string WrittenIn = "WRITTEN IN";
+    /// <summary>The file in a call's folder that says which writing of the spec the call was given, and why the spec was stale then.</summary>
+    const string GivenFile = "spec-given.txt";
+    /// <summary>How the reason begins when a spec is stale because the reading of the spec above it wrote it again.</summary>
+    public const string FromAbove = "the spec above it was read again and wrote this one again";
+
     public static Prepared Prepare(App a, Job job, string callDir)
     {
         Model model = a.Machine.Models.TryGetValue(job.Model, out var mm) && mm != null ? mm : new Model(job.Model, "person", "", true, 0);
@@ -222,6 +229,7 @@ static class Roles
                 Give("frame.md", Frame);
                 GivePack("pack.md", "how the platform is worked with. Under \"Building on it\" it says what an application on it is usually written in and how it is built");
                 GivePack("parts.md", "the platform's parts, with one line on what each is for");
+                if (a.Has("architecture.md")) Give("architecture.md", "how the application is delivered: its targets, the parts that run separately, and the architecture of each. Take the kind of program from it");
                 // Whether this writing had the survey to read is kept with the call: an outfit written with it is not written for it again.
                 if (a.Has("survey.md"))
                 {
@@ -316,18 +324,30 @@ static class Roles
                     if (job.Variant == "revise" && n.UsesPieces.Count > 0)
                         Body("what changed in what it uses", OfferChanges(a, n) is { Count: > 0 } changes ? string.Join("\n\n", changes)
                             : "No piece it uses offers anything different from when this spec was last written or read again.");
-                    Body("what to write", job.Variant == "revise"
-                        ? $"The spec {n.Key}/spec.md is stale ({T.Get(n.L, "STALE BECAUSE")}).\n" +
-                          ((T.Get(n.L, "STALE BECAUSE") ?? "").Contains("architecture.md")
+                    string staleFor = T.Get(n.L, "STALE BECAUSE") ?? "";
+                    Body("what to write", job.Variant == "revise" && staleFor.Contains(FromAbove)
+                        ? $"The spec {n.Key}/spec.md is stale ({staleFor}).\n" +
+                          "It was written again by the reading of the spec above it, so it already says what changed. Its own pieces have\n" +
+                          "not been read against it yet. Write again the spec of each piece that must change, and leave the others.\n" +
+                          $"Do not write {n.Key}/spec.md again unless it still says something untrue. If you leave it, end your reply with the line\n" +
+                          "STANDS: <one sentence: which pieces you wrote again, or why none had to change>\n" +
+                          "Keep each OFFERS line word for word unless the change makes it untrue: every spec that uses a piece is read\n" +
+                          "again when that piece's OFFERS line changes."
+                        : job.Variant == "revise"
+                        ? $"The spec {n.Key}/spec.md is stale ({staleFor}).\n" +
+                          (staleFor.Contains("architecture.md")
                               ? "Read it against architecture.md: its layer, what it offers and the systems it uses are the ones the architecture gives.\n" : "") +
                           "First decide whether anything it says depends on what changed. Where a piece it uses offers something\n" +
                           "different, the change is shown above: what it offered before, and what it offers now.\n" +
+                          "Where a rule was settled after the spec was written, the rule is among the current rules above, and the spec\n" +
+                          "may not name it yet: it must say what the rule asks, and rest on it.\n" +
                           "If nothing in the spec depends on the change, write no file, and end your reply with the line\n" +
                           "STANDS: <one sentence on why the spec still holds>\n" +
                           "The spec and its binding are then kept as they are.\n" +
                           "Otherwise write it again for the current rules. Change only what the change touches. Keep its OFFERS line\n" +
                           "word for word unless the change makes it untrue: every spec that uses this one is read again when that\n" +
-                          "line changes. If its pieces must change too, write their specs again as well."
+                          "line changes. If its pieces must change too, write their specs again as well.\n" +
+                          "A piece of its own that you write again, and that has pieces of its own, is read again in turn after this call."
                         : $"Split {n.Piece}. Write {n.Key}/<piece>/spec.md for each piece, and write {n.Key}/spec.md again with a\n" +
                           $"USES: piece line for each. If {n.Piece} is already small enough to be a mini-spec, write\n" +
                           $"{n.Key}/spec.md again with its PLAN instead. Keep its OFFERS line word for word unless what it\n" +
@@ -359,7 +379,7 @@ static class Roles
                         " Keep an entry that still holds,\nword for word. Where a member now does something else, go through your role's steps for that entry. Write\n" +
                         $"_out/{n.Key}/binding.md again in full, and the spec only if a line of it must change.");
                 }
-                Body("current rules", a.RulesText(n.RestsOn));
+                Body("current rules", a.RulesText(a.RestsOn(n)));
                 break;
             }
 
@@ -490,9 +510,10 @@ static class Roles
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit + ". Where it and pack.md differ, it is the one to follow");
                 if (a.Has("architecture.md")) Give("architecture.md", Architecture);
                 Give($"{n.Key}/spec.md", "THE SPEC TO BUILD");
-                // The versions built before this one were all found at fault: this builder is shown what was wrong.
+                // The versions built before this one were found at fault, by the comparer, by the comparer of a piece
+                // that uses this one, or by the examiner: this builder is shown what was wrong.
                 if (T.Get(n.L, "FAULTS") is { Length: > 0 } faults && a.Has($"evidence/{faults}/evidence.md"))
-                    Give($"evidence/{faults}/evidence.md", "WHAT THE COMPARER FOUND WRONG in every version built before this one. They were set aside. Do not repeat their faults");
+                    Give($"evidence/{faults}/evidence.md", "WHAT WAS FOUND WRONG with the versions built before this one. They were set aside. Do not repeat their faults");
                 Give($"{n.Key}/binding.md", "how each platform member it names was checked");
                 var uses = new List<string>();
                 foreach (var u in n.UsesPieces.Concat(a.Nodes().Where(c => c.ParentKey == n.Key && !c.IsAlt).Select(c => c.Piece)).Distinct())
@@ -511,7 +532,8 @@ static class Roles
                     var index = T.Read(Path.Combine(a.PackDir, "purpose-index.md")).Where(l => members.Any(m => l.Contains(m.Split('.')[0]))).ToList();
                     if (index.Count > 0) Body("pack/purpose-index.md, the lines for the members it names", string.Join("\n", index));
                 }
-                Body("current rules", a.RulesText(n.RestsOn) + "Where a RESTS ON line in the spec and the current rule differ, the current rule holds.");
+                Body("current rules", a.RulesText(a.RestsOn(n)) + "Where a RESTS ON line in the spec and the current rule differ, the current rule holds.\n" +
+                                      "A rule listed here that no RESTS ON line names was settled after the spec was written. It holds too.");
                 break;
             }
 
@@ -533,6 +555,15 @@ static class Roles
                     foreach (var v in live.Skip(start).Concat(live.Take(start)))
                         Give($"{s.Key}/versions/{v.Name}/version.md", $"VERSION {s.Piece}/{v.Name}: what built it, where its code is, what it assumed");
                 }
+                // A builder of a piece that uses this one reported a fault in the version that was chosen.
+                if (Flow.Reports(n) is { Count: > 0 } reports)
+                    Body("what a piece that uses it reported",
+                        "The version named first on each line is the chosen one. A builder of the piece named second found this while building on it:\n" +
+                        string.Join("\n", reports) + "\n" +
+                        "Build and run that version, and say in the evidence whether the report holds. If it does not, send the version forward again.\n" +
+                        "If it does, send forward a version without the fault, or NONE: the piece is then built again and its builder is given your evidence.");
+                if (a.RestsOn(n).Except(n.RestsOn).ToList() is { Count: > 0 } since)
+                    Body("rules settled since the spec was written", a.RulesText(since));
                 break;
             }
 
@@ -594,6 +625,11 @@ static class Roles
             default:
                 throw new EspalierError($"Unknown role '{job.Role}'. Roles: {string.Join(", ", All)}");
         }
+
+        // What a call on a piece was given: which writing of the spec, and why the spec was stale. Calls run side by
+        // side, so both may have changed by the time the reply comes back, and the reply is then not applied as it is.
+        if (job.Role is "decomposer" or "binder" or "builder" or "comparer" && a.FindNode(job.Target) is { } given)
+            T.Write(Path.Combine(callDir, GivenFile), new[] { T.Get(given.L, WrittenIn) ?? "", T.Get(given.L, "STALE BECAUSE") ?? "" });
 
         var text = new StringBuilder(string.Join("\n", head)).Append('\n');
         if (files)
@@ -820,6 +856,26 @@ static class Roles
         n.Set("STATE", before == "draft" ? "draft" : "bound");
     }
 
+    /// <summary>True where a point's ABOUT line asks nothing: it is missing, or it holds a single word, such as the path of a piece.</summary>
+    static bool NoQuestion(string? about) => T.OneLine(about) is var q && (q.Length == 0 || !q.Contains(' '));
+
+    /// <summary>
+    /// The FAULT IN lines of a reply: the piece each names, and what is said to be wrong with it. What
+    /// the role adds in brackets beside a name, and a version after it, are not part of the name.
+    /// </summary>
+    static List<(string Piece, string What)> FaultsIn(string rest)
+    {
+        var found = new List<(string, string)>();
+        foreach (string line in T.LabelAll(rest, "FAULT IN").SelectMany(x => x.Split('\n')).Select(T.OneLine))
+        {
+            var parts = line.Split(':', 2);
+            string named = Regex.Replace(Regex.Replace(parts[0], @"\([^)]*\)", " ").Trim().Trim('`'), @"/v\d+$", "");
+            if (named.Length == 0 || named.TrimEnd('.').ToUpperInvariant() is "NONE" or "NOTHING" || named.Contains(' ')) continue;
+            found.Add((named.StartsWith("tree/") ? named["tree/".Length..] : named, parts.Length > 1 ? parts[1].Trim() : ""));
+        }
+        return found;
+    }
+
     /// <summary>
     /// Turns a reply into state. Returns "ok", or the reason the reply could not be used.
     /// Takes the application's lock itself, so a thread of a Project can call it too.
@@ -850,6 +906,29 @@ static class Roles
         if (job.Role == "follow-up" && T.Label(rest, "MET") == null) return "unusable: no MET line";
         bool hadArchitecture = a.Has("architecture.md");
 
+        // What a call on a piece was given may have changed while it ran. Another call's reply wrote the spec again:
+        // this reply was made from the older writing, so a builder's version is set aside as soon as it is recorded,
+        // and nothing else in the reply is kept. Or the spec is as it was and went stale for one more reason: the
+        // reply is applied, and the spec is then read again for that reason.
+        bool specWrittenSince = false;
+        string staleGiven = "", staleNow = "";
+        if (job.Role is "decomposer" or "binder" or "builder" or "comparer" && File.Exists(Path.Combine(callDir, GivenFile)) && a.FindNode(job.Target) is { } asGiven)
+        {
+            var was = T.Read(Path.Combine(callDir, GivenFile));
+            staleGiven = was.ElementAtOrDefault(1) ?? "";
+            staleNow = asGiven.State == "stale" ? T.Get(asGiven.L, "STALE BECAUSE") ?? "" : "";
+            specWrittenSince = (T.Get(asGiven.L, WrittenIn) ?? "") != (was.ElementAtOrDefault(0) ?? "");
+            if (specWrittenSince && job.Role != "builder")
+            {
+                // A reading that was under way is made again, of the spec as it now is, for the reason it had.
+                if (job.Role == "decomposer" && job.Variant == "revise" && staleGiven.Length > 0 && asGiven.State != "stale")
+                    Flow.MarkStale(asGiven, "", staleGiven);
+                return "ok (set aside: the spec was written again by another call while this one ran)";
+            }
+        }
+        string arrived = job.Role == "decomposer" && job.Variant == "revise" && staleNow.Length > 0 && staleNow != staleGiven
+            ? (staleNow.StartsWith(staleGiven + "; ", StringComparison.Ordinal) ? staleNow[(staleGiven.Length + 2)..] : staleNow) : "";
+
         // What the outfit said before this reply, to see whether a choice changed.
         string? outfitBefore = job.Role == "outfitter" && a.Has("outfit.md") ? T.ReadText(a.Rel("outfit.md")) : null;
         bool outfitHadSurvey = outfitBefore != null && T.Get(outfitBefore.Split('\n'), "AFTER SURVEY") != null;
@@ -879,6 +958,7 @@ static class Roles
 
         string piece = job.Target == "tree" ? a.Name : job.Target.StartsWith("tree/") ? job.Target["tree/".Length..] : job.Target;
         var written = new List<string>();
+        var seatNamed = new HashSet<string>();               // the points whose role said who they are for
         var refused = new List<string>();
         var offersChanged = new List<string>();
         var forPack = new Dictionary<string, string>();      // what a role hands in for the pack; put in place below
@@ -922,7 +1002,9 @@ static class Roles
                 : a.Rel(f.Path);
             string? offered = f.Path.EndsWith("/spec.md") && File.Exists(dest) ? T.Get(T.Read(dest), "OFFERS") : null;
             // How often a spec has been written again is counted by Espalier, whether or not the role copied the line.
-            string? revised = f.Path.EndsWith("/spec.md") && File.Exists(dest) ? T.Get(T.Read(dest), "REVISED") : null;
+            // So is how often each piece it uses has sent it back.
+            var specWas = f.Path.EndsWith("/spec.md") && File.Exists(dest) ? T.Read(dest) : null;
+            string? revised = specWas == null ? null : T.Get(specWas, "REVISED");
             T.WriteText(dest, f.Content);
             written.Add(f.Path);
 
@@ -931,9 +1013,18 @@ static class Roles
             {
                 var n = new Node(a, f.Path[..^"/spec.md".Length]);
                 T.Remove(n.L, "CHOSEN"); T.Remove(n.L, "EVIDENCE"); T.Remove(n.L, "STALE BECAUSE"); T.Remove(n.L, "STATE BEFORE");
-                T.Remove(n.L, "REVISED");
+                T.Remove(n.L, "REVISED"); T.Remove(n.L, Flow.StaleFor);
                 if (revised != null) T.Set(n.L, "REVISED", revised);
+                foreach (string kept in specWas == null ? new List<string>() : T.All(specWas, Flow.StaleFor)) T.Add(n.L, Flow.StaleFor, kept);
+                // It has been written again, so a guess Espalier held that it still fits as it was is over.
+                foreach (var held in specWas == null ? new() : a.Items("flags", "F").Where(x => T.Get(x.L, "BY") == "Espalier" && T.Get(x.L, "ON") == n.Piece && T.Get(x.L, "STATE") == "held").ToList())
+                {
+                    T.Set(held.L, "STATE", "superseded");
+                    T.Write(held.File, held.L);
+                }
                 if (T.Get(n.L, "PIECE") == null) T.Set(n.L, "PIECE", n.Piece);
+                T.Remove(n.L, Flow.Questioned); T.Remove(n.L, Flow.Stood);
+                T.Set(n.L, WrittenIn, Path.GetFileName(callDir.TrimEnd(Path.DirectorySeparatorChar, '/')));
                 if (offered != null && Plain(offered) != Plain(T.Get(n.L, "OFFERS"))) offersChanged.Add(n.Piece);
                 if (job.Role == "decomposer") { T.Remove(n.L, "BOUND AT"); T.Remove(n.L, "PLATFORM CHANGED"); n.Supersede("the spec was written again"); n.Set("STATE", "draft"); }
                 else n.Set("STATE", n.Key == job.Target ? "draft" : (T.Get(n.L, "STATE") ?? "draft"));
@@ -943,9 +1034,10 @@ static class Roles
                 var p = new Point(a, f.Path.Split('/')[1]);
                 T.Set(p.L, "POINT", p.Id);
                 if (T.Get(p.L, "RAISED BY") == null) T.Set(p.L, "RAISED BY", $"{job.Role} on {piece}");
-                if (T.Get(p.L, "FOR") == null) T.Set(p.L, "FOR", "owner");
-                // A point is a question. One written without its ABOUT line is given its first sentence as the question.
-                if (T.OneLine(T.Get(p.L, "ABOUT")).Length == 0
+                if (T.Get(p.L, "FOR") == null) T.Set(p.L, "FOR", "owner"); else seatNamed.Add(p.Id);
+                // A point is a question. One written without its ABOUT line, or with only a name there, such as the path
+                // of the piece it is about, is given its first sentence as the question.
+                if (NoQuestion(T.Get(p.L, "ABOUT"))
                     && f.Content.Split('\n').Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0 && !T.AnyLabel.IsMatch(x) && !x.StartsWith('#')) is { } first)
                     T.Set(p.L, "ABOUT", first.Length > 240 ? first[..240] : first);
                 // What the role proposes is built on from now, until the point is answered.
@@ -1245,13 +1337,14 @@ static class Roles
                 var left = a.ArchitectureStale().Where(l => !told.Contains(l)).ToList();
                 if (left.Count > 0) T.Write(a.Rel("architecture-stale.md"), left);
                 else File.Delete(a.Rel("architecture-stale.md"));
-                // A point it raised is for whoever answers how the application is built, unless the role named another seat.
+                // A point it raised is for whoever answers how the application is built, unless the role named a seat:
+                // which targets the application is delivered to is the owner's to say, and the role says so.
                 int points = 0;
                 foreach (var id in created.Where(i => i.StartsWith('P')))
                 {
                     var p = new Point(a, id);
                     points++;
-                    if (T.Get(p.L, "FOR") is null or "owner") p.Set("FOR", "tech-lead");
+                    if (!seatNamed.Contains(id)) p.Set("FOR", "tech-lead");
                 }
                 // The first architecture of an application already broken down: the application's spec and each
                 // system's are read again against it. A spec that already agrees is left standing by the decomposer.
@@ -1276,13 +1369,27 @@ static class Roles
                 bool kids = a.Nodes().Any(k => k.ParentKey == n.Key && !k.IsAlt);
                 if (job.Variant == "revise")
                 {
+                    // A spec below this one that the reply wrote again, and that has pieces of its own, now says what
+                    // changed while its pieces do not. It is read again in turn, so the change is carried down level by level.
+                    int below = 0;
+                    foreach (string path in written.Where(w => w.EndsWith("/spec.md") && w != job.Target + "/spec.md"))
+                        if (a.FindNode(path[..^"/spec.md".Length]) is { IsAlt: false } part && a.Nodes().Any(k => k.ParentKey == part.Key && !k.IsAlt))
+                        {
+                            Flow.MarkStale(part, "", $"{FromAbove} ({n.Piece}: {(staleGiven.Length > 0 ? staleGiven : "started by hand")})");
+                            below++;
+                        }
+                    string carried = below > 0 ? $", {below} below it to be read again in turn" : "";
+                    // It went stale for one more reason while it was being read: it is read again for that one.
+                    void ReadAgain() { if (arrived.Length > 0 && a.FindNode(job.Target) is { } again) Flow.MarkStale(again, "", arrived); }
+                    string more = arrived.Length > 0 ? $", and read again for what changed meanwhile: {arrived}" : "";
                     if (!written.Contains(job.Target + "/spec.md"))
                     {
                         // The role read what changed and found that nothing in the spec depends on it.
                         if (n.State == "stale" && One("STANDS") is { Length: > 0 } why)
                         {
                             LeaveStanding(a, n);
-                            return $"ok (left standing: {why})" + extra;
+                            ReadAgain();
+                            return $"ok (left standing: {why}{carried}{more})" + extra;
                         }
                         return "unusable: the stale spec was neither written again nor left standing" + extra;
                     }
@@ -1294,7 +1401,8 @@ static class Roles
                         T.Set(alt.L, "STALE BECAUSE", $"{n.Piece}, the spec it is an alternative to, was written again");
                         alt.Set("STATE", "stale");
                     }
-                    return "ok" + extra;
+                    ReadAgain();
+                    return (carried.Length + more.Length > 0 ? $"ok ({(carried + more).TrimStart(',', ' ')})" : "ok") + extra;
                 }
                 return n.Plan > 0 || kids ? "ok" + extra : "unusable: neither pieces nor a plan came back" + extra;
             }
@@ -1318,6 +1426,9 @@ static class Roles
                 var p = new Point(a, job.Target);
                 T.WriteText(p.BriefFile(job.Model), reply);
                 T.Add(p.L, "KIND", $"{job.Model} {kind.ToLowerInvariant()}");
+                // The point came with no question of its own: the one the brief puts to the person is taken as its question.
+                if (NoQuestion(T.Get(p.L, "ABOUT")) && (T.Label(reply, "FOR") ?? "").Split('\n').Select(T.OneLine).FirstOrDefault(x => x.Length > 0) is { } asked)
+                    T.Set(p.L, "ABOUT", asked.Length > 240 ? asked[..240] : asked);
                 p.Save();
                 return "ok" + extra;
             }
@@ -1357,6 +1468,7 @@ static class Roles
                 }
                 p.SaveAnswers();
                 if (newRule) Flow.Spread(a, p.Id, $"answer {ans.N}");
+                else if (ans.ByMethod && ans.Status == "current") Flow.Settled(a, p, $"answer {ans.N}");
                 return "ok";
             }
 
@@ -1442,7 +1554,7 @@ static class Roles
                     if (detail) T.Set(p.L, "LEVEL", "detail");
                     T.Set(p.L, "DECIDED", $"{(why.Length > 0 ? why : "by the overseer")} ({job.Model}, {today})");
                     p.Set("ROUTE", "decided");
-                    if (differs) Flow.Spread(a, p.Id, "was decided by the overseer");
+                    if (differs) Flow.Spread(a, p.Id, "was decided by the overseer"); else Flow.Settled(a, p, "was decided by the overseer");
                 }
                 foreach (var (label, raw) in T.Labels(rest))
                 {
@@ -1580,9 +1692,33 @@ static class Roles
                 v.AddRange(assumes.Select(x => $"ASSUMES: {x}"));
                 v.Add($"FLAGS: {string.Join(", ", created.Where(i => i[0] == 'F').OrderBy(i => i).DefaultIfEmpty("NONE"))}");
                 v.Add($"RAN: {One("RAN")}");
+                // The spec was written again while this version was being built: it was built from the older writing.
+                if (specWrittenSince)
+                {
+                    v.Add("SUPERSEDED: its spec was written again while it was being built");
+                    foreach (var guess in a.Items("flags", "F").Where(x => created.Contains(x.Id) && T.Get(x.L, "STATE") == "held"))
+                    {
+                        T.Set(guess.L, "STATE", "superseded");
+                        T.Write(guess.File, guess.L);
+                    }
+                }
                 T.Write(n.VersionFile(job.Variant), v);
+                if (specWrittenSince) return "ok (set aside: its spec was written again while it was being built)" + extra;
                 if (n.State == "bound") n.Set("STATE", "building");
-                return "ok" + extra;
+                // A fault it found in the chosen version of a piece it uses or holds. The builder has not run that piece on
+                // its own, so nothing is set aside on its word: the comparer looks at that version with the report in hand.
+                var reported = new List<string>();
+                foreach (var (named, what) in FaultsIn(rest))
+                {
+                    if (a.FindNode(named) is not { IsAlt: false, State: "chosen", Chosen: { } chosen } used || used.Key == n.Key || reported.Contains(used.Piece)) continue;
+                    if (!used.Key.StartsWith(n.Key + "/", StringComparison.Ordinal) && !n.UsesPieces.Contains(used.Piece)) continue;
+                    // The comparer has looked at this version after an earlier report, and it stood.
+                    if (T.All(used.L, Flow.Stood).Contains(chosen) || T.All(used.L, Flow.Questioned).Any(q => q.StartsWith($"{chosen} : {n.Piece}/", StringComparison.Ordinal))) continue;
+                    T.Add(used.L, Flow.Questioned, $"{chosen} : {n.Piece}/{job.Variant} : {what}");
+                    used.Save();
+                    reported.Add(used.Piece);
+                }
+                return (reported.Count > 0 ? $"ok (a fault reported in {string.Join(", ", reported)}: the comparer looks at it)" : "ok") + extra;
             }
 
             case "comparer":
@@ -1590,9 +1726,40 @@ static class Roles
                 var n = a.FindNode(job.Target);
                 var evidence = created.FirstOrDefault(i => i[0] == 'E');
                 if (n == null || evidence == null || Val("FORWARD") == null) return "unusable: no evidence file or no FORWARD line" + extra;
+                string? chosenBefore = n.State == "chosen" ? n.Chosen : null;
+                var reports = Flow.Reports(n);
+                T.Remove(n.L, Flow.Questioned);
                 T.Set(n.L, "EVIDENCE", evidence);
                 n.Set("STATE", "compared");
-                return "ok" + Flow.Compared(a, a.FindNode(job.Target)!, One("FORWARD"), evidence, created.Any(i => i[0] == 'P')) + extra;
+                // A fault it pins on a piece this one uses or holds goes back to that piece's builders with the evidence,
+                // twice at most. The comparer ran the code, so this is on evidence, as the examiner's faults are.
+                var sentBack = new List<string>();
+                foreach (var (named, _) in FaultsIn(rest))
+                {
+                    if (a.FindNode(named) is not { } below || below.Key == n.Key || sentBack.Contains(below.Piece)) continue;
+                    if (!below.Key.StartsWith(n.Key + "/", StringComparison.Ordinal) && !n.UsesPieces.Contains(below.Piece)) continue;
+                    if (Flow.SendBack(a, below, Flow.FoundFromAbove, evidence)) sentBack.Add(below.Piece);
+                }
+                // A question it raised holds the choice only if someone is asked it. A detail it decided asks nobody.
+                bool asked = created.Where(i => i[0] == 'P').Select(i => new Point(a, i)).Any(p => !p.Decided);
+                string said = Flow.Compared(a, a.FindNode(job.Target)!, One("FORWARD"), evidence, asked, sentBack);
+                if (sentBack.Count > 0 && !said.Contains("built again after")) said += $" (built again: {string.Join(", ", sentBack)})";
+                // It was looking at a chosen version that a builder reported a fault in.
+                if (reports.Count > 0 && chosenBefore != null && a.FindNode(job.Target) is { } looked)
+                {
+                    // Nothing was decided: the version stands as chosen while a person is asked.
+                    if (looked.State == "compared" && looked.Chosen == chosenBefore) looked.Set("STATE", "chosen");
+                    if (looked.State == "chosen" && looked.Chosen == chosenBefore)
+                    {
+                        T.Add(looked.L, Flow.Stood, chosenBefore);
+                        looked.Save();
+                        said += " (the version reported on stands)";
+                    }
+                    // Another version was put forward in its place: what was built on the first is built again.
+                    else if (looked.State == "chosen" && Flow.RebuildUsers(a, looked, $"{looked.Piece} was chosen again after a fault was reported in {chosenBefore}") is > 0 and var again)
+                        said += $" (built again, since they were built on {chosenBefore}: {again})";
+                }
+                return "ok" + said + extra;
             }
 
             case "examiner":
@@ -1614,13 +1781,7 @@ static class Roles
                     if (named.StartsWith("BETWEEN", StringComparison.OrdinalIgnoreCase) || named.StartsWith("UNKNOWN", StringComparison.OrdinalIgnoreCase)) continue;
                     foreach (string word in Regex.Split(named, @",|\s+(?:AND|and)\s+").Select(w => Regex.Replace(w.Trim().Trim('`'), @"/v\d+$", "")).Where(w => w.Length > 0).Distinct())
                     {
-                        if (a.FindNode(word) is not { IsAlt: false } atFault || atFault.Key == "tree" || sentBack.Contains(atFault.Piece) || atFault.Live().Count == 0) continue;
-                        // One round for each examination that sent it back, however many versions it had then.
-                        int rounds = atFault.Versions().Select(v => T.Get(v.L, "SUPERSEDED") ?? "").Where(r => r.StartsWith(Flow.FoundByExaminer)).Distinct().Count();
-                        if (rounds >= 2) continue;
-                        atFault.Supersede($"{Flow.FoundByExaminer}: {evidence}");
-                        T.Set(atFault.L, "FAULTS", evidence);
-                        atFault.Set("STATE", "bound");
+                        if (a.FindNode(word) is not { } atFault || sentBack.Contains(atFault.Piece) || !Flow.SendBack(a, atFault, Flow.FoundByExaminer, evidence)) continue;
                         sentBack.Add(atFault.Piece);
                     }
                 }

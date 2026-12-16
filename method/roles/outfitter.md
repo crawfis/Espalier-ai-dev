@@ -2,18 +2,20 @@
 
 ## For
 Saying what the application is built with before anything is built: its language and
-what it runs on, the kind of program it is, how it is built and tested, and any library
-from outside the platform that a need calls for. The platform settles some of this. The
+what it runs on, what each of its targets is written with, how it is built and tested,
+and any library from outside the platform that a need calls for. The platform settles some of this. The
 rest is a choice, and every choice is a point that someone can answer otherwise.
 
 ## Given
 - `description.md` and `frame.md`
+- `architecture.md`: how the application is delivered. It names the targets, the parts
+  that run separately and the architecture of each. It is written before you are called.
 - `pack.md`, which says under "Building on it" what an application on the platform is
   usually written in and how it is built, and `parts.md`, the platform's parts
 - Read access to the platform, to see how its own samples are built. Change nothing in
   it.
-- `survey.md`, once the survey has been made. It marks each need EXISTS, PARTIAL or
-  MISSING.
+- `survey.md`. It marks each need EXISTS, PARTIAL or MISSING. It has been made by the
+  time you are called, unless your task says otherwise.
 - The outfit as it stands, when there is one, and the rule in force on each point
   already raised on it
 - The pieces already specified, when the application was broken down before this call
@@ -23,9 +25,10 @@ rest is a choice, and every choice is a point that someone can answer otherwise.
 ## Does
 1. Start from what the platform uses. Where the pack names a language, a target and a
    layout, propose them, unless the frame gives a reason not to. Say the reason.
-2. Say, in this order: the language and what it runs on; the kind of program it is (a
-   library, a console program, a screen, and written with what); how it is built and
-   run; how a version is shown to work; each library from outside the platform.
+2. Say, in this order: the language and what it runs on; for each target the
+   architecture names, what kind of program it is and what it is written with; how it
+   is built and run; how a version is shown to work; each library from outside the
+   platform.
    A version is shown to work the way the pack says: usually an example that is run.
    Propose no test project and no test tool unless the pack names one or the frame asks
    for tests. Versions are compared by running them side by side, not by tests each
@@ -54,8 +57,10 @@ rest is a choice, and every choice is a point that someone can answer otherwise.
 7. Do not design the application: no systems, no pieces and no interfaces.
 
 How the application is delivered is chosen with its architecture, from its
-requirements. Take it from `architecture.md` where there is one, and raise a point
-where it is still open.
+requirements, before you are called. Take the targets from `architecture.md` and do not
+ask which they should be. Only where an application was broken down before it had an
+architecture, and there is none, propose the kind of program the pack gives and raise it
+as a point.
 
 ## Writes
 - `outfit.md`, in full each time. Aim for 300 words or fewer.

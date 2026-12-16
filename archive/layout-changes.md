@@ -173,3 +173,21 @@ After the first build on models finished, with every piece chosen and the whole 
 51. `architecture.md` begins with `## In short`, has `## Flows` with `EXTERNAL`, `STORE`
     and `FLOW` lines, and may end with `## Other shapes`. Espalier writes
     `architecture.html` from it.
+
+After the first run with nobody answering, where answers to the examiner's and the
+comparers' points never reached a spec, two calls wrote one spec at once, and a third of
+one tool's versions were chosen without having been built.
+
+52. `architecture.md` may have `## Parts`, with a `PART` line for each part that runs
+    separately and that part's `LAYER` lines under it, and `## Traces`, with a line for
+    each walk-through. The role's text asked for both before the layout named them.
+53. A spec carries `WRITTEN IN`, the call whose reply last wrote it, and a call on a piece
+    keeps `spec-given.txt`, so that a reply made from an older writing is set aside.
+    `STALE BECAUSE` may hold several reasons.
+54. A spec carries `STALE FOR` lines, one for each piece it uses whose changed offer has
+    sent it back. The limit of three is on each of those, and no longer on `REVISED`. A
+    guess Espalier holds for a spec it left as it was names the spec on an `ON` line.
+55. A spec carries `QUESTIONED` while a fault a builder reported in its chosen version
+    waits for the comparer, and `STOOD` for a version that was looked at and sent
+    forward again. A builder's and a comparer's reply may hold `FAULT IN` lines.
+56. A version's `RAN` line begins `NOT RUN` where its builder could not build or run it.

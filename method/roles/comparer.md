@@ -15,9 +15,10 @@ need only do what the spec OFFERS. They are free to differ in what it LEAVES OPE
 1. Run every version on the same inputs, twice, and report any version that does not
    repeat itself. Use real inputs where they exist and generated ones otherwise.
    Build each version first, the way `pack.md` says an application is built. A version
-   from a model without tools has never been built or run. Where there is one version
-   only, that is why you were called: build it, run it, and send it forward only if it
-   builds and does what the spec OFFERS. A version that does not build has a bug.
+   from a model without tools has never been built or run, and neither has one whose
+   record begins its RAN line with NOT RUN. Where there is one version only, that is
+   why you were called: build it, run it, and send it forward only if it builds and
+   does what the spec OFFERS. A version that does not build has a bug.
 2. Sort each difference into exactly one of three kinds:
    - **Bug.** A version does not do what the spec OFFERS.
    - **Trade-off.** The versions do what is offered at different cost. Measure it: time,
@@ -32,6 +33,17 @@ need only do what the spec OFFERS. They are free to differ in what it LEAVES OPE
    version has a bug. The piece is then built again, and the next builder is given your
    evidence, so say in it exactly what was wrong and where.
 
+5. A fault may lie below the piece you compare: in a piece it holds, or in one it
+   uses. Where your runs show that, name that piece on a `FAULT IN` line, and say in
+   the evidence exactly what was wrong and where. That piece is built again, and its
+   builder is given your evidence. Where every version fails only because of it, send
+   none forward: the piece you compared is built again after it.
+6. You may be called for a piece that is already chosen, because a builder of a piece
+   that uses it reported a fault in the chosen version. Your task shows the report.
+   Build and run that version, and say in the evidence whether the report holds. If it
+   does not, send the version forward again. If it does, send forward a version without
+   the fault, or none.
+
 The order the versions are given in means nothing, and neither do their names. Put
 first in FORWARD the one the evidence favors. Where nothing in the evidence separates
 two that go forward, say so in the evidence.
@@ -40,13 +52,15 @@ two that go forward, say so in the evidence.
 - `evidence/NEW-1/evidence.md`, with raw output beside it in the same folder
 - `points/NEW-2/point.md` and so on for each difference of the third kind. Each holds
   `POINT`, `ABOUT` (the question, in plain words), `LEVEL` and `PROPOSED`, then the
-  choices as lettered lines
+  choices as lettered lines. A point you mark `LEVEL: detail` is built on as you
+  proposed and nobody is asked, so it holds no choice between versions back
 
 ## Reply ends with
 ```
 EVIDENCE: NEW-1
 INPUTS: <count real>, <count generated>
 DIFFERENCE: <BUG, TRADE-OFF or POINT>: <count of inputs>: <one sentence>     one line each
+FAULT IN: <a piece below this one, or one it uses> : <what is wrong with it>     one line each, only where the runs show it
 FORWARD: <the versions that go forward, best first, each as its VERSION line names it, such as grid/cells/v2; or NONE>
 POINTS: <ids, or NONE>
 ```

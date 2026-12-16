@@ -53,7 +53,8 @@ No call uses a paid API. The variables named on the STRIP line of `machine.md`, 
 4. **Check the models.** `<espalier>\espalier models --try` sends each model in
    `machine.md` one line and shows whether it answered. Where one does not, the line
    names a folder with the command that was run and what came back. Correct
-   `machine.md` and try again.
+   `machine.md` and try again. For a local model it starts the Ollama server as a run
+   does, with the context length `machine.md` gives, and stops it when the check ends.
 
 In Git Bash, and in Claude Code's Bash tool, the program is `<espalier>/espalier.sh`.
 
@@ -144,9 +145,10 @@ time, with a list of all of them on the left, grouped by what is needed from you
 - **Dropped.** Questions that no longer arise. Any of them can be brought back.
 
 The first time, the framer writes the frame from your description, which takes several
-minutes, and its questions then appear. The outfitter then chooses what the application
-is built with, in `.espalier\outfit.md`, and the choices that are yours to make appear
-as questions too. A strip under the header says what is running.
+minutes, and its questions then appear. A strip under the header says what is running.
+What the application is delivered as, and what it is built with, are chosen later, by
+the architect and then the outfitter, and the choices that are yours to make appear as
+questions too.
 
 #### Changing course
 
@@ -224,16 +226,15 @@ decomposer`. How many go at once through each tool is the `PARALLEL` line of `ma
 The run goes on until nothing is ready for that role, which for the decomposer means down
 to the smallest pieces, not one level. `Ctrl+C` stops it.
 
-Take a first application one role at a time, in this order: outfitter, surveyor,
-outfitter again, architect, decomposer, binder, builder, comparer, examiner. The page has usually run the
-outfitter the first time already. Read what each one wrote before the next goes:
+Take a first application one role at a time, in this order: surveyor, architect,
+outfitter, decomposer, binder, builder, comparer, examiner. Read what each one wrote
+before the next goes:
 
 | After | Read |
 |---|---|
-| outfitter | `.espalier\outfit.md`: the language, what it runs on, how it is built and tested |
 | surveyor | `.espalier\survey.md` |
-| outfitter, the second time | `.espalier\outfit.md` again: which needs the survey marks missing are met by a library from outside the platform |
 | architect | `.espalier\architecture.html` in a browser: the architecture in short, a diagram of the shape proposed and of each other shape it could take, and the questions on it. For the detail, `.espalier\architecture.md`: the layers, the systems, what each offers the others, and the questions it raised on interfaces that could take more than one form |
+| outfitter | `.espalier\outfit.md`: the language, what each target is written with, how it is built and tested, and which needs the survey marks missing are met by a library from outside the platform |
 | decomposer | The specs under `.espalier\tree\`: one `spec.md` for the application, one per system, one per piece |
 | binder | The `binding.md` beside each spec |
 | builder | The code under `code\`, one folder per version of a piece, each with its `version.md` |
@@ -243,14 +244,16 @@ outfitter the first time already. Read what each one wrote before the next goes:
 Every role but the question writer has run on a model, on one
 application, most of them once. Expect to correct their role texts.
 
-What the application is built with is chosen before anything is broken down or built.
-The outfitter starts from what the pack says an application on the platform is written
-in, and raises each choice as a question. Those questions go to the `tech-lead` seat in
+How the application is delivered is chosen first, by the architect: which targets, and
+which known architecture for each. Which targets is a question for you. What it is built
+with is chosen next, before anything is broken down or built. The outfitter starts from
+the targets and from what the pack says an application on the platform is written in,
+and raises each choice as a question. Those questions go to the `tech-lead` seat in
 `roles.md`. It is you until you put another name there, and it can be a model: then such
 a question is settled without a person. A choice the platform settles is not asked. It
 is built on and listed, and you overturn it by answering it. The breakdown waits for the
-second writing, and when an answer replaces a language, a tool or a library, everything
-that was built is built again.
+outfit, and when an answer replaces a language, a tool or a library, everything that was
+built is built again.
 
 When the platform moves to a new commit, a run first reads again the parts whose files
 changed. Then each piece whose `binding.md` names a file that changed goes back to the
@@ -345,7 +348,8 @@ open page holds the program. Then run `<espalier>\espalier selfcheck`.
 | "This is an older build of Espalier" on a command, or a banner on the page | The source under `run\` has changed since the program was built, and the roles already use their newer texts | Close the page, delete `<espalier>\run\out`, run the command again |
 | "A run is already going in this application" | One run at a time works on an application. Another `run` is going, or the page is open | Stop that one, or use `call` for a single role call, or open the page with `ask --run none` |
 | "Stopped after two tries", with a command | A call's reply could not be used twice, or it ran out of time twice | Read the call's folder under `.espalier\calls\`: `task.md`, `reply.md` and the tool's log. Then run the command it gives |
-| "Calls through claude cannot run", or codex, or ollama | The tool is signed out, over its limit or not found. No more calls go to it in this run | Fix the tool, check it with `espalier models --try`, and run again |
+| "Calls through claude cannot run", or codex, or ollama | The tool is signed out, over its limit or not found. The run goes on without it: another model in the same seat takes its builds, and its brief or pushback is not waited for. It is tried again after 30 minutes | Nothing, for a usage limit. Otherwise fix the tool and check it with `espalier models --try` |
+| "Stopped early: what is left needs ..." | Everything still ready needs a tool that cannot be called, and no other model holds those seats | Run again when the tool is back, or put another model in the seat |
 | "No model holds the ... seat in roles.md" | A role has nobody to run it | Add the seat to `.espalier\roles.md` with a model named in `machine.md` |
 | "... has no tools and ... needs them" | A model that can only reply holds a role that must read the platform or run code | Give that seat a model with tools |
 | "The pack names no platform folder that exists" | The PLATFORM line of the pack's `pack.md` is wrong on this machine | Correct it |

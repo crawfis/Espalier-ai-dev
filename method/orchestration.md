@@ -73,18 +73,24 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | The owner said something about the whole application, and no answer is still being read back | framer, to write the frame again from the description, before any collision check | The frame; the points that no longer arise, dropped; the earlier points the new frame does not rest on, set aside; and a point that reads back to the owner what their words were taken to mean |
 | A point raised on the frame, or between answers, has a new rule, no answer is still being read back, and the collision check has read every answer so far | framer, to write the frame again | The frame with the answer in it, and any point the answer opens |
 | A frame that is not waiting to be written again, no `survey.md`, and no part still to be read | surveyor | The survey; lines added to the pack's purpose index and vocabulary; one request for the documents that disagree with the source |
-| A frame that is not waiting to be written again, and no `outfit.md` | outfitter, on the outfitter seat's first model or else the framer's | The outfit: what the application is built with, starting from what the pack says, and a point for each choice, for the `tech-lead` seat |
+| A frame that is not waiting to be written again, a survey, and no `architecture.md`, on an application not yet broken down | architect, on the architect seat's first model or else the decomposer's | The architecture: the targets and the architecture of each, what is outside, the parts that run separately, the layers and systems, and a trace of each walk-through. A point for the targets, for the owner, and one for the architecture of each, for the `tech-lead` seat. `architecture.html` beside it |
+| A point raised on the architecture has a new rule | architect, to write the architecture again | The architecture with the answer in it |
+| An architecture, and no `outfit.md` | outfitter, on the outfitter seat's first model or else the framer's | The outfit: what the application is built with, starting from what the pack says and from the targets the architecture names, with the survey in hand, and a point for each choice, for the `tech-lead` seat |
 | An outfit written before there was a survey, and now a survey | outfitter, with the survey | The outfit again, saying which needs the survey marks missing are met from outside the platform |
 | A point raised on the outfit has a new rule | outfitter, to write the outfit again | The outfit with the answer in it. If it no longer names something it named, every piece that was built goes back to `bound` |
-| A frame, a survey, and an outfit written with the survey in hand, no tree | decomposer, first level | The application's spec and one per system, all `draft` |
+| A frame, a survey, an architecture, and an outfit written with the survey in hand, no tree | decomposer, first level | The application's spec and one per system, all `draft` |
 | A `draft` node with no plan and no pieces | decomposer on that node | Its pieces, or its plan |
 | A `draft` node that names platform members | binder | `binding.md`; the node is `bound`, and its spec records the platform's commit |
 | The platform at a new commit, every part read again, and a binding that names a file that changed | no call | The node is `draft` again and its versions superseded. The binder is next, and is given the binding as it was made and the files that changed |
 | A `draft` node that names none | no call | `bound` |
 | A `bound` node, its pieces all `chosen`, with fewer versions than SETS asks, and an outfit that is not waiting to be written again | builder, one call per missing version | The code, and `version.md`; the node is `building` |
-| Every version in, and more than one | comparer | Evidence. Its first FORWARD version is `chosen` |
-| Every version in, and only one | no call | That version is `chosen` |
-| A `stale` node | decomposer, to write it again | `draft`; what was built from it is superseded |
+| Every version in, and more than one | comparer | Evidence. Its first FORWARD version is `chosen`. A fault it pins on a piece below sends that piece back to its builders, twice at most, and this one is built again after it. Where nothing goes forward and it asked nobody, its versions are set aside and it is built again with the evidence, twice at most |
+| Every version in, and only one, which its builder ran | no call | That version is `chosen` |
+| Every version in, and only one, which its builder did not run: a model without tools, or a RAN line that begins NOT RUN or is empty | comparer | It builds and runs the version, which is chosen only if it is sent forward |
+| A `chosen` node, and a builder of a piece that uses it has reported a fault in the chosen version | comparer, with the report | Evidence on whether the report holds. The version stays chosen meanwhile, and is not looked at again for a later report if it stood |
+| A `stale` node, with no stale node above it | decomposer, to read it again | `draft`, or left standing; what was built from it is superseded. A piece of its own that it wrote again, and that has pieces, is `stale` in turn |
+| The application `chosen`, and that version not yet tried | examiner, on the examiner seat's first model or else the comparer's | Evidence of what was tried of the frame. A fault that names a piece sends it back to its builders, twice at most |
+| An open request that names a file the platform has changed since | follow-up, on the follow-up seat's first model or else the cataloger's | The items the platform now meets are taken off the request, which is closed when none is left |
 | An open point with a brief missing | question-writer, once per model in the seat | A brief and its KIND |
 | Every brief in | no call | The route: `settle` if the KINDs agree on defect or settled, or if only models hold the point's seat. Otherwise `ask` |
 | Route `settle` | pushback, by a model that wrote no brief on it | ACCEPT or NOTICE: answered, and listed for its owner. CLARIFY or OBJECT: the route becomes `ask` |
@@ -98,7 +104,11 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | An open request | repair, unless `hold: repair` | The request is `sent` |
 
 Models come from the seats in `roles.md`. Versions of one spec go to the builder seat's
-models in turn. A leaf with a short plan goes to the `builder small` seat first. The
+models in turn. A leaf with a short plan goes to the `builder small` seat first. A
+model whose tool cannot be called just now, because it is over its limit, signed out or
+missing, holds nothing up: a version whose turn was its own goes to the next model in
+the seat, and a brief or a pushback that only it could give is not waited for. The tool
+is tried again after 30 minutes, in the same run. The
 platform's parts are shared out among the cataloger seat's models, so they are read
 side by side on more than one tool. An application with no cataloger seat uses its
 surveyor's.
@@ -521,3 +531,44 @@ Correct these by number.
 95. Tenet 7 now says that nothing waits on a person once the first requirements are
     gathered. The program does not yet hold the breakdown back for the owner's reading
     of the frame.
+
+After the first run with nobody answering: one application taken from its description
+to four examinations in a night, by a model standing in for the owner (RUNS.md).
+
+96. A settled point reaches the spec it was raised on. A spec was read again only where
+    its RESTS ON line named the point, and no spec names a point raised after it was
+    written. Four examinations found the same answers unbuilt, and the stand-in marked
+    pieces stale by hand 21 times. A point raised on a piece is now among the rules its
+    builders are given, its spec is read again when the rule changes, and what the
+    examiner raised is read in from the application's spec and carried down one level
+    at a time. A settled interrupt has the spec above the piece that raised it read
+    again, since only that spec can write the piece whose offer must change. A detail
+    decided where it was raised, and never answered, moves nothing. On that run's state,
+    66 rules in force on 26 pieces were named by no spec of the piece they were raised
+    on.
+97. A reply is applied only if what it was given still stands. Two calls wrote one
+    spec at once and a version built from the older writing was chosen; an answer read
+    back while its piece was being read again was lost. A stale spec now waits for the
+    stale spec above it, a version or a binding made from a spec another call has
+    written since is set aside, and a reason that arrives during a reading is kept.
+98. A fault found from above goes back to the piece. A comparer named a piece below as
+    the one at fault and the run stopped to wait for the owner; builders reported four
+    chosen pieces as broken and built round them, and one failed the first examination.
+    The comparer ran the code, so its finding sends the piece back, as the examiner's
+    does. A builder did not run the other piece alone, so its report sets nothing
+    aside: the comparer looks at the chosen version with the report in hand.
+99. The limit of three rewrites is counted for each piece that sends a spec back, not
+    for the life of the spec, and overturning the guess Espalier holds writes the spec
+    again. Counted for life, the limit kept a confirmed answer out of the system a
+    level generator calls, and overturning its guess did nothing.
+100. A version its builder did not run is not chosen unchecked. A builder that could not
+     build or run says NOT RUN, and the comparer runs the version first, as it does for
+     a model without tools. Of one tool's 101 versions, 29 were never built, and the
+     program counted them as run because the tool has file tools.
+101. A tool that cannot be called holds nothing up, and is tried again after 30
+     minutes. A usage limit stopped two runs, which stood idle 4.8 of 12.2 hours.
+102. The architect runs before the outfitter, which takes the targets from the
+     architecture. The outfitter ran first and asked what the application is delivered
+     as, so the choice of targets and of architecture did not reach anyone as the
+     architect's text intends. A point the architect names the owner on stays the
+     owner's. This replaces the order given in 57 and in 74.

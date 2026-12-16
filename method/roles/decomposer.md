@@ -32,15 +32,21 @@ a mini-spec small enough to build in one sitting.
    spec again with a `USES: piece` line for each. Stop when a piece's PLAN is a short
    table of platform calls. That piece is a mini-spec. If the node you were given is
    already that small, write its spec again with its PLAN instead of splitting it.
-3. **A stale spec.** An answer it rests on has changed, a piece it uses offers
-   something different, or the architecture was written after it. Your task says which,
-   and shows what such a piece offered before
-   and what it offers now. First decide whether anything the spec says depends on the
+3. **A stale spec.** An answer it rests on has changed, a rule was settled on a point
+   raised on it after it was written, a piece it uses offers something different, the
+   architecture was written after it, or the spec above it was read again and wrote
+   this one again. Your task says which, and shows what such a piece offered before
+   and what it offers now. A rule settled after the spec was written is among the
+   current rules and may not be named in the spec yet: write in what it asks, with a
+   `RESTS ON` line for it. First decide whether anything the spec says depends on the
    change. If nothing does, write no file and end with a `STANDS` line: the spec and its
    binding are kept as they are. Otherwise write it again for the current rules, and
    change only what the change touches. Keep its OFFERS line word for word unless the
    change makes it untrue, because every spec that uses this one is read again when
-   that line changes.
+   that line changes. Where its pieces must change too, write their specs again as
+   well. A piece you write again that has pieces of its own is read again in turn, so a
+   change is carried down one level at a time, and you need not reach below the pieces
+   of the spec you were given.
 
 In every spec:
 

@@ -47,11 +47,15 @@ static class Flow
         && (c.Variant == job.Variant || job.Role is not ("builder" or "pushback" or "collision"))
         && (c.Model == job.Model || job.Role is not ("pushback" or "collision" or "question-writer")));
 
-    /// <summary>The model that pushes back on a rule taken from the briefs: one that wrote neither brief.</summary>
-    public static Model? SettlePusher(App a, Point p)
+    /// <summary>
+    /// The model that pushes back on a rule taken from the briefs: one that wrote neither brief. A
+    /// model whose tool cannot be called just now is passed over while another holds the seat.
+    /// </summary>
+    public static Model? SettlePusher(App a, Point p, ISet<string>? down = null)
     {
         var writers = p.Briefs().Select(b => b.Writer).ToList();
         var seat = a.SeatModels("pushback");
+        if (seat.Where(m => down?.Contains(m.Via) != true).ToList() is { Count: > 0 } up) seat = up;
         return seat.FirstOrDefault(m => !writers.Contains(m.Name)) ?? seat.FirstOrDefault();
     }
 
@@ -80,12 +84,20 @@ static class Flow
         foreach (var x in alts) x.Set("STATE", "chosen");
     }
 
+    /// <summary>How a builder's RAN line begins when it could not build or run what it wrote.</summary>
+    public const string NotRun = "NOT RUN";
+
     /// <summary>
-    /// True if the model that built a version could run it. A model without tools writes code that it
-    /// cannot build or run, so what it wrote is run by the comparer before it can be chosen.
+    /// True if the model that built a version ran it. A model without tools writes code that it
+    /// cannot build or run. One with tools can be kept from it, and then says so: its RAN line begins
+    /// NOT RUN, or says nothing at all. Either way the comparer builds and runs what was written
+    /// before it can be chosen. A record with no RAN line was not written by a builder's reply.
     /// </summary>
-    public static bool WasRun(App a, List<string> version) =>
-        !(T.Get(version, "BUILT BY") is { Length: > 0 } by && a.Machine.Models.TryGetValue(by.Trim(), out var m) && m != null && !m.Tools);
+    public static bool WasRun(App a, List<string> version)
+    {
+        if (T.Get(version, "BUILT BY") is { Length: > 0 } by && a.Machine.Models.TryGetValue(by.Trim(), out var m) && m != null && !m.Tools) return false;
+        return T.Get(version, "RAN") is not { } ran || (ran.Trim().Length > 0 && !ran.TrimStart().StartsWith(NotRun, StringComparison.OrdinalIgnoreCase));
+    }
 
     /// <summary>
     /// The pieces a spec uses that are not built yet. A piece is built against the code of what it
@@ -121,15 +133,59 @@ static class Flow
     public const string Faulty = "the comparer found a fault in every version";
     /// <summary>Why a version is set aside when the examiner, trying the whole application, names its piece as the one at fault.</summary>
     public const string FoundByExaminer = "the examiner found a fault in it";
+    /// <summary>Why a version is set aside when a comparer, running a piece that uses it or holds it, names its piece as the one at fault.</summary>
+    public const string FoundFromAbove = "the comparer of a piece that uses it found a fault in it";
+    /// <summary>The line of a spec that holds what a builder reported about its chosen version, until the comparer has looked.</summary>
+    public const string Questioned = "QUESTIONED";
+    /// <summary>The line of a spec that names a chosen version the comparer looked at after a report, and that stood.</summary>
+    public const string Stood = "STOOD";
+
+    /// <summary>
+    /// A role that ran a piece pinned a fault on it: its versions are set aside and it is built again,
+    /// by the next model in turn, which is given the evidence. Twice at most for each kind of finder,
+    /// so that a fault no builder can mend does not go round for ever. False where nothing was sent back.
+    /// </summary>
+    public static bool SendBack(App a, Node atFault, string reason, string evidence)
+    {
+        if (atFault.IsAlt || atFault.Key == "tree" || atFault.Live().Count == 0) return false;
+        // One round for each finding that sent it back, however many versions it had then.
+        int rounds = atFault.Versions().Select(v => T.Get(v.L, "SUPERSEDED") ?? "").Where(r => r.StartsWith(reason)).Distinct().Count();
+        if (rounds >= 2) return false;
+        atFault.Supersede($"{reason}: {evidence}");
+        T.Set(atFault.L, "FAULTS", evidence);
+        atFault.Set("STATE", "bound");
+        return true;
+    }
+
+    /// <summary>What builders of pieces that use this one have reported about the version that is chosen now, and the comparer has not looked at yet.</summary>
+    public static List<string> Reports(Node n) =>
+        n.Chosen is { } chosen ? T.All(n.L, Questioned).Where(q => q.StartsWith(chosen + " : ", StringComparison.Ordinal)).ToList() : new();
+
+    /// <summary>The pieces built on a piece, the one above it and every one that uses it, are built again.</summary>
+    public static int RebuildUsers(App a, Node n, string why)
+    {
+        int again = 0;
+        foreach (var m in a.Nodes().Where(m => !m.IsAlt && m.Key != n.Key && (m.UsesPieces.Contains(n.Piece) || m.Key == n.ParentKey) && m.Live().Count > 0))
+        {
+            m.Supersede(why);
+            if (m.State is "building" or "compared" or "chosen") m.Set("STATE", "bound"); else m.Save();
+            again++;
+        }
+        return again;
+    }
 
     /// <summary>
     /// What a comparison leaves a node in. The comparer names the versions that go forward, best
     /// first, by the version's name or by the folder its code is in. The first one that is a live
-    /// version is chosen. Where none goes forward and no question was raised for a person, every
-    /// version had a fault: they are set aside and the piece is built again, by the next model in
-    /// turn, which is given the evidence. After two such rounds it waits for the owner.
+    /// version is chosen. Where none goes forward because the fault is in a piece below, which was
+    /// sent back, this one is built again after that piece. Where none goes forward and no question
+    /// was put to a person, every version had a fault: they are set aside and the piece is built
+    /// again, by the next model in turn, which is given the evidence. After two such rounds it waits
+    /// for the owner.
     /// </summary>
-    public static string Compared(App a, Node n, string forwardLine, string evidence, bool raisedPoint)
+    /// <param name="raisedPoint">The comparer raised a question that someone is asked. One decided as a detail asks nobody.</param>
+    /// <param name="sentBack">The pieces below this one that the comparer found at fault and that were sent back to be built again.</param>
+    public static string Compared(App a, Node n, string forwardLine, string evidence, bool raisedPoint, List<string>? sentBack = null)
     {
         var alts = a.Nodes().Where(k => k.ParentKey == n.Key && k.IsAlt).ToList();
         var live = alts.Prepend(n).SelectMany(s => s.Live().Select(v => $"{s.Piece}/{v.Name}")).ToList();
@@ -138,6 +194,12 @@ static class Flow
             .Select(x => live.FirstOrDefault(l => l == x || l.EndsWith("/" + x) || x.EndsWith("/" + l)))
             .FirstOrDefault(x => x != null);
         if (forward != null) { Choose(n, alts, forward); return ""; }
+        if (sentBack is { Count: > 0 })
+        {
+            // Its own versions are not the ones at fault. They are set aside when the piece below has been built again.
+            n.Set("STATE", "building");
+            return $" (no version went forward: it is built again after {string.Join(", ", sentBack)}, where the fault was found)";
+        }
         if (raisedPoint) return " (no version went forward: a person is asked)";
         int rounds = n.Versions().Count(v => (T.Get(v.L, "SUPERSEDED") ?? "").StartsWith(Faulty)) / Math.Max(1, n.Sets);
         if (rounds >= 2) return " (no version went forward, after it was built again twice: it waits for the owner)";
@@ -165,7 +227,10 @@ static class Flow
             if (last == null) continue;
             string reply = T.ReadText(a.Rel($"calls/{last.Folder}/reply.md"));
             if (T.Label(reply, "FORWARD") is not { } forward) continue;
-            Compared(a, n, T.OneLine(forward), evidence, !IsNone(T.OneLine(T.Label(reply, "POINTS"))));
+            // It waits only while a question the comparer raised is still open and with someone.
+            bool asked = System.Text.RegularExpressions.Regex.Matches(T.OneLine(T.Label(reply, "POINTS")), @"P\d{4}")
+                .Select(m => new Point(a, m.Value)).Any(p => p.L.Count > 0 && p.State == "open" && !p.Decided);
+            Compared(a, n, T.OneLine(forward), evidence, asked);
         }
     }
 
@@ -184,40 +249,119 @@ static class Flow
         if (a.Has("architecture.md") && point.RaisedByRole == "architect") T.Append(a.Rel("architecture-stale.md"), $"{pointId} {why}");
         // A question that arose between other answers changes what rests on those answers as well.
         var ids = point.Touches.Append(pointId).ToHashSet();
+        // A point raised on a piece by a role that built it, compared it or tried the whole application was not
+        // there when the piece's spec was written, so no spec rests on it. The spec it was raised on takes it in.
+        string? raisedOn = a.TakenInBy(point)?.Key;
         foreach (var n in a.Nodes())
+            if (n.RestsOn.Any(ids.Contains) || n.Key == raisedOn)
+                MarkStale(n, $"{pointId} changed", $"{pointId} {why}");
+        Interrupted(a, point, why);
+    }
+
+    /// <summary>
+    /// A point raised with INTERRUPT: yes says that what another system offers must change. The piece
+    /// that raised it cannot write that system's spec, and neither can its own reading. The spec above
+    /// the piece can: it is read again with the rule in hand, and writes again what must change.
+    /// </summary>
+    static void Interrupted(App a, Point p, string why)
+    {
+        if (!p.Interrupt || a.RaisedOnNode(p) is not { } on || on.ParentKey.Length == 0 || a.FindNode(on.ParentKey) is not { } above) return;
+        MarkStale(above, $"{p.Id} was settled", $"{p.Id} {why}: {on.Piece} raised it because what a piece beside it offers must change");
+    }
+
+    /// <summary>
+    /// Marks a spec stale: what was built from it no longer counts, and it is read again. A spec that
+    /// is stale already is given the new reason beside the ones it has, so that a change that comes
+    /// while it is being read again is not lost when that reading is applied.
+    /// </summary>
+    public static void MarkStale(Node n, string superseded, string because)
+    {
+        if (n.State == "stale")
         {
-            if (!n.RestsOn.Any(ids.Contains) || n.State == "stale") continue;
-            n.Supersede($"{pointId} changed");
-            T.Set(n.L, "STALE BECAUSE", $"{pointId} {why}");
-            n.Set("STATE", "stale");
+            string was = T.Get(n.L, "STALE BECAUSE") ?? "";
+            if (!was.Split("; ").Contains(because)) n.Set("STALE BECAUSE", was.Length > 0 ? $"{was}; {because}" : because);
+            return;
         }
+        n.Supersede(superseded.Length > 0 ? superseded : because);
+        T.Set(n.L, "STALE BECAUSE", because);
+        n.Set("STATE", "stale");
+    }
+
+    /// <summary>
+    /// A point was settled at the rule already in force: answered as it was proposed, or accepted by
+    /// the models. Nothing that rests on it has to change. Two things still do. What the examiner
+    /// raised, it raised on the application as built, which does not do it yet: the application's spec
+    /// is read again, and the rule is carried down from there. And a comparer that put no version
+    /// forward and asked instead has had its piece wait for this.
+    /// </summary>
+    public static void Settled(App a, Point p, string why)
+    {
+        Interrupted(a, p, why);
+        if (a.TakenInBy(p) is not { } on) return;
+        if (p.RaisedByRole == "examiner")
+            MarkStale(on, $"{p.Id} was settled", $"{p.Id} {why}: the examiner raised it on the application as built, which does not do it yet");
+        else if (on.State == "compared" && on.Chosen == null)
+            MarkStale(on, $"{p.Id} was settled", $"{p.Id} {why}: its versions were compared, and none was put forward until this was settled");
+    }
+
+    /// <summary>The line of a spec that counts how often it went stale because one piece it uses changed what it offers.</summary>
+    public const string StaleFor = "STALE FOR";
+
+    /// <summary>How often a spec has gone stale because this piece changed what it offers.</summary>
+    public static int TimesStaleFor(Node n, string piece) =>
+        T.All(n.L, StaleFor).Select(x => x.Split(" : ")).Where(x => x.Length == 2 && x[0].Trim() == piece)
+            .Select(x => int.TryParse(x[1].Trim(), out int k) ? k : 0).DefaultIfEmpty(0).Max();
+
+    static void CountStaleFor(Node n, string piece, int times)
+    {
+        n.L.RemoveAll(l => l.StartsWith($"{StaleFor}: {piece} : ", StringComparison.Ordinal));
+        if (times > 0) T.Add(n.L, StaleFor, $"{piece} : {times}");
     }
 
     /// <summary>
     /// What a piece offers changed: every spec that uses it is stale and is written again. A spec
-    /// that has already been written again three times is left alone and a held guess says so,
-    /// so two pieces that keep changing what they offer each other cannot go round for ever.
+    /// that the same piece has already sent back three times is left alone and a held guess says
+    /// so, so two pieces that keep changing what they offer each other cannot go round for ever.
+    /// The count is kept for each piece it uses, so a spec is still written again when another
+    /// piece changes, however often it has been written before. Overturning the guess writes it again.
     /// </summary>
     public static void SpreadOffer(App a, string piece, List<string> alreadyWritten)
     {
         foreach (var n in a.Nodes())
         {
-            if (!n.UsesPieces.Contains(piece) || n.State == "stale" || alreadyWritten.Contains(n.Key + "/spec.md")) continue;
-            if (int.TryParse(T.Get(n.L, "REVISED"), out var times) && times >= 3)
+            if (!n.UsesPieces.Contains(piece) || alreadyWritten.Contains(n.Key + "/spec.md")) continue;
+            // It is being read again already: the reason is kept, so that a reading begun before this change is followed by another.
+            if (n.State == "stale") { MarkStale(n, "", $"what {piece} offers changed"); continue; }
+            int times = TimesStaleFor(n, piece);
+            if (times >= 3)
             {
                 var id = a.NewId("F");
                 T.Write(a.Rel($"flags/{id}.md"), new[]
                 {
-                    $"FLAG: {id}", "BY: Espalier",
-                    $"ASSUMED: {n.Piece} still fits, although what {piece} offers changed again. It has been written again {times} times and was left as it is.",
+                    $"FLAG: {id}", "BY: Espalier", $"ON: {n.Piece}",
+                    $"ASSUMED: {n.Piece} still fits, although what {piece} offers changed again. It has been written again {times} times for that piece and was left as it is.",
                     "STATE: held",
                 });
                 continue;
             }
             n.Supersede($"what {piece} offers changed");
             T.Set(n.L, "STALE BECAUSE", $"what {piece} offers changed");
+            CountStaleFor(n, piece, times + 1);
             n.Set("STATE", "stale");
         }
+    }
+
+    /// <summary>
+    /// A guess Espalier itself wrote, that a spec still fits, was overturned: the spec is written
+    /// again, and the count that kept it from being written starts over.
+    /// </summary>
+    public static bool WriteAgain(App a, string piece, string why)
+    {
+        if (a.FindNode(piece) is not { } n) return false;
+        n.L.RemoveAll(l => l.StartsWith(StaleFor + ":", StringComparison.Ordinal));
+        n.Save();
+        MarkStale(n, why, why);
+        return true;
     }
 
     /// <summary>The models that read the platform's parts: the cataloger seat, or the surveyor's where an application has none.</summary>
@@ -419,14 +563,7 @@ static class Flow
         if (was == full && n.State == "chosen") return $"{full} is already the chosen version of {n.Piece}.";
         Choose(a, n, full);
         n.Set("CHOSEN BY", $"{by}, {DateTime.Now:yyyy-MM-dd}");
-        int again = 0;
-        if (was != null && was != full)
-            foreach (var m in a.Nodes().Where(m => !m.IsAlt && m.Key != n.Key && (m.UsesPieces.Contains(n.Piece) || m.Key == n.ParentKey) && m.Live().Count > 0))
-            {
-                m.Supersede($"{n.Piece} was chosen again by hand");
-                if (m.State is "building" or "compared" or "chosen") m.Set("STATE", "bound"); else m.Save();
-                again++;
-            }
+        int again = was != null && was != full ? RebuildUsers(a, n, $"{n.Piece} was chosen again by hand") : 0;
         return $"{full} is now the chosen version of {n.Piece}." + (again > 0 ? $" Built again, since they were built on {was}: {again} {(again == 1 ? "piece" : "pieces")}." : "");
     }
 
@@ -437,8 +574,10 @@ static class Flow
     static bool Reading(App a) => a.Points().Any(p => p.State == "open" && p.Last is { Status: "new" });
 
     /// <summary>The steps that need no model: state that follows from other state.</summary>
-    public static void Tidy(App a)
+    /// <param name="down">The tools that cannot be called just now. A brief or a pushback that only they could give is not waited for.</param>
+    public static void Tidy(App a, ISet<string>? down = null)
     {
+        bool Down(Model m) => down?.Contains(m.Via) == true;
         TidyPack(a);
         TidyBindings(a);
         TidyRequests(a);
@@ -505,7 +644,7 @@ static class Flow
                     bool read = last.Get("RULE AS READ").Length > 0 || reader == null
                                 || Stuck(calls, new Job("answer-writer", p.Id, reader.Name, v));
                     // Left to the application: what was proposed stands, and there is nothing to push back on.
-                    bool pushed = last.Deferred || pushers.All(m => last.PushedBy(m.Name) || Stuck(calls, new Job("pushback", p.Id, m.Name, v)));
+                    bool pushed = last.Deferred || pushers.All(m => last.PushedBy(m.Name) || Down(m) || Stuck(calls, new Job("pushback", p.Id, m.Name, v)));
                     if (!read || !pushed) continue;
                     // A model objected to the read-back, not to the answer. The answer writer writes it
                     // again, once, and the person is shown the second one.
@@ -523,7 +662,7 @@ static class Flow
                         T.Set(p.L, "RULE NOW", now);
                         if (last.Deferred) { last.Put("STATUS", "current"); T.Set(p.L, "STATE", "answered"); }
                         else last.Put("STATUS", "read back");
-                        if (differs) Spread(a, p.Id, $"answer {last.N}");
+                        if (differs) Spread(a, p.Id, $"answer {last.N}"); else Settled(a, p, $"answer {last.N}");
                     }
                     T.Set(p.L, "ROUTE", "ask");
                     p.Save();
@@ -535,8 +674,8 @@ static class Flow
                 // The rule taken from the briefs could not be pushed back on: it goes to a person.
                 if (p.Route == "settle" && last is { Status: "proposed" } && last.Pushbacks.Count == 0)
                 {
-                    var m = SettlePusher(a, p);
-                    if (m == null || Stuck(calls, new Job("pushback", p.Id, m.Name, $"a{last.N}")))
+                    var m = SettlePusher(a, p, down);
+                    if (m == null || Down(m) || Stuck(calls, new Job("pushback", p.Id, m.Name, $"a{last.N}")))
                     {
                         p.Set("ROUTE", "ask");
                         changed = true;
@@ -547,8 +686,10 @@ static class Flow
                 // Both question writers are in: decide who settles the point.
                 if (p.Route != "") continue;
                 var briefs = p.Briefs();
-                if (writers.Any(w => briefs.All(b => b.Writer != w.Name) && !Stuck(calls, new Job("question-writer", p.Id, w.Name))))
+                if (writers.Any(w => briefs.All(b => b.Writer != w.Name) && !Down(w) && !Stuck(calls, new Job("question-writer", p.Id, w.Name))))
                     continue;
+                // No brief can be written just now: the point waits for one, and is built on as proposed meanwhile.
+                if (briefs.Count == 0 && writers.Count > 0 && writers.All(Down)) continue;
                 var kinds = briefs.Select(b => (T.Label(b.Text, "KIND") ?? "").Trim().ToUpperInvariant().Split(' ')[0]).ToList();
                 var first = briefs.Select(b => T.OneLine(T.Label(b.Text, "RULE"))).FirstOrDefault(r => r.Length > 0) ?? "";
                 if (first.Length > 0 && p.RuleNow.Length == 0) T.Set(p.L, "RULE NOW", first);
@@ -677,11 +818,14 @@ static class Flow
                 notes.Add("The frame was written again after the survey was made. To survey again: espalier call surveyor app");
 
             // ---- what the application is built with ----
-            // Chosen beside the framer's first questions, and looked at again once the survey has said
-            // what the platform lacks.
+            // How the application is delivered is chosen with its architecture, from its requirements, and what it
+            // is built with follows from that. So the outfit is written once the architecture is, with the survey
+            // in hand. An application broken down before it had an architecture is not held up for one.
             if (!a.Has("outfit.md"))
             {
                 if (reframing) notes.Add("What the application is built with is chosen when the frame has been written again.");
+                else if (!a.Has("architecture.md") && a.FindNode("tree") == null)
+                    notes.Add("What the application is built with is chosen once the architecture says how it is delivered (architecture.md).");
                 else Add("outfitter", "app", Outfitter(a));
             }
             else if (a.OutfitStale().Count > 0) Add("outfitter", "app", Outfitter(a), "revise");
@@ -698,23 +842,24 @@ static class Flow
         var nodes = a.Nodes();
         bool brokenDown = nodes.Any(n => n.Key == "tree");
         // ---- the architecture ----
-        // The layers, the systems in each and what each offers the others are set before the breakdown, which
-        // then works inside them. It needs the survey, and the outfit as written with the survey.
-        if (a.Has("frame.md") && a.Has("survey.md") && Outfitted(a))
+        // How the application is delivered, the layers, the systems in each and what each offers the others are set
+        // before the outfit and the breakdown, which then work inside them. It needs the frame and the survey.
+        if (a.Has("frame.md") && a.Has("survey.md"))
         {
             if (a.ArchitectureStale().Count > 0) Add("architect", "app", Architect(a), "revise");
             else if (!a.Has("architecture.md"))
             {
-                if (!brokenDown) Add("architect", "app", Architect(a));
+                if (!brokenDown && frameStale) notes.Add("The architecture is written once the frame has been written again.");
+                else if (!brokenDown) Add("architect", "app", Architect(a));
                 else notes.Add("This application was broken down with no architecture written: no layers, and nothing set on what each system offers the others. " +
                                "To write one: espalier call architect app. The application's spec and each system's are then read again against it.");
             }
         }
         if (a.Has("frame.md") && a.Has("survey.md") && !brokenDown)
         {
-            if (!Outfitted(a)) notes.Add("The breakdown starts once what the application is built with has been checked against the survey (outfit.md).");
-            else if (a.Has("architecture.md")) Add("decomposer", "tree", First("decomposer"));
-            else notes.Add("The breakdown starts once the architecture is written: the layers, the systems, and what each offers the others (architecture.md).");
+            if (!a.Has("architecture.md")) notes.Add("The breakdown starts once the architecture is written: how the application is delivered, the layers, the systems, and what each offers the others (architecture.md).");
+            else if (!Outfitted(a)) notes.Add("The breakdown starts once what the application is built with has been chosen, with the architecture and the survey in hand (outfit.md).");
+            else Add("decomposer", "tree", First("decomposer"));
         }
 
         // ---- requests the platform may already meet ----
@@ -723,6 +868,7 @@ static class Flow
                 Add("follow-up", r.Id, FollowUp(a));
 
         var afterOthers = new List<(string Piece, string Uses)>();
+        int staleBelow = 0;
         bool noOutfit = false;
         var waiting = new HashSet<string>();
         foreach (var r in a.Items("requests", "R"))
@@ -734,7 +880,18 @@ static class Flow
         {
             var kids = nodes.Where(k => k.ParentKey == n.Key && !k.IsAlt).ToList();
             var alts = nodes.Where(k => k.ParentKey == n.Key && k.IsAlt).ToList();
-            if (n.State == "stale") { Add("decomposer", n.Key, First("decomposer"), "revise"); continue; }
+            if (n.State == "stale")
+            {
+                // The spec above it is stale too. That one is read again first, since reading it may write this one again.
+                // Not where that reading has stopped after two tries: this one is then read without waiting for it.
+                if (nodes.Any(x => x.State == "stale" && n.Key.StartsWith(x.Key + "/", StringComparison.Ordinal)
+                                   && !(First("decomposer") is { } reader && Stuck(calls, new Job("decomposer", x.Key, reader.Name, "revise"))))) staleBelow++;
+                else Add("decomposer", n.Key, First("decomposer"), "revise");
+                continue;
+            }
+            // A builder of a piece that uses it reported a fault in its chosen version: the comparer builds and
+            // runs that version with the report in hand. It stays chosen meanwhile, so nothing built on it moves.
+            if (n.State == "chosen" && !n.IsAlt && Reports(n).Count > 0) { Add("comparer", n.Key, First("comparer")); continue; }
             if (n.State == "draft")
             {
                 if (n.Plan == 0 && kids.Count == 0) Add("decomposer", n.Key, First("decomposer"));
@@ -755,7 +912,7 @@ static class Flow
             int from = n.Versions().Where(v => T.Get(v.L, "SUPERSEDED") != null).Select(v => Node.VersionNumber(v.Name)).DefaultIfEmpty(0).Max();
             for (int k = from + 1; k <= from + n.Sets; k++)
                 if (live.All(v => v.Name != $"v{k}"))
-                    Add("builder", n.Key, PickBuilder(a, n, k, calls), $"v{k}");
+                    Add("builder", n.Key, PickBuilder(a, n, k, calls, down), $"v{k}");
 
             if (n.IsAlt) continue;
             bool complete = live.Count >= n.Sets && alts.All(x => x.Live().Count >= x.Sets);
@@ -781,6 +938,8 @@ static class Flow
         if (noOutfit) notes.Add(a.Has("outfit.md")
             ? "Nothing is built while what the application is built with is being written again (outfit.md)."
             : "Nothing is built until what the application is built with has been chosen: its language, its tools and its libraries (outfit.md).");
+        if (staleBelow > 0)
+            notes.Add($"{staleBelow} stale {(staleBelow == 1 ? "spec is" : "specs are")} read again after the stale spec above {(staleBelow == 1 ? "it" : "them")}, which may write {(staleBelow == 1 ? "it" : "them")} again.");
         if (afterOthers.Count is > 0 and <= 3)
             notes.Add(string.Join("; ", afterOthers.Select(w => $"{w.Piece} is built after {w.Uses}, which it uses")) + ".");
         else if (afterOthers.Count > 3)
@@ -815,7 +974,7 @@ static class Flow
                     if (!File.Exists(p.BriefFile(w.Name))) Add("question-writer", p.Id, w);
             }
             else if (p.Route == "settle" && last is { Status: "proposed" } && last.Pushbacks.Count == 0)
-                Add("pushback", p.Id, SettlePusher(a, p), $"a{last.N}");
+                Add("pushback", p.Id, SettlePusher(a, p, down), $"a{last.N}");
         }
 
         // ---- collisions ----
@@ -868,9 +1027,10 @@ static class Flow
 
     /// <summary>
     /// Which model builds version k. Versions of one spec go to different models in turn. A leaf
-    /// with a short plan goes to the "builder small" seat. A model the message did not fit is skipped.
+    /// with a short plan goes to the "builder small" seat. A model the message did not fit is skipped,
+    /// and so is one whose tool cannot be called just now, while another model holds the seat.
     /// </summary>
-    public static Model? PickBuilder(App a, Node n, int k, List<CallRecord> calls)
+    public static Model? PickBuilder(App a, Node n, int k, List<CallRecord> calls, ISet<string>? down = null)
     {
         var small = a.SeatModels("builder small");
         // The builder seat's models take turns from a different place for each piece, so that pieces asking for
@@ -888,6 +1048,10 @@ static class Flow
         // Where every model has, the version stays with the one whose turn it was, and a note says it stopped.
         var able = seat.Where(m => !Stuck(calls, new Job("builder", n.Key, m.Name, $"v{k}"))).ToList();
         if (able.Count > 0) seat = able;
-        return seat.Count == 0 ? null : seat[(k - 1) % seat.Count];
+        // The version's turn is worked out over the whole seat, so that a tool going down moves only the versions that were its own.
+        var turn = seat.Count == 0 ? null : seat[(k - 1) % seat.Count];
+        if (turn != null && down?.Contains(turn.Via) == true && seat.Where(m => !down.Contains(m.Via)).ToList() is { Count: > 0 } up)
+            turn = up[(k - 1) % up.Count];
+        return turn;
     }
 }

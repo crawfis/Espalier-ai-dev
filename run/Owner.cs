@@ -264,12 +264,19 @@ static class Owner
                 throw new EspalierError($"{id} is no longer held (it is '{was}'), so there is nothing to decide.");
             T.Set(l, "STATE", decided);
             T.Write(file, l);
-            // An overturned guess: the piece that made it is specified and built again.
-            if (decided == "overturned" && T.Get(l, "BY") is { } maker && a.FindNode(Regex.Replace(maker, @"/v\d+$", "")) is { } n)
+            // An overturned guess: the piece that made it is specified and built again. A guess Espalier wrote
+            // names the piece it left as it was, and that piece is written again.
+            if (decided == "overturned" && T.Get(l, "BY") is { } maker)
             {
-                n.Supersede($"{id} was overturned");
-                T.Set(n.L, "STALE BECAUSE", $"{id} was overturned: {T.Get(l, "ASSUMED")}");
-                n.Set("STATE", "stale");
+                // One written before the guess named its piece on a line of its own names it first in what it assumed.
+                string? left = T.Get(l, "ON") ?? (maker == "Espalier" && Regex.Match(T.Get(l, "ASSUMED") ?? "", @"^(\S+) still fits") is { Success: true } m ? m.Groups[1].Value : null);
+                if (left is { Length: > 0 }) Flow.WriteAgain(a, left, $"{id} was overturned: {T.Get(l, "ASSUMED")}");
+                else if (a.FindNode(Regex.Replace(maker, @"/v\d+$", "")) is { } n)
+                {
+                    n.Supersede($"{id} was overturned");
+                    T.Set(n.L, "STALE BECAUSE", $"{id} was overturned: {T.Get(l, "ASSUMED")}");
+                    n.Set("STATE", "stale");
+                }
             }
             a.Ledger(flag ? "owner" : "platform-maintainer", by ?? Environment.UserName, id, "", 0, decided);
         }

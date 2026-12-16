@@ -517,21 +517,44 @@ static class Program
         var machine = new Machine(root);
         if (machine.Models.Count == 0) throw new EspalierError($"No models listed in {Path.Combine(root, "machine.md")}.");
         var tmp = Path.Combine(Path.GetTempPath(), "espalier-models-" + Guid.NewGuid().ToString("N")[..8]);
-        foreach (var m in machine.Models.Values)
+        System.Diagnostics.Process? ollama = null;
+        bool ollamaChecked = false;
+        try
         {
-            Console.Write($"{m.Name,-18} {m.Via,-7} {m.Id,-52} tools={(m.Tools ? "yes" : "no"),-3} limit={m.Limit}s");
-            if (!tryThem || m.Via == "script") { Console.WriteLine(); continue; }
-            var dir = Path.Combine(tmp, m.Name);
-            T.Write(Path.Combine(dir, App.StateFolder, "app.md"), new[] { "APP: try" });
-            var a = new App(root, dir);
-            var callDir = a.NewCallDir("try", "app", m.Name);
-            var role = Path.Combine(callDir, "role.md");
-            T.WriteText(role, "Reply with the single word READY and nothing else.");
-            var prep = new Prepared("Are you there?\n", Path.Combine(callDir, "work"), new(), new(), false, false);
-            var r = await Callers.Run(a, new Job("try", "app", m.Name), m, prep, role, callDir, CancellationToken.None);
-            var said = T.OneLine(T.Clean(r.Reply));
-            Console.WriteLine($"   -> {(r.ExitCode == 0 && said.Length > 0 ? "answered" : "NO ANSWER")} in {r.Seconds:0}s: {(said.Length > 60 ? said[..60] : said)} {r.Note}" +
-                              (r.ExitCode == 0 && said.Length > 0 ? "" : $"\n      see {callDir}"));
+            foreach (var m in machine.Models.Values)
+            {
+                bool tried = tryThem && m.Via != "script";
+                var dir = Path.Combine(tmp, m.Name);
+                App? a = null;
+                string callDir = "";
+                if (tried)
+                {
+                    T.Write(Path.Combine(dir, App.StateFolder, "app.md"), new[] { "APP: try" });
+                    a = new App(root, dir);
+                    callDir = a.NewCallDir("try", "app", m.Name);
+                    // The local model server is started as a run starts it, and stopped when the check ends. Left to the tool, a
+                    // server of its own would start with its own context length and stay running, and every later run would use it.
+                    if (m.Via == "ollama" && !ollamaChecked)
+                    {
+                        ollamaChecked = true;
+                        ollama = Callers.StartOllamaServer(a, out var note);
+                        Console.WriteLine(ollama != null ? note.Replace("when this run ends", "when this check ends") : note);
+                    }
+                }
+                Console.Write($"{m.Name,-18} {m.Via,-7} {m.Id,-52} tools={(m.Tools ? "yes" : "no"),-3} limit={m.Limit}s");
+                if (!tried || a == null) { Console.WriteLine(); continue; }
+                var role = Path.Combine(callDir, "role.md");
+                T.WriteText(role, "Reply with the single word READY and nothing else.");
+                var prep = new Prepared("Are you there?\n", Path.Combine(callDir, "work"), new(), new(), false, false);
+                var r = await Callers.Run(a, new Job("try", "app", m.Name), m, prep, role, callDir, CancellationToken.None);
+                var said = T.OneLine(T.Clean(r.Reply));
+                Console.WriteLine($"   -> {(r.ExitCode == 0 && said.Length > 0 ? "answered" : "NO ANSWER")} in {r.Seconds:0}s: {(said.Length > 60 ? said[..60] : said)} {r.Note}" +
+                                  (r.ExitCode == 0 && said.Length > 0 ? "" : $"\n      see {callDir}"));
+            }
+        }
+        finally
+        {
+            if (ollama is { HasExited: false }) { try { ollama.Kill(true); } catch (InvalidOperationException) { } }
         }
         return 0;
     }

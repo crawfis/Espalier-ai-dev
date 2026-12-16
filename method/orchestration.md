@@ -507,3 +507,17 @@ Correct these by number.
 92. The kind of program is never a detail. The outfitter gives each kind the platform
     has examples of as a choice for the owner. The first outfit made the application a
     page in a browser as a detail nobody was asked about, on a line of the pack.
+93. Requirements are gathered in two steps before anything else: what the application
+    must do, as walk-throughs the owner reads back, and then what it must be like, as
+    six qualities. The first application was framed, broken down and built with no
+    question about how work is saved. This replaces 92.
+94. How the application is delivered and which architecture it follows are chosen
+    after the requirements, from candidates named by their recognized names, which are
+    a vocabulary and not a catalog kept here. The parts at the top come from the
+    architecture chosen, and every walk-through is traced through them. The first
+    outfit made the application a page in a browser as a detail. This replaces the ten
+    steps of the architect, and with them 89 and 91. The same pass below the systems,
+    and drawing parts that run separately, are designed and not built.
+95. Tenet 7 now says that nothing waits on a person once the first requirements are
+    gathered. The program does not yet hold the breakdown back for the owner's reading
+    of the frame.

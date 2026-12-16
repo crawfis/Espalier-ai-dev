@@ -48,7 +48,9 @@ them, by number.
 6. **Coding is free, or nearly.** This is a goal that is arriving fast, not a measurement.
    It follows that rebuilding is free, and that nothing is kept only because it was
    already built.
-7. **Nothing waits on a person.** Work proceeds on a proposal or a flagged guess, and is
+7. **Once the first requirements are gathered, nothing waits on a person.** The owner
+   reads back who uses the application, what passes in and out of it, and a few
+   walk-throughs. After that, work proceeds on a proposal or a flagged guess, and is
    rebuilt when an answer changes it.
 8. **A small model can build a small piece.** The frontier model is for framing and
    decomposition. Once a piece is small enough, a local model builds it.

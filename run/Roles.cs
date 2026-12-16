@@ -1017,7 +1017,7 @@ static class Roles
                 if (revised != null) T.Set(n.L, "REVISED", revised);
                 foreach (string kept in specWas == null ? new List<string>() : T.All(specWas, Flow.StaleFor)) T.Add(n.L, Flow.StaleFor, kept);
                 // It has been written again, so a guess Espalier held that it still fits as it was is over.
-                foreach (var held in a.Items("flags", "F").Where(x => T.Get(x.L, "BY") == "Espalier" && T.Get(x.L, "ON") == n.Piece && T.Get(x.L, "STATE") == "held"))
+                foreach (var held in specWas == null ? new() : a.Items("flags", "F").Where(x => T.Get(x.L, "BY") == "Espalier" && T.Get(x.L, "ON") == n.Piece && T.Get(x.L, "STATE") == "held").ToList())
                 {
                     T.Set(held.L, "STATE", "superseded");
                     T.Write(held.File, held.L);

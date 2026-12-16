@@ -109,9 +109,9 @@ platform. An application goes through these steps:
 | 1. Read the platform, once | cataloger | The pack: the platform's parts, an index of what each offers by purpose, and a vocabulary |
 | 2. Frame the application | framer | `frame.md`: what is being built and why, in about 600 words, and a point for each proposal the owner could want otherwise |
 | 3. Settle the questions | answer-writer, pushback, collision, overseer | Each answer read back, pushed back on by every model in the seat, and checked against the other answers. Details are decided and listed, not asked |
-| Beside 2 and 3, and again after 4 | outfitter | `outfit.md`: what the application is built with. Its language, its tools, and after the survey the libraries it takes from outside the platform. Each choice is a question for the tech-lead seat |
 | 4. Survey the platform for this application | surveyor | `survey.md`: what the platform already provides for each need |
-| Before 5 | architect | `architecture.md`: the layers, the systems in each, what each system offers the others, and the names. An interface that could take more than one form is a question, and the system is built once for each |
+| After 4 | architect | `architecture.md`: the targets the application is delivered to and the known architecture of each, the parts that run separately, the layers, the systems in each and what each offers the others. Which targets is a question for the owner |
+| Before 5 | outfitter | `outfit.md`: what the application is built with. Its language, what each target is written with, its tools, and the libraries it takes from outside the platform. Each choice is a question for the tech-lead seat |
 | 5. Break it down | decomposer | The spec tree: the application, its systems, their pieces, down to mini-specs |
 | 6. Bind each piece to the platform | binder | `binding.md`: every named use checked against the platform. Where they disagree, the spec is fixed first |
 | 7. Build each mini-spec several times | builder | Versions of the piece, from different models |

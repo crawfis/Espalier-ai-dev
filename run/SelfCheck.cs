@@ -1238,6 +1238,22 @@ static class SelfCheck
         State("tree", "bound");
         Check(task22.Contains("The top is flat.") && task22.Contains("was settled after the spec was written") && reached && chosenStands && waitedForIt && fromTheTop,
             "a point raised on a piece after its spec was written is given to its builder; when its rule changes the spec is read again; settled as proposed, it moves a comparison that waited for it, and what the examiner raised is read in from the application's spec");
+        // What another piece offers must change: the piece that says so cannot write that piece's spec, so the spec above is read.
+        State("tree/zone", "bound"); State("tree/zone/u", "bound");
+        string byDecomposer = NewPoint("decomposer on zone/u", "The top is wide.");
+        Flow.Spread(a, byDecomposer, "answer 1");
+        bool itsOwnOnly = N("tree/zone/u").State == "bound" && !a.RestsOn(N("tree/zone/u")).Contains(byDecomposer);
+        string interrupt = NewPoint("decomposer on zone/u", "The base gives its height too.", "INTERRUPT: yes");
+        Flow.Settled(a, P(interrupt), "answer 1");
+        bool aboveReads = N("tree/zone").State == "stale" && (T.Get(N("tree/zone").L, "STALE BECAUSE") ?? "").Contains(interrupt) && N("tree/zone/u").State == "bound";
+        State("tree/zone/u", "stale");
+        bool waitsAbove = Flow.Ready(a, new List<string>()).All(j => j.Target != "tree/zone/u");
+        T.Write(Path.Combine(a.NewCallDir("decomposer", "tree/zone", "s-opus"), "call.md"), new[] { "ROLE: decomposer", "TARGET: tree/zone", "MODEL: s-opus", "VARIANT: revise", "RESULT: unusable: the reply was empty" });
+        T.Write(Path.Combine(a.NewCallDir("decomposer", "tree/zone", "s-opus"), "call.md"), new[] { "ROLE: decomposer", "TARGET: tree/zone", "MODEL: s-opus", "VARIANT: revise", "RESULT: unusable: the reply was empty" });
+        bool notForEver = Flow.Ready(a, new List<string>()).Any(j => j is { Role: "decomposer", Target: "tree/zone/u", Variant: "revise" });
+        Check(itsOwnOnly && aboveReads && waitsAbove && notForEver,
+            "a point the decomposer raised reaches only the specs it named it in; a settled interrupt has the spec above the piece that raised it read again; a stale spec does not wait on a reading above it that stopped after two tries");
+        State("tree/zone", "bound"); State("tree/zone/u", "bound");
         Spec("tree/zone/u/k", Leaf("zone/u/k", "bound"));
         Flow.MarkStale(N("tree/zone"), "to try it", $"{byExaminer} answer 1");
         State("tree/zone/u", "bound");

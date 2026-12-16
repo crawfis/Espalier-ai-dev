@@ -203,9 +203,9 @@ the whole application since the frame was written.
 
 ### outfit.md
 
-What the application is built with: its language and what it runs on, the kind of
-program it is, how it is built and run, how a version is shown to work, and each library
-that comes from outside the platform, with the need it meets. One line per choice, each naming the point it
+What the application is built with: its language and what it runs on, what each target
+the architecture names is written with, how it is built and run, how a version is shown
+to work, and each library that comes from outside the platform, with the need it meets. One line per choice, each naming the point it
 rests on:
 
 ```
@@ -217,10 +217,11 @@ AFTER SURVEY: yes                        kept by Espalier, once it was written w
 - Left open: <what a piece may choose, or be built both ways>, or nothing
 ```
 
-It starts from what the pack says an application on the platform is built with, and is
-written beside the framer's first questions. Once there is a survey it is written again
-with the survey in hand, and only then says what comes from outside the platform. The
-breakdown starts after that, and nothing is built before it. Every choice in it is a
+It starts from what the pack says an application on the platform is built with. It is
+written once the architecture says how the application is delivered, with the survey in
+hand, so it says from its first writing what comes from outside the platform. An outfit
+written before there was a survey is written again once there is one. The breakdown
+starts after that, and nothing is built before it. Every choice in it is a
 point for the `tech-lead` seat. When the rule changes on one of them, the outfit is
 written again, and until it has, `outfit-stale.md` lists those points. It is given to
 the decomposer, the binder, the builder and the comparer, and where it and the pack
@@ -239,7 +240,11 @@ EXTERNAL: <name> : <who or what it is, outside the application>
 STORE: <name> : <what is kept>
 FLOW: <from> -> <to> : <what passes, in two or three words>
 
-## Layers
+## Parts                                        only where more than one part runs separately
+PART: <name> : <what it is, and where it runs>  each target is one, and so is what they share that runs on its own
+LAYER: <name> : <what belongs in it>            a part's layers under its PART line, lowest first
+
+## Layers                                       where the application is one program
 LAYER: <name> : <what belongs in it>            lowest first
 
 ## Systems
@@ -251,6 +256,9 @@ OFFERS:
 <in words, with no code: what another system can ask of it, what it gets back, what is promised and refused>
 FORMS: <point> : (a) <one line> (b) <one line>   only where the interface is given in more than one form
 
+## Traces
+<walk-through number>: <the parts it passes through, in order>
+
 ## Words
 <word> : <the one thing it names>
 
@@ -260,14 +268,17 @@ SHAPE: <name> : <how it differs from the one proposed>
 LAYER, SYSTEM and FLOW lines of its own, with no interfaces
 ```
 
-Espalier draws `architecture.html` from the LAYER, SYSTEM, EXTERNAL, STORE and FLOW lines,
-for the shape proposed and for each other shape: a circle for a system, a box for what is
-outside, an open box for what is kept, an arrow for what passes, and a band for a layer.
+Espalier draws `architecture.html` from the PART, LAYER, SYSTEM, EXTERNAL, STORE and FLOW
+lines, for the shape proposed and for each other shape: a circle for a system, a box for
+what is outside, an open box for what is kept, an arrow for what passes, a band for a
+layer, and a dashed outline round the layers of a part that runs on its own. A flow at
+the top level names the application itself, or one of its parts.
 `espalier architecture` writes it again. The choice between shapes is a point.
 
-Written once the survey is made and the outfit has been written with it, and before
-the breakdown, which works inside it: the systems of the first level are the ones it
-names. An interface in it is what the first versions are built to, and is not final.
+Written once the survey is made, before the outfit and the breakdown, which both work
+inside it: the outfit takes the targets from it, and the systems of the first level are
+the ones it names. The point on which targets the application is delivered to is the
+owner's. Its other points are for the `tech-lead` seat. An interface in it is what the first versions are built to, and is not final.
 An interface given in more than one form is a point for the `tech-lead` seat, and the
 system is built once for each form and compared. When the rule changes on one of its
 points, it is written again, and until it has, `architecture-stale.md` lists those
@@ -351,11 +362,15 @@ SETS: <number> versions : <why>
 CHOSEN: <version path>                   kept by Espalier
 CHOSEN BY: <who>, <date>                 kept by Espalier, only where the owner chose it by hand
 EVIDENCE: <evidence id>                  kept by Espalier
-STALE BECAUSE: <what changed>            kept by Espalier, while the spec is stale
+STALE BECAUSE: <what changed>            kept by Espalier, while the spec is stale; reasons that came one after another are set apart by "; "
 STATE BEFORE: <its state before that>    kept by Espalier, while the spec is stale
 REVISED: <times it was written again>    kept by Espalier
+STALE FOR: <piece> : <times>             kept by Espalier, one line per piece it uses: how often that piece's changed offer has sent it back
+WRITTEN IN: <call folder>                kept by Espalier: the call whose reply last wrote the spec
 BOUND AT: <the platform's commit>        kept by Espalier, from the binder's call
-FAULTS: <evidence id>                    kept by Espalier: what the comparer or the examiner found wrong in the versions set aside
+FAULTS: <evidence id>                    kept by Espalier: what a comparer or the examiner found wrong in the versions set aside
+QUESTIONED: <version> : <by which version> : <what>   kept by Espalier: a fault a builder reported in the chosen version, until the comparer has looked
+STOOD: <version>                         kept by Espalier: a chosen version the comparer looked at after such a report, and sent forward again
 EXAMINED: <version> <evidence id> faults <count>   kept by Espalier, on the application's spec: the assembled version the examiner tried
 PLATFORM CHANGED: <files>                kept by Espalier, while the piece waits to be bound again
 PLAN:
@@ -386,18 +401,20 @@ USED: <platform members it called>
 NOT USED: <members the spec names that it did not call, and why>
 ASSUMES: <point id>=<answer taken>      one line per guess or per answer built
 FLAGS: <flag ids>
-RAN: <what was built and run, and the result>
-SUPERSEDED: <why>                       only once its spec has been written again
+RAN: <what was built and run, and the result>      or NOT RUN : <what stopped the builder>
+SUPERSEDED: <why>                       once its spec has been written again, or a fault was found in it
 ```
 
 A version is never deleted. When its spec changes, it is marked superseded and new
-versions take the next numbers.
+versions take the next numbers. A version built from a spec that another call wrote again
+while it was being built is marked superseded as soon as it is recorded.
 
 A piece is built after the pieces its `USES: piece` lines name have a chosen version,
 and its builder is given their code. A piece that could not come first, because it uses
 this one in turn or holds it as a part, is not waited for. A version built by a model
-without tools was never run by its builder: the comparer builds and runs it, and it is
-chosen only if the comparer sends it forward.
+without tools was never run by its builder, and neither was one whose RAN line begins
+NOT RUN or is empty: the comparer builds and runs it, and it is chosen only if the
+comparer sends it forward.
 
 ### points/
 
@@ -553,7 +570,8 @@ A flag is a guess a builder made instead of waiting.
 
 ```
 FLAG: F0031
-BY: <version path>
+BY: <version path>                       or Espalier, for a spec it left as it was
+ON: <piece>                              only on one by Espalier: the piece it left as it was
 ASSUMED: <what was assumed>
 POINT: <the point opened for it>
 STATE: held | confirmed | overturned | superseded
@@ -628,7 +646,10 @@ points cite evidence by id.
 One folder per role call, numbered in order: `0007-builder-tree-render-layout-codex/`.
 It holds `call.md` (role, target, model, result, seconds, and for a cataloger the
 platform commit it began at), the role text and the task given, the reply, the files the role left, the tool's own log, and the role's working
-folder unless it worked in the code folder.
+folder unless it worked in the code folder. A call on a piece also holds
+`spec-given.txt`: which writing of the spec it was given, and why the spec was stale
+then. Calls run side by side, so a reply made from a writing that another call has since
+replaced is set aside.
 
 ### ledger.md
 
@@ -653,18 +674,26 @@ state. A request has one line here, with where it applies; its items are in
 | What changed | Search for | Then |
 |---|---|---|
 | An answer | `RESTS ON: <point id>` | Mark those specs stale; they are rebuilt |
+| An answer to a point raised on a piece by its builder, its binder or its comparer | `RAISED BY: <role> on <piece>` | Mark that piece's spec stale. No RESTS ON line names such a point, since the spec was written first. Its rule is given to the piece's builders from the time it is raised. A point the decomposer raised is named in the specs it wrote, and reaches those |
+| An answer to a point raised with `INTERRUPT: yes` | `RAISED BY: decomposer on <piece>` | Mark the spec above that piece stale as well. What a piece beside it offers must change, and only the spec above can write that piece's spec again |
+| An answer to a point the examiner raised | `RAISED BY: examiner on <application>` | Mark the application's spec stale, also when the answer is what was proposed: what was examined does not do it yet |
+| A point settled as proposed, on a piece whose comparison put nothing forward | `RAISED BY: comparer on <piece>` | Mark that piece's spec stale: it waited for this |
+| A spec with pieces of its own, written again by the reading of the spec above it | The specs a reading wrote besides its own | Mark it stale in turn, so the change is carried down one level at a time |
 | An answer to a point raised on the frame | `RAISED BY: framer` | The frame is written again |
 | What the owner says about the whole application | `description.md` | The frame is written again from it, points that no longer arise are dropped, and what was understood is read back |
 | A point dropped, or brought back | `RESTS ON: <point id>` | Mark those specs stale; they are rebuilt |
-| What a system offers | `USES: piece <path>` | Mark stale; raise a point with `INTERRUPT: yes` |
+| What a system offers | `USES: piece <path>` | Mark stale; raise a point with `INTERRUPT: yes`. After the same piece has sent a spec back three times the spec is left as it is and Espalier holds a guess that it still fits; overturning the guess writes it again |
+| A fault a comparer pins on a piece below the one it compared | `FAULT IN` in its reply | That piece's versions are set aside and it is built again with the evidence, twice at most |
+| A fault a builder reports in a piece it uses | `FAULT IN` in its reply | The comparer builds and runs the chosen version of that piece, with the report. The version stays chosen meanwhile |
 | A merged request | `WAITING: <piece>` in the request | Release the pieces that were waiting |
 | The platform, to a new commit | The FILES lines in the pack's `parts.md` | Read again the parts whose files changed |
 | The same, once those parts are read | The platform's files named in each `binding.md` | A piece whose binding names a changed file is bound again by the binder, which is told which files; what was built from it is built again. Any other binding is marked good for the new commit |
 | A point raised on the outfit | `RAISED BY: outfitter` | The outfit is written again. If it no longer names something it named, everything built is built again |
 
-A stale spec is read again by the decomposer, which is shown what changed: for each
-piece the spec uses, what that piece offered when the spec was last written or read, and
-what it offers now. If nothing in the spec depends on the change, the spec is left
+A stale spec is read again by the decomposer, after any stale spec above it, which is
+shown what changed: for each piece the spec uses, what that piece offered when the spec
+was last written or read, and what it offers now. A spec that goes stale for one more
+reason while it is being read is read again for that reason. If nothing in the spec depends on the change, the spec is left
 standing: it is not written again, it keeps its binding, and no spec that uses it is
 touched. What was built from it is built again. Only a spec that is written again with a
 different OFFERS line makes the specs that use it stale in turn.

@@ -457,5 +457,54 @@ are on one platform and one application, and nothing in the method depends on ei
   The page and its diagram have not been looked at by a person. The one architecture
   written so far has no flows and no other shapes, so its page shows only which system
   uses which.
-- **Not run:** the question writer under the program; the decomposer on specs marked
-  by an architecture; a system built once for each form of its interface; the Project.
+- **Faults sent back to builders, on this machine:** 2026-12-15, after rule 90. The
+  examiner named three pieces of the screen, which were built again; a second
+  examination named one of them again, which was built again; a third, of 727 seconds,
+  left one fault, a refused size shown as a raw code word, which was not sent back
+  because the piece had been sent back twice. The first application then stood at its
+  fifth assembled version, with a screen that works in a browser.
+- **The first run with nobody answering, on this machine:** 2026-12-15 to 16, under
+  the texts that put requirements first (rules 93 to 95). A fresh application from the
+  same 332 words, with the first application's survey copied in. A console session on
+  claude-opus stood in for the owner. It answered from the owner's recorded answers on
+  the first application, then from the description and the tenets, and wrote down each
+  decision with where it came from. Nobody has yet read its answers or run what was
+  built.
+  In 12.2 hours, 840 calls and 23.8 hours of call time. Ten calls came to nothing: six
+  when a tool reached its usage limit, three at the 30-minute limit, all of them
+  driving a browser, and one reply without its last lines.
+  The frame took one framer call and three rounds of answers, 85 calls in 41 minutes,
+  and holds eight walk-throughs and the six qualities. The architect, in 387 seconds,
+  named its candidates by their recognized names, chose two targets needed together,
+  the two steps as code for a level generator and a screen in a browser, wrote them as
+  two parts that run separately with eight layers and 13 systems, traced every
+  walk-through, and gave two other shapes. The breakdown made 63 pieces. The
+  application was assembled three hours after the start and examined four times. The
+  examiner measured what no comparison of one piece could: every area grew to its most
+  rooms whatever the seed, and a large maze took hundreds of clicks.
+  What went wrong is rules 96 to 102. Answers to the examiner's and the comparers'
+  points reached no spec, so four examinations found the same answers unbuilt and the
+  stand-in marked pieces stale by hand 21 times. Counted on a copy of the state: 66
+  rules in force, raised by builders, comparers and the examiner on 26 pieces, were
+  named by no spec of the piece they were raised on. Two calls wrote one spec at once and a
+  version built from the older writing was chosen. A comparer that named a piece below
+  as the one at fault stopped the run. Builders reported four chosen pieces as broken
+  and built round them. Nine of the 63 specs reached the limit of three rewrites. Of
+  one tool's 101 versions, 29 were never built, because the build was denied access
+  inside that tool's working folder, and six of those stood as the only version of
+  their piece. Why the tool denies it is not known. That tool reached its usage limit
+  twice, and the run stood idle 4.8 hours. The outfitter ran before the architect and
+  asked what the application is delivered as, so the architect raised no point on the
+  targets or on the architecture.
+  Also seen, and not acted on: the two question writers called a point by different
+  kinds and gave the same answer, twice, which sent it to the owner; a detail a
+  decomposer decided went against a confirmed answer, once.
+  The run was still going when this was written, with 60 of 63 pieces chosen.
+- **Rules 96 to 102:** added 2026-12-16 and run with scripted replies only. For each,
+  the change was undone in a copy and a case of the self-check failed. The program was
+  also pointed at a copy of the overnight run's state, with no model called: it offered
+  the same calls as the program before it and changed no spec.
+- **Not run:** rules 96 to 102 on a model; the question writer under the program; the
+  decomposer on specs marked by an architecture; a system built once for each form of
+  its interface; an application with more than one target built to the end and
+  examined by its owner; the Project.

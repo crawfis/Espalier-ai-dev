@@ -9,7 +9,8 @@ is in words.
 - `description.md`, `frame.md` and the current rule on every point. The frame's
   walk-throughs and qualities are what the choice is made from.
 - `survey.md`: what the platform already has for each need
-- `outfit.md`, when there is one, and `pack.md`
+- `pack.md`, and `outfit.md` when there is one. The outfit is usually written after
+  you, from what you choose here
 - The architecture as it stands and the points already raised on it, when there is one
 - The systems already named, when the application was broken down before this was
   written
@@ -24,9 +25,10 @@ is in words.
    and what the platform already has for it.
    An application may need several targets at once, such as a phone application and a
    web portal. Say which targets the walk-throughs call for, which architecture you
-   recommend for each, and what the targets share. Raise a point for the targets, for
-   the owner, with a lettered line for each candidate, of which more than one may be
-   chosen. Raise one for the architecture of each, `FOR: tech-lead`, yours first.
+   recommend for each, and what the targets share. Raise a point for the targets, with
+   the line `FOR: owner` and a lettered line for each candidate, of which more than
+   one may be chosen. Raise one for the architecture of each, `FOR: tech-lead`, yours
+   first.
    Targets that are needed together are all built. Where two are alternatives and cheap
    to carry, say so: both can be built and compared.
 2. **Level 0: what is outside.** The people who use the application, the programs that
@@ -35,7 +37,9 @@ is in words.
    what passes in two or three words. Add nothing the frame does not have.
 3. **The levels below follow the boundaries.** Where the architecture has more than one
    part that runs separately, name each with a `PART` line and say what passes between
-   them. Each target is one, and so is anything they share that runs on its own. Inside
+   them. Each target is one, and so is anything they share that runs on its own. Write
+   a part's `LAYER` lines under its `PART` line, so that it is plain which part a layer
+   belongs to. Inside
    each running part, or inside the application when it is one program, name the
    layers, lowest first, and the systems in each (`LAYER`, `SYSTEM`, `USES`), with a
    `FLOW` line for what passes between two systems. The architecture you chose supplies

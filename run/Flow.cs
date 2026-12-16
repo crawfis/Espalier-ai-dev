@@ -251,10 +251,22 @@ static class Flow
         var ids = point.Touches.Append(pointId).ToHashSet();
         // A point raised on a piece by a role that built it, compared it or tried the whole application was not
         // there when the piece's spec was written, so no spec rests on it. The spec it was raised on takes it in.
-        string? raisedOn = a.RaisedOnNode(point)?.Key;
+        string? raisedOn = a.TakenInBy(point)?.Key;
         foreach (var n in a.Nodes())
             if (n.RestsOn.Any(ids.Contains) || n.Key == raisedOn)
                 MarkStale(n, $"{pointId} changed", $"{pointId} {why}");
+        Interrupted(a, point, why);
+    }
+
+    /// <summary>
+    /// A point raised with INTERRUPT: yes says that what another system offers must change. The piece
+    /// that raised it cannot write that system's spec, and neither can its own reading. The spec above
+    /// the piece can: it is read again with the rule in hand, and writes again what must change.
+    /// </summary>
+    static void Interrupted(App a, Point p, string why)
+    {
+        if (!p.Interrupt || a.RaisedOnNode(p) is not { } on || on.ParentKey.Length == 0 || a.FindNode(on.ParentKey) is not { } above) return;
+        MarkStale(above, $"{p.Id} was settled", $"{p.Id} {why}: {on.Piece} raised it because what a piece beside it offers must change");
     }
 
     /// <summary>
@@ -284,7 +296,8 @@ static class Flow
     /// </summary>
     public static void Settled(App a, Point p, string why)
     {
-        if (a.RaisedOnNode(p) is not { } on) return;
+        Interrupted(a, p, why);
+        if (a.TakenInBy(p) is not { } on) return;
         if (p.RaisedByRole == "examiner")
             MarkStale(on, $"{p.Id} was settled", $"{p.Id} {why}: the examiner raised it on the application as built, which does not do it yet");
         else if (on.State == "compared" && on.Chosen == null)
@@ -870,7 +883,9 @@ static class Flow
             if (n.State == "stale")
             {
                 // The spec above it is stale too. That one is read again first, since reading it may write this one again.
-                if (nodes.Any(x => x.State == "stale" && n.Key.StartsWith(x.Key + "/", StringComparison.Ordinal))) staleBelow++;
+                // Not where that reading has stopped after two tries: this one is then read without waiting for it.
+                if (nodes.Any(x => x.State == "stale" && n.Key.StartsWith(x.Key + "/", StringComparison.Ordinal)
+                                   && !(First("decomposer") is { } reader && Stuck(calls, new Job("decomposer", x.Key, reader.Name, "revise"))))) staleBelow++;
                 else Add("decomposer", n.Key, First("decomposer"), "revise");
                 continue;
             }

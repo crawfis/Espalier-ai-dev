@@ -103,13 +103,20 @@ static class T
     static readonly Regex FileStart = new(@"^\s*=+\s*FILE:\s*(.+?)\s*=*\s*$", RegexOptions.IgnoreCase);
     static readonly Regex FileEnd = new(@"^\s*=+\s*END FILE\s*=*\s*$", RegexOptions.IgnoreCase);
 
-    /// <summary>Drops a local model's printed reasoning, which comes before its reply.</summary>
-    public static string Clean(string reply)
+    /// <summary>
+    /// Drops a local model's printed reasoning, which comes before its reply. Some local models open their reasoning in
+    /// the prompt, so only its closing tag is printed: with "local", what comes before the first closing tag that was
+    /// never opened is dropped too. That is asked for only where the reply came from a local model, because a file
+    /// that another model wrote may hold the tag.
+    /// </summary>
+    public static string Clean(string reply, bool local = false)
     {
         reply = reply.Replace("\r\n", "\n");
         int c = reply.LastIndexOf("<channel|>", StringComparison.Ordinal);
         if (c >= 0) reply = reply[(c + "<channel|>".Length)..];
         reply = Regex.Replace(reply, @"<think>.*?</think>", "", RegexOptions.Singleline);
+        int closed = local ? reply.IndexOf("</think>", StringComparison.Ordinal) : -1;
+        if (closed >= 0) reply = reply[(closed + "</think>".Length)..];
         return reply.Trim('\n', ' ') + "\n";
     }
 

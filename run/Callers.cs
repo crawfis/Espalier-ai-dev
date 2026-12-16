@@ -295,7 +295,9 @@ static class Callers
         var ev = Regex.Match(err, @"^eval count:\s+(\d+)", RegexOptions.Multiline);
         string note = $"prompt_tokens={(pe.Success ? pe.Groups[1].Value : "?")} output_tokens={(ev.Success ? ev.Groups[1].Value : "?")} ctx={ctx}";
         if (pe.Success && ev.Success && int.Parse(pe.Groups[1].Value) + int.Parse(ev.Groups[1].Value) > ctx) note += " OVER_CTX";
-        return new CallResult(rc, secs, rc == null ? Unfinished(m.Limit, "") : T.ReadText(outFile), note);
+        // What the model printed is kept whole in stdout.txt. Its reply is what follows its reasoning.
+        string said = T.Clean(T.ReadText(outFile), local: true);
+        return new CallResult(rc, secs, rc == null ? Unfinished(m.Limit, "") : said.Trim().Length == 0 ? "" : said, note);
     }
 
     /// <summary>

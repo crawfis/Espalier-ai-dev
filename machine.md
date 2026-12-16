@@ -85,10 +85,11 @@ It was 30 until 2026-12-16: in the run of 2026-12-15 and 16, four calls were sto
 at 30 minutes, each of them building or driving a browser. A command that never ends
 now holds its call for 60.
 
-The `agy` lines were written on 2026-12-16 from the tool's documentation. They have been
-run against a stand-in that writes what the documentation shows, and not against the
-tool. The two newest local rows are models that had not been downloaded when the rows
-were written: `ollama pull` each one before `espalier models --try`, which otherwise
-starts the download itself.
+The `agy` lines were written on 2026-12-16 from the tool's documentation, and run
+against a stand-in that writes what the documentation shows. On the tool itself, on
+this machine, one call without tools has been answered. No call with tools has run, so
+`AGY MODE` is untried. The two newest local rows answered `espalier models --try` the
+same day and have held no seat. A local model that has not been downloaded is
+downloaded by that check, so `ollama pull` a new one first.
 
 Check every model with one line each: `espalier models --try`

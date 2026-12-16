@@ -35,8 +35,8 @@ Below, `<espalier>` is the folder this repository is in, for example
 - Better with: the Codex CLI, signed in with ChatGPT, the Antigravity CLI, signed in
   with a personal Google account, and Ollama with local models. Pushback and the
   collision check are meant to come from more than one vendor, and a small local model
-  is meant to build the small pieces. The Antigravity CLI's calls have not yet been run
-  on the tool itself; `machine.md` says what has.
+  is meant to build the small pieces. On the Antigravity CLI itself, only a call without
+  tools has been run; `machine.md` says what has.
 
 No call uses a paid API. The variables named on the STRIP line of `machine.md`, such as
 `ANTHROPIC_API_KEY`, are removed from the environment of every call.

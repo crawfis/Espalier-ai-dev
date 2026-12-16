@@ -516,9 +516,21 @@ are on one platform and one application, and nothing in the method depends on ei
   The tool limit went from 30 minutes to 60. In the run with nobody answering, four
   calls were stopped at 30, the fourth after the count above, and each was building or
   driving a browser. The second try of the fourth finished in 24 minutes.
-- **Not run:** the Antigravity CLI itself, on any account; its `auto` mode on Windows,
-  where a build has to run inside the tool's sandbox; what it does in a working folder
-  it has not been told to trust; rules 96 to 102 on a model; the question writer under
-  the program; the decomposer on specs marked by an architecture; a system built once
+- **The Antigravity CLI, on this machine:** 2026-12-16, one call without tools, from
+  `espalier models --try`. It answered in 5 seconds, in the tool's `request-review`
+  mode, which is what a call that is given no mode got. A first try, in a console
+  opened before the tool was installed, could not find the program and came back as a
+  failed call.
+- **Two more local models, on this machine:** 2026-12-16, one call each from the same
+  check. `gpt-oss:20b` wrote 177 tokens a second and a 3-bit build of Qwen3.8 27B wrote
+  50, against 31 for `qwen3.6:27b`. The Qwen3.8 build printed its reasoning and then a
+  closing tag it had never opened, so its reply was not the one word asked for. What a
+  local model prints before such a tag is now dropped, and what it printed is kept
+  whole in the call's `stdout.txt`. Neither model has held a seat.
+- **Not run:** a call with tools on the Antigravity CLI, and so its `auto` mode on
+  Windows, where a build has to run inside the tool's sandbox, and what such a call
+  does in a working folder the tool has not been told to trust; a local model's reply
+  through the change above, on a model; rules 96 to 102 on a model; the question
+  writer under the program; the decomposer on specs marked by an architecture; a system built once
   for each form of its interface; an application with more than one target built to
   the end and examined by its owner; the Project.

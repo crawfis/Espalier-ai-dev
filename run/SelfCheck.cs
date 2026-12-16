@@ -1413,6 +1413,15 @@ static class SelfCheck
               && error26.Failed && error26.Reply == "" && error26.Note == "status=ERROR turns=1 mode=request-review error=quota exhausted",
             "its reply is the response of the last result it wrote, a call that was cut off keeps the text written so far, and a turn that ended in an error with no response counts as the tool failing");
 
+        // 27. A local model's reasoning is not its reply. The first reply below is what one local model printed on
+        // this machine: its reasoning, then a closing tag it had never opened, then the word it was asked for.
+        string printed27 = "The user asks me to reply with the single word \"READY\" and nothing else.\n</think>\n\nREADY\n\n";
+        string withFile27 = "I will write one file.\n</think>\n=== FILE: a.cs ===\nvar end = \"</think>\";\n=== END FILE ===\nVERSION: v1\n";
+        Check(T.Clean(printed27, local: true) == "READY\n" && T.Clean(printed27) == printed27.TrimEnd('\n') + "\n"
+              && T.Clean(withFile27, local: true) == withFile27[withFile27.IndexOf("=== FILE")..]
+              && T.Clean("<think>Short.</think>\nREADY\n") == "READY\n" && T.Clean("thought<channel|>READY") == "READY\n",
+            "what a local model prints before the closing tag of its reasoning is dropped, down to the first such tag, and a reply from any other model keeps the tag");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");

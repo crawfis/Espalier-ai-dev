@@ -105,12 +105,31 @@ class Node
     public string CodeDir(string v) =>
         Path.Combine(App.Code, (Key == "tree" ? "_app" : Piece).Replace('/', Path.DirectorySeparatorChar), v);
 
+    /// <summary>The line of a version's record that says it was the chosen one when it was set aside.</summary>
+    public const string WasChosen = "WAS CHOSEN";
+
+    /// <summary>
+    /// The version a new build of this spec starts from: the last one that was chosen and then set
+    /// aside, or else the last one set aside. Null where nothing was built before, or its code is gone.
+    /// </summary>
+    public (string Name, List<string> L)? Replaced()
+    {
+        foreach (var v in Versions().Where(v => T.Get(v.L, "SUPERSEDED") != null)
+                     .OrderByDescending(v => T.Get(v.L, WasChosen) != null).ThenByDescending(v => VersionNumber(v.Name)))
+            if (Directory.Exists(CodeDir(v.Name)) && Directory.EnumerateFiles(CodeDir(v.Name), "*", SearchOption.AllDirectories).Any())
+                return v;
+        return null;
+    }
+
     /// <summary>The spec changed, so what was built from it no longer counts.</summary>
     public void Supersede(string why)
     {
+        string? chosen = T.Get(L, "CHOSEN");
         foreach (var v in Live())
         {
             T.Set(v.L, "SUPERSEDED", why);
+            // The version that was built on is the one a later build of the piece starts from.
+            if (chosen == $"{Piece}/{v.Name}") T.Set(v.L, WasChosen, "yes");
             T.Write(VersionFile(v.Name), v.L);
             // A guess made by a version that no longer counts is no longer held.
             foreach (var f in App.Items("flags", "F").Where(f => T.Get(f.L, "BY") == $"{Piece}/{v.Name}" && T.Get(f.L, "STATE") == "held"))
@@ -324,6 +343,51 @@ class Point
     }
 }
 
+/// <summary>
+/// Something found wrong with what was built, or noted by the owner: a file under issues/. Every
+/// fault the examiner names becomes one. Triage weighs it, and its state says what is done with it:
+/// found (not weighed yet), fix (being fixed now), later (kept, and built on by nothing), asked
+/// (serious, and no good fix is known: it waits for the owner), gone, dropped or merged.
+/// </summary>
+class Issue
+{
+    public readonly App App;
+    public readonly string Id;
+    public List<string> L;
+
+    public Issue(App app, string id) { App = app; Id = id; L = T.Read(File); }
+
+    /// <summary>The line of an issue that holds the weight its owner gave it. Triage keeps to it.</summary>
+    public const string OwnerWeighs = "OWNER WEIGHS";
+    /// <summary>The owner wrote it down. A model may not drop what the owner found.</summary>
+    public bool ByOwner => (T.Get(L, "FOUND BY") ?? "").StartsWith("owner", StringComparison.Ordinal);
+
+    /// <summary>The four weights, most serious first. The first two are fixed now. The other two wait.</summary>
+    public static readonly string[] Levels = { "blocking", "serious", "minor", "nice to have" };
+
+    public string File => App.Rel($"issues/{Id}.md");
+    public string State => (T.Get(L, "STATE") ?? "found").ToLowerInvariant();
+    public string About => T.Get(L, "ABOUT") ?? "";
+    public string Evidence => (T.Get(L, "EVIDENCE") ?? "").Trim();
+    public string SeenOn => (T.Get(L, "SEEN ON") ?? "").Trim();
+    public string Weight => (T.Get(L, "WEIGHT") ?? "").Trim().ToLowerInvariant();
+    /// <summary>0 for blocking down to 3 for nice to have. 9 for one that has not been weighed.</summary>
+    public int Level => Array.IndexOf(Levels, Weight) is >= 0 and var i ? i : 9;
+    public bool FixedNow => Level <= 1;
+    /// <summary>Its place among the ones kept for later, as triage ordered them.</summary>
+    public int Rank => int.TryParse(T.Get(L, "RANK"), out int n) ? n : int.MaxValue;
+    /// <summary>How often it has been sent to be fixed.</summary>
+    public int Rounds => int.TryParse(T.Get(L, "ROUNDS"), out int n) ? n : 0;
+    /// <summary>Still to be dealt with.</summary>
+    public bool Open => State is "found" or "fix" or "later" or "asked";
+
+    /// <summary>The pieces whose code or spec must change, by path, as triage or its finder named them.</summary>
+    public List<string> On => (T.Get(L, "ON") ?? "").Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+
+    public void Set(string label, string value) { T.Set(L, label, value); Save(); }
+    public void Save() => T.Write(File, L);
+}
+
 /// <summary>One role call that has run: a folder under calls/.</summary>
 record CallRecord(string Role, string Target, string Model, string Variant, string Result)
 {
@@ -462,6 +526,23 @@ class App
         Ids("points", "P").Where(id => File.Exists(Path.Combine(Rel("points/" + id), "point.md")))
             .Select(id => new Point(this, id)).ToList();
 
+    public List<Issue> Issues() =>
+        Ids("issues", "I").Select(id => new Issue(this, id)).Where(i => i.L.Any(l => l.Trim().Length > 0)).ToList();
+
+    /// <summary>Writes a new issue, not weighed yet.</summary>
+    public Issue NewIssue(string about, string foundBy, string named, IEnumerable<string> on, string seenOn, string evidence)
+    {
+        var issue = new Issue(this, NewId("I"));
+        issue.L = new List<string> { $"ISSUE: {issue.Id}", $"ABOUT: {T.OneLine(about)}", $"FOUND BY: {foundBy}" };
+        if (named.Length > 0) issue.L.Add($"NAMED: {T.OneLine(named)}");
+        if (on.ToList() is { Count: > 0 } pieces) issue.L.Add($"ON: {string.Join(", ", pieces)}");
+        if (seenOn.Length > 0) issue.L.Add($"SEEN ON: {seenOn}");
+        if (evidence.Length > 0) issue.L.Add($"EVIDENCE: {evidence}");
+        issue.L.Add("STATE: found");
+        issue.Save();
+        return issue;
+    }
+
     public List<(string Id, string File, List<string> L)> Items(string folder, string letter) =>
         Ids(folder, letter).Select(id => (id, Rel($"{folder}/{id}.md"))).Where(x => File.Exists(x.Item2))
             .Select(x => (x.id, x.Item2, T.Read(x.Item2))).ToList();
@@ -474,10 +555,10 @@ class App
             .Where(n => n != null && Regex.IsMatch(n, $"^{letter}\\d+$")).Select(n => n!).Distinct().OrderBy(n => n).ToList();
     }
 
-    /// <summary>Takes the next free id of a kind (P, F, R, E) and holds it by creating its place.</summary>
+    /// <summary>Takes the next free id of a kind (P, F, R, E, I) and holds it by creating its place.</summary>
     public string NewId(string letter)
     {
-        var folder = letter switch { "P" => "points", "F" => "flags", "R" => "requests", _ => "evidence" };
+        var folder = letter switch { "P" => "points", "F" => "flags", "R" => "requests", "I" => "issues", _ => "evidence" };
         var dir = Rel(folder);
         Directory.CreateDirectory(dir);
         int next = Ids(folder, letter).Select(i => int.Parse(i[1..])).DefaultIfEmpty(0).Max() + 1;

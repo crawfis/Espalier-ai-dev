@@ -168,6 +168,34 @@ static class SelfCheck
         string examined2 = T.Get(N("tree").L, "EXAMINED") ?? "";
         Check(examined2.StartsWith(N("tree").Chosen + " E") && examined2.EndsWith("faults 1") && !again2 && noted2.Any(n => n.Contains("The assembled application was examined")),
             "the assembled application was tried as a whole, the spec says which version was tried and where the evidence is, and it is not tried again");
+        var calls2 = a.Calls();
+        int Tried2(string system) => calls2.FindIndex(c => c is { Role: "examiner" } && c.Target == system && c.Result.StartsWith("ok"));
+        int assembled2 = calls2.FindIndex(c => c is { Role: "builder", Target: "tree" });
+        string trial2 = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-examiner-tree-grid-*").OrderBy(d => d).First(), "task.md"));
+        Check(Tried2("tree/grid") >= 0 && Tried2("tree/draw") > Tried2("tree/grid") && assembled2 > Tried2("tree/draw") && calls2.Count(c => c.Role == "examiner") == 3
+              && (T.Get(N("tree/grid").L, Flow.Tried) ?? "").StartsWith(N("tree/grid").Chosen + " E") && (T.Get(N("tree/grid").L, Flow.Tried) ?? "").EndsWith("faults 0")
+              && trial2.Contains("ONE SYSTEM: you are trying grid on its own") && trial2.Contains("tree/grid/spec.md, THE SPEC OF grid")
+              && trial2.Contains("the chosen code of the system, of its parts and of the pieces it uses") && trial2.Contains("grid/cells: ") && !trial2.Contains("\ndraw: "),
+            "each system was tried on its own, once, before the application was assembled on it, and was given its own spec and the code of its parts");
+        var first2 = new Issue(a, "I0001");
+        var weighed2 = calls2.Where(c => c.Role == "triage").ToList();
+        string weighTask2 = weighed2.Count == 0 ? "" : T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-triage-*").OrderBy(d => d).First(), "task.md"));
+        Check(a.Issues().Count == 1 && first2.About == "a maze of one cell gives no picture" && T.Get(first2.L, "FOUND BY") == "examiner on maze" && T.Get(first2.L, "NAMED") == "UNKNOWN"
+              && first2.SeenOn == N("tree").Chosen && first2.Evidence == examined2.Split(' ')[1] && calls2.Last(c => c is { Role: "examiner", Target: "tree" }).Result == "ok (1 fault, to be weighed: I0001)",
+            "the fault the examiner named became an issue, with what was tried and where the evidence is, and nothing was built again on the examiner's word");
+        Check(weighed2.Count == 1 && weighed2[0].Result.StartsWith("ok (1 weighed: 0 to fix now, 1 for later, 0 for the owner, 0 merged or dropped")
+              && first2.State == "later" && first2.Weight == "minor" && first2.On.Count == 0 && first2.Rank == 1 && T.Get(first2.L, "BECAUSE") == "a maze of one cell is rare"
+              && weighTask2.Contains("--- the issues to weigh ---\nI0001\n    WHAT: a maze of one cell gives no picture\n    FOUND BY: examiner on maze, trying maze/v1\n    IT NAMED: UNKNOWN\n    EVIDENCE: evidence/")
+              && weighTask2.Contains("--- the issues already open ---\nNone.") && weighTask2.Contains("grid (has parts): ") && weighTask2.Contains("maze (the application) (has parts)")
+              && weighTask2.Contains("STATED is the owner's own words") && weighTask2.Contains("You write no files."),
+            "the issue was weighed in one call that was given the frame, the evidence and the pieces; weighed as minor it is kept for later, in the order triage gave");
+        var kept2 = Flow.LatestKept(a);
+        string board2 = T.ReadText(a.Rel("board.md"));
+        Check(kept2 is { } build2 && build2.Version == N("tree").Chosen && build2.Why.Contains("nothing was left to fix") && build2.Why.Contains("1 issue was kept for later")
+              && Lines().Contains($"  KEPT    {N("tree").Chosen}: a build to try.") && board2.Contains("## A build to try") && board2.Contains("Open against it: 1 issue kept for later, and 1 held guess.")
+              && board2.Contains("- I0001 (minor): a maze of one cell gives no picture. Evidence: `evidence/") && board2.Contains("It names no piece, so no run takes it up.")
+              && T.Read(a.Rel("ledger.md")).Count(l => l.Contains("| espalier |") && l.Contains("kept: nothing was left to fix")) == 1,
+            "the assembled version was kept once it was examined and nothing was left to fix; the run said so and went on, and the board leads with it and lists the issue kept for later");
         var order2 = a.Calls().Select(c => c.Role).ToList();
         string firstSplit = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-decomposer-tree-s-opus").OrderBy(d => d).First(), "task.md"));
         string firstBuild = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-builder-tree-grid-cells-*").OrderBy(d => d).First(), "task.md"));
@@ -186,6 +214,7 @@ static class SelfCheck
         Check(a.Items("flags", "F").Count == 1, "one builder guessed and wrote a flag");
 
         // 3. The owner answers P0001 differently from what was built on.
+        string drawChosen2 = N("tree/draw").Chosen ?? "";
         Owner.Answer(a, P("P0001"), "blocks", "Tester");
         await Scheduler.Run(a, 8, null, false, log);
         var ans = P("P0001").Last!;
@@ -198,6 +227,13 @@ static class SelfCheck
         Check(P("P0001").RuleNow.Contains("blocks"), "the rule in force is now the owner's");
         Check(N("tree/draw").Versions().Count == 4 && N("tree/draw").Live().Count == 2, "draw rests on P0001: its old versions are superseded and two new ones built");
         Check(T.ReadText(N("tree/draw").SpecPath).Contains("blocks"), "draw's spec was written again for the new rule");
+        var drawTasks3 = Directory.GetDirectories(a.Rel("calls"), "*-builder-tree-draw-*").OrderBy(d => d).Select(d => T.ReadText(Path.Combine(d, "task.md"))).ToList();
+        Check(drawTasks3.Count == 4 && drawTasks3.Take(2).All(t => !t.Contains("REPLACES:")) && drawChosen2.Length > 0
+              && drawTasks3.Skip(2).All(t => t.Contains($"REPLACES: {drawChosen2}\n") && t.Contains("SET ASIDE BECAUSE: P0001 changed")
+                                             && t.Contains($"CODE: {N("tree/draw").CodeDir(drawChosen2.Split('/')[^1]).Replace('\\', '/')}\n") && t.Contains($"versions/{drawChosen2.Split('/')[^1]}/version.md"))
+              && T.Get(T.Read(N("tree/draw").VersionFile(drawChosen2.Split('/')[^1])), Node.WasChosen) == "yes"
+              && N("tree/draw").Versions().Count(v => T.Get(v.L, Node.WasChosen) != null) == 1,
+            "a first build is written from the spec; a piece built again is given the version that was chosen before, where its code is and why it was set aside, to mend it");
         Check(N("tree/grid/cells").Versions().Count == 1, "cells does not rest on P0001 and was not rebuilt");
         Check(N("tree").State == "chosen" && N("tree").Versions().Count == 2, "the application was assembled again");
         var clashes = a.Points().Where(p => p.RaisedByRole == "collision").ToList();
@@ -230,6 +266,7 @@ static class SelfCheck
         var again = new List<string>();
         Flow.Tidy(a);
         Check(Flow.Ready(a, again).Count == 0, "nothing is ready: the run is idle, not looping");
+        string quiet4 = Owner.Onward(a);
         Check(T.Read(a.Rel("ledger.md")).Count(l => l.Contains("| owner |")) == 2, "the owner's two actions are in the ledger");
 
         // 5. What a piece offers changes: the piece that uses it is written again, and only that one.
@@ -238,6 +275,9 @@ static class SelfCheck
         cells.Set("STATE", "stale");
         await Scheduler.Run(a, 8, null, false, log);
         Check(N("tree/grid/cells").State == "chosen" && T.Get(N("tree/grid/cells").L, "OFFERS")!.Contains("neighbors"), "cells was written again with a wider offer, rebuilt and chosen");
+        string cellsTask5 = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-builder-tree-grid-cells-s-codex").OrderBy(d => d).Last(), "task.md"));
+        Check(cellsTask5.Contains("REPLACES: grid/cells/v1\n") && cellsTask5.Contains("SET ASIDE BECAUSE: marked stale by hand") && !cellsTask5.Contains("--- the code of grid/cells/v1"),
+            "a piece that asks for one version is mended from the one before it, and a model with tools is given where that code is, not the code");
         Check(N("tree/grid/cells/alt-2").Versions().Count == 2 && N("tree/grid/cells").Chosen!.EndsWith("v2"), "the different spec for cells was written again and rebuilt too, and a new version was chosen: " + N("tree/grid/cells").Chosen);
         Check(T.Get(N("tree/grid").L, "REVISED") == "1", "grid uses cells, so it was written again once");
         Check(N("tree/grid").State == "chosen" && N("tree/grid").Versions().Count == 2, "grid was assembled again");
@@ -751,8 +791,18 @@ static class SelfCheck
               && guessed.Id != null && T.Get(guessed.L, "FLAG") == guessed.Id && T.Get(guessed.L, "BY") == "extra/second/v1"
               && a.Calls().LastOrDefault(c => c.Role == "builder" && c.Target == "tree/extra/second") is { } secondBuild && !secondBuild.Result.Contains("not applied"),
             "a flag and a point that the builder gave the same number each got an id of its own kind, and neither was refused");
-        Check(N("tree/extra").State == "chosen" && a.Calls().Count(c => c.Role == "comparer" && c.Target == "tree/extra") == 0 && N("tree").State == "chosen",
-            "the assembly was built last, by a model that could run it, and was chosen without the comparer");
+        // The application is assembled on its systems once each has been tried on its own. No examiner ran here, so it waits.
+        var waitsForTrial = new List<string>();
+        var beforeTrial = Flow.Ready(a, waitsForTrial);
+        int assembliesBefore = N("tree").Versions().Count;
+        Check(N("tree/extra").State == "chosen" && a.Calls().Count(c => c.Role == "comparer" && c.Target == "tree/extra") == 0
+              && N("tree").State != "chosen" && beforeTrial.All(j => j.Target != "tree" || j.Role != "builder") && beforeTrial.Any(j => j is { Role: "examiner", Target: "tree/extra" })
+              && waitsForTrial.Any(n => n.Contains("1 piece is built once the systems below it have been tried on their own and what was found is weighed. The first is maze, after extra.")),
+            "a system was assembled last, by a model that could run it, and chosen without the comparer; the application is not assembled on a system that has not been tried on its own, and a note says which it waits for");
+        await Scheduler.Run(a, 8, new HashSet<string> { "builder", "comparer", "examiner" }, false, log);
+        Check(N("tree").State == "chosen" && N("tree").Versions().Count == assembliesBefore + 1 && (T.Get(N("tree/extra").L, Flow.Tried) ?? "").StartsWith("extra/v1 E")
+              && a.Calls().FindLastIndex(c => c is { Role: "builder", Target: "tree" }) > Started("examiner", "tree/extra"),
+            "once the system had been tried, the application was assembled");
 
         // 10. The platform changes under a binding. A binding names the files it was checked against. The piece whose
         // binding names a changed file goes back to the binder, once the catalog is level with the platform again.
@@ -919,26 +969,29 @@ static class SelfCheck
 
         // 14. The whole application is tried once it is assembled; a reply that lacks its last lines leaves nothing
         // behind; and the builder seat's models share the pieces that ask for one version.
-        var examinations = a.Calls().Where(c => c.Role == "examiner").ToList();
+        var examinations = a.Calls().Where(c => c is { Role: "examiner", Target: "tree" }).ToList();
         int assembledAt = a.Calls().FindIndex(c => c.Role == "builder" && c.Target == "tree");
         string triedTask = examinations.Count > 0 ? T.ReadText(Path.Combine(LastCall("*-examiner-tree-*"), "task.md")) : "";
         var order14 = a.Calls().Select((c, i) => (c, i)).ToList();
-        var triedAt = order14.Where(x => x.c.Role == "examiner").Select(x => x.i).ToList();
+        var triedAt = order14.Where(x => x.c is { Role: "examiner", Target: "tree" }).Select(x => x.i).ToList();
         var builtAt = order14.Where(x => x.c.Role == "builder" && x.c.Target == "tree" && x.c.Result.StartsWith("ok")).Select(x => x.i).ToList();
         bool onceEach = triedAt.Zip(triedAt.Skip(1)).All(p => builtAt.Any(b => b > p.First && b < p.Second));
-        Check(examinations.Count >= 2 && examinations[0].Result == "ok (1 fault)" && assembledAt >= 0 && triedAt[0] > assembledAt && onceEach
+        Check(examinations.Count >= 2 && examinations[0].Result == "ok (1 fault, to be weighed: I0001)" && examinations.Skip(1).All(e => e.Result == "ok (0 faults)")
+              && triedTask.Contains("--- issues already known ---\nI0001 (kept for later): a maze of one cell gives no picture\nDo not name one of these as a FAULT.")
+              && a.Issues().Count == 1 && T.Get(new Issue(a, "I0001").L, "CHECKED") is { } check14 && check14.EndsWith("still so") && new Issue(a, "I0001").State == "later"
+              && assembledAt >= 0 && triedAt[0] > assembledAt && onceEach
               && triedTask.Contains("frame.md") && triedTask.Contains("the chosen code of the application and of each system") && triedTask.Contains("guesses the builders made"),
-            "once assembled the application was tried as a whole against the frame, and not again until it had been assembled again");
+            "once assembled the application was tried as a whole against the frame, and not again until it had been assembled again; a later examination is shown the issue that is known, says it is still so, and raises no second one");
         var top14 = N("tree");
         top14.Set("CHOSEN", "demo/v1");
         top14.Set("STATE", "chosen");
-        var offered14 = Flow.Ready(a, new List<string>()).FirstOrDefault(j => j.Role == "examiner");
+        var offered14 = Flow.Ready(a, new List<string>()).FirstOrDefault(j => j is { Role: "examiner", Target: "tree" });
         examinerAsks = true;
         int pointsBefore = a.Points().Count;
         string examined14 = offered14 == null ? "" : await ByHand(offered14);
         examinerAsks = false;
         var asked14 = a.Points().LastOrDefault();
-        Check(examined14 == "ok (1 fault)" && (T.Get(N("tree").L, "EXAMINED") ?? "").StartsWith("demo/v1 E")
+        Check(examined14 == "ok (0 faults)" && (T.Get(N("tree").L, "EXAMINED") ?? "").StartsWith("demo/v1 E")
               && a.Points().Count == pointsBefore + 1 && asked14 != null && T.Get(asked14.L, "ABOUT") == "A maze of one cell: should it give an empty picture or be refused?",
             "the examination is recorded against the version it tried, and a point written without its question line takes its first sentence as the question");
         Flow.Choose(a, N("tree"), "demo/v1");
@@ -1053,7 +1106,8 @@ static class SelfCheck
         Check(all16 == "ok (met)" && T.Get(met16, "STATE") == "merged" && T.Get(met16, "MET AT") == commit && T.Get(met16, "MET BECAUSE") != null
               && lacking16.StartsWith("unusable") && T.Get(T.Read(a.Rel("requests/R0091.md")), "STATE") == "open",
             "a request the platform now meets in full is closed and says at which commit it was found so, and a reply without its MET line closes nothing");
-        // 17. A fault the examiner pins on a piece goes back to that piece's builders with the evidence, twice at most.
+        // 17. A fault the examiner names is an issue. Nothing is built again until it has been weighed. Weighed as
+        // serious, with a piece and a fix, it is sent to that piece's builder, twice at most; then it waits for the owner.
         void Rebuilt17(string name)
         {
             var x = N("tree/extra/first");
@@ -1061,22 +1115,49 @@ static class SelfCheck
             T.Write(Path.Combine(x.Dir, "versions", name, "version.md"), new List<string> { $"VERSION: extra/first/{name}", "BUILT BY: s-codex" });
             x = N("tree/extra/first"); T.Set(x.L, "CHOSEN", $"extra/first/{name}"); x.Set("STATE", "chosen");
         }
+        async Task<string> Weigh17() => Flow.Ready(a, new List<string>()).FirstOrDefault(j => j.Role == "triage") is { } weigh ? await ByHand(weigh) : "no triage was ready";
         if (N("tree/extra/first").Live().Count == 0) Rebuilt17("v20");
+        int live17 = N("tree/extra/first").Live().Count;
         examinerNames = "extra/first/v8, nosuch AND extra/first (the piece, not extra/v1)";
         string named17 = await ByHand(new Job("examiner", "tree", "s-opus", ""));
+        examinerNames = "UNKNOWN";
+        string id17 = a.Issues().Last().Id;
+        var raised17 = new Issue(a, id17);
+        bool onlyRaised17 = named17 == $"ok (1 fault, to be weighed: {id17})" && raised17.State == "found" && raised17.On.SequenceEqual(new[] { "extra/first" })
+            && live17 > 0 && N("tree/extra/first").Live().Count == live17 && N("tree/extra/first").State == "chosen";
+        (triageWeight, triageAtFault, triageToFix) = ("SERIOUS", "AS NAMED", "Give an empty picture for a maze of one cell.");
+        string weighed17 = await Weigh17();
         var sent17 = N("tree/extra/first");
-        bool first17 = named17.Contains("built again: extra/first") && sent17.Live().Count == 0 && sent17.State == "bound" && (T.Get(sent17.L, "FAULTS") ?? "").StartsWith("E")
-            && sent17.Versions().Any(v => (T.Get(v.L, "SUPERSEDED") ?? "").StartsWith(Flow.FoundByExaminer));
+        bool first17 = weighed17.Contains("1 to fix now") && weighed17.Contains($"{id17} is being fixed in extra/first") && sent17.Live().Count == 0 && sent17.State == "bound"
+            && sent17.Versions().Any(v => T.Get(v.L, "SUPERSEDED") == $"issue {id17}, round 1") && new Issue(a, id17) is { State: "fix", Rounds: 1, Weight: "serious" };
         string builderTask17 = Roles.Prepare(a, new Job("builder", "tree/extra/first", "s-opus", "v21"), a.NewCallDir("builder", "tree/extra/first", "s-opus")).Message;
+        bool shown17 = builderTask17.Contains($"--- issues to fix in this piece ---\n{id17} (serious): a maze of one cell gives no picture\n    TO FIX: Give an empty picture for a maze of one cell.\n    EVIDENCE: evidence/{raised17.Evidence}/evidence.md")
+            && builderTask17.Contains($"evidence/{raised17.Evidence}/evidence.md : evidence/{raised17.Evidence}/evidence.md, the evidence for an issue to fix in this piece");
         Rebuilt17("v21");
         string second17 = await ByHand(new Job("examiner", "tree", "s-opus", ""));
+        bool back17 = second17.Contains($"still so after a fix: {id17}") && new Issue(a, id17) is { State: "found", Rounds: 1 } && (T.Get(new Issue(a, id17).L, "CHECKED") ?? "").EndsWith("still so");
+        string again17 = await Weigh17();
+        string againTask17 = T.ReadText(Path.Combine(LastCall("*-triage-*"), "task.md"));
+        bool twice17 = again17.Contains("1 to fix now") && N("tree/extra/first").Live().Count == 0 && new Issue(a, id17) is { State: "fix", Rounds: 2 }
+            && againTask17.Contains("IT WAS SENT TO BE FIXED 1 time, in extra/first, and was looked at again:");
         Rebuilt17("v22");
         string third17 = await ByHand(new Job("examiner", "tree", "s-opus", ""));
-        examinerNames = "UNKNOWN";
-        Check(first17 && builderTask17.Contains($"evidence/{T.Get(sent17.L, "FAULTS")}/evidence.md") && second17.Contains("built again: extra/first")
-              && !third17.Contains("built again") && N("tree/extra/first").Live().Count == 1 && N("tree/extra/first").State == "chosen",
-            "a fault the examiner pins on a piece sets its versions aside and gives its builder the evidence; after two rounds the piece is left as it is; a name that is no piece is passed over");
-
+        bool waits17 = new Issue(a, id17).State == "asked" && Flow.Ready(a, new List<string>()).All(j => j.Role != "triage") && N("tree/extra/first").Live().Count == 1 && N("tree/extra/first").State == "chosen";
+        Check(onlyRaised17, "a fault the examiner pins on a piece becomes an issue that names the piece, and the piece stays as it is until the issue is weighed; a name that is no piece is passed over");
+        Check(first17 && shown17, "an issue weighed as serious, with a piece and a fix, sets that piece's versions aside, and its builder is given the issue, the fix and the evidence");
+        Check(back17 && twice17 && third17.Contains($"still so after a fix: {id17}") && waits17,
+            "an issue that is still so after its fix is weighed again and sent a second time; still so after that, it waits for the owner and nothing more is built from it");
+        // The owner says fix it: the count starts over. When the next examination does not say it is still so, it is gone.
+        string owner17 = Owner.DecideIssue(a, id17, "fix", "Try once more.", "Tester");
+        bool reset17 = owner17.Contains($"{id17} is being fixed in extra/first") && new Issue(a, id17) is { State: "fix", Rounds: 1 } && T.All(new Issue(a, id17).L, "OWNER SAID").Single().StartsWith("Try once more. (Tester")
+            && N("tree/extra/first").Live().Count == 0;
+        Rebuilt17("v23");
+        examinerSays = "";
+        string fourth17 = await ByHand(new Job("examiner", "tree", "s-opus", ""));
+        examinerSays = "STILL";
+        (triageWeight, triageAtFault, triageToFix) = ("MINOR", "UNKNOWN", "NONE");
+        Check(reset17 && fourth17.Contains($"gone: {id17}") && new Issue(a, id17).State == "gone" && (T.Get(new Issue(a, id17).L, "CHECKED") ?? "").EndsWith("gone") && new Issue(a, "I0001").State == "later",
+            "the owner had it sent again, which starts the count over; an issue that was sent to be fixed is gone unless the next examination says it is still so, and one kept for later is not");
 
         // 18. What came out of the first run with nobody answering (RUNS.md, 2026-12-16). The rest of the check works on a
         // small tree made by hand: zone, which holds x, u and b; u uses x.
@@ -1422,6 +1503,292 @@ static class SelfCheck
               && T.Clean("<think>Short.</think>\nREADY\n") == "READY\n" && T.Clean("thought<channel|>READY") == "READY\n",
             "what a local model prints before the closing tag of its reasoning is dropped, down to the first such tag, and a reply from any other model keeps the tag");
 
+        // 28. A model without tools mends too. It cannot open the version it starts from, so it is given that code.
+        string smallMend28 = Directory.GetDirectories(a.Rel("calls"), "*-builder-tree-grid-cells-s-small").OrderBy(d => d)
+            .Select(d => T.ReadText(Path.Combine(d, "task.md"))).LastOrDefault(t => t.Contains("REPLACES:")) ?? "";
+        string from28 = Regex.Match(smallMend28, @"REPLACES: (grid/cells/v\d+)\n").Groups[1].Value;
+        Check(from28.Length > 0 && smallMend28.Contains($"--- the code of {from28}, the version this one replaces ---\n=== Piece.cs ===\n// scripted"),
+            "a model without tools is given the code of the version it mends in its message");
+
+        // 29. Issues. A park of two pieces and a yard, made by hand, all built. What triage may say of an issue, and
+        // what follows from each.
+        Spec("tree/park", "PIECE: park", "STATE: bound", "PURPOSE: Hold a park.", "OFFERS: a park", "USES: piece park/gate : its way in", "USES: piece park/path : its way through",
+            "SETS: 1 version : it is assembled from its pieces");
+        Spec("tree/park/gate", Leaf("park/gate", "bound"));
+        Spec("tree/park/path", Leaf("park/path", "bound"));
+        Spec("tree/yard", Leaf("yard", "bound"));
+        foreach (string k in new[] { "tree/park/gate", "tree/park/path", "tree/yard", "tree/park" }) { Version(k, "v1", "s-opus", "RAN: built and ran on one park"); Chosen(k, "v1"); }
+        N("tree/park").Set(Flow.Tried, "park/v1 E0001 faults 0");
+        N("tree/yard").Set(Flow.Tried, "yard/v1 E0001 faults 0");
+        Issue Found29(string about, params string[] on) => a.NewIssue(about, "examiner on maze", on.Length > 0 ? on[0] : "UNKNOWN", on, "maze/v9", "E0001");
+        Issue Now29(Issue i) => new(a, i.Id);
+        string Weigh29(params string[] said) => Roles.Apply(a, new Job("triage", "app", "s-opus", "by-hand"), string.Join("\n", said) + "\n", a.NewCallDir("triage", "app", "s-opus"));
+        string Said29(Issue i, string weight, string at = "UNKNOWN", string fix = "NONE", string more = "") => $"ISSUE: {i.Id}\nWEIGHT: {weight}\nAT FAULT: {at}\nTO FIX: {fix}\n{more}BECAUSE: it was weighed by hand\n";
+
+        // Four weights. The first two are fixed now, where a piece and a fix are named. The other two are kept for later.
+        var shut = Found29("the gate does not open", "park/gate");
+        var slow = Found29("the path is slow", "park/path");
+        var bench = Found29("the yard has no bench", "yard");
+        var squeak = Found29("the gate squeaks", "park/gate");
+        var vague = Found29("something is off");
+        var flood = Found29("the path floods", "park/path");
+        string weighed29 = Weigh29(Said29(shut, "BLOCKING", "park/gate", "Let the gate open."), Said29(slow, "Serious.", "park/path"), Said29(bench, "NICE TO HAVE", "yard", "Add a bench."),
+            Said29(squeak, "MINOR", "`park/gate/v1` (the gate)", "Oil the hinge."), Said29(vague, "HEAVY"), Said29(flood, "SERIOUS", "nosuch", "Drain it."), $"LATER ORDER: {squeak.Id}, {bench.Id}");
+        var gate29 = N("tree/park/gate");
+        Check(weighed29 == $"ok (6 weighed: 1 to fix now, 2 for later, 3 for the owner, 0 merged or dropped; {shut.Id} is being fixed in park/gate, and with it {squeak.Id}, kept for later on the same piece)"
+              && Now29(shut) is { State: "fix", Weight: "blocking", Rounds: 1 } && gate29.State == "bound" && gate29.Live().Count == 0
+              && T.Get(T.Read(gate29.VersionFile("v1")), "SUPERSEDED") == $"issue {shut.Id}, round 1" && N("tree/park/path").Live().Count == 1 && N("tree/yard").Live().Count == 1,
+            "a blocking issue that names a piece and a fix is fixed now: that piece's versions are set aside, and no other piece is touched");
+        Check(Now29(slow) is { State: "asked", Weight: "serious" } && Now29(flood).State == "asked" && Now29(flood).On.Count == 0 && Now29(vague).State == "asked"
+              && (T.Get(Now29(vague).L, "BECAUSE") ?? "").StartsWith("its weight could not be read: HEAVY"),
+            "a serious issue with no fix, or with no piece that exists, waits for the owner and builds nothing, and so does one whose weight cannot be read");
+        Check(Now29(bench) is { State: "later", Weight: "nice to have", Rank: 2, Rounds: 0 } && T.Get(Now29(bench).L, "TO FIX") == "Add a bench." && new Issue(a, "I0001") is { State: "later", Rank: 4 }
+              && Now29(squeak) is { State: "fix", Weight: "minor", Rounds: 1 } && Now29(squeak).On.SequenceEqual(new[] { "park/gate" }),
+            "minor and nice to have are kept for later in the order triage gave, with one it did not list after them; one kept for later on a piece that is being fixed goes with it");
+        string gateTask29 = Roles.Prepare(a, new Job("builder", "tree/park/gate", "s-opus", "v2"), a.NewCallDir("builder", "tree/park/gate", "s-opus")).Message;
+        Check(gateTask29.Contains($"--- issues to fix in this piece ---\n{shut.Id} (blocking): the gate does not open\n    TO FIX: Let the gate open.\n    EVIDENCE: evidence/E0001/evidence.md\n{squeak.Id} (minor): the gate squeaks\n    TO FIX: Oil the hinge.")
+              && gateTask29.Contains("Fix all of them in this version") && gateTask29.Contains("REPLACES: park/gate/v1"),
+            "the builder of a piece is given every issue that is being fixed in it together, with the version it mends");
+
+        // The same as an open issue: merged into it. The same as one that was fixed: it has come back, and a person is told.
+        var stuck = Found29("the gate stays shut", "park/gate");
+        var back29 = Found29("the old fault is here again");
+        var grey = Found29("the sky is grey");
+        string merged29 = Weigh29(Said29(stuck, $"SAME AS {shut.Id}"), Said29(back29, $"same as {id17}."), Said29(grey, "NOT AN ISSUE"));
+        string notGiven29 = Weigh29(Said29(bench, "BLOCKING", "yard", "Add two."));
+        Check(merged29.StartsWith("ok (3 weighed: 0 to fix now, 0 for later, 1 for the owner, 2 merged or dropped") && Now29(stuck).State == "merged" && T.Get(Now29(stuck).L, "MERGED INTO") == shut.Id
+              && T.All(Now29(shut).L, "ALSO SEEN").SequenceEqual(new[] { $"maze/v9 E0001 : the gate stays shut ({stuck.Id})" }) && Now29(shut).State == "fix"
+              && Now29(back29).State == "asked" && (T.Get(Now29(back29).L, "BECAUSE") ?? "").StartsWith($"it was said to be the same as {id17}, which is gone.") && Now29(grey).State == "dropped"
+              && notGiven29.StartsWith("unusable") && Now29(bench) is { State: "later", Weight: "nice to have" },
+            "an issue an open one already covers is merged into it with its evidence; one said to be the same as a fixed issue waits for the owner; one that is no issue is dropped; and an issue that was not waiting to be weighed is not weighed");
+
+        // The rule is wrong, not the code. A rule a role decided is changed and what rests on it is read again. The owner's own rule is theirs.
+        string decided29 = NewPoint("builder on yard", "A park opens within a second.", "ROUTE: decided", "LEVEL: detail");
+        string owners29 = NewPoint("builder on park", "A park has one gate.");
+        var own29 = P(owners29);
+        own29.NewAnswer("Tester", "one gate", "current").Put("RULE AS READ", "A park has one gate.");
+        own29.SaveAnswers();
+        own29.Set("STATE", "answered");
+        var tooFast = Found29("the park takes two seconds to open", "yard");
+        var twoGates = Found29("the park has two gates", "park");
+        string ruled29 = Weigh29(Said29(tooFast, "THE RULE", more: $"NEW RULE: {decided29} : A park opens within five seconds.\n"), Said29(twoGates, "THE RULE", more: $"NEW RULE: {owners29}: A park may have two gates.\n"));
+        Check(ruled29.Contains($"{decided29} changed for {tooFast.Id}") && P(decided29).RuleNow == "A park opens within five seconds." && P(decided29).Last is { ByMethod: true, Status: "current" } && P(decided29).Decided
+              && Now29(tooFast).State == "dropped" && (T.Get(Now29(tooFast).L, "BECAUSE") ?? "").StartsWith($"the rule was changed, {decided29}: A park opens within five seconds.")
+              && P(owners29).RuleNow == "A park has one gate." && P(owners29).Answers.Count == 1 && Now29(twoGates).State == "asked" && T.Get(Now29(twoGates).L, "NEW RULE") == $"{owners29} : A park may have two gates.",
+            "where triage says the rule is wrong, a rule a role decided is changed and the issue is closed; a rule the owner answered is left as it is, and the issue waits for them with the wording proposed");
+
+        // A piece with parts is fixed in its spec, which is read again with the issue in hand.
+        var apart = Found29("the path does not reach the gate", "park");
+        string spec29 = Weigh29(Said29(apart, "SERIOUS", "park", "Have the path end at the gate."));
+        Check(spec29.Contains($"{apart.Id} is being fixed in park") && N("tree/park").State == "stale" && N("tree/park").Live().Count == 0 && Now29(apart).State == "fix"
+              && T.Get(N("tree/park").L, "STALE BECAUSE") == $"issue {apart.Id}, round 1: the path does not reach the gate To fix: Have the path end at the gate. The evidence is evidence/E0001/evidence.md."
+              && Flow.Ready(a, new List<string>()).Any(j => j is { Role: "decomposer", Target: "tree/park", Variant: "revise" }),
+            "an issue that names a piece with parts has that piece's spec read again with the issue and its fix in hand, and no part is sent to a builder on its own");
+
+        // A system is tried on its own again after an issue in it was sent to be fixed, and after its spec was written again.
+        bool needs29 = Flow.NeedsTrial(N("tree/park"), a.Issues()) && !Flow.NeedsTrial(N("tree/yard"), a.Issues());
+        string trial29 = Roles.Apply(a, new Job("examiner", "tree/park", "s-opus"),
+            File_("evidence/NEW-1/evidence.md", "Ran the park from a program that prints what it did.") + $"EVIDENCE: NEW-1\nTRIED: 3\nFAULT: park/path: the path is muddy\nSTILL: {squeak.Id}\nGONE: {bench.Id}\nNOT TRIED: NONE\nPOINTS: NONE\n",
+            a.NewCallDir("examiner", "tree/park", "s-opus"));
+        var muddy = a.Issues().Last();
+        Check(needs29 && trial29 == $"ok (1 fault, to be weighed: {muddy.Id}; gone: {shut.Id}, {apart.Id}; still so after a fix: {squeak.Id})"
+              && Now29(shut).State == "gone" && Now29(apart).State == "gone" && Now29(squeak) is { State: "found", Rounds: 1 } && Now29(bench).State == "later"
+              && muddy.About == "the path is muddy" && T.Get(muddy.L, "FOUND BY") == "examiner on park" && muddy.On.SequenceEqual(new[] { "park/path" })
+              && (T.Get(N("tree/park").L, Flow.Tried) ?? "").EndsWith("faults 1"),
+            "trying one system closes the issues that were sent to be fixed in it, unless it says one is still so; it cannot close an issue in another system; and its own faults become issues");
+        // As a model may write it: the spec again, with the line Espalier keeps copied from the one before.
+        string rewritten29 = Roles.Apply(a, new Job("decomposer", "tree/yard", "s-opus", "revise"),
+            File_("tree/yard/spec.md", Leaf("yard", "draft", "TRIED: yard/v1 E0001 faults 0")) + "NODES: tree/yard\nLEAVES: tree/yard\nPOINTS: NONE\n", a.NewCallDir("decomposer", "tree/yard", "s-opus"));
+        Check(rewritten29.StartsWith("ok") && T.Get(N("tree/yard").L, Flow.Tried) == null && Flow.NeedsTrial(N("tree/yard"), a.Issues()),
+            "a system whose spec was written again is tried on its own again, even where the role copied the line that says it was tried");
+
+        // When the work in hand is done, what was kept for later is gone through: the system that holds the most serious one, all at once.
+        foreach (var open in a.Issues().Where(i => i.State is "found" or "fix")) open.Set("STATE", "gone");
+        Version("tree/park/gate", "v2", "s-opus", "RAN: built and ran on one park"); Chosen("tree/park/gate", "v2");
+        Version("tree/yard", "v2", "s-opus", "RAN: built and ran on one yard"); Chosen("tree/yard", "v2");
+        Version("tree", "v9", "s-opus"); Chosen("tree", "v9");
+        N("tree").Set("EXAMINED", "maze/v9 E0001 faults 0");
+        var mud = Found29("the path is muddy after rain", "park/path");
+        var rust = Found29("the gate is rusty", "park/gate");
+        var weeds = Found29("weeds grow on the path", "park/path");
+        Weigh29(Said29(mud, "MINOR", "park/path", "Lay gravel."), Said29(rust, "NICE TO HAVE", "park/gate", "Paint it."), Said29(weeds, "MINOR", "park/path", "Pull them."),
+            $"LATER ORDER: {weeds.Id}, {bench.Id}, {mud.Id}, {rust.Id}");
+        var pending29 = Found29("not weighed yet");
+        string? early29 = Flow.WhenQuiet(a);
+        pending29.Set("STATE", "dropped");
+        N("tree").Set("EXAMINED", "maze/v8 E0001 faults 0");
+        string? unexamined29 = Flow.WhenQuiet(a);
+        N("tree").Set("EXAMINED", "maze/v9 E0001 faults 0");
+        string? taken29 = Flow.WhenQuiet(a);
+        string? second29 = Flow.WhenQuiet(a);
+        Check(early29 == null && unexamined29 == null && second29 == null
+              && taken29 == $"Nothing more pressing is left, so the issues kept for later in park are taken up, most serious first: {weeds.Id} is being fixed in park/path, and with it {mud.Id}, kept for later on the same piece; {rust.Id} is being fixed in park/gate."
+              && Now29(weeds).State == "fix" && Now29(mud).State == "fix" && Now29(rust).State == "fix" && Now29(bench).State == "later"
+              && N("tree/park/path").Live().Count == 0 && N("tree/park/gate").Live().Count == 0 && N("tree/yard").Live().Count == 1,
+            "when nothing more pressing is left, every issue kept for later in the system that holds the most serious one is sent to be fixed together, and the other systems wait their turn; nothing is taken while an issue is unweighed or the application is unexamined");
+        foreach (var open in a.Issues().Where(i => i.State == "fix")) open.Set("STATE", "gone");
+        Now29(bench).Set("ROUNDS", "2");
+        string? spent29 = Flow.WhenQuiet(a);
+        Now29(bench).Set("ROUNDS", "1");
+        string? last29 = Flow.WhenQuiet(a);
+        Check(spent29 == null && last29 != null && last29.Contains("kept for later in yard") && Now29(bench) is { State: "fix", Rounds: 2 } && Flow.Fix(a, Now29(bench)).Contains("waits for the owner") && Now29(bench).State == "asked",
+            "an issue kept for later is taken up twice at most; after that it is left on the list, and sent a third time it waits for the owner");
+
+        // A build is kept only when nothing is left to fix. An issue that waits for the owner as serious keeps it from being kept.
+        Flow.TidyKept(a);
+        var waiting29 = a.Issues().Where(i => i.State == "asked").ToList();
+        bool heldBack29 = waiting29.Count > 0 && T.Get(T.Read(N("tree").VersionFile("v9")), Flow.Kept) == null;
+        foreach (var i in waiting29) i.Set("STATE", "later");
+        Flow.TidyKept(a);
+        bool keptThen29 = (T.Get(T.Read(N("tree").VersionFile("v9")), Flow.Kept) ?? "").Contains("nothing was left to fix");
+        foreach (var i in waiting29) i.Set("STATE", "asked");
+        Check(heldBack29 && keptThen29, "an assembled version is not kept while an issue waits for the owner, and is kept once none does, whatever is kept for later");
+
+        // What the owner finds is an issue too, and they decide any issue: fix, later or drop. They accept a build, and they can stop a run.
+        string mine29 = Regex.Match(Owner.NewIssue(a, "The bench wobbles.", "yard", "Tester"), @"^I\d{4}").Value;
+        bool noSuch29 = false;
+        try { Owner.NewIssue(a, "Something.", "nosuch", "Tester"); } catch (EspalierError) { noSuch29 = true; }
+        var wobble = new Issue(a, mine29);
+        bool raised29 = wobble.State == "found" && wobble.About == "The bench wobbles." && (T.Get(wobble.L, "FOUND BY") ?? "").StartsWith("owner (Tester, ") && wobble.On.SequenceEqual(new[] { "yard" }) && wobble.SeenOn == "maze/v9";
+        string later29 = Owner.DecideIssue(a, mine29, "later", "", "Tester");
+        bool put29 = new Issue(a, mine29).State == "later";
+        string drop29 = Owner.DecideIssue(a, mine29, "drop", "Not worth it.", "Tester");
+        string loose29 = Regex.Match(Owner.NewIssue(a, "It feels slow.", null, "Tester"), @"^I\d{4}").Value;
+        new Issue(a, loose29).Set("STATE", "later");
+        string wanted29 = Owner.DecideIssue(a, loose29, "fix", "It must be quick.", "Tester");
+        string weighTask29 = Roles.Prepare(a, new Job("triage", "app", "s-opus", "by-hand"), a.NewCallDir("triage", "app", "s-opus")).Message;
+        Check(raised29 && noSuch29 && later29.Contains("kept for later") && put29 && drop29 == $"{mine29}: dropped." && new Issue(a, mine29).State == "dropped"
+              && T.All(new Issue(a, mine29).L, "OWNER SAID").Single().StartsWith("Not worth it. (Tester, ")
+              && wanted29.Contains("It names no piece yet") && new Issue(a, loose29) is { State: "found", Weight: "serious" }
+              && weighTask29.Contains($"{loose29}\n    WHAT: It feels slow.\n    FOUND BY: owner (Tester, ") && weighTask29.Contains("    THE OWNER SAID: It must be quick. (Tester, ") && weighTask29.Contains("    THE OWNER WANTS IT: fixed now"),
+            "what the owner finds becomes an issue and is weighed like any other; they can keep one for later or drop it; one they want fixed that names no piece is weighed again, and triage is told what they said");
+        new Issue(a, loose29).Set("STATE", "dropped");
+        // The owner may give the weight. It stands whatever triage says, and triage may not drop what the owner found.
+        string samples29 = Regex.Match(Owner.NewIssue(a, "Offer sample parks to pick from.", null, "Tester", "Nice-to-have"), @"^I\d{4}").Value;
+        string doubted29 = Regex.Match(Owner.NewIssue(a, "The gate looks dull.", null, "Tester"), @"^I\d{4}").Value;
+        bool badWeight29 = false;
+        try { Owner.NewIssue(a, "Something.", null, "Tester", "huge"); } catch (EspalierError) { badWeight29 = true; }
+        string ownTask29 = Roles.Prepare(a, new Job("triage", "app", "s-opus", "by-hand"), a.NewCallDir("triage", "app", "s-opus")).Message;
+        string own29w = Weigh29(Said29(new Issue(a, samples29), "BLOCKING", "yard", "Ship three sample parks."), Said29(new Issue(a, doubted29), "NOT AN ISSUE"));
+        Check(badWeight29 && ownTask29.Contains("    THE OWNER WEIGHS IT: NICE TO HAVE. Keep that weight") && own29w.StartsWith("ok (2 weighed: 0 to fix now, 1 for later, 1 for the owner, 0 merged or dropped")
+              && new Issue(a, samples29) is { State: "later", Weight: "nice to have" } && new Issue(a, samples29).On.SequenceEqual(new[] { "yard" }) && T.Get(new Issue(a, samples29).L, "TO FIX") == "Ship three sample parks."
+              && new Issue(a, doubted29).State == "asked" && (T.Get(new Issue(a, doubted29).L, "BECAUSE") ?? "").StartsWith("triage sees no issue in it:"),
+            "a weight the owner gives an issue stands, and triage adds only where the change goes and what to change; what the owner found is not dropped on a model's word, but waits for them");
+        new Issue(a, samples29).Set("STATE", "dropped");
+        new Issue(a, doubted29).Set("STATE", "dropped");
+        string accepted29 = Owner.Accept(a, null, "Tried by hand.", "Tester");
+        bool noVersion29 = false;
+        try { Owner.Accept(a, "v77", "", "Tester"); } catch (EspalierError) { noVersion29 = true; }
+        var notes29 = new List<string>();
+        string board29 = Board.Write(a, Flow.Ready(a, notes29), Array.Empty<Job>(), notes29);
+        Check(accepted29.StartsWith("maze/v9: accepted.") && noVersion29 && Flow.LatestKept(a) is { } mark29 && mark29.Version == "maze/v9" && mark29.Why.EndsWith(": by Tester : Tried by hand.")
+              && board29.Contains("## A build to try\n\n`maze/v9`, in ") && board29.Contains(". Accepted on ") && board29.Contains($"## Issues waiting on Tester (owner)") && board29.Contains($"### {slow.Id}: the path is slow")
+              && board29.Contains($"- `espalier issue {slow.Id} fix \"<what to do>\"`, `espalier issue {slow.Id} later`, or `espalier issue {slow.Id} drop`")
+              && board29.Contains($"espalier answer {owners29} \"<the rule as you want it>\"") && T.Read(a.Rel("ledger.md")).Any(l => l.Contains("| owner | Tester | maze/v9 |") && l.Contains("accepted: Tried by hand.")),
+            "the owner accepts an assembled version in their own words, which marks it and stops nothing; the board leads with it, and lists each issue that waits for them with what they can say to it");
+        string idle29 = Owner.Stop(a, "Tester");
+        string asked29;
+        using (a.Running()) asked29 = Owner.Stop(a, "Tester");
+        bool written29 = File.Exists(a.Rel(Scheduler.StopFile));
+        int builds29 = a.Calls().Count(c => c.Role == "builder" && c.Result.StartsWith("ok"));
+        int ready29 = Flow.Ready(a, new List<string>()).Count(j => j.Role == "builder");
+        var log29 = new StringWriter();
+        builderAsksToStop = true;
+        // Two calls at a time, and at least three to make: the stop is seen while one of the two is still to be taken.
+        await Scheduler.Run(a, 2, new HashSet<string> { "builder" }, false, log29);
+        builderAsksToStop = false;
+        Check(idle29.StartsWith("No run is going") && asked29.StartsWith("Asked the run to stop") && written29 && ready29 >= 3
+              && a.Calls().Count(c => c.Role == "builder" && c.Result.StartsWith("ok")) == builds29 + 2 && log29.ToString().Contains("Stopping, as asked: no new calls will start.")
+              && log29.ToString().Contains("Stopped as asked.") && !File.Exists(a.Rel(Scheduler.StopFile)),
+            "a run that is asked to stop starts no new call, lets the one that is running finish and be taken, and ends; a stop asked for before a run began does not stop it");
+
+        // A call that cannot be started at all is tried twice and then left, with a note. It was started again for ever.
+        var unweighed29 = Found29("one more thing");
+        string roleFile29 = Path.Combine(espalier, "method", "roles", "triage.md");
+        File.Move(roleFile29, roleFile29 + ".aside");
+        var logStart29 = new StringWriter();
+        int triages29 = a.Calls().Count(c => c.Role == "triage");
+        using (var limit29 = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
+            await Scheduler.Run(a, 4, new HashSet<string> { "triage" }, false, logStart29, stop: limit29.Token);
+        File.Move(roleFile29 + ".aside", roleFile29);
+        var couldNot29 = a.Calls().Where(c => c.Role == "triage" && c.Result.StartsWith("unusable: it could not be started: No role file")).ToList();
+        Check(couldNot29.Count == 2 && a.Calls().Count(c => c.Role == "triage") == triages29 + 2 && a.Calls().All(c => c.Result != "running") && logStart29.ToString().Contains("Stopped after two tries: triage app") && Now29(unweighed29).State == "found",
+            "a call that cannot be started counts as a try: after two it is left, with a note, and the run ends");
+        unweighed29.Set("STATE", "dropped");
+
+        // 30. The order of building. Three systems made by hand, one on another: ground, walls on ground, roof on walls.
+        // The roof is not built while a system below it, however far below, has not been tried or has an issue unweighed.
+        Spec("tree/ground", Leaf("ground", "bound"));
+        Spec("tree/walls", Leaf("walls", "bound", "USES: piece ground : what it stands on"));
+        Spec("tree/roof", Leaf("roof", "bound", "USES: piece walls : what it rests on"));
+        foreach (string k in new[] { "tree/ground", "tree/walls" }) { Version(k, "v1", "s-opus", "RAN: built and ran on one house"); Chosen(k, "v1"); }
+        N("tree/walls").Set(Flow.Tried, "walls/v1 E0001 faults 0");
+        bool RoofReady(List<string>? says = null) => Flow.Ready(a, says ?? new List<string>()).Any(j => j is { Role: "builder", Target: "tree/roof" });
+        var roofWaits = new List<string>();
+        bool untried30 = !RoofReady(roofWaits) && roofWaits.Any(n => n.Contains("after ground.")) && Flow.Ready(a, new List<string>()).Any(j => j is { Role: "examiner", Target: "tree/ground" });
+        N("tree/ground").Set(Flow.Tried, "ground/v1 E0001 faults 0");
+        bool tried30 = RoofReady();
+        var crack = a.NewIssue("the ground has a crack", "examiner on ground", "UNKNOWN", Array.Empty<string>(), "ground/v1", "E0001");
+        bool unweighed30 = !RoofReady();
+        crack.Set("STATE", "later");
+        bool weighed30 = RoofReady();
+        Check(untried30 && tried30 && unweighed30 && weighed30,
+            "a piece is not built while a system below it has not been tried on its own, even one it does not use itself, or while an issue found there is unweighed; a note says which system it waits for");
+        // A trial that cannot run is not waited for, and neither is a system that reaches back to the piece.
+        var ground30 = N("tree/ground");
+        T.Remove(ground30.L, Flow.Tried);
+        ground30.Save();
+        var failedTrials = new List<string>();
+        for (int i = 0; i < 2; i++)
+        {
+            failedTrials.Add(a.NewCallDir("examiner", "tree/ground", "s-codex"));
+            T.Write(Path.Combine(failedTrials[^1], "call.md"), new[] { "ROLE: examiner", "TARGET: tree/ground", "MODEL: s-codex", "VARIANT: ", $"STARTED: {T.Now()}", "RESULT: unusable: no evidence file or no FAULT line" });
+        }
+        bool cannotTry30 = RoofReady();
+        foreach (string d in failedTrials) Directory.Delete(d, true);
+        bool canTryAgain30 = !RoofReady();
+        ground30 = N("tree/ground");
+        T.Add(ground30.L, "USES", "piece roof : shelter for whoever digs");
+        ground30.Save();
+        bool reachesBack30 = RoofReady();
+        ground30 = N("tree/ground");
+        ground30.L.RemoveAll(l => l.StartsWith("USES: piece roof"));
+        ground30.Set(Flow.Tried, "ground/v1 E0001 faults 0");
+        Check(cannotTry30 && canTryAgain30 && reachesBack30,
+            "a trial that has failed twice is not waited for, and neither is a system that itself rests on the piece");
+
+        // Changes taken together. A rule changes under a piece that is built and chosen: the change waits on its spec.
+        string tall = NewPoint("builder on walls", "Walls are tall.", "ROUTE: decided");
+        string white = NewPoint("builder on walls", "Walls are white.", "ROUTE: decided");
+        string steep = NewPoint("builder on roof", "The roof is steep.", "ROUTE: decided");
+        Flow.Spread(a, tall, "answer 2");
+        Flow.Spread(a, white, "answer 1");
+        Flow.Spread(a, steep, "answer 1");
+        var held30 = N("tree/walls");
+        var waitNotes30 = new List<string>();
+        Flow.Ready(a, waitNotes30);
+        bool waits30 = held30.State == "chosen" && held30.Live().Count == 1 && T.All(held30.L, Flow.Waiting).SequenceEqual(new[] { $"{tall} changed | {tall} answer 2", $"{white} changed | {white} answer 1" })
+            && N("tree/roof").State == "stale" && T.Get(N("tree/roof").L, "STALE BECAUSE") == $"{steep} answer 1"
+            && waitNotes30.Any(n => n.Contains("1 built piece has a change waiting, taken together when the work in hand is done: walls."));
+        Flow.Tidy(a);
+        bool stillWaits30 = N("tree/walls").State == "chosen" && T.All(N("tree/walls").L, Flow.Waiting).Count == 2;
+        string? took30 = Flow.WhenQuiet(a);
+        held30 = N("tree/walls");
+        Check(waits30 && stillWaits30 && took30 != null && took30.Contains("This piece is read again, each once for all of its changes: walls.")
+              && held30.State == "stale" && held30.Live().Count == 0 && T.Get(held30.L, "STALE BECAUSE") == $"{tall} answer 2; {white} answer 1" && T.All(held30.L, Flow.Waiting).Count == 0
+              && T.Get(T.Read(held30.VersionFile("v1")), "SUPERSEDED") == $"{tall} changed",
+            "a rule that changes under a piece that is built and chosen waits on its spec, and a piece that is not chosen is read again at once; when the work in hand is done the piece is read again once, for every change that waited");
+        Check(quiet4.StartsWith("Nothing waited:") && Owner.Onward(a).StartsWith("Not yet: ") && Owner.Onward(a).Contains("ready to run"),
+            "asked to go on when nothing is ready or running, with nothing waiting, it says so; asked while calls are ready, it does nothing");
+        // A piece that is set aside for another reason takes its waiting changes at once, so it is still built once.
+        string deep = NewPoint("builder on ground", "The ground is dug deep.", "ROUTE: decided");
+        Flow.Spread(a, deep, "answer 1");
+        bool groundWaits30 = N("tree/ground").State == "chosen" && T.All(N("tree/ground").L, Flow.Waiting).Count == 1;
+        Flow.SendBack(a, N("tree/ground"), Flow.FoundFromAbove, "E0001");
+        Flow.Tidy(a);
+        Check(groundWaits30 && N("tree/ground").State == "stale" && T.Get(N("tree/ground").L, "STALE BECAUSE") == $"{deep} answer 1" && T.All(N("tree/ground").L, Flow.Waiting).Count == 0,
+            "a piece with a change waiting that is set aside for another reason is read again at once for that change, before it is built again");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");
@@ -1454,6 +1821,14 @@ static class SelfCheck
     static bool examinerAsks;
     /// <summary>The piece the scripted examiner names as the one at fault. It names none in the main run.</summary>
     static string examinerNames = "UNKNOWN";
+    /// <summary>When set, the scripted builder asks the run that is going to stop, as "espalier stop" does, while its own call runs.</summary>
+    static bool builderAsksToStop;
+    /// <summary>What the scripted examiner says of the issues it is shown: STILL, GONE, or nothing at all.</summary>
+    static string examinerSays = "STILL";
+    /// <summary>The fault the scripted examiner names when it tries one system on its own. It names none in the main run.</summary>
+    static string systemFault = "NONE";
+    /// <summary>How the scripted triage weighs each issue, where it says the change goes (AS NAMED: where the finder said), and the fix it gives.</summary>
+    static string triageWeight = "MINOR", triageAtFault = "UNKNOWN", triageToFix = "NONE";
     /// <summary>Whether the scripted architect gives an interface in two forms and raises the point for it. It raises none in the main run.</summary>
     static bool architectAsks;
     /// <summary>Which items of a request the scripted follow-up finds the platform now meets.</summary>
@@ -1672,6 +2047,7 @@ static class SelfCheck
                     : "NONE\n";
 
             case "builder":
+                if (builderAsksToStop) T.WriteText(a.Rel(Scheduler.StopFile), "asked by the self-check\n");
                 string v = job.Variant;
                 bool guess = job.Target == "tree/draw" && v == "v1";
                 // As a model did on its first real run: a flag and a question about the same guess, under one number.
@@ -1698,10 +2074,31 @@ static class SelfCheck
                      + $"SYSTEMS: 2\nFORMS: {(architectAsks ? "grid" : "NONE")}\nPOINTS: {(architectAsks ? "NEW-1" : "NONE")}\n";
 
             case "examiner":
+            {
+                // What it is shown as known already it does not name again: it says whether each is still so.
+                int at = message.IndexOf("--- issues already known ---", StringComparison.Ordinal);
+                var shown = at < 0 ? new List<string>() : Regex.Matches(message[at..], @"^(I\d{4}) \(", RegexOptions.Multiline).Select(m => m.Groups[1].Value).ToList();
+                string fault = job.Target != "tree" ? systemFault
+                    : examinerNames == "UNKNOWN" && shown.Count > 0 ? "NONE" : $"{examinerNames}: a maze of one cell gives no picture";
                 return File_("evidence/NEW-1/evidence.md", "Promise 1: kept. Ran the top level on one maze, twice: the same picture both times.",
                              "Promise 2: broken. A maze of one cell gives no picture.")
                      + (examinerAsks ? File_("points/NEW-2/point.md", "A maze of one cell: should it give an empty picture or be refused?", "", "(a) An empty picture.", "(b) Refused.") : "")
-                     + $"EVIDENCE: NEW-1\nTRIED: 2\nFAULT: {examinerNames}: a maze of one cell gives no picture\nNOT TRIED: the screen, which no tool here can open\nPOINTS: {(examinerAsks ? "NEW-2" : "NONE")}\n";
+                     + $"EVIDENCE: NEW-1\nTRIED: 2\nFAULT: {fault}\n"
+                     + (shown.Count > 0 && examinerSays.Length > 0 ? $"{examinerSays}: {string.Join(", ", shown)}\n" : "")
+                     + $"NOT TRIED: the screen, which no tool here can open\nPOINTS: {(examinerAsks ? "NEW-2" : "NONE")}\n";
+            }
+
+            case "triage":
+            {
+                // One block for each issue it was given to weigh, and the order of what is kept for later, newest first.
+                string weigh = message[message.IndexOf("--- the issues to weigh ---", StringComparison.Ordinal)..message.IndexOf("--- the issues already open ---", StringComparison.Ordinal)];
+                var toWeigh = Regex.Split(weigh, @"\n(?=I\d{4}\n)").Where(x => Regex.IsMatch(x, @"^I\d{4}\n"))
+                    .Select(x => (Id: x[..5], Named: Regex.Match(x, @"^    IT NAMED: (.*)$", RegexOptions.Multiline).Groups[1].Value)).ToList();
+                var open = Regex.Matches(message[message.IndexOf("--- the issues already open ---", StringComparison.Ordinal)..], @"^(I\d{4}) \(later", RegexOptions.Multiline).Select(m => m.Groups[1].Value);
+                return string.Concat(toWeigh.Select(g =>
+                           $"ISSUE: {g.Id}\nWEIGHT: {triageWeight}\nAT FAULT: {(triageAtFault == "AS NAMED" ? g.Named : triageAtFault)}\nTO FIX: {triageToFix}\nBECAUSE: a maze of one cell is rare\n\n"))
+                     + $"LATER ORDER: {string.Join(", ", toWeigh.Select(g => g.Id).Concat(open).Reverse())}\n";
+            }
 
             case "repair":
                 return $"The change is on a branch.\nREQUEST: {job.Target}\nCHANGE: branch fix/{job.Target.ToLowerInvariant()}\nBREAKS: NOTHING\nDOCS: NONE\nSOURCE WRONG: NONE\n";

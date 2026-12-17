@@ -41,6 +41,18 @@ static class Program
                                                      settles, and details are taken off your list
           espalier flag <flag> confirmed|overturned  a guess a builder made
           espalier choose <piece> <version>           choose a version by hand; what was built on the other is built again
+          espalier accept [<version>] ["<your words>"] accept an assembled version: the one chosen now, or one you name.
+                                                     Nothing stops; it marks a build you have tried
+          espalier issue "<what you saw>" [--on <piece>] [--weight blocking|serious|minor|"nice to have"]
+                                                     something you found. It is weighed like what the examiner finds,
+                                                     unless you give its weight yourself
+          espalier issue <issue> fix|later|drop ["<your words>"]
+                                                     fix it now, keep it for later, or drop it
+          espalier stop                              ask the run that is going to stop: it starts no new call and
+                                                     ends when its running calls have finished
+          espalier onward                            when nothing is ready or running: take the changes that waited
+                                                     on built pieces, or else the issues kept for later. A run does
+                                                     this by itself; a Project's desk asks for it
           espalier architecture                       write architecture.html: the architecture in short, with a diagram
           espalier request <request> merged|declined what the platform maintainer decided
           espalier request <request> say "<words>"   how the maintainer wants it met; repair is given it
@@ -206,6 +218,30 @@ static class Program
                     : "There is no architecture yet. It is written before the breakdown, or by: espalier call architect app");
                 return 0;
 
+            case "accept":
+            {
+                // A version, then words, or words alone.
+                bool named = pos.Count > 1 && Regex.IsMatch(pos[1], @"^(.+/)?v\d+$");
+                Console.WriteLine(Owner.Accept(a, named ? pos[1] : null, string.Join(" ", pos.Skip(named ? 2 : 1)), opt.GetValueOrDefault("by")));
+                return 0;
+            }
+
+            case "issue" when pos.Count > 2 && Regex.IsMatch(pos[1], @"^[Ii]\d+$"):
+                Console.WriteLine(Owner.DecideIssue(a, pos[1], pos[2], string.Join(" ", pos.Skip(3)), opt.GetValueOrDefault("by")));
+                return 0;
+
+            case "issue":
+                Console.WriteLine(Owner.NewIssue(a, string.Join(" ", pos.Skip(1)), opt.GetValueOrDefault("on"), opt.GetValueOrDefault("by"), opt.GetValueOrDefault("weight")));
+                return 0;
+
+            case "stop":
+                Console.WriteLine(Owner.Stop(a, opt.GetValueOrDefault("by")));
+                return 0;
+
+            case "onward":
+                Console.WriteLine(Owner.Onward(a));
+                return 0;
+
             case "choose":
                 Console.WriteLine(Flow.ChooseByHand(a, Arg(1, "a piece, such as grid/cells"), Arg(2, "a version, such as v2"), opt.GetValueOrDefault("by") ?? "the owner"));
                 return 0;
@@ -324,7 +360,7 @@ static class Program
     static Job JobFor(App a, string role, string target, Dictionary<string, string> opt)
     {
         if (!Roles.All.Contains(role)) throw new EspalierError($"Unknown role '{role}'. Roles: {string.Join(", ", Roles.All)}");
-        var node = role is "decomposer" or "binder" or "builder" or "comparer" ? a.FindNode(target) : null;
+        var node = role is "decomposer" or "binder" or "builder" or "comparer" or "examiner" ? a.FindNode(target) : null;
         if (node != null) target = node.Key;
         if (role is "question-writer" or "pushback" or "answer-writer" or "repair") target = target.ToUpperInvariant();
         // The cataloger's target is the pack, or one part of the platform by name.
@@ -355,6 +391,7 @@ static class Program
                 "framer" when a.Has("frame.md") => "revise",
                 "pushback" or "answer-writer" => $"a{FindPoint(a, target).Last?.N ?? 0}",
                 "collision" => Flow.CollisionBatch(a).Key,
+                "triage" => Flow.IssueBatch(a.Issues().Where(i => i.State == "found").ToList()),
                 _ => "",
             };
         string? model = opt.GetValueOrDefault("model") ?? opt.GetValueOrDefault("by");
@@ -366,6 +403,7 @@ static class Program
             "overseer" => Flow.Overseer(a)?.Name,
             "outfitter" => Flow.Outfitter(a)?.Name,
             "examiner" => Flow.Examiner(a)?.Name,
+            "triage" => Flow.Triage(a)?.Name,
             "architect" => Flow.Architect(a)?.Name,
             "follow-up" => Flow.FollowUp(a)?.Name,
             _ => a.SeatModels(role).FirstOrDefault()?.Name,
@@ -458,12 +496,12 @@ static class Program
                 "Roles named after 'hold:' are never started by the scheduler; someone starts them by hand.",
                 "The cataloger reads the platform part by part, and the parts are shared out among the models in its seat.",
             });
-            foreach (var d in new[] { "tree", "points", "flags", "requests", "evidence", "calls" }) Directory.CreateDirectory(Path.Combine(dir, d));
+            foreach (var d in new[] { "tree", "points", "flags", "requests", "evidence", "issues", "calls" }) Directory.CreateDirectory(Path.Combine(dir, d));
             T.Write(Path.Combine(dir, ".gitignore"), new[]
             {
                 "# Written by \"espalier init\". The record of each call is kept. Its scratch, the tools' own logs,",
                 "# and the two files that say where Espalier is on this machine are not.",
-                ".lock", ".running", "espalier.cmd", "espalier.sh", "calls/scratch/", "calls/ollama-serve.log",
+                ".lock", ".running", ".stop", "espalier.cmd", "espalier.sh", "calls/scratch/", "calls/ollama-serve.log",
                 "calls/*/work/", "calls/*/log.jsonl", "calls/*/stdout.txt", "calls/*/stderr.txt", "calls/*/settings.json",
             });
         }

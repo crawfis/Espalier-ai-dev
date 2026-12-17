@@ -550,7 +550,67 @@ are on one platform and one application, and nothing in the method depends on ei
   the piece it named, and a comparer sent a piece below back to be built again.
 - **The 3-bit Qwen3.8 build on the pushback seat:** two pushbacks, 161 and 274 seconds,
   against an average of 112 for `qwen3.6:27b` the night before.
-- **Not run:** the setting that stops error dialogs, which cannot be seen to work on
+- **The first whole build with nobody answering, to its end:** 2026-12-15 to 17, on a
+  copy of the graph application, with a console session standing in for the owner. It
+  ended by itself after 38.1 hours, 6.8 of them idle, with all 64 pieces chosen and an
+  examination that named no fault: 1,433 calls and 70.5 hours of calls. The owner tried
+  the last build by hand and said it does what was asked, and perhaps not the speed and
+  the other requirements the roles had added.
+  - **A whole build came early and most of the work came after it.** The first assembly
+    was at hour 2.9, after 91 builds. The first examination that named no fault was at
+    hour 27.6, after 340 more builds, and the run went on for 10.5 hours and 6 more
+    assemblies after that. There were 15 assemblies and 14 examinations, which named 1,
+    1, 3, 7, 4, 3, 1, 0, 1, 0, 0, 1, 0 and 0 faults.
+  - **A rebuild was a rewrite.** 489 versions were built for 64 pieces: a median of 5
+    for a piece and 32 for one. A version shared a median of 30% of its lines with the
+    one before it. A builder was given the spec and the rules, and nothing of the
+    version it replaced.
+  - **Most versions were replaced because something below them changed.** Of 415
+    replaced versions, 187 were replaced only because a piece below was built again
+    with the same offer, and 72 because what a piece below offers changed. The rest:
+    44 by hand, 40 for a rule or a guess, 29 for a spec written again, 43 for a fault.
+  - **A third of the builds were never used.** Of 474 builds of pieces, 179 were
+    replaced before any assembly used them: 10.5 of 30 builder hours. The order was not
+    the cause, since 6 builds began while something below them was still being
+    specified or built. Changes arrived one at a time. In 52 cases a spec was written
+    more than once between two assemblies, one of them nine times.
+  - **The rules came from the roles.** Of 273 points, 216 were decided by a model with
+    nobody asked, and the stand-in answered the other 57. The owner made one choice and
+    overturned 8 guesses.
+  - **One promise nobody asked for drove the most rebuilt pieces.** The framer added
+    that a 200 by 200 maze is simplified within a few seconds, with progress and a
+    stop, and it was decided as a detail. At least 9 of the examiner's 22 faults were
+    against it, and 31 points on slices, threads and time limits followed.
+  - **The changes were in two layers, and were found from the top.** Of 155 versions
+    replaced for a reason of their own, 63 were in the layer of the two steps and 42 in
+    the layer of the two pages, against 9 in the model. No change to a lower layer came
+    from a point raised in a layer above it. The examiner, which saw only the whole,
+    was behind 30 of them, 11 in the layer of the two steps.
+  - **The screen cost the most:** 57% of builder time and 75% of comparer time.
+  - **Models:** the chosen versions were built by Claude Sonnet 32, Codex 13, Claude
+    Haiku 12 and Gemini 7. Codex could not run 36 of its versions and had 31 calls fail
+    at its limit. The local builders were given 10 builds, and 9 did not fit.
+  - **The code keeps to its layers, and its size is in what it was asked to do.**
+    14,179 lines of product code in 62 projects, and about 9,200 of example programs.
+    Of 148 references between pieces, none goes up a layer and none goes from the
+    shared core into the screen. 34 of 62 pieces call the platform, and two graph walks
+    were written by hand. 49% of the screen's product lines are in projects that touch
+    no browser, which another target could not use where they are filed. A typical
+    member is 9 lines. One piece is 958 lines and rests on 15 rules, none the owner's.
+  - **Nothing was left for a person to open.** The whole code tree holds one plan file,
+    in a version that was replaced. The examiner typed its inputs into scripts.
+  The build, the review and these counts were made from a copy of the run's records and
+  source. The application was not built or run for them, and nobody checked that its
+  graph steps are right.
+- **Rules 103 to 112:** added 2026-12-17 from that run, and run with scripted replies
+  only. For each, the change was undone in a copy and a case of the self-check failed.
+  The program was also pointed at a copy of that run's state, with no model called. It
+  marked the last assembly as kept, offered a trial of each of the 13 systems on its
+  own and the one collision check that was due, and changed no spec. Asked for a
+  triage call there, it wrote a task of 18,000 characters for two issues.
+- **Not run:** rules 103 to 112 on a model: a builder mending a version, triage, the
+  examiner on one system, a run going through issues kept for later; `espalier onward`
+  on a Project; the setting that stops error dialogs, which cannot be seen to work on
   Linux; an allow rule in the Antigravity CLI's own settings; rules 96 and 99 to 102
   on a model; the question writer under the program; the decomposer on specs marked by an architecture; a system built once
   for each form of its interface; an application with more than one target built to

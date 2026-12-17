@@ -246,6 +246,148 @@ static class Owner
         return $"{id}: kept on the request, and given to repair. To start the change: espalier call repair {id}";
     }
 
+    /// <summary>
+    /// The owner accepts an assembled version: the one chosen now, or one they name. It is recorded
+    /// on that version with what they said. Nothing stops and nothing is frozen: it marks a build
+    /// they have tried and will come back to.
+    /// </summary>
+    public static string Accept(App a, string? version, string note, string? by = null)
+    {
+        var root = a.FindNode("tree") ?? throw new EspalierError("The application is not broken down yet, so there is nothing to accept.");
+        var built = root.Versions();
+        if (built.Count == 0) throw new EspalierError("The application has not been assembled yet, so there is nothing to accept.");
+        string name = version is { Length: > 0 } ? version.Split('/')[^1] : (root.Chosen ?? built[^1].Name).Split('/')[^1];
+        if (built.All(v => v.Name != name)) throw new EspalierError($"No assembled version {name}. There {(built.Count == 1 ? "is" : "are")}: {string.Join(", ", built.Select(v => v.Name))}.");
+        string who = by ?? Environment.UserName;
+        using (a.Lock())
+        {
+            var record = T.Read(root.VersionFile(name));
+            T.Set(record, Flow.Accepted, $"{T.Now()} : by {who}{(T.OneLine(note).Length > 0 ? " : " + T.OneLine(note) : "")}");
+            T.Write(root.VersionFile(name), record);
+            a.Ledger("owner", who, $"{root.Piece}/{name}", "", 0, "accepted" + (T.OneLine(note).Length > 0 ? ": " + T.OneLine(note) : ""));
+        }
+        int later = a.Issues().Count(i => i.State == "later");
+        return $"{root.Piece}/{name}: accepted. It is in {root.CodeDir(name)}. The work goes on: {later} {(later == 1 ? "issue is" : "issues are")} kept for later, and the next run takes them up, most serious first.";
+    }
+
+    /// <summary>
+    /// Something the owner found, in their own words. It becomes an issue and is weighed like any
+    /// other. A piece they name is where it starts; triage says where the change goes.
+    /// </summary>
+    public static string NewIssue(App a, string words, string? on, string? by = null, string? weight = null)
+    {
+        words = T.OneLine(words);
+        if (words.Length == 0) throw new EspalierError("Say what is wrong, in quotes: espalier issue \"<what you saw>\" [--on <piece>] [--weight <weight>]");
+        // The owner may say how much it matters. Triage then keeps that weight, and says only where the change goes.
+        string? level = weight == null ? null : Issue.Levels.FirstOrDefault(l => l.Equals(T.OneLine(weight).Replace('-', ' '), StringComparison.OrdinalIgnoreCase))
+            ?? throw new EspalierError($"A weight is one of: {string.Join(", ", Issue.Levels)}. In quotes where it has spaces: --weight \"nice to have\"");
+        var pieces = new List<string>();
+        if (on is { Length: > 0 })
+            foreach (string name in on.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0))
+                pieces.Add(a.FindNode(name) is { IsAlt: false } n && n.Key != "tree" ? n.Piece : throw new EspalierError($"No piece {name}."));
+        string who = by ?? Environment.UserName;
+        using (a.Lock())
+        {
+            var issue = a.NewIssue(words, $"owner ({who}, {DateTime.Now:yyyy-MM-dd})", "", pieces, a.FindNode("tree")?.Chosen ?? "", "");
+            if (level != null) issue.Set(Issue.OwnerWeighs, level);
+            a.Ledger("owner", who, issue.Id, "", 0, "raised an issue" + (level != null ? $", weighed as {level}" : ""));
+            return level != null
+                ? $"{issue.Id}: recorded as {level}. The next run says where the change goes{(Array.IndexOf(Issue.Levels, level) <= 1 ? " and sends it to be fixed" : " and keeps it for later")}."
+                : $"{issue.Id}: recorded. It is weighed at the next run. To have it fixed whatever its weight: espalier issue {issue.Id} fix";
+        }
+    }
+
+    /// <summary>
+    /// What the owner decides about an issue: fix it now, keep it for later, or drop it. What they
+    /// add in words is kept on it. Fixing sends it to the pieces it names, with the count of earlier
+    /// tries started over, since it is the owner who asks. One that names no piece is weighed again,
+    /// and triage is told the owner wants it fixed, so that it says where.
+    /// </summary>
+    public static string DecideIssue(App a, string id, string what, string words, string? by = null)
+    {
+        id = id.ToUpperInvariant();
+        what = what.ToLowerInvariant();
+        if (what is not ("fix" or "later" or "drop")) throw new EspalierError("An issue is decided as fix, later or drop: espalier issue <issue> fix|later|drop [\"<your words>\"]");
+        string who = by ?? Environment.UserName;
+        using (a.Lock())
+        {
+            var issue = new Issue(a, id);
+            if (issue.L.Count == 0) throw new EspalierError($"No issue {id}.");
+            if (issue.State is "merged") throw new EspalierError($"{id} was merged into {T.Get(issue.L, "MERGED INTO")}. Decide that one.");
+            if (T.OneLine(words).Length > 0) T.Add(issue.L, "OWNER SAID", $"{T.OneLine(words)} ({who}, {DateTime.Now:yyyy-MM-dd})");
+            string said;
+            switch (what)
+            {
+                case "later":
+                    T.Set(issue.L, "RANK", (a.Issues().Count(i => i.State == "later") + 1).ToString());
+                    issue.Set("STATE", "later");
+                    said = $"{id}: kept for later. Nothing is built on it.";
+                    break;
+                case "drop":
+                    T.Set(issue.L, "BECAUSE", $"dropped by {who}");
+                    issue.Set("STATE", "dropped");
+                    said = $"{id}: dropped.";
+                    break;
+                default:
+                    T.Remove(issue.L, "ROUNDS");
+                    if (issue.Level > 1) T.Set(issue.L, "WEIGHT", "serious");
+                    if (issue.On.Any(p => a.FindNode(p) is { IsAlt: false }))
+                    {
+                        issue.Save();
+                        said = Flow.Fix(a, issue) + ".";
+                    }
+                    else
+                    {
+                        T.Set(issue.L, "OWNER WANTS", "fixed now");
+                        issue.Set("STATE", "found");
+                        said = $"{id}: to be fixed. It names no piece yet, so it is weighed again at the next run to find where the change goes.";
+                    }
+                    break;
+            }
+            a.Ledger("owner", who, id, "", 0, $"issue: {what}");
+            return said;
+        }
+    }
+
+    /// <summary>
+    /// What a run does by itself when the work in hand is done, for an orchestration that is not a
+    /// run: a Project's desk asks for it when the board shows nothing ready and nothing running. The
+    /// changes that waited on built pieces are taken, or else the issues kept for later.
+    /// </summary>
+    public static string Onward(App a)
+    {
+        using (a.Lock())
+        {
+            Flow.Tidy(a);
+            var notes = new List<string>();
+            var ready = Flow.Ready(a, notes);
+            if (ready.Count > 0)
+                return $"Not yet: {ready.Count} {(ready.Count == 1 ? "call is" : "calls are")} ready to run. This is for when the work in hand is done.";
+            if (a.Calls().Any(c => c.Result == "running"))
+                return "Not yet: a call is still running. This is for when the work in hand is done.";
+            string said = Flow.WhenQuiet(a) ?? "Nothing waited: no change on a built piece, and no issue kept for later that names a piece.";
+            Flow.Tidy(a);
+            notes.Clear();
+            Board.Write(a, Flow.Ready(a, notes), Array.Empty<Job>(), notes);
+            return said;
+        }
+    }
+
+    /// <summary>Asks the run that is going in this application to stop: it starts nothing new and ends when its running calls have finished.</summary>
+    public static string Stop(App a, string? by = null)
+    {
+        try
+        {
+            using (a.Running()) { }
+            return "No run is going in this application, so there is nothing to stop.";
+        }
+        catch (EspalierError)
+        {
+            T.WriteText(a.Rel(Scheduler.StopFile), $"{by ?? Environment.UserName} {T.Now()}\n");
+            return "Asked the run to stop. It starts no new call, and ends when the calls that are running have finished. The answering page, if it is the one running, is closed with Ctrl+C in its own window.";
+        }
+    }
+
     /// <summary>The line of a request that holds what the maintainer said about it.</summary>
     public const string MaintainerSaid = "MAINTAINER SAID";
 
@@ -272,11 +414,7 @@ static class Owner
                 string? left = T.Get(l, "ON") ?? (maker == "Espalier" && Regex.Match(T.Get(l, "ASSUMED") ?? "", @"^(\S+) still fits") is { Success: true } m ? m.Groups[1].Value : null);
                 if (left is { Length: > 0 }) Flow.WriteAgain(a, left, $"{id} was overturned: {T.Get(l, "ASSUMED")}");
                 else if (a.FindNode(Regex.Replace(maker, @"/v\d+$", "")) is { } n)
-                {
-                    n.Supersede($"{id} was overturned");
-                    T.Set(n.L, "STALE BECAUSE", $"{id} was overturned: {T.Get(l, "ASSUMED")}");
-                    n.Set("STATE", "stale");
-                }
+                    Flow.Change(n, $"{id} was overturned", $"{id} was overturned: {T.Get(l, "ASSUMED")}");
             }
             a.Ledger(flag ? "owner" : "platform-maintainer", by ?? Environment.UserName, id, "", 0, decided);
         }

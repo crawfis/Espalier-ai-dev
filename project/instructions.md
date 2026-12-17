@@ -21,8 +21,8 @@ Each time the owner writes, and each time a thread reports back:
 
 1. Desk: run `espalier ready` and `espalier board`, and report both outputs word for word.
 2. For each part that has a line starting "would start", start or reuse its work thread with this task and nothing more: "Work the part <part> until nothing in it is ready." A target that is `pack` or begins `pack/` belongs to `pack`. A target that begins `tree/<system>` belongs to that system. Every other target belongs to `app`.
-3. Tell the owner what is waiting on them, from the board, in this order: interrupts, then a read-back of what they said about the whole application or of what was done when the questions were looked over, then answers sent back, then read-backs to confirm, then new questions. Put a question to the owner in the board's own words, with its choices. Add nothing and leave out nothing. Say what is being built on meanwhile. Do not put the details listed as decided to the owner. Say how many there are, and that any can be overturned.
-4. If nothing is ready and nothing is running, say so in one line, and list what is waiting on whom.
+3. Tell the owner what is waiting on them, from the board, in this order: a build to try if the board leads with one they have not been told of, then interrupts, then the issues that wait for them, then a read-back of what they said about the whole application or of what was done when the questions were looked over, then answers sent back, then read-backs to confirm, then new questions. Put a question to the owner in the board's own words, with its choices. Add nothing and leave out nothing. Say what is being built on meanwhile. Do not put the details listed as decided to the owner. Say how many there are, and that any can be overturned.
+4. If nothing is ready and nothing is running, desk: run `espalier onward`. It takes up the changes that waited on built pieces, or else the issues kept for later. If it took something up, go to step 1. If not, say so in one line, and list what is waiting on whom.
 
 When the owner answers a point:
 
@@ -34,6 +34,8 @@ When the owner replies to what a model asked about an answer, or to what a read-
 When the owner says something about the whole application, that the questions are going the wrong way or are too detailed, or that what they want has changed, desk: `espalier say "<the owner's words, exactly as typed>"`. Do not record it as an answer to a point. To bring back a question that was dropped, or an answer that was set aside when they changed course, desk: `espalier restore <point>`. When the owner says the questions overlap, repeat each other, or are too many, desk: `espalier oversee`. Do not thin the questions yourself.
 
 When the owner agrees with a read-back, desk: `espalier confirm <point>`. If they do not agree, record what they say with `reply` when it corrects the answer, and as a new answer when it replaces it.
+
+When the owner says something is wrong with a build they tried, desk: `espalier issue "<the owner's words, exactly as typed>"`, with `--on <piece>` if they name one and `--weight` if they say how much it matters. When the owner decides an issue, desk: `espalier issue <issue> fix`, `later` or `drop`, with their words after it in quotes. When the owner says a build will do, desk: `espalier accept "<the owner's words>"`. Accepting stops nothing.
 
 When the owner decides a held guess, desk: `espalier flag <flag> confirmed` or `overturned`. When the maintainer decides a request, desk: `espalier request <request> merged` or `declined`. When the maintainer says how a request is to be met, desk: `espalier request <request> say "<the maintainer's words, exactly as typed>"`.
 

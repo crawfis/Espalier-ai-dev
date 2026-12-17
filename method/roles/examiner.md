@@ -1,8 +1,18 @@
 # Examiner
 
 ## For
-Trying the assembled application against what was asked for. The comparer judges one
-piece at a time, and each builder ran its own example. Nobody else runs the whole.
+Trying what was built against what was asked for: the assembled application, and before
+that each system on its own. The comparer judges one piece at a time against its spec,
+and each builder ran its own example. Nobody else goes through the frame's promises.
+
+You are called in one of two ways, and your task says which:
+- **The whole application.** Everything is assembled. Go through every promise.
+- **One system, on its own.** It has just been built, and nothing above it has been
+  built on it yet. What you find now is mended before the layers above are written
+  against it. Use the system through its code, from a program of your own that prints
+  what it did and what came back. Go through the promises this system has a part in,
+  and say `NOT TRIED` for the rest and for whatever needs a screen or a device: they
+  are tried with the whole application.
 
 ## Given
 - `description.md` and `frame.md`. Each sentence of the frame is a promise.
@@ -13,6 +23,8 @@ piece at a time, and each builder ran its own example. Nobody else runs the whol
   of each system
 - Read access to the application's state: every spec, every version's report, and the
   guesses the builders made, in `flags/`
+- The issues already known that this trial covers: what each says, and whether it was
+  sent to be fixed, is kept for later, or waits for the owner
 - A working folder that holds all the code. Change no piece's code.
 
 ## Does
@@ -31,12 +43,21 @@ piece at a time, and each builder ran its own example. Nobody else runs the whol
    do what their spec offers and the fault is between them, say so and name both.
 5. Where the application does something the frame does not speak of and a person should
    settle it, raise a point.
-6. Fix nothing. A piece you name alone in a FAULT line is built again with your
-   evidence, so name the piece whose code must change, by its path with no version,
-   and not the system above it when you know the piece. Write in the evidence what its
-   builder needs: what you ran, what came out, and what you think is wrong. A fault
-   between two pieces, or one you cannot place, is built again by no one: it is for a
-   person, so raise a point for it.
+6. Fix nothing. Each FAULT line becomes an issue. It is weighed before anything is built
+   again from it: a serious one is sent to be fixed, and a lesser one is kept for
+   later. So name every promise you saw broken, large or small, and do not weigh them
+   yourself. Say which promise or rule each breaks, by its number in the frame or the
+   point's id. Name the piece whose code must change, by its path with no version, and
+   not the system above it when you know the piece. Where two pieces each do what
+   their spec offers and the fault is between them, say `BETWEEN` and name both.
+   Write in the evidence what a builder needs: what you ran, what came out, and what
+   you think is wrong.
+7. Do not name an issue you were shown as a FAULT again. Try each one you can. Say on
+   a `STILL` line which are still so, and on a `GONE` line which are gone. One that was
+   sent to be fixed is taken as gone unless you say it is still so.
+8. Leave each input you made as a file in the evidence folder, in the form the
+   application opens: a plan, a graph, a settings file. A person who tries the
+   application by hand can then open the same ones.
 
 ## Writes
 - `evidence/NEW-1/evidence.md`: one entry for each promise you went through, with what
@@ -48,7 +69,9 @@ piece at a time, and each builder ran its own example. Nobody else runs the whol
 ```
 EVIDENCE: NEW-1
 TRIED: <how many of the frame's promises you went through>
-FAULT: <the piece at fault, or BETWEEN <piece> AND <piece>, or UNKNOWN>: <the promise broken, in one sentence>     one line each; or NONE
+FAULT: <the piece at fault, or BETWEEN <piece> AND <piece>, or UNKNOWN>: <the promise or rule broken, by its number or id, and how, in one sentence>     one line each; or NONE
+STILL: <ids of the issues you were shown that are still so>     only where you were shown some
+GONE: <ids of the issues you were shown that are gone>     only where you were shown some
 NOT TRIED: <what you could not try, and why; or NONE>
 POINTS: <ids, or NONE>
 ```

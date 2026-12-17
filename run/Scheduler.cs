@@ -21,6 +21,8 @@ static class Scheduler
     {
         string callDir;
         Prepared prep;
+        // A role that has no text cannot be called. That is found out before the call is put on record as running.
+        string roleText = Roles.RoleText(a, job.Role);
         // A reading of the platform is good for the commit the platform was at when it began.
         // So is a binding: it was checked against the platform as it stood then.
         string? platformAt = job.Role is "cataloger" or "binder" ? (a.PlatformAt() is { Length: > 0 } at ? at : Pack.Unversioned) : null;
@@ -37,7 +39,7 @@ static class Scheduler
             WriteCall(callDir, job, "running", 0, launched ? $"{Launched} {Environment.ProcessId}" : "", prep.Cwd, platformAt);
         }
         Directory.CreateDirectory(prep.Cwd);
-        T.WriteText(Path.Combine(callDir, "role.md"), Roles.RoleText(a, job.Role));
+        T.WriteText(Path.Combine(callDir, "role.md"), roleText);
         T.WriteText(Path.Combine(callDir, "task.md"), prep.Message);
         return (callDir, prep);
     }
@@ -93,6 +95,12 @@ static class Scheduler
     }
 
     const string Launched = "launched by process";
+
+    /// <summary>
+    /// The file that asks the run going in an application to stop: it starts no new call, lets the
+    /// calls that are running finish and be taken, and ends. Written by "espalier stop".
+    /// </summary>
+    public const string StopFile = ".stop";
 
     /// <summary>How long a tool that could not be called is left alone before a call is sent to it again.</summary>
     public static TimeSpan TryAgainAfter = TimeSpan.FromMinutes(30);
@@ -165,10 +173,13 @@ static class Scheduler
     /// "tree/render", or "app" for everything else.
     /// </param>
     /// <param name="watch">Keep going when nothing is ready, and pick up what a person's answer makes ready.</param>
+    /// <param name="heedStop">End when someone has asked this application's run to stop. The answering page's own run does not: it ends when the page is closed.</param>
     public static async Task<int> Run(App a, int max, HashSet<string>? only, bool dry, TextWriter log, string? under = null,
-        bool watch = false, CancellationToken stop = default)
+        bool watch = false, CancellationToken stop = default, bool heedStop = true)
     {
         using var oneRun = dry ? null : a.Running();
+        // A stop that was asked for is for the run that was going then, not for this one.
+        if (!dry && heedStop && File.Exists(a.Rel(StopFile))) File.Delete(a.Rel(StopFile));
         if (!dry)
             using (a.Lock())
                 if (MarkStopped(a) is > 0 and var cut)
@@ -195,6 +206,8 @@ static class Scheduler
         // Tools whose calls could not run at all, and when that was seen. Nothing waits on one, and it is tried again after a while.
         var down = new Dictionary<string, DateTime>();
         var leftForDown = false;
+        bool stopping = false;
+        string kept = Flow.LatestKept(a)?.Version ?? "";
         int done = 0;
         try
         {
@@ -219,10 +232,30 @@ static class Scheduler
                     if (state != shown) Board.Write(a, ready, running.Values, notes);
                     shown = state;
                 }
+                // A build that was just kept is said aloud: it is something to try, and the run goes on.
+                if (!dry && Flow.LatestKept(a) is { } latest && latest.Version != kept)
+                {
+                    kept = latest.Version;
+                    log.WriteLine($"\n  KEPT    {latest.Version}: a build to try. {latest.Why}\n          It is in {a.FindNode("tree")?.CodeDir(latest.Version.Split('/')[^1])}. The run goes on.\n");
+                }
+                if (!dry && heedStop && !stopping && File.Exists(a.Rel(StopFile)))
+                {
+                    stopping = true;
+                    log.WriteLine($"Stopping, as asked: no new calls will start. {(running.Count == 0 ? "Nothing is running." : $"{running.Count} running {(running.Count == 1 ? "call is" : "calls are")} left to finish.")}");
+                }
+                if (stopping && running.Count == 0) break;
+                // The work in hand is done. Only a full run goes on from there to what was kept for later.
+                if (!dry && !stopping && only == null && under == null && running.Count == 0 && !cts.IsCancellationRequested
+                    && !ready.Any(j => !down.ContainsKey(a.Machine.Models[j.Model].Via)) && !a.Calls().Any(RunningElsewhere))
+                {
+                    string? went;
+                    using (a.Lock()) went = Flow.WhenQuiet(a);
+                    if (went != null) { log.WriteLine("  note    " + went); continue; }
+                }
                 foreach (var p in a.Points().Where(p => p.Interrupt && p.State == "open" && told.Add(p.Id)))
                     log.WriteLine($"\n  INTERRUPT {p.Id}: {p.About}\n  What a system offers must change. Building goes on meanwhile. See {a.Rel("board.md")}\n");
 
-                if (!cts.IsCancellationRequested)
+                if (!cts.IsCancellationRequested && !stopping)
                     foreach (var job in ready)
                     {
                         if (running.Values.Any(r => r.Key == job.Key)) continue;
@@ -290,9 +323,13 @@ static class Scheduler
                 }
                 catch (Exception e)
                 {
+                    // The call could not be started at all: its message could not be put together, or its role has no
+                    // text. That is the call's trouble and not a tool's, so it counts as a try. A result that began
+                    // "failed" was started again at once, and for ever.
+                    string could = "unusable: it could not be started: " + e.Message;
                     log.WriteLine($"  failed  {j}  {e.Message}");
-                    a.Ledger(j.Role, j.Model, j.Target, "", 0, "failed: " + e.Message);
-                    using (a.Lock()) WriteCall(a.NewCallDir(j.Role, j.Target, j.Model), j, "failed: " + e.Message, 0, "");
+                    a.Ledger(j.Role, j.Model, j.Target, "", 0, could);
+                    using (a.Lock()) WriteCall(a.NewCallDir(j.Role, j.Target, j.Model), j, could, 0, "");
                 }
                 done++;
             }
@@ -301,6 +338,12 @@ static class Scheduler
         {
             Console.CancelKeyPress -= onCancel;
             if (ollama is { HasExited: false }) { try { ollama.Kill(true); } catch (InvalidOperationException) { } }
+        }
+        if (stopping)
+        {
+            try { File.Delete(a.Rel(StopFile)); } catch (IOException) { }
+            log.WriteLine($"\n{done} calls. Stopped as asked. What is left is ready at the next run. What is waiting on whom: {a.Rel("board.md")}");
+            return 0;
         }
         if (!dry) log.WriteLine($"\n{done} calls. {(leftForDown ? $"Stopped early: what is left needs {string.Join(", ", down.Keys)}, which could not be called." : "Nothing more is ready.")} What is waiting on whom: {a.Rel("board.md")}");
         return leftForDown ? 1 : 0;

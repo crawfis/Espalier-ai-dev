@@ -191,3 +191,20 @@ one tool's versions were chosen without having been built.
     waits for the comparer, and `STOOD` for a version that was looked at and sent
     forward again. A builder's and a comparer's reply may hold `FAULT IN` lines.
 56. A version's `RAN` line begins `NOT RUN` where its builder could not build or run it.
+
+After the first run that built a whole application with nobody answering (RUNS.md,
+2026-12-17), where 398 of 489 versions were built again after the first assembly, a
+builder was never shown the version it replaced, and every fault the examiner named sent
+a piece back whoever had asked for the promise.
+
+57. There is an `issues/` folder, with one file per issue and ids that begin `I`. The
+    examiner's faults go there and no longer send a piece back themselves. There is a
+    `triage` role and a `triage` seat, which falls to the framer's.
+58. A system's spec carries `TRIED`: the version of it the examiner tried on its own. The
+    examiner is called on a system as well as on the application.
+59. A version's record carries `WAS CHOSEN` where it was the chosen one when it was set
+    aside. An assembled version's record carries `KEPT`, and `ACCEPTED` where the owner
+    accepted it.
+60. A spec carries `WAITING CHANGE` lines while a rule change waits on a piece that is
+    built and chosen.
+61. `.stop` is there while a run has been asked to stop.

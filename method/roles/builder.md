@@ -21,9 +21,22 @@ Building one version of one spec: a mini-spec, or the assembly of pieces already
 - The current rule on each point it rests on, and on each point raised on the piece
   since its spec was written. Where a RESTS ON line and the current rule differ, the
   current rule holds. A rule no RESTS ON line names holds too.
+- Where the piece was built before: the version this one replaces, where its code is,
+  and why it was set aside
+- Where issues are being fixed in this piece: each one, what triage said to change,
+  and its evidence. Fix all of them in this version, and say on the RAN line what you
+  ran to see each one gone
 - A working folder for this version, and which version this is
 
 ## Does
+0. Where you are given a version this one replaces, mend it. Copy its code into your
+   working folder and change what the reason it was set aside touches, and nothing
+   else. Keep its names, its files and what it offers wherever the spec and the current
+   rules still allow them: the pieces that use it were written against them. Where the
+   reason is that a piece it uses was built again, point the code at that piece as it
+   now is, build it, run it, and change only what no longer fits. Start over only where
+   mending would cost more than writing it again, and say so on the RAN line. A first
+   build has no such version and is written from the spec.
 1. Build what the spec says, using the platform members it names. Write nothing that a
    named member already does. Write it in the language, and to the layout, that
    `pack.md` gives for an application on this platform. Where `pack.md` gives none, use

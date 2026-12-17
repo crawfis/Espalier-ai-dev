@@ -229,8 +229,10 @@ The run goes on until nothing is ready for that role, which for the decomposer m
 to the smallest pieces, not one level. `Ctrl+C` stops it.
 
 Take a first application one role at a time, in this order: surveyor, architect,
-outfitter, decomposer, binder, builder, comparer, examiner. Read what each one wrote
-before the next goes:
+outfitter, decomposer, binder, then builder, comparer, examiner and triage together.
+Those four go together because a system is tried on its own before anything is built on
+it: `.espalier\espalier run --only builder,comparer,examiner,triage`. Read what each one
+wrote before the next goes:
 
 | After | Read |
 |---|---|
@@ -241,7 +243,8 @@ before the next goes:
 | binder | The `binding.md` beside each spec |
 | builder | The code under `code\`, one folder per version of a piece, each with its `version.md` |
 | comparer | The comparisons under `.espalier\evidence\`, and the CHOSEN line of each spec |
-| examiner | The EXAMINED line of `.espalier\tree\spec.md`, which names the evidence folder: what was tried of the frame, what broke, and what could not be tried |
+| examiner | The EXAMINED line of `.espalier\tree\spec.md`, which names the evidence folder: what was tried of the frame, what broke, and what could not be tried. Each system has a TRIED line in its own spec, from being tried on its own before anything was built on it |
+| triage | The files under `.espalier\issues\`, and the board, which lists each issue with its weight and what is being done with it |
 
 Every role but the question writer has run on a model, on one
 application, most of them once. Expect to correct their role texts.
@@ -266,7 +269,44 @@ Pieces are built in order. A piece is built after the pieces it uses, against th
 code, so at first only the pieces that use no other are ready, and the board says how
 many come after. A piece that waits on a request holds back the pieces that use it. A
 version from a model without tools was never run by its builder, so the comparer builds
-and runs it before it can be chosen.
+and runs it before it can be chosen. Each system is tried on its own by the examiner as
+soon as it is built, and nothing is built on a system until that is done and what was
+found there has been weighed.
+
+A piece that is built again is mended: its builder starts from the version it replaces
+and changes what the reason touches. A rule you change under a piece that is already
+built waits until the work in hand is done, and is then taken with the other changes,
+so the piece is read and built again once. The rule itself is in force at once.
+
+**What is found wrong is an issue.** The examiner names every promise it sees broken,
+and each becomes a file under `.espalier\issues\`. Triage weighs them before anything is
+built again:
+
+| Weight | What it means | What happens |
+|---|---|---|
+| blocking | Something asked for does not work, or the application cannot be used | Fixed now |
+| serious | A wrong result or lost work in a case that will be met | Fixed now |
+| minor | It works, but is rough | Kept for later |
+| nice to have | Polish, or something nobody asked for | Kept for later, last |
+
+A blocking or serious issue with no good fix waits for you, and the rest of the work
+goes on. When nothing more pressing is left, the run goes through the issues kept for
+later, most serious first, a system at a time.
+
+**A build to try.** When the assembled application has been examined and nothing is left
+to fix, that version is kept. The run prints `KEPT`, the board leads with it and says
+where it is, and the work goes on. Try it whenever you like:
+
+- What you find: `.espalier\espalier issue "<what you saw>"`. Add `--on <piece>` if you
+  know where, and `--weight "nice to have"` (or `blocking`, `serious`, `minor`) to give
+  its weight yourself.
+- To decide an issue: `.espalier\espalier issue I0007 fix`, `later` or `drop`, with your
+  words after it in quotes if you have any.
+- To mark a build you are content with: `.espalier\espalier accept "<your words>"`, or
+  `accept v12 "<your words>"` for one that is not the latest. Nothing stops.
+- To end a run cleanly: `.espalier\espalier stop` from another console. It starts no new
+  call and ends when the calls that are running have finished. `Ctrl+C` ends them at
+  once, and what they were doing is ready again at the next run.
 
 Three kinds of thing can come back to you while pieces are built:
 

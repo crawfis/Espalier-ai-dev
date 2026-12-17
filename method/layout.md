@@ -140,6 +140,7 @@ survey.md       what the platform already provides for each need
 tree/           the spec tree
 points/         open points, briefs, and answers with their history
 flags/          guesses made instead of waiting
+issues/         what was found wrong with what was built, weighed, and what is done with each
 requests/       change requests to the platform
 requests.md     generated: every open request in full, to hand to whoever changes the platform
 evidence/       comparisons, round trips and runs
@@ -149,6 +150,7 @@ board.md        generated: what is waiting on whom
 espalier.cmd     the application's way in to Espalier on this machine
 espalier.sh      the same, for a Bash shell
 .gitignore      keeps each call's scratch, the tools' logs and the two files above out of git
+.stop           only while a run has been asked to stop and has not ended yet
 ```
 
 Everything else here is meant to be committed with the code, so a decision and the
@@ -372,6 +374,8 @@ FAULTS: <evidence id>                    kept by Espalier: what a comparer or th
 QUESTIONED: <version> : <by which version> : <what>   kept by Espalier: a fault a builder reported in the chosen version, until the comparer has looked
 STOOD: <version>                         kept by Espalier: a chosen version the comparer looked at after such a report, and sent forward again
 EXAMINED: <version> <evidence id> faults <count>   kept by Espalier, on the application's spec: the assembled version the examiner tried
+TRIED: <version> <evidence id> faults <count>      kept by Espalier, on a system's spec: the version of it the examiner tried on its own
+WAITING CHANGE: <what its versions are set aside for> | <why it is read again>   kept by Espalier, one line per change that waits on a built and chosen piece
 PLATFORM CHANGED: <files>                kept by Espalier, while the piece waits to be bound again
 PLAN:
 | step | call |
@@ -403,15 +407,28 @@ ASSUMES: <point id>=<answer taken>      one line per guess or per answer built
 FLAGS: <flag ids>
 RAN: <what was built and run, and the result>      or NOT RUN : <what stopped the builder>
 SUPERSEDED: <why>                       once its spec has been written again, or a fault was found in it
+WAS CHOSEN: yes                         kept by Espalier: it was the chosen version when it was set aside
+KEPT: <time> : <why>                    kept by Espalier, on an assembled version: it was examined and nothing was left to fix
+ACCEPTED: <time> : by <who> : <words>   on an assembled version the owner accepted
 ```
 
 A version is never deleted. When its spec changes, it is marked superseded and new
 versions take the next numbers. A version built from a spec that another call wrote again
 while it was being built is marked superseded as soon as it is recorded.
 
+A piece that is built again is mended. Its builder is given the version it replaces:
+the last one that was chosen, marked `WAS CHOSEN`, or else the last one set aside. It is
+told where that code is and why it was set aside, and it changes what that reason
+touches. A first build has no such version and is written from the spec.
+
 A piece is built after the pieces its `USES: piece` lines name have a chosen version,
 and its builder is given their code. A piece that could not come first, because it uses
-this one in turn or holds it as a part, is not waited for. A version built by a model
+this one in turn or holds it as a part, is not waited for. It is also built after every
+system below it is settled: chosen, tried on its own by the examiner, and with nothing
+found there still unweighed. Below means reached through what it uses and what it holds,
+in another system, however many steps away. The application's own assembly is below
+nothing, so it waits for every system. A trial or a weighing that cannot run is not
+waited for. A version built by a model
 without tools was never run by its builder, and neither was one whose RAN line begins
 NOT RUN or is empty: the comparer builds and runs it, and it is chosen only if the
 comparer sends it forward.
@@ -579,6 +596,51 @@ STATE: held | confirmed | overturned | superseded
 
 Held flags are shown to the owner with the assembled application.
 
+### issues/
+
+An issue is something found wrong with what was built. Every fault the examiner names
+becomes one, and so does what the owner writes down with `espalier issue`. Nothing is
+built again from an issue until triage has weighed it.
+
+```
+ISSUE: I0007
+ABOUT: <what is wrong, in one sentence>
+FOUND BY: examiner on <piece>            or owner (<who>, <date>)
+NAMED: <what its finder named: a piece, BETWEEN two pieces, or UNKNOWN>
+ON: <pieces>                             the pieces whose code or spec must change: its finder's at first, then triage's
+SEEN ON: <version>                       the version that was tried
+EVIDENCE: <evidence id>
+STATE: found | fix | later | asked | gone | merged | dropped
+WEIGHT: blocking | serious | minor | nice to have      from triage, or from the owner
+OWNER WEIGHS: <weight>                   only where the owner gave the weight. It stands
+TO FIX: <what to change>                 from triage
+BECAUSE: <why this weight, or why it waits>
+RANK: <its place among those kept for later>           from triage's LATER ORDER line
+ROUNDS: <times it was sent to be fixed>
+CHECKED: <version> <evidence id> still so | gone       what the next trial said of it
+ALSO SEEN: <version> <evidence id> : <words> (<issue>) one line per finding merged into it
+MERGED INTO: <issue>                     on one that an open issue already covered
+NEW RULE: <point id> : <wording>         where triage says the rule is wrong and the rule is the owner's
+OWNER SAID: <words> (<who>, <date>)
+OWNER WANTS: fixed now                   until triage has said where the change goes
+```
+
+- `found`: not weighed yet. Triage weighs every such issue in one call.
+- `fix`: blocking or serious, with a piece and a fix, or taken up from those kept for
+  later. A piece with no parts is mended, and its builder is given every issue being
+  fixed in it together. A piece with parts has its spec read again with the issue in
+  hand. An issue is sent twice at most.
+- `later`: minor or nice to have. Nothing is built on it and no builder is shown it.
+  When the work in hand is done, a run takes up every issue kept for later in the
+  system that holds the most serious one, then the next system.
+- `asked`: it waits for the owner. It is blocking or serious and no good fix is known,
+  or it names no piece, or it was sent twice and is still so, or triage could not weigh
+  it.
+- `gone`: it was sent to be fixed, and the next trial that covered it did not say it
+  was still so. Or a trial said that one kept for later is gone.
+- `merged`: an open issue already covered it. `dropped`: it was no issue, the rule was
+  changed instead, or the owner dropped it.
+
 ### requests/
 
 A change request to the platform.
@@ -664,9 +726,11 @@ gives attended time, which the pilot could not measure.
 
 ### board.md
 
-Generated from the other files and never edited by hand. It lists interrupts, points
-waiting on each role, held flags, requests waiting on the maintainer, and pieces by
-state. A request has one line here, with where it applies; its items are in
+Generated from the other files and never edited by hand. It leads with the build to
+try: the assembled version that was kept or accepted last. Then it lists interrupts, the
+issues that wait for the owner, the issues being weighed, fixed and kept for later,
+points waiting on each role, held flags, requests waiting on the maintainer, and pieces
+by state. A request has one line here, with where it applies; its items are in
 `requests.md`. The Project's coordinator reads it. The scheduler's dashboard displays it.
 
 ## How a change spreads
@@ -683,6 +747,10 @@ state. A request has one line here, with where it applies; its items are in
 | What the owner says about the whole application | `description.md` | The frame is written again from it, points that no longer arise are dropped, and what was understood is read back |
 | A point dropped, or brought back | `RESTS ON: <point id>` | Mark those specs stale; they are rebuilt |
 | What a system offers | `USES: piece <path>` | Mark stale; raise a point with `INTERRUPT: yes`. After the same piece has sent a spec back three times the spec is left as it is and Espalier holds a guess that it still fits; overturning the guess writes it again |
+| A rule, under a piece that is built and chosen | `WAITING CHANGE` on its spec | The change waits there. When the work in hand is done, or as soon as the piece is set aside for another reason, the spec is read again once for every change that waited. A piece that is not chosen is read again at once |
+| A fault the examiner names | `FAULT` in its reply | An issue, `found`. Nothing is built again until triage has weighed it |
+| An issue weighed blocking or serious, with a piece and a fix | `ON` in the issue | A piece with no parts: its versions are set aside and its builder is given the issue. A piece with parts: its spec is read again with the issue in hand. Issues kept for later on the same pieces go with it |
+| An issue triage says is the rule's fault | `NEW RULE` in its reply | A rule a role decided is changed, and what rests on it is read again. A rule the owner stated or answered is left, and the issue waits for them |
 | A fault a comparer pins on a piece below the one it compared | `FAULT IN` in its reply | That piece's versions are set aside and it is built again with the evidence, twice at most |
 | A fault a builder reports in a piece it uses | `FAULT IN` in its reply | The comparer builds and runs the chosen version of that piece, with the report. The version stays chosen meanwhile |
 | A merged request | `WAITING: <piece>` in the request | Release the pieces that were waiting |
@@ -714,7 +782,8 @@ Correct these by number. The changes made since are numbered on from these, in
 2. An application keeps its state and its code together, in its own folder. Espalier
    is a separate folder that holds the method and the program. It is cloned
    once, any number of applications point at it, and no run writes to it.
-3. Ids are `P` for points, `F` for flags, `R` for requests and `E` for evidence. Pieces
+3. Ids are `P` for points, `F` for flags, `R` for requests, `E` for evidence and `I` for
+   issues. Pieces
    are named by path. A role writes a new one as `NEW-1`, `NEW-2`, and Espalier gives it
    its id. A flag and a point that were given the same number are two things, and each
    gets an id of its own kind.

@@ -84,13 +84,17 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | A `draft` node that names platform members | binder | `binding.md`; the node is `bound`, and its spec records the platform's commit |
 | The platform at a new commit, every part read again, and a binding that names a file that changed | no call | The node is `draft` again and its versions superseded. The binder is next, and is given the binding as it was made and the files that changed |
 | A `draft` node that names none | no call | `bound` |
-| A `bound` node, its pieces all `chosen`, with fewer versions than SETS asks, and an outfit that is not waiting to be written again | builder, one call per missing version | The code, and `version.md`; the node is `building` |
+| A `bound` node, its pieces all `chosen`, every system below it settled, with fewer versions than SETS asks, and an outfit that is not waiting to be written again | builder, one call per missing version. It is given the version it replaces, where there is one, and every issue being fixed in the piece | The code, and `version.md`; the node is `building` |
 | Every version in, and more than one | comparer | Evidence. Its first FORWARD version is `chosen`. A fault it pins on a piece below sends that piece back to its builders, twice at most, and this one is built again after it. Where nothing goes forward and it asked nobody, its versions are set aside and it is built again with the evidence, twice at most |
 | Every version in, and only one, which its builder ran | no call | That version is `chosen` |
 | Every version in, and only one, which its builder did not run: a model without tools, or a RAN line that begins NOT RUN or is empty | comparer | It builds and runs the version, which is chosen only if it is sent forward |
 | A `chosen` node, and a builder of a piece that uses it has reported a fault in the chosen version | comparer, with the report | Evidence on whether the report holds. The version stays chosen meanwhile, and is not looked at again for a later report if it stood |
 | A `stale` node, with no stale node above it | decomposer, to read it again | `draft`, or left standing; what was built from it is superseded. A piece of its own that it wrote again, and that has pieces, is `stale` in turn |
-| The application `chosen`, and that version not yet tried | examiner, on the examiner seat's first model or else the comparer's | Evidence of what was tried of the frame. A fault that names a piece sends it back to its builders, twice at most |
+| A system `chosen` that has not been tried on its own, or whose own spec was written again since, or in which an issue was sent to be fixed | examiner, on that system | Evidence of what was tried of the promises the system has a part in. `TRIED` on its spec. Each fault is an issue, `found`. An issue that was sent to be fixed there is `gone` unless the examiner says it is still so |
+| The application `chosen`, and that version not yet tried | examiner, on the examiner seat's first model or else the comparer's | Evidence of what was tried of the frame, and `EXAMINED`. Each fault is an issue, `found`, and the issues it was shown are still so or gone |
+| An issue that is `found` | triage, once for all that are, on the triage seat's first model or else the framer's | A weight for each. Blocking or serious, with a piece and a fix: `fix`, and the piece is built again or its spec read again. Minor or nice to have: `later`. The same as an open one: `merged`. No issue: `dropped`. The rule's fault: the rule is changed, or the issue waits for the owner where the rule is theirs. Anything else: `asked` |
+| The application `chosen` and examined, and no issue `found`, `fix` or `asked` | no call | That assembled version is kept. The run says so and goes on |
+| Nothing ready and nothing running, in a full run | no call | The changes that waited on built pieces are taken, all together. Where there are none, every issue kept for later in the system that holds the most serious one is sent to be fixed |
 | An open request that names a file the platform has changed since | follow-up, on the follow-up seat's first model or else the cataloger's | The items the platform now meets are taken off the request, which is closed when none is left |
 | An open point with a brief missing | question-writer, once per model in the seat | A brief and its KIND |
 | Every brief in | no call | The route: `settle` if the KINDs agree on defect or settled, or if only models hold the point's seat. Otherwise `ask` |
@@ -157,12 +161,20 @@ A point raised on the frame can be answered before its briefs are written. The b
 shows the framer's own question and choices as soon as the framer has finished, and the
 two briefs add to it when they come.
 
-Four things do wait, and none of them on an answer:
+Some things do wait, and none of them on an answer:
 
 - The survey waits until the platform's parts have been read, because it starts from
   what they found. With `hold: cataloger` in `roles.md` nothing of the platform is read
   unless someone starts it, and the survey does not wait.
 - An assembly waits for its parts to be built.
+- A piece waits until every system below it has been tried on its own and what was
+  found there has been weighed. The application's own assembly waits for every system.
+  A trial or a weighing that cannot run, because its model has no tools, its tool is
+  down or it has failed twice, is not waited for.
+- A rule that changes under a piece that is built and chosen waits on that piece's
+  spec until the work in hand is done. The person who changed it is not waiting: the
+  rule is in force at once, and every piece built from then on is given it.
+- An issue kept for later waits until nothing more pressing is left.
 - A piece named on a request's WAITING line waits for the maintainer to say `merged`
   or `declined`. Its siblings go on.
 - A role on the `hold` line waits for someone to start it. Repair is held by default,
@@ -172,7 +184,7 @@ Four things do wait, and none of them on an answer:
 
 | What changed | What becomes stale |
 |---|---|
-| An answer, once read back | Every spec with `RESTS ON` that point |
+| An answer, once read back | Every spec with `RESTS ON` that point. On a piece that is built and chosen the change waits, and is taken with the others when the work in hand is done |
 | An answer to a point raised on the frame | The frame as well. The framer writes it again |
 | What the owner says about the whole application | The frame, which is written again from the description |
 | A point dropped, or brought back | Every spec with `RESTS ON` that point |
@@ -180,7 +192,8 @@ Four things do wait, and none of them on an answer:
 | A spec written again | Any different spec for the same piece |
 | A piece that is no longer `chosen` | Every assembly above it: its versions are superseded, and it is built again when its parts are chosen |
 | A request, merged or declined | Nothing. The pieces that waited are released |
-| A guess, overturned | The piece that made it |
+| A guess, overturned | The piece that made it, in the same way |
+| An issue sent to be fixed | The pieces it names. One with no parts is built again by a builder that is given the issue. One with parts has its spec read again with the issue in hand |
 | The platform, at a new commit | No spec. The parts whose files changed are read again, and the pack is brought up to date. Then each piece whose `binding.md` names a file that changed is bound again, and built again |
 | An answer to a point raised on the outfit | The outfit. If it no longer names something it named, everything that was built |
 
@@ -573,3 +586,51 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      as, so the choice of targets and of architecture did not reach anyone as the
      architect's text intends. A point the architect names the owner on stays the
      owner's. This replaces the order given in 57 and in 74.
+103. A piece that is built again is mended. Its builder is given the version it
+     replaces, where that code is and why it was set aside, and changes what the
+     reason touches. Until now a builder was given the spec and the rules and nothing
+     of what stood before, so every rebuild was a rewrite: in the first whole build
+     with nobody answering, a version shared 30% of its lines with the one before it,
+     and 187 of 415 replaced versions were replaced only because a piece below was
+     built again with the same offer. A first build is still written from the spec, so
+     the versions a spec asks for still differ. This is not run on a model yet.
+104. A fault the examiner names is an issue, and sends no piece back by itself. This
+     replaces 90. In that build the examiner named 22 faults. At least 9 were against
+     one promise that a role had proposed and nobody had asked for, and those sent
+     back the five pieces that were built most often.
+105. Triage weighs every issue before anything is built again from it, on four levels:
+     blocking, serious, minor, nice to have. The first two are fixed now, where a piece
+     and a fix are named. The other two are kept for later. It is the place where
+     issues are brought together: a finding an open issue covers is merged into it,
+     issues on one piece go to its builder together, and an issue that names a piece
+     with parts has that piece's spec read again. The program does not weigh anything.
+     It reads what triage said. Not run on a model.
+106. A blocking or serious issue with no good fix, or with no piece, waits for the
+     owner, and so does one that was sent twice and is still so. The rest of the work
+     goes on. This is the one thing a broken rule asks of a person, and it is asked
+     with three answers: fix, later, drop. Where triage says the rule is wrong and the
+     rule is the owner's, changing the rule is the fourth.
+107. An assembled version is kept when it has been examined and nothing is left to fix.
+     The run says so, the board leads with it, and the work goes on. The owner can
+     accept a version in their own words, which marks it and stops nothing. In that
+     build the first examination with no fault came at hour 27.6 of 38.1, and nothing
+     said so.
+108. When the work in hand is done, a run goes on through the issues kept for later,
+     most serious first, a system at a time. It ends when none is left that names a
+     piece and has been sent fewer than two times.
+109. Each system is tried on its own by the examiner before anything is built on it,
+     and a piece is built only when every system below it is settled. In that build 11
+     versions in the layer of the two steps were replaced on the examiner's word, each
+     after the layers above had been built on them. A system is tried again on its own
+     only after its own spec is written again or an issue in it was sent to be fixed.
+     What changes in it for any other reason is tried with the whole application.
+110. A rule that changes under a piece that is built and chosen waits, and the changes
+     that wait are taken together when the work in hand is done. In that build a spec
+     was written more than once between two assemblies in 52 cases, one of them nine
+     times, and 179 of 474 builds were replaced before any assembly used them.
+111. `espalier stop` ends a run cleanly: it starts no new call and ends when the calls
+     that are running have finished and been taken. Ctrl+C still ends the running
+     calls at once.
+112. A call that cannot be started at all counts as a try. Its result began "failed",
+     which is how a tool that cannot be called is told, so it was started again at
+     once and for ever. Found while this was built, when a role had no text yet.

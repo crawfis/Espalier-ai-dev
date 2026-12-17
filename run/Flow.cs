@@ -254,7 +254,7 @@ static class Flow
         string? raisedOn = a.TakenInBy(point)?.Key;
         foreach (var n in a.Nodes())
             if (n.RestsOn.Any(ids.Contains) || n.Key == raisedOn)
-                MarkStale(n, $"{pointId} changed", $"{pointId} {why}");
+                Change(n, $"{pointId} changed", $"{pointId} {why}");
         Interrupted(a, point, why);
     }
 
@@ -266,7 +266,7 @@ static class Flow
     static void Interrupted(App a, Point p, string why)
     {
         if (!p.Interrupt || a.RaisedOnNode(p) is not { } on || on.ParentKey.Length == 0 || a.FindNode(on.ParentKey) is not { } above) return;
-        MarkStale(above, $"{p.Id} was settled", $"{p.Id} {why}: {on.Piece} raised it because what a piece beside it offers must change");
+        Change(above, $"{p.Id} was settled", $"{p.Id} {why}: {on.Piece} raised it because what a piece beside it offers must change");
     }
 
     /// <summary>
@@ -287,6 +287,36 @@ static class Flow
         n.Set("STATE", "stale");
     }
 
+    /// <summary>The line of a spec that holds a change that is waiting for the work in hand: what its versions are set aside for, and why the spec is read again.</summary>
+    public const string Waiting = "WAITING CHANGE";
+
+    /// <summary>
+    /// A rule changed under a piece. A piece that is built and chosen is done for now: the change is
+    /// kept on its spec and waits, so that the changes that arrive while other work is going are
+    /// taken together and the piece is read and built again once. It is taken when the work in hand
+    /// is done, or as soon as the piece is set aside for any other reason. A piece that is not
+    /// chosen is read again at once, as before.
+    /// </summary>
+    public static void Change(Node n, string superseded, string because)
+    {
+        if (n.State != "chosen" || n.Live().Count == 0) { MarkStale(n, superseded, because); return; }
+        string line = $"{(superseded.Length > 0 ? superseded : because)} | {because}";
+        if (!T.All(n.L, Waiting).Contains(line)) T.Add(n.L, Waiting, line);
+        n.Save();
+    }
+
+    /// <summary>Takes the changes that were waiting on a spec: it is read again for all of them at once.</summary>
+    static bool TakeWaiting(Node n)
+    {
+        var lines = T.All(n.L, Waiting);
+        if (lines.Count == 0) return false;
+        T.Remove(n.L, Waiting);
+        n.Save();
+        foreach (var parts in lines.Select(l => l.Split(" | ", 2)))
+            MarkStale(n, parts[0], parts.Length > 1 ? parts[1] : parts[0]);
+        return true;
+    }
+
     /// <summary>
     /// A point was settled at the rule already in force: answered as it was proposed, or accepted by
     /// the models. Nothing that rests on it has to change. Two things still do. What the examiner
@@ -299,7 +329,7 @@ static class Flow
         Interrupted(a, p, why);
         if (a.TakenInBy(p) is not { } on) return;
         if (p.RaisedByRole == "examiner")
-            MarkStale(on, $"{p.Id} was settled", $"{p.Id} {why}: the examiner raised it on the application as built, which does not do it yet");
+            Change(on, $"{p.Id} was settled", $"{p.Id} {why}: the examiner raised it on the application as built, which does not do it yet");
         else if (on.State == "compared" && on.Chosen == null)
             MarkStale(on, $"{p.Id} was settled", $"{p.Id} {why}: its versions were compared, and none was put forward until this was settled");
     }
@@ -360,7 +390,7 @@ static class Flow
         if (a.FindNode(piece) is not { } n) return false;
         n.L.RemoveAll(l => l.StartsWith(StaleFor + ":", StringComparison.Ordinal));
         n.Save();
-        MarkStale(n, why, why);
+        Change(n, why, why);
         return true;
     }
 
@@ -415,6 +445,155 @@ static class Flow
 
     /// <summary>The model that tries the assembled application: the examiner seat, or the comparer's where an application has none.</summary>
     public static Model? Examiner(App a) => a.SeatModels("examiner").FirstOrDefault() ?? a.SeatModels("comparer").FirstOrDefault();
+
+    /// <summary>The model that weighs what was found: the triage seat, or the framer's where an application has none.</summary>
+    public static Model? Triage(App a) => a.SeatModels("triage").FirstOrDefault() ?? a.SeatModels("framer").FirstOrDefault();
+
+    /// <summary>The line of a system's spec that says which of its versions was tried on its own, where the evidence is, and how many faults were named.</summary>
+    public const string Tried = "TRIED";
+    /// <summary>The line of an assembled version's record that says it was kept: an examination left nothing to fix in it.</summary>
+    public const string Kept = "KEPT";
+    /// <summary>The line of an assembled version's record that says the owner accepted it, and what they said.</summary>
+    public const string Accepted = "ACCEPTED";
+
+    /// <summary>A system: a piece directly under the application.</summary>
+    public static bool IsSystem(Node n) => n.ParentKey == "tree" && !n.IsAlt;
+
+    /// <summary>The system a piece belongs to, by its key. Null for the application's own spec.</summary>
+    public static string? SystemOf(string key) => key == "tree" || !key.StartsWith("tree/") ? null : string.Join('/', key.Split('/').Take(2));
+
+    /// <summary>
+    /// True where trying this piece tries everything an issue names: the piece is the whole
+    /// application, or every piece the issue names is the piece or under it.
+    /// </summary>
+    public static bool Covers(Node n, Issue i) =>
+        n.Key == "tree" || (i.On.Count > 0 && i.On.All(p => "tree/" + p == n.Key || ("tree/" + p).StartsWith(n.Key + "/", StringComparison.Ordinal)));
+
+    /// <summary>
+    /// A system is tried on its own the first time it is chosen, again after its own spec is written
+    /// again, and again after an issue in it was sent to be fixed. What changes in it for any other
+    /// reason is tried with the whole application.
+    /// </summary>
+    public static bool NeedsTrial(Node system, List<Issue> issues) =>
+        T.Get(system.L, Tried) == null || issues.Any(i => i.State == "fix" && Covers(system, i));
+
+    /// <summary>A name for a batch of issues to weigh, which changes when one of them comes back after a fix.</summary>
+    public static string IssueBatch(List<Issue> found)
+    {
+        uint h = 2166136261;
+        foreach (char c in string.Join(",", found.Select(i => $"{i.Id}#{i.Rounds}#{T.All(i.L, "OWNER SAID").Count}"))) h = (h ^ c) * 16777619;
+        return $"w{h:x8}";
+    }
+
+    /// <summary>
+    /// Sends an issue to be fixed. A piece with no parts is mended: its versions are set aside and its
+    /// builder is given the issue. A piece with parts is fixed in its spec, which is read again with
+    /// the issue in hand. An issue is sent twice at most; after that, or where it names no piece that
+    /// exists, it waits for the owner. Issues kept for later that name only pieces now being built
+    /// again are fixed with it, so a piece is given all of its issues together.
+    /// </summary>
+    public static string Fix(App a, Issue issue)
+    {
+        if (issue.Rounds >= 2)
+        {
+            issue.Set("STATE", "asked");
+            return $"{issue.Id} was sent to be fixed twice and is still so: it waits for the owner";
+        }
+        var nodes = a.Nodes();
+        int round = issue.Rounds + 1;
+        string why = $"issue {issue.Id}, round {round}";
+        string toFix = T.Get(issue.L, "TO FIX") is { Length: > 0 } fix ? $" To fix: {fix}" : "";
+        string seen = issue.Evidence.Length > 0 ? $" The evidence is evidence/{issue.Evidence}/evidence.md." : "";
+        var sent = new List<string>();
+        foreach (string piece in issue.On)
+        {
+            if (nodes.FirstOrDefault(x => x.Piece == piece && !x.IsAlt) is not { } n) continue;
+            if (n.Key == "tree" || nodes.Any(k => k.ParentKey == n.Key && !k.IsAlt))
+                MarkStale(n, why, $"{why}: {issue.About}{toFix}{seen}");
+            else if (n.Live().Count > 0)
+            {
+                n.Supersede(why);
+                foreach (var alt in nodes.Where(k => k.ParentKey == n.Key && k.IsAlt)) { alt.Supersede(why); alt.Set("STATE", "bound"); }
+                n.Set("STATE", "bound");
+            }
+            sent.Add(n.Piece);
+        }
+        if (sent.Count == 0)
+        {
+            issue.Set("STATE", "asked");
+            return $"{issue.Id} names no piece that exists: it waits for the owner";
+        }
+        T.Set(issue.L, "ROUNDS", round.ToString());
+        issue.Set("STATE", "fix");
+        var with = new List<string>();
+        foreach (var other in a.Issues().Where(o => o.Id != issue.Id && o.State == "later" && o.Rounds < 2 && o.On.Count > 0 && o.On.All(sent.Contains)))
+        {
+            T.Set(other.L, "ROUNDS", (other.Rounds + 1).ToString());
+            other.Set("STATE", "fix");
+            with.Add(other.Id);
+        }
+        return $"{issue.Id} is being fixed in {string.Join(", ", sent)}" + (with.Count > 0 ? $", and with it {string.Join(", ", with)}, kept for later on the same {(sent.Count == 1 ? "piece" : "pieces")}" : "");
+    }
+
+    /// <summary>The assembled version that was kept or accepted last, and what its record says. Null where none was.</summary>
+    public static (string Version, string Why)? LatestKept(App a)
+    {
+        if (a.FindNode("tree") is not { } root) return null;
+        foreach (var v in root.Versions().OrderByDescending(v => Node.VersionNumber(v.Name)))
+            if ((T.Get(v.L, Accepted) ?? T.Get(v.L, Kept)) is { } why) return ($"{root.Piece}/{v.Name}", why);
+        return null;
+    }
+
+    /// <summary>
+    /// An assembled version is kept when it has been examined and nothing is left to fix in it: no
+    /// issue is waiting to be weighed, being fixed, or waiting for the owner as serious. Issues kept
+    /// for later do not stop it. The program does not judge the build: it reads what the examiner
+    /// and triage said.
+    /// </summary>
+    public static void TidyKept(App a)
+    {
+        if (a.FindNode("tree") is not { State: "chosen", Chosen: { } chosen } root) return;
+        string examined = T.Get(root.L, "EXAMINED") ?? "";
+        if (!examined.StartsWith(chosen + " ")) return;
+        string name = chosen.Split('/')[^1];
+        var record = T.Read(root.VersionFile(name));
+        if (record.Count == 0 || T.Get(record, Kept) != null) return;
+        var issues = a.Issues();
+        if (issues.Any(i => i.State is "found" or "fix" or "asked")) return;
+        int later = issues.Count(i => i.State == "later");
+        T.Set(record, Kept, $"{T.Now()} : it was examined ({examined.Split(' ').ElementAtOrDefault(1)}) and nothing was left to fix; {later} {(later == 1 ? "issue was" : "issues were")} kept for later");
+        T.Write(root.VersionFile(name), record);
+        a.Ledger("espalier", "-", chosen, "", 0, $"kept: nothing was left to fix, {later} for later");
+    }
+
+    /// <summary>
+    /// Called when the work in hand is done: nothing is ready and nothing is running. First the
+    /// changes that waited on pieces already built are taken, all together. When there are none, the
+    /// issues kept for later are gone through, most serious first, a system at a time: every issue
+    /// kept for later in the system that holds the most serious one is sent to be fixed together.
+    /// Only once the application has been assembled and examined, so that a whole build comes first.
+    /// Returns what was done, or null where there was nothing to do.
+    /// </summary>
+    public static string? WhenQuiet(App a)
+    {
+        // The changes that waited on pieces already built are taken first, all together.
+        var took = a.Nodes().Where(TakeWaiting).Select(n => n.Piece).ToList();
+        if (took.Count > 0)
+            return $"The work in hand is done, so the changes that waited are taken together. {(took.Count == 1 ? "This piece is" : $"These {took.Count} pieces are")} read again, each once for all of its changes: {string.Join(", ", took)}.";
+        if (a.FindNode("tree") is not { State: "chosen", Chosen: { } chosen } root || !(T.Get(root.L, "EXAMINED") ?? "").StartsWith(chosen + " ")) return null;
+        var issues = a.Issues();
+        if (issues.Any(i => i.State is "found" or "fix")) return null;
+        bool Exists(string piece) => a.FindNode(piece) is { IsAlt: false };
+        var later = issues.Where(i => i.State == "later" && i.Rounds < 2 && i.On.Any(Exists))
+            .OrderBy(i => i.Level).ThenBy(i => i.Rank).ThenBy(i => i.Id, StringComparer.Ordinal).ToList();
+        if (later.Count == 0) return null;
+        string? system = SystemOf("tree/" + later[0].On.First(Exists));
+        var said = new List<string>();
+        foreach (var i in later.Where(i => i.On.Where(Exists).All(p => SystemOf("tree/" + p) == system)))
+            if (new Issue(a, i.Id) is { State: "later" } now) said.Add(Fix(a, now));
+        return said.Count == 0 ? null
+            : $"Nothing more pressing is left, so the issues kept for later in {(system ?? "tree")["tree/".Length..]} are taken up, most serious first: {string.Join("; ", said)}.";
+    }
 
     /// <summary>The outfit has been written with the survey in hand: it says what comes from outside the platform.</summary>
     public static bool Outfitted(App a) => a.Has("outfit.md") && T.Get(T.Read(a.Rel("outfit.md")), "AFTER SURVEY") != null;
@@ -582,6 +761,7 @@ static class Flow
         TidyBindings(a);
         TidyRequests(a);
         TidyCompared(a);
+        TidyKept(a);
         var calls = a.Calls();
         for (int round = 0; round < 20; round++)
         {
@@ -593,6 +773,8 @@ static class Flow
             foreach (var n in nodes)
             {
                 var kids = Kids(n);
+                // It is no longer chosen, so it is to be built again anyway: the changes that waited on it are taken now.
+                if (n.State != "chosen" && TakeWaiting(n)) { changed = true; continue; }
                 // Nothing to check against the platform.
                 if (n.State == "draft" && (n.Plan > 0 || kids.Count > 0) && n.UsesPlatform.Count == 0)
                 {
@@ -867,6 +1049,36 @@ static class Flow
             if ((T.Get(r.L, "STATE") ?? "open") is "open" or "sent" && T.Get(r.L, "PLATFORM CHANGED") != null)
                 Add("follow-up", r.Id, FollowUp(a));
 
+        // A piece is built once every system below it has been tried on its own and what was found there has been
+        // weighed. Below means: reached through what it uses and what it holds, in another system. A system that
+        // reaches back is not waited for, and neither is a trial or a weighing that cannot run just now.
+        var issues = a.Issues();
+        var byKey = nodes.ToDictionary(x => x.Key, x => x);
+        IEnumerable<string> Under(Node x) => x.UsesPieces.Select(u => "tree/" + u).Concat(nodes.Where(k => k.ParentKey == x.Key && !k.IsAlt).Select(k => k.Key)).Where(byKey.ContainsKey);
+        HashSet<string> SystemsBelow(IEnumerable<Node> from)
+        {
+            var seen = new HashSet<string>();
+            var todo = new Stack<Node>(from);
+            while (todo.Count > 0)
+                foreach (string next in Under(todo.Pop()))
+                    if (seen.Add(next)) todo.Push(byKey[next]);
+            return seen.Select(SystemOf).Where(x => x != null).Select(x => x!).ToHashSet();
+        }
+        var reach = nodes.Where(IsSystem).ToDictionary(x => x.Key, x => SystemsBelow(nodes.Where(k => !k.IsAlt && SystemOf(k.Key) == x.Key)));
+        var tester = Examiner(a);
+        var weigher = Triage(a);
+        var unweighed = issues.Where(i => i.State == "found").ToList();
+        bool canWeigh = unweighed.Count > 0 && weigher != null && down?.Contains(weigher.Via) != true && !Stuck(calls, new Job("triage", "app", weigher.Name, IssueBatch(unweighed)));
+        bool CanTry(Node system) => a.Code.Length > 0 && tester is { Tools: true } && down?.Contains(tester.Via) != true && !Stuck(calls, new Job("examiner", system.Key, tester.Name));
+        bool In(Issue i, Node system) => i.On.Any(p => SystemOf("tree/" + p) == system.Key) || (i.On.Count == 0 && T.Get(i.L, "FOUND BY") == $"examiner on {system.Piece}");
+        var unsettled = nodes.Where(IsSystem).Where(x => x.State != "chosen" || (NeedsTrial(x, issues) && CanTry(x)) || (canWeigh && unweighed.Any(i => In(i, x))))
+            .Select(x => x.Key).ToHashSet();
+        string? Untried(Node n)
+        {
+            string? own = SystemOf(n.Key);
+            return SystemsBelow(new[] { n }).FirstOrDefault(t => t != own && unsettled.Contains(t) && (own == null || !reach[t].Contains(own)));
+        }
+        var afterTrial = new List<(string Piece, string System)>();
         var afterOthers = new List<(string Piece, string Uses)>();
         int staleBelow = 0;
         bool noOutfit = false;
@@ -907,6 +1119,7 @@ static class Flow
             if (!Outfitted(a) || a.OutfitStale().Count > 0) { noOutfit = true; continue; }
             // It is built against the code of the pieces it uses, so they are built first.
             if (UnbuiltUses(n, nodes) is { Count: > 0 } first) { afterOthers.Add((n.Piece, first[0].Piece)); continue; }
+            if (Untried(n) is { } below) { afterTrial.Add((n.Piece, below["tree/".Length..])); continue; }
 
             var live = n.Live();
             int from = n.Versions().Where(v => T.Get(v.L, "SUPERSEDED") != null).Select(v => Node.VersionNumber(v.Name)).DefaultIfEmpty(0).Max();
@@ -920,6 +1133,18 @@ static class Flow
             // One version, from a model that could not run what it wrote: the comparer builds and runs it.
             else if (complete && live.Count == 1 && alts.Count == 0 && !WasRun(a, live[0].L)) Add("comparer", n.Key, First("comparer"));
         }
+        // Each system is tried on its own against the promises it has a part in, before anything is built on it.
+        if (a.Code.Length > 0)
+            foreach (var system in nodes.Where(x => IsSystem(x) && x.State == "chosen" && NeedsTrial(x, issues)))
+                Add("examiner", system.Key, Examiner(a));
+        // What was found is weighed before anything is built again from it: all that is waiting, in one call.
+        if (unweighed.Count > 0) Add("triage", "app", weigher, IssueBatch(unweighed));
+        if (afterTrial.Count > 0)
+            notes.Add($"{afterTrial.Count} {(afterTrial.Count == 1 ? "piece is" : "pieces are")} built once the systems below {(afterTrial.Count == 1 ? "it" : "them")} have been tried on their own and what was found is weighed. " +
+                      $"The first is {afterTrial[0].Piece}, after {afterTrial[0].System}.");
+        var waitingChanges = nodes.Where(x => T.All(x.L, Waiting).Count > 0).Select(x => x.Piece).ToList();
+        if (waitingChanges.Count > 0)
+            notes.Add($"{waitingChanges.Count} built {(waitingChanges.Count == 1 ? "piece has" : "pieces have")} a change waiting, taken together when the work in hand is done: {string.Join(", ", waitingChanges)}.");
         // The assembled application is tried against what was asked for, once for each version of it that is chosen.
         if (nodes.FirstOrDefault(x => x.Key == "tree") is { State: "chosen" } whole && T.Get(whole.L, "CHOSEN") is { Length: > 0 } assembled)
         {

@@ -15,7 +15,7 @@ static class Roles
     public static readonly string[] All =
     {
         "cataloger", "framer", "surveyor", "decomposer", "binder", "question-writer", "pushback", "collision",
-        "answer-writer", "overseer", "outfitter", "architect", "builder", "comparer", "examiner", "follow-up", "repair",
+        "answer-writer", "overseer", "outfitter", "architect", "builder", "comparer", "examiner", "triage", "follow-up", "repair",
     };
 
     public static string RoleText(App a, string role)
@@ -96,7 +96,7 @@ static class Roles
             // under calls/, so the state is named part by part and calls/ is left out.
             add.Add(a.Dir);
             protect.Add(Path.Combine(a.Dir, "*.md"));
-            foreach (var part in new[] { "tree", "points", "flags", "requests", "evidence" }) protect.Add(Path.Combine(a.Dir, part));
+            foreach (var part in new[] { "tree", "points", "flags", "requests", "evidence", "issues" }) protect.Add(Path.Combine(a.Dir, part));
             if (Directory.Exists(a.PackDir)) { add.Add(a.PackDir); protect.Add(a.PackDir); }
         }
         void Reach(bool code = true)
@@ -514,6 +514,34 @@ static class Roles
                 // that uses this one, or by the examiner: this builder is shown what was wrong.
                 if (T.Get(n.L, "FAULTS") is { Length: > 0 } faults && a.Has($"evidence/{faults}/evidence.md"))
                     Give($"evidence/{faults}/evidence.md", "WHAT WAS FOUND WRONG with the versions built before this one. They were set aside. Do not repeat their faults");
+                // Every issue that is being fixed in this piece is given to its builder together.
+                string mainPiece = n.IsAlt ? n.ParentKey["tree/".Length..] : n.Piece;
+                var toFix = a.Issues().Where(i => i.State == "fix" && i.On.Contains(mainPiece)).ToList();
+                foreach (string e in toFix.Select(i => i.Evidence).Where(e => e.Length > 0 && e != T.Get(n.L, "FAULTS")).Distinct())
+                    Give($"evidence/{e}/evidence.md", $"the evidence for an issue to fix in this piece: what was run and what came out");
+                if (toFix.Count > 0)
+                    Body("issues to fix in this piece",
+                        string.Join("\n", toFix.Select(i => $"{i.Id} ({i.Weight}): {i.About}\n    TO FIX: {T.Get(i.L, "TO FIX") ?? "not said"}" +
+                                                             (i.Evidence.Length > 0 ? $"\n    EVIDENCE: evidence/{i.Evidence}/evidence.md" : "") +
+                                                             (i.On.Count > 1 ? $"\n    ALSO BEING FIXED IN: {string.Join(", ", i.On.Where(p => p != mainPiece))}" : ""))) + "\n" +
+                        "Fix all of them in this version, and say on the RAN line what you ran to see each one gone.");
+                // A piece built again is mended, not written anew: its builder starts from the version it replaces
+                // and is told why that one was set aside.
+                if (n.Replaced() is { } was)
+                {
+                    string old = n.CodeDir(was.Name);
+                    string why = T.Get(was.L, "SUPERSEDED") ?? "";
+                    head.Add($"REPLACES: {n.Piece}/{was.Name}");
+                    Give($"{n.Key}/versions/{was.Name}/version.md", $"THE VERSION THIS ONE REPLACES, {n.Piece}/{was.Name}: what built it, what it assumed and what it ran");
+                    Body("the version this one replaces",
+                        $"CODE: {Slash(old)}\nSET ASIDE BECAUSE: {why}\n" +
+                        "Start from that code. Copy it into your working folder and change what that reason touches, and nothing else: " +
+                        "keep its names, its files and what it offers wherever the spec and the current rules still allow them.\n" +
+                        "Where a piece it uses was built again, its code refers to that piece's older version: point it at the CODE given for that piece below, " +
+                        "then build and run it, and change only what no longer fits.\n" +
+                        "Start over only where mending would cost more than writing it again, and say so on the RAN line.");
+                    if (!files && CodeText(old) is { Length: > 0 } oldCode) Body($"the code of {n.Piece}/{was.Name}, the version this one replaces", oldCode);
+                }
                 Give($"{n.Key}/binding.md", "how each platform member it names was checked");
                 var uses = new List<string>();
                 foreach (var u in n.UsesPieces.Concat(a.Nodes().Where(c => c.ParentKey == n.Key && !c.IsAlt).Select(c => c.Piece)).Distinct())
@@ -584,21 +612,75 @@ static class Roles
             {
                 var top = a.FindNode("tree") ?? throw new EspalierError("The application is not broken down yet.");
                 if (a.Code.Length == 0) throw new EspalierError("The application has no code folder.");
+                var tried = Need();
+                bool whole = tried.Key == "tree";
+                if (!whole && !Flow.IsSystem(tried)) throw new EspalierError($"{tried.Piece} is not a system. The examiner tries the whole application (tree) or one system.");
                 cwd = a.Code;
-                work = "It holds the code of every piece. Put what you write to try the application under examine/ here.";
+                work = whole ? "It holds the code of every piece. Put what you write to try the application under examine/ here."
+                    : $"It holds the code of every piece. Put what you write to try the system under examine/{tried.Piece}/ here.";
                 Reach();
+                if (!whole)
+                    head.Add($"ONE SYSTEM: you are trying {tried.Piece} on its own, apart from what is built on it. Use it through its code, from a program of your own that prints what it did. " +
+                             "Go through the promises of the frame this system has a part in, and say NOT TRIED for the rest: they are tried with the whole application.");
                 Give("description.md", "what the owner asked for, in their own words");
                 Give("frame.md", Frame + ". Each sentence of it is something the application promises");
                 GivePack("pack.md", "how an application on the platform is built and run");
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit);
                 if (a.Has("architecture.md")) Give("architecture.md", Architecture + ". Say where the code does not keep to it");
-                Give("tree/spec.md", "THE APPLICATION'S OWN SPEC: what it offers as a whole, and the systems it is assembled from");
-                var built = a.Nodes().Where(x => !x.IsAlt && (x.Key == "tree" || x.ParentKey == "tree") && T.Get(x.L, "CHOSEN") is { Length: > 0 })
-                    .Select(x => $"{(x.Key == "tree" ? "the application" : x.Piece)}: {Slash(x.CodeDir(T.Get(x.L, "CHOSEN")!.Split('/')[^1]))}").ToList();
-                Body("the chosen code of the application and of each system", string.Join("\n", built));
+                if (whole) Give("tree/spec.md", "THE APPLICATION'S OWN SPEC: what it offers as a whole, and the systems it is assembled from");
+                else Give($"{tried.Key}/spec.md", $"THE SPEC OF {tried.Piece}: what it offers, and the pieces it is made of and uses");
+                string CodeOf(Node x) => Slash(x.CodeDir(T.Get(x.L, "CHOSEN")!.Split('/')[^1]));
+                var built = a.Nodes().Where(x => !x.IsAlt && T.Get(x.L, "CHOSEN") is { Length: > 0 }
+                                                 && (whole ? x.Key == "tree" || x.ParentKey == "tree" : x.Key == tried.Key || x.ParentKey == tried.Key || tried.UsesPieces.Contains(x.Piece)))
+                    .Select(x => $"{(x.Key == "tree" ? "the application" : x.Piece)}: {CodeOf(x)}").ToList();
+                Body(whole ? "the chosen code of the application and of each system" : "the chosen code of the system, of its parts and of the pieces it uses", string.Join("\n", built));
                 int held = a.Items("flags", "F").Count(f => T.Get(f.L, "STATE") == "held");
                 Body("what nobody has checked", $"{held} guesses the builders made are held in flags/ under the application state, one file each.\n" +
                     "Where what you find turns on one of them, name it.");
+                // What is already known is not named again as a fault. It is looked at, and said to be still so or gone.
+                var known = a.Issues().Where(i => i.State is "fix" or "later" or "asked" && (whole || Flow.Covers(tried, i))).ToList();
+                if (known.Count > 0)
+                    Body("issues already known",
+                        string.Join("\n", known.Select(i => $"{i.Id} ({(i.State == "fix" ? "sent to be fixed: look whether it is" : i.State == "later" ? "kept for later" : "waiting for the owner")}){(i.On.Count > 0 ? " in " + string.Join(", ", i.On) : "")}: {i.About}")) + "\n" +
+                        "Do not name one of these as a FAULT. Try each one you can, and say on a STILL or a GONE line whether it is still so.");
+                break;
+            }
+
+            case "triage":
+            {
+                Reach();
+                var all = a.Issues();
+                var weigh = all.Where(i => i.State == "found").ToList();
+                if (weigh.Count == 0) throw new EspalierError("No issue is waiting to be weighed.");
+                // Which issues this call was given. Only those are changed by its reply.
+                T.Write(Path.Combine(callDir, "weighed.txt"), weigh.Select(i => i.Id));
+                Give("description.md", "what the owner asked for, in their own words");
+                Give("frame.md", Frame + ". Each numbered sentence is a promise. STATED is the owner's own words, ANSWERED is what the owner answered, " +
+                                 "and PROPOSED was put in by a role and nobody was asked. The ids in brackets are the points the promise rests on");
+                if (a.Has("architecture.md")) Give("architecture.md", Architecture);
+                foreach (string e in weigh.Select(i => i.Evidence).Where(e => e.Length > 0).Distinct())
+                    Give($"evidence/{e}/evidence.md", $"the evidence {e}: what was run and what came out");
+                string Shown(Issue i) =>
+                    $"{i.Id}\n    WHAT: {i.About}\n    FOUND BY: {T.Get(i.L, "FOUND BY")}{(i.SeenOn.Length > 0 ? ", trying " + i.SeenOn : "")}" +
+                    (T.Get(i.L, "NAMED") is { Length: > 0 } named ? $"\n    IT NAMED: {named}" : "") +
+                    (i.Evidence.Length > 0 ? $"\n    EVIDENCE: evidence/{i.Evidence}/evidence.md" : "") +
+                    string.Concat(T.All(i.L, "OWNER SAID").Select(x => $"\n    THE OWNER SAID: {x}")) +
+                    (T.Get(i.L, "OWNER WANTS") is { Length: > 0 } wants ? $"\n    THE OWNER WANTS IT: {wants}" : "") +
+                    (T.Get(i.L, Issue.OwnerWeighs) is { Length: > 0 } theirs ? $"\n    THE OWNER WEIGHS IT: {theirs.ToUpperInvariant()}. Keep that weight, and say where the change goes and what to change" : "") +
+                    (T.Get(i.L, "CHECKED") is { Length: > 0 } check ? $"\n    IT WAS SENT TO BE FIXED {i.Rounds} {(i.Rounds == 1 ? "time" : "times")}, in {string.Join(", ", i.On)}, and was looked at again: {check}" : "");
+                Body("the issues to weigh", string.Join("\n\n", weigh.Select(Shown)));
+                string Line(Issue i) => $"{i.Id} ({i.State}{(i.Weight.Length > 0 ? ", " + i.Weight : "")}){(i.On.Count > 0 ? " in " + string.Join(", ", i.On) : "")}: {i.About}";
+                var open = all.Where(i => i.State is "fix" or "later" or "asked").ToList();
+                Body("the issues already open", open.Count == 0 ? "None." : string.Join("\n", open.OrderBy(i => i.Level).ThenBy(i => i.Rank).Select(Line)));
+                var closed = all.Where(i => i.State == "gone").ToList();
+                if (closed.Count > 0) Body("issues that were fixed and seen to be gone", string.Join("\n", closed.Select(Line)));
+                var pieces = a.Nodes().Where(x => !x.IsAlt).ToList();
+                // A role with tools opens a spec for the rest of what the piece offers.
+                string Offers(Node x) => T.OneLine(T.Get(x.L, "OFFERS")) is var o && files && o.Length > 220 ? o[..220].TrimEnd() + " ..." : T.OneLine(T.Get(x.L, "OFFERS"));
+                Body(files ? "the pieces, with the start of what each offers. Its spec is tree/<piece>/spec.md under the application state" : "the pieces", string.Join("\n", pieces.Select(x =>
+                    $"{(x.Key == "tree" ? x.Piece + " (the application)" : x.Piece)}{(pieces.Any(k => k.ParentKey == x.Key) ? " (has parts)" : "")}: {Offers(x)}")));
+                if (files) head.Add("RULES: each point's rule in force is in points/<id>/point.md under the application state, on its RULE NOW line. answers.md beside it says who answered it.");
+                else Body("the rules in force", a.RulesText());
                 break;
             }
 
@@ -643,7 +725,9 @@ static class Roles
                     .Append(string.Join("\n", toRead)).Append('\n');
         }
         text.Append('\n').Append(sb);
-        if (files && !ownRules)
+        if (files && job.Role == "triage")
+            text.Append("You write no files. Your reply is only the labeled lines your role lists.\n");
+        else if (files && !ownRules)
         {
             string examples = job.Role switch
             {
@@ -1013,7 +1097,7 @@ static class Roles
             {
                 var n = new Node(a, f.Path[..^"/spec.md".Length]);
                 T.Remove(n.L, "CHOSEN"); T.Remove(n.L, "EVIDENCE"); T.Remove(n.L, "STALE BECAUSE"); T.Remove(n.L, "STATE BEFORE");
-                T.Remove(n.L, "REVISED"); T.Remove(n.L, Flow.StaleFor);
+                T.Remove(n.L, "REVISED"); T.Remove(n.L, Flow.StaleFor); T.Remove(n.L, Flow.Tried);
                 if (revised != null) T.Set(n.L, "REVISED", revised);
                 foreach (string kept in specWas == null ? new List<string>() : T.All(specWas, Flow.StaleFor)) T.Add(n.L, Flow.StaleFor, kept);
                 // It has been written again, so a guess Espalier held that it still fits as it was is over.
@@ -1764,28 +1848,191 @@ static class Roles
 
             case "examiner":
             {
-                var n = a.FindNode("tree");
+                var n = a.FindNode(job.Target);
                 var evidence = created.FirstOrDefault(i => i[0] == 'E');
                 if (n == null || evidence == null) return "unusable: no evidence file or no FAULT line" + extra;
+                bool whole = n.Key == "tree";
                 var faults = T.LabelAll(rest, "FAULT").SelectMany(x => x.Split('\n')).Select(T.OneLine).Where(x => !None(x)).ToList();
-                // Which assembled version was tried, where the evidence is, and how many faults it names.
-                n.Set("EXAMINED", $"{T.Get(n.L, "CHOSEN")} {evidence} faults {faults.Count}");
-                // A fault that names a piece goes back to that piece's builders: its versions are set aside and it is
-                // built again with the evidence, twice at most. A fault between two pieces, or with no piece named,
-                // is for a person: nothing is built again from it.
-                var sentBack = new List<string>();
+                // Which version was tried, where the evidence is, and how many faults it names: the assembled
+                // application's on EXAMINED, a system's on TRIED.
+                string tried = T.Get(n.L, "CHOSEN") ?? "";
+                n.Set(whole ? "EXAMINED" : Flow.Tried, $"{tried} {evidence} faults {faults.Count}");
+
+                // The issues it was shown. One that was sent to be fixed, and that this trial covers, is gone unless it
+                // says the issue is still so. One kept for later is gone only if it says so.
+                static List<string> Ids(IEnumerable<string> lines) => lines.SelectMany(x => Regex.Matches(x, @"\bI\d{4}\b").Select(m => m.Value)).Distinct().ToList();
+                var still = Ids(T.LabelAll(rest, "STILL"));
+                var gone = Ids(T.LabelAll(rest, "GONE"));
+                var seenGone = new List<string>();
+                var back = new List<string>();
+                foreach (var issue in a.Issues())
+                {
+                    if (!Flow.Covers(n, issue)) continue;
+                    if (issue.State == "fix")
+                    {
+                        if (still.Contains(issue.Id))
+                        {
+                            T.Set(issue.L, "CHECKED", $"{tried} {evidence} still so");
+                            issue.Set("STATE", issue.Rounds >= 2 ? "asked" : "found");
+                            back.Add(issue.Id);
+                        }
+                        else
+                        {
+                            T.Set(issue.L, "CHECKED", $"{tried} {evidence} gone");
+                            issue.Set("STATE", "gone");
+                            seenGone.Add(issue.Id);
+                        }
+                    }
+                    else if (issue.State is "later" or "asked" && gone.Contains(issue.Id))
+                    {
+                        T.Set(issue.L, "CHECKED", $"{tried} {evidence} gone");
+                        issue.Set("STATE", "gone");
+                        seenGone.Add(issue.Id);
+                    }
+                    else if (issue.State is "later" or "asked" && still.Contains(issue.Id))
+                        issue.Set("CHECKED", $"{tried} {evidence} still so");
+                }
+
+                // Each fault it names becomes an issue, to be weighed before anything is built again from it. A
+                // piece it names alone is where the issue starts; triage says where the change goes.
+                var raisedIssues = new List<string>();
                 foreach (string fault in faults)
                 {
+                    var parts = fault.Split(": ", 2);
                     // What the role adds in brackets beside a name is not a name.
-                    string named = Regex.Replace(fault.Split(": ", 2)[0], @"\([^)]*\)", " ");
-                    if (named.StartsWith("BETWEEN", StringComparison.OrdinalIgnoreCase) || named.StartsWith("UNKNOWN", StringComparison.OrdinalIgnoreCase)) continue;
-                    foreach (string word in Regex.Split(named, @",|\s+(?:AND|and)\s+").Select(w => Regex.Replace(w.Trim().Trim('`'), @"/v\d+$", "")).Where(w => w.Length > 0).Distinct())
-                    {
-                        if (a.FindNode(word) is not { } atFault || sentBack.Contains(atFault.Piece) || !Flow.SendBack(a, atFault, Flow.FoundByExaminer, evidence)) continue;
-                        sentBack.Add(atFault.Piece);
-                    }
+                    string named = Regex.Replace(parts[0], @"\([^)]*\)", " ").Trim();
+                    var on = new List<string>();
+                    if (!named.StartsWith("BETWEEN", StringComparison.OrdinalIgnoreCase) && !named.StartsWith("UNKNOWN", StringComparison.OrdinalIgnoreCase))
+                        foreach (string word in Regex.Split(named, @",|\s+(?:AND|and)\s+").Select(w => Regex.Replace(w.Trim().Trim('`'), @"/v\d+$", "")).Where(w => w.Length > 0).Distinct())
+                            if (a.FindNode(word) is { IsAlt: false } atFault && atFault.Key != "tree" && !on.Contains(atFault.Piece)) on.Add(atFault.Piece);
+                    raisedIssues.Add(a.NewIssue(parts.Length > 1 ? parts[1] : fault, $"examiner on {n.Piece}", T.OneLine(parts[0]), on, tried, evidence).Id);
                 }
-                return $"ok ({faults.Count} {(faults.Count == 1 ? "fault" : "faults")}{(sentBack.Count > 0 ? ", built again: " + string.Join(", ", sentBack) : "")})" + extra;
+                return $"ok ({faults.Count} {(faults.Count == 1 ? "fault" : "faults")}"
+                     + (raisedIssues.Count > 0 ? $", to be weighed: {string.Join(", ", raisedIssues)}" : "")
+                     + (seenGone.Count > 0 ? $"; gone: {string.Join(", ", seenGone)}" : "")
+                     + (back.Count > 0 ? $"; still so after a fix: {string.Join(", ", back)}" : "") + ")" + extra;
+            }
+
+            case "triage":
+            {
+                // One block for each issue: an ISSUE line, then what is said of it.
+                var blocks = new List<(string Id, Dictionary<string, string> Said)>();
+                foreach (var (label, value) in T.Labels(rest))
+                {
+                    if (label == "ISSUE") blocks.Add((Regex.Match(value, @"\bI\d{4}\b").Value, new Dictionary<string, string>()));
+                    else if (blocks.Count > 0 && label != "LATER ORDER") blocks[^1].Said.TryAdd(label, value);
+                }
+                var given = T.Read(Path.Combine(callDir, "weighed.txt")).Select(x => x.Trim()).Where(x => x.Length > 0).ToHashSet();
+                int now = 0, later = 0, asked = 0, closed = 0;
+                var did = new List<string>();
+                var fixNow = new List<string>();
+                foreach (var (id, said) in blocks)
+                {
+                    var issue = new Issue(a, id);
+                    // Only an issue this call was given, and that is still waiting to be weighed, is changed by it.
+                    if (id.Length == 0 || issue.L.Count == 0 || issue.State != "found" || (given.Count > 0 && !given.Contains(id))) continue;
+                    string Said(string label) => T.OneLine(said.GetValueOrDefault(label));
+                    string weight = Said("WEIGHT").TrimEnd('.').ToUpperInvariant();
+                    if (Said("BECAUSE").Length > 0) T.Set(issue.L, "BECAUSE", Said("BECAUSE"));
+                    T.Remove(issue.L, "OWNER WANTS");
+
+                    // The same as one already open: its evidence goes to that one, and no second issue is kept.
+                    if (weight.StartsWith("SAME AS"))
+                    {
+                        var into = new Issue(a, Regex.Match(weight, @"\bI\d{4}\b").Value);
+                        if (into.L.Count > 0 && into.Id != issue.Id && into.Open)
+                        {
+                            T.Add(into.L, "ALSO SEEN", $"{issue.SeenOn} {issue.Evidence} : {issue.About} ({issue.Id})".Trim());
+                            into.Save();
+                            T.Set(issue.L, "MERGED INTO", into.Id);
+                            issue.Set("STATE", "merged");
+                            closed++;
+                        }
+                        else
+                        {
+                            // It names one that was closed: what was fixed has come back, and a person is told.
+                            T.Set(issue.L, "BECAUSE", $"it was said to be the same as {(into.L.Count > 0 ? $"{into.Id}, which is {into.State}" : "an issue that is not on record")}. {Said("BECAUSE")}".Trim());
+                            issue.Set("STATE", "asked");
+                            asked++;
+                        }
+                        continue;
+                    }
+                    // What the owner found is theirs to drop. A model that sees no issue in it says why, and the owner decides.
+                    if (weight.StartsWith("NOT AN ISSUE") && issue.ByOwner)
+                    {
+                        T.Set(issue.L, "BECAUSE", $"triage sees no issue in it: {Said("BECAUSE")}");
+                        issue.Set("STATE", "asked");
+                        asked++;
+                        continue;
+                    }
+                    if (weight.StartsWith("NOT AN ISSUE")) { issue.Set("STATE", "dropped"); closed++; continue; }
+
+                    // The rule looks wrong, not the code. A rule a role decided is changed, and what rests on it is read
+                    // again. A rule the owner stated or answered is theirs to change: the issue waits for them.
+                    if (weight.StartsWith("THE RULE"))
+                    {
+                        var m = Regex.Match(Said("NEW RULE"), @"^\W*(P\d{4})\W+(.+)$");
+                        var point = m.Success ? new Point(a, m.Groups[1].Value) : null;
+                        if (m.Success) T.Set(issue.L, "NEW RULE", $"{m.Groups[1].Value} : {m.Groups[2].Value.Trim()}");
+                        bool theirs = point == null || point.L.Count == 0 || point.Dropped || point.Answers.Any(x => !x.ByMethod && !x.Status.StartsWith("superseded"));
+                        if (theirs) { issue.Set("STATE", "asked"); asked++; continue; }
+                        string wording = m.Groups[2].Value.Trim();
+                        foreach (var old in point!.Answers.Where(x => !x.Status.StartsWith("superseded"))) old.Put("STATUS", $"superseded by {point.Answers.Count + 1}");
+                        var ans = point.NewAnswer($"method (triage, {issue.Id})", wording, "current");
+                        ans.Put("RULE AS READ", wording);
+                        T.Set(point.L, "RULE NOW", wording);
+                        point.Save();
+                        point.SaveAnswers();
+                        Flow.Spread(a, point.Id, $"changed by triage for {issue.Id}");
+                        T.Set(issue.L, "BECAUSE", $"the rule was changed, {point.Id}: {wording}. {Said("BECAUSE")}".Trim());
+                        issue.Set("STATE", "dropped");
+                        did.Add($"{point.Id} changed for {issue.Id}");
+                        closed++;
+                        continue;
+                    }
+
+                    // The weight the owner gave stands, whatever the model weighed it as.
+                    string? level = T.Get(issue.L, Issue.OwnerWeighs) is { Length: > 0 } owners && Issue.Levels.Contains(owners) && !weight.StartsWith("THE RULE") ? owners
+                        : Issue.Levels.FirstOrDefault(l => weight.StartsWith(l.ToUpperInvariant()));
+                    if (level == null)
+                    {
+                        T.Set(issue.L, "BECAUSE", $"its weight could not be read: {Said("WEIGHT")}. {Said("BECAUSE")}".Trim());
+                        issue.Set("STATE", "asked");
+                        asked++;
+                        continue;
+                    }
+                    T.Set(issue.L, "WEIGHT", level);
+                    var on = Regex.Split(Regex.Replace(Said("AT FAULT"), @"\([^)]*\)", " "), @",|;|\s+(?:AND|and)\s+")
+                        .Select(w => Regex.Replace(w.Trim().Trim('`', '.'), @"/v\d+$", "")).Where(w => w.Length > 0)
+                        .Select(w => a.FindNode(w)).Where(x => x is { IsAlt: false }).Select(x => x!.Piece).Distinct().ToList();
+                    if (on.Count > 0) T.Set(issue.L, "ON", string.Join(", ", on)); else T.Remove(issue.L, "ON");
+                    string fix = Said("TO FIX");
+                    if (None(fix)) T.Remove(issue.L, "TO FIX"); else T.Set(issue.L, "TO FIX", fix);
+                    issue.Save();
+                    if (!issue.FixedNow) { issue.Set("STATE", "later"); later++; continue; }
+                    // Blocking or serious: fixed now, where a good fix is known and it names a piece. Otherwise a person is asked.
+                    if (None(fix) || on.Count == 0) { issue.Set("STATE", "asked"); asked++; continue; }
+                    fixNow.Add(id);
+                }
+                // They are sent once every block has been read, so that an issue this reply keeps for later on the same
+                // piece goes to its builder with them.
+                foreach (string id in fixNow)
+                {
+                    did.Add(Flow.Fix(a, new Issue(a, id)));
+                    if (new Issue(a, id).State == "fix") now++; else asked++;
+                }
+                if (now + later + asked + closed == 0) return "unusable: no ISSUE block for an issue that was given";
+
+                // The order of what is kept for later, most worth doing first. One it does not list keeps its place after those.
+                var order = Regex.Matches(T.OneLine(Val("LATER ORDER")), @"\bI\d{4}\b").Select(m => m.Value).Distinct().ToList();
+                if (order.Count > 0)
+                    foreach (var issue in a.Issues().Where(i => i.State == "later"))
+                    {
+                        int at = order.IndexOf(issue.Id);
+                        issue.Set("RANK", (at >= 0 ? at + 1 : order.Count + 1 + Math.Min(issue.Rank, 9000)).ToString());
+                    }
+                return $"ok ({now + later + asked + closed} weighed: {now} to fix now, {later} for later, {asked} for the owner, {closed} merged or dropped"
+                     + (did.Count > 0 ? $"; {string.Join("; ", did)}" : "") + ")" + extra;
             }
 
             case "repair":

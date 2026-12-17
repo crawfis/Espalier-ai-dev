@@ -35,7 +35,7 @@ static class Ask
             says.WriteLine(runs
                 ? $"While it is open, these run as they become ready: {(roles is { Count: > 0 } ? string.Join(", ", roles) : "every role")}.\n"
                 : "Nothing is run from here. Answers are recorded, and the next 'espalier run' takes them up.\n");
-            if (runs) work = Task.Run(() => Scheduler.Run(a, 6, roles is { Count: > 0 } ? roles : null, false, Console.Out, null, true, cts.Token));
+            if (runs) work = Task.Run(() => Scheduler.Run(a, 6, roles is { Count: > 0 } ? roles : null, false, Console.Out, null, true, cts.Token, heedStop: false));
             started?.Invoke(url);
             if (open)
                 try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
@@ -253,6 +253,7 @@ static class Ask
         "overseer" => "looking the questions over together",
         "outfitter" => "choosing what the application is built with",
         "examiner" => "trying the assembled application",
+        "triage" => "weighing what was found",
         "architect" => "setting the layers and what each system offers",
         "follow-up" => "looking at a request again",
         "question-writer" => $"preparing {c.Target} ({c.Model})",

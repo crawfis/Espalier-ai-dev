@@ -21,7 +21,12 @@ application has been built through on models, all 40 of its pieces, and `RUNS.md
 what that build showed the method lacks. First among them was a step that sets the
 layers and the interfaces between systems before the breakdown: there is now an
 architect. It and the examiner, which tries the assembled application as a whole,
-have each run once on a model, on an application already built. `RUNS.md` says what has been
+have each run once on a model, on an application already built. A second application
+has since been built through with nobody answering, in 38 hours. What that showed is in
+`RUNS.md`, and four things came from it that have not yet run on a model: a piece built
+again is mended, what the examiner finds is weighed by triage before anything is built
+from it, each system is tried on its own before anything is built on it, and a build
+with nothing left to fix is kept while the work goes on. `RUNS.md` says what has been
 run, on what, and what it showed.
 
 ## Tenets
@@ -114,9 +119,10 @@ platform. An application goes through these steps:
 | Before 5 | outfitter | `outfit.md`: what the application is built with. Its language, what each target is written with, its tools, and the libraries it takes from outside the platform. Each choice is a question for the tech-lead seat |
 | 5. Break it down | decomposer | The spec tree: the application, its systems, their pieces, down to mini-specs |
 | 6. Bind each piece to the platform | binder | `binding.md`: every named use checked against the platform. Where they disagree, the spec is fixed first |
-| 7. Build each mini-spec several times | builder | Versions of the piece, from different models |
+| 7. Build each mini-spec several times | builder | Versions of the piece, from different models. A piece that is built again is mended from the version it replaces |
 | 8. Compare the versions | comparer | Evidence, and the version that is chosen |
-| 9. Try the assembled application | examiner | Evidence for each promise of the frame: kept, broken, or not tried. A fault it pins on one piece sends that piece back to its builders with the evidence, twice at most. Any other fault is for a person |
+| 9. Try each system on its own, then the assembled application | examiner | Evidence for each promise of the frame: kept, broken, or not tried. A system is tried before anything is built on it. Each fault becomes an issue |
+| 10. Weigh what was found | triage | A weight for each issue: blocking, serious, minor or nice to have. The first two are fixed now. The other two are kept for later, and a run goes through them when nothing more pressing is left. A build with nothing left to fix is kept, and the owner is told |
 | When a point on a piece must be put to someone | question-writer | A brief, written twice, by models from two vendors |
 | When the platform has changed under an open request | follow-up | Which of the request's items the platform now meets. They are taken off it, and a request met in full is closed |
 | When the platform itself must change | repair | A change at the platform's source. It is held until the maintainer starts it |

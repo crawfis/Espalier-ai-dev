@@ -174,11 +174,76 @@ static class Board
 
         var root = nodes.FirstOrDefault(n => n.Key == "tree");
         var held = a.Items("flags", "F").Where(f => (T.Get(f.L, "STATE") ?? "held") == "held").ToList();
+        var issues = a.Issues();
+        var kept = Flow.LatestKept(a);
+        if (kept is { } build && root != null)
+        {
+            H("A build to try");
+            string name = build.Version.Split('/')[^1];
+            bool accepted = T.Get(T.Read(root.VersionFile(name)), Flow.Accepted) != null;
+            // The record begins with when: "2026-12-17T07:45:38-05:00 : why".
+            var when = build.Why.Split(" : ", 2);
+            string day = when[0].Length >= 16 && when.Length == 2 ? $"on {when[0][..10]} at {when[0][11..16]}: {when[1]}" : build.Why;
+            L($"`{build.Version}`, in `{root.CodeDir(name)}`. {(accepted ? "Accepted" : "Kept")} {day.TrimEnd('.')}.");
+            int forLater = issues.Count(i => i.State == "later");
+            L($"Open against it: {forLater} {(forLater == 1 ? "issue" : "issues")} kept for later, and {held.Count} held {(held.Count == 1 ? "guess" : "guesses")}. The work goes on.");
+            if (!accepted) L($"When you have tried it: `espalier accept {name} \"<your words>\"`. What you find: `espalier issue \"<what you saw>\"`");
+        }
         if (root is { State: "chosen", Chosen: { } chosen })
         {
             H("The application is assembled");
             L($"Built as `{chosen}`, in `{root.CodeDir(chosen.Split('/')[^1])}`. Held guesses to look at with it: {held.Count}.");
+            if (kept?.Version != chosen)
+                L(issues.Any(i => i.State == "asked") ? "It is not kept: a serious issue below waits for you."
+                    : issues.Any(i => i.State is "found" or "fix") ? "It is not kept yet: what was found in it is being weighed or fixed."
+                    : (T.Get(root.L, "EXAMINED") ?? "").StartsWith(chosen + " ") ? "It has been examined." : "It has not been examined yet.");
         }
+
+        // ---- issues: what was found, weighed, and what is done with each ----
+        string What(Issue i) => i.About.TrimEnd().TrimEnd('.') + ".";
+        string Where(Issue i) => i.On.Count > 0 ? $" In {string.Join(", ", i.On)}." : "";
+        string Seen(Issue i) => i.Evidence.Length > 0 ? $" Evidence: `evidence/{i.Evidence}/evidence.md`." : "";
+        var waiting = issues.Where(i => i.State == "asked").OrderBy(i => i.Level).ThenBy(i => i.Id).ToList();
+        if (waiting.Count > 0)
+        {
+            H($"Issues waiting on {Who(a, "owner")}");
+            L("Each is serious, or could not be placed, and no good fix is known. Nothing is built from one until you say.");
+            L();
+            foreach (var i in waiting)
+            {
+                L($"### {i.Id}: {i.About}");
+                L();
+                if (i.Weight.Length > 0) L($"- Weighed as {i.Weight}.{Where(i)}{Seen(i)}");
+                else if (Where(i).Length + Seen(i).Length > 0) L($"-{Where(i)}{Seen(i)}");
+                if (T.Get(i.L, "BECAUSE") is { Length: > 0 } why) L($"- Why it waits: {why}");
+                if (T.Get(i.L, "TO FIX") is { Length: > 0 } fix) L($"- A fix that was proposed: {fix}");
+                if (T.Get(i.L, "NEW RULE") is { Length: > 0 } rule) L($"- Triage thinks the rule is wrong, not the code, and the rule is yours. To change it: `espalier answer {rule.Split(' ')[0]} \"<the rule as you want it>\"`. It proposes: {rule}");
+                if (i.Rounds > 0) L($"- It was sent to be fixed {i.Rounds} {(i.Rounds == 1 ? "time" : "times")} and is still so.");
+                L($"- `espalier issue {i.Id} fix \"<what to do>\"`, `espalier issue {i.Id} later`, or `espalier issue {i.Id} drop`");
+                L();
+            }
+        }
+        var inHand = issues.Where(i => i.State is "found" or "fix").ToList();
+        var later = issues.Where(i => i.State == "later").OrderBy(i => i.Level).ThenBy(i => i.Rank).ThenBy(i => i.Id).ToList();
+        if (inHand.Count + later.Count > 0)
+        {
+            H("Issues");
+            foreach (var i in inHand)
+                L($"- {i.Id} ({(i.State == "found" ? "being weighed" : $"being fixed, {i.Weight}")}): {What(i)}{Where(i)}{Seen(i)}");
+            if (later.Count > 0)
+            {
+                if (inHand.Count > 0) L();
+                L("Kept for later, most serious first. Nothing is built on these. When nothing more pressing is left, a run takes them up a system at a time.");
+                L("To have one fixed now: `espalier issue <issue> fix`. To drop one: `espalier issue <issue> drop`");
+                L();
+                foreach (var i in later)
+                    L($"- {i.Id} ({i.Weight}): {What(i)}{Where(i)}{Seen(i)}" + (T.Get(i.L, "TO FIX") is { Length: > 0 } fix ? $" To fix: {fix}" : "") + (i.On.Count == 0 ? " It names no piece, so no run takes it up." : ""));
+            }
+        }
+        int closed = issues.Count(i => !i.Open);
+        if (closed > 0 && inHand.Count + later.Count + waiting.Count == 0) { H("Issues"); }
+        if (closed > 0)
+            L($"{(inHand.Count + later.Count > 0 ? "\n" : "")}{issues.Count(i => i.State == "gone")} fixed and seen to be gone, {issues.Count(i => i.State == "merged")} merged into another, {issues.Count(i => i.State == "dropped")} dropped. Each is a file in `issues/`.");
 
         // ---- the platform's catalog ----
         var pack = a.Pack();
@@ -371,11 +436,11 @@ static class Board
             H("Running now");
             foreach (var j in running) L($"- {j}");
         }
-        var waiting = ready.Where(j => running.All(r => r.Key != j.Key)).ToList();
-        if (waiting.Count > 0)
+        var toRun = ready.Where(j => running.All(r => r.Key != j.Key)).ToList();
+        if (toRun.Count > 0)
         {
             H("Ready to run");
-            foreach (var j in waiting) L($"- {j}");
+            foreach (var j in toRun) L($"- {j}");
         }
         if (notes.Count > 0)
         {

@@ -638,9 +638,34 @@ are on one platform and one application, and nothing in the method depends on ei
     Codex's verdict was on a read-back written again after its objection, which the
     local readers were not sent. It is one application and one asking of each reader.
   The seat that `init` writes now names the Qwen3.8 build.
-- **Not run:** rule 113 on a model or on this machine; rules 103 to 112 on a model: a
-  builder mending a version, triage, the examiner on one system, a run going through
-  issues kept for later; `espalier onward`
+- **Triage on the faults of that build, replayed:** 2026-12-17, on this machine, the
+  first run of triage on a model and on Windows. The state was copied as it stood at
+  the end of the build. The 22 faults of its 9 examinations were written into the copy
+  as issues, one examination at a time, and triage was called after each: 9 calls on
+  Claude Opus, one to three minutes each, and every block was read. Nothing was built.
+  The test and its report are in the application's folder, under `triage-replay`.
+  - **Merged:** 7 of the 22 were taken as a fault that was already open, seen again
+    on a later version: 6 as the screen freezing with no progress and no stop, 1 as a
+    doubled link being refused. In the build each of them sent a piece back again.
+  - **Weights:** of the 15 that were weighed, 1 blocking, 11 serious, 3 minor and none
+    nice to have. 11 were sent to be fixed and 3 kept for later.
+  - **One was read wrongly.** The issue the six were merged into named two specs by
+    their file paths. The program took neither as a piece, so the issue waited for the
+    owner. Rule 114 reads such a path as the piece.
+  - **The copy was the end of the build, and that limits the rest.** 13 of the 15
+    fixes say the spec or a later version already holds the change, and 5 cite an
+    examination later than the fault's own. So the test does not show what triage
+    would have had changed, or how much rebuilding it saves. It also could not show a
+    rule being looked at again: by the end the stand-in owner had answered the points
+    behind promise 29, and triage read the limit as the owner's.
+  - **That case is the test's own.** In the build, none of the 22 faults fell on a
+    piece that had been built again since the version tried was assembled, 9 to 26
+    minutes before. So triage was given no way to say that a fault has since gone:
+    on this evidence a run does not need one.
+- **Not run:** rule 113 on a model or on this machine; rule 114 on a model; rules 103
+  to 112 on a model, but for triage weighing and merging: a builder mending a version,
+  a build from a fix triage gave, triage changing a rule, the examiner on one system,
+  a run going through issues kept for later; `espalier onward`
   on a Project; the setting that stops error dialogs, which cannot be seen to work on
   Linux; an allow rule in the Antigravity CLI's own settings; rules 96 and 99 to 102
   on a model; the question writer under the program; the decomposer on specs marked by an architecture; a system built once

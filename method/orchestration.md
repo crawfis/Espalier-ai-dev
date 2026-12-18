@@ -638,3 +638,6 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      verdict, and the verdict stays as the model gave it. In that build 11 of the 70
      pushbacks that accepted an answer named a change, and the board and the page
      showed none of them.
+114. A piece that triage names by the path of its spec is that piece. In the triage
+     replay one issue named two specs that way, the program took neither as a piece,
+     and the issue was left waiting for the owner with six faults merged into it.

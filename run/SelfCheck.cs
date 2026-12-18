@@ -1539,13 +1539,15 @@ static class SelfCheck
         var squeak = Found29("the gate squeaks", "park/gate");
         var vague = Found29("something is off");
         var flood = Found29("the path floods", "park/path");
-        string weighed29 = Weigh29(Said29(shut, "BLOCKING", "park/gate", "Let the gate open."), Said29(slow, "Serious.", "park/path"), Said29(bench, "NICE TO HAVE", "yard", "Add a bench."),
+        string weighed29 = Weigh29(Said29(shut, "BLOCKING", "park/gate", "Let the gate open."), Said29(slow, "Serious.", @"C:\app\.espalier\tree\park\path\spec.md"), Said29(bench, "NICE TO HAVE", "tree/yard/spec.md", "Add a bench."),
             Said29(squeak, "MINOR", "`park/gate/v1` (the gate)", "Oil the hinge."), Said29(vague, "HEAVY"), Said29(flood, "SERIOUS", "nosuch", "Drain it."), $"LATER ORDER: {squeak.Id}, {bench.Id}");
         var gate29 = N("tree/park/gate");
         Check(weighed29 == $"ok (6 weighed: 1 to fix now, 2 for later, 3 for the owner, 0 merged or dropped; {shut.Id} is being fixed in park/gate, and with it {squeak.Id}, kept for later on the same piece)"
               && Now29(shut) is { State: "fix", Weight: "blocking", Rounds: 1 } && gate29.State == "bound" && gate29.Live().Count == 0
               && T.Get(T.Read(gate29.VersionFile("v1")), "SUPERSEDED") == $"issue {shut.Id}, round 1" && N("tree/park/path").Live().Count == 1 && N("tree/yard").Live().Count == 1,
             "a blocking issue that names a piece and a fix is fixed now: that piece's versions are set aside, and no other piece is touched");
+        Check(Now29(slow).On.SequenceEqual(new[] { "park/path" }) && Now29(bench).On.SequenceEqual(new[] { "yard" }),
+            "a piece that triage names by the path of its spec is that piece");
         Check(Now29(slow) is { State: "asked", Weight: "serious" } && Now29(flood).State == "asked" && Now29(flood).On.Count == 0 && Now29(vague).State == "asked"
               && (T.Get(Now29(vague).L, "BECAUSE") ?? "").StartsWith("its weight could not be read: HEAVY"),
             "a serious issue with no fix, or with no piece that exists, waits for the owner and builds nothing, and so does one whose weight cannot be read");

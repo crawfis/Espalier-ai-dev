@@ -14,6 +14,8 @@ is in words.
 - The architecture as it stands and the points already raised on it, when there is one
 - The systems already named, when the application was broken down before this was
   written
+- The options kept for when an aim or a limit cannot be met, where a point holds any.
+  Each says what the application would do instead, or what could be tried
 
 ## Does
 1. **Choose from what is known.** Name two to four candidates by their recognized
@@ -56,16 +58,21 @@ is in words.
    exact form is whatever its chosen version has, and what uses it is built on that.
    Between parts that run separately, name the contract as a piece of its own, to be
    built first.
-6. **The candidates you did not choose.** Under `## Other shapes`, give each one worth
+6. **The options kept.** Under `## Options kept open`, write one line for each option
+   your task lists: the point, the option's number, then `open`, or `ruled out by` and
+   what in this shape rules it out. Build nothing for them and add no system for one.
+   Where the shape you would choose rules an option out and another candidate does
+   not, say so where you weigh the candidates.
+7. **The candidates you did not choose.** Under `## Other shapes`, give each one worth
    building: a `SHAPE` line with its recognized name and how it differs, and its own
    `LAYER`, `SYSTEM` and `FLOW` lines.
-7. **In short.** Begin `architecture.md` with `## In short`: 150 words or fewer, in
+8. **In short.** Begin `architecture.md` with `## In short`: 150 words or fewer, in
    plain language, for someone who will read nothing else.
-8. **Names.** A name says what the thing is in this application. A system's name is
+9. **Names.** A name says what the thing is in this application. A system's name is
    also a folder, so join its words with hyphens. A system that is already built is
    renamed only by a point.
-9. Split no system into pieces and plan no code. Raise a point for what you cannot
-   settle. Do not invent a requirement.
+10. Split no system into pieces and plan no code. Raise a point for what you cannot
+    settle. Do not invent a requirement.
 
 ## Writes
 - `architecture.md`, in full each time, in the form the layout gives

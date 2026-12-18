@@ -91,7 +91,7 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | A `chosen` node, and a builder of a piece that uses it has reported a fault in the chosen version | comparer, with the report | Evidence on whether the report holds. The version stays chosen meanwhile, and is not looked at again for a later report if it stood |
 | A `stale` node, with no stale node above it | decomposer, to read it again | `draft`, or left standing; what was built from it is superseded. A piece of its own that it wrote again, and that has pieces, is `stale` in turn |
 | A system `chosen` that has not been tried on its own, or whose own spec was written again since, or in which an issue was sent to be fixed | examiner, on that system | Evidence of what was tried of the promises the system has a part in. `TRIED` on its spec. Each fault is an issue, `found`. An issue that was sent to be fixed there is `gone` unless the examiner says it is still so |
-| The application `chosen`, and that version not yet tried | examiner, on the examiner seat's first model or else the comparer's | Evidence of what was tried of the frame, and `EXAMINED`. Each fault is an issue, `found`, and the issues it was shown are still so or gone |
+| The application `chosen`, and that version not yet tried | examiner, on the examiner seat's first model or else the comparer's | Evidence of what was tried of the frame, and `EXAMINED`. Each fault is an issue, `found`, and the issues it was shown are still so or gone. What it measured of an aim, and what it saw where a degree is left open, is kept on the version's record. An aim that was missed is an issue too, with `AIM` |
 | An issue that is `found` | triage, once for all that are, on the triage seat's first model or else the framer's | A weight for each. Blocking or serious, with a piece and a fix: `fix`, and the piece is built again or its spec read again. Minor or nice to have: `later`. The same as an open one: `merged`. No issue: `dropped`. The rule's fault: the rule is changed, or the issue waits for the owner where the rule is theirs. Anything else: `asked` |
 | The application `chosen` and examined, and no issue `found`, `fix` or `asked` | no call | That assembled version is kept. The run says so and goes on |
 | Nothing ready and nothing running, in a full run | no call | The changes that waited on built pieces are taken, all together. Where there are none, every issue kept for later in the system that holds the most serious one is sent to be fixed |
@@ -641,3 +641,25 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
 114. A piece that triage names by the path of its spec is that piece. In the triage
      replay one issue named two specs that way, the program took neither as a piece,
      and the issue was left waiting for the owner with six faults merged into it.
+115. A degree is not a promise. How fast, how large and how many are degrees. The framer
+     no longer asks how fast something must be. It asks what a person sees and can do
+     while something takes long, and what is done with an input larger than works
+     well, which can be built and tried without a stopwatch. No role sets a time, a
+     size or a count. In the two-day build the framer wrote "within a few seconds" on a
+     point nobody was asked, and 9 of the 22 faults were against that sentence.
+116. A degree nobody gave is left open, and "I do not care yet" is an answer. Nothing is
+     built for it and nothing is measured against it. The examiner writes down what it
+     saw, so the owner learns it without anyone having promised otherwise.
+117. A degree the owner gave is an aim, as soft as they said it, unless their own words
+     make it a limit. The examiner measures an aim and names no fault for it. A missed
+     aim is one issue however often it is measured, and it keeps no build from being
+     kept.
+118. A point about a degree keeps its options for when the degree cannot be met, and
+     none is chosen until a measure says so. Then what is tried is an option, and not
+     the same degree again: triage takes one for an aim a role set, and an aim the
+     owner set waits for the owner with the option triage would take beside it. Where
+     two are each worth a version, the spec that decides between them is read again
+     and can ask for a version of each, as in rule 75.
+119. The architect is shown the options that are kept and says which ones its shape
+     would rule out. Nothing is built for them. In that build, progress and a stop for
+     long jobs ran through five systems, so a first build can close an option unseen.

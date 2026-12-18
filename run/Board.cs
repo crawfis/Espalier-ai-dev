@@ -189,6 +189,19 @@ static class Board
             int forLater = issues.Count(i => i.State == "later");
             L($"Open against it: {forLater} {(forLater == 1 ? "issue" : "issues")} kept for later, and {held.Count} held {(held.Count == 1 ? "guess" : "guesses")}. The work goes on.");
             if (!accepted) L($"When you have tried it: `espalier accept {name} \"<your words>\"`. What you find: `espalier issue \"<what you saw>\"`");
+            // What was measured against an aim, and what was seen where a degree is left open. None of it is a fault.
+            var record = T.Read(root.VersionFile(name));
+            var said = a.FrameSentences();
+            string Words(string number) => said.FirstOrDefault(s => s.Number.ToString() == number) is { } s ? $" ({(s.Text.Length > 100 ? s.Text[..100].TrimEnd() + " ..." : s.Text)})" : "";
+            var measured = T.All(record, Flow.Measured).Select(m => m.Split(" | ")).Where(p => p.Length >= 3).Select(p => $"- Aim {p[0]}{Words(p[0])}: {p[1]}. {p[2]}")
+                .Concat(T.All(record, Flow.Saw).Select(s => s.Split(" | ")).Where(p => p.Length >= 2).Select(p => $"- Left open, {p[0]}{Words(p[0])}: {p[1]}")).ToList();
+            if (measured.Count > 0)
+            {
+                L();
+                L("What was measured where the frame has an aim, and what was seen where it leaves a degree open. None of it is a fault:");
+                L();
+                foreach (string m in measured) L(m);
+            }
         }
         if (root is { State: "chosen", Chosen: { } chosen })
         {
@@ -208,12 +221,24 @@ static class Board
         if (waiting.Count > 0)
         {
             H($"Issues waiting on {Who(a, "owner")}");
-            L("Each is serious, or could not be placed, and no good fix is known. Nothing is built from one until you say.");
+            L("Each is serious, or could not be placed, and no good fix is known, or is an aim of yours that was missed. Nothing is built from one until you say.");
             L();
+            var sentences = a.FrameSentences();
             foreach (var i in waiting)
             {
                 L($"### {i.Id}: {i.About}");
                 L();
+                // An aim that was missed: what it says, what was kept to do when it cannot be met, and what triage would take.
+                var aim = i.Aim.Length > 0 ? sentences.FirstOrDefault(x => x.Number.ToString() == i.Aim) : null;
+                if (i.Aim.Length > 0)
+                {
+                    L($"- It is an aim that was missed, not a broken promise{(aim != null ? $". The aim: {aim.Text}" : "")}");
+                    var options = aim != null ? a.OptionsFor(aim) : new List<string>();
+                    for (int k = 0; k < options.Count; k++) L($"- Option {k + 1}, kept for when it cannot be met: {options[k]}");
+                    if (T.Get(i.L, "OPTION") is { Length: > 0 } option) L($"- Triage would take: {option}");
+                    foreach (string again in T.All(i.L, "ALSO SEEN")) L($"- Measured again: {again}");
+                    if (aim is { Points.Count: > 0 }) L($"- To change the aim itself, or to say you do not care about it yet: `espalier answer {aim.Points[0]} \"<the aim as you want it>\"`");
+                }
                 if (i.Weight.Length > 0) L($"- Weighed as {i.Weight}.{Where(i)}{Seen(i)}");
                 else if (Where(i).Length + Seen(i).Length > 0) L($"-{Where(i)}{Seen(i)}");
                 if (T.Get(i.L, "BECAUSE") is { Length: > 0 } why) L($"- Why it waits: {why}");

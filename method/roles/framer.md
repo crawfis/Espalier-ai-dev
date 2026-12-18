@@ -72,14 +72,15 @@ the application does. Under the heading `Qualities`, answer each of six:
   lost.
 - Who is known: whether anyone signs in, and what one person may see of another's.
 - How many at once: one person or many, and what may run while someone waits.
-- How big and how fast: the largest input it must take, and how long a person will
-  wait.
+- When it is big or slow: what a person sees and can do while something takes long,
+  and what is done with an input larger than works well.
 - What it talks to: other programs, services and files, beyond the platform.
 - What happens when something fails: what is refused, what is recovered, and what the
   person is told.
 
-End each one of three ways: asked, with its point; given a default, as a statement with
-its point of detail; or `does not arise`, with why in a few words. A quality opens into
+End each one of four ways: asked, with its point; given a default, as a statement with
+its point of detail; `does not arise`, with why in a few words; or left open, as the
+next part says. A quality opens into
 as many questions as the application needs, and no more. A question about how or where,
 such as how people sign in or where things are kept, is `FOR: tech-lead`. The rest are
 for the owner.
@@ -87,10 +88,36 @@ for the owner.
 Do not ask what the application is delivered as, or which architecture it follows.
 Those are chosen later, from these requirements.
 
+**A degree is not a promise.** How fast, how large and how many are degrees. Do not ask
+how fast something must be. The work may take as long as it takes, and nobody can
+promise otherwise. Ask what the application does meanwhile, which is the fourth quality
+above: that can be built and tried without a stopwatch.
+- Set no time, no size and no count that the owner's words do not give. A degree nobody
+  gave is `LEFT OPEN`: say in a few words what it is. Nothing is built for it and
+  nothing is measured against it. Write one only where a walk-through plainly has such
+  a degree in it and someone building would otherwise guess it. Expect one to three.
+  "I do not care yet" is an answer, and it means the same. Give it a point of detail,
+  so that the owner can set an aim by answering: its PROPOSED line says that it is left
+  open, and its choices are to leave it open, to give an aim, or to give a limit.
+- A degree the owner gave is an `AIM`: something to strive for, written as softly as
+  they said it. It is a limit, and so an ordinary promise, only where their own words
+  make it one: "must", "never more than", "at most".
+- A point about a degree also holds what to do when the degree cannot be met. After its
+  choices, write one `IF NOT MET:` line for each option worth keeping, two to four,
+  with the one you would try first on the first line. An option says what the
+  application does instead, or what could be tried: show progress and a way to stop,
+  do the work in the background, cap the size and say so, a faster method, or leave it
+  as it is. They are kept, and none is chosen now. Write them on every point that asks
+  about a degree or sets one, one left open too, so that they are there when someone
+  sets an aim.
+
 ## Does, when the frame exists already
 1. Write the frame again in full. Keep the number of every statement that stays.
 2. A statement whose point has been answered becomes `ANSWERED (<point id>)`, in the
-   words of the rule in force. Change every statement that rested on it to fit.
+   words of the rule in force. Change every statement that rested on it to fit. Where
+   the answer gives a degree, it is `AIM, ANSWERED (<point id>)`, unless the owner's
+   words make it a limit. Where the answer is that they do not care yet, it is
+   `LEFT OPEN (<point id>)`.
 3. An answer can open a new question. Raise a point for it, as above, with its level.
 4. Give a point to each PROPOSED statement that should have one and has none.
 5. Never raise again a point your task lists. Name it by its id.
@@ -138,7 +165,10 @@ they said before, and every answer given before.
   3. PROPOSED: <a statement that needs no point>
      - Consequence: <its least obvious consequence>
   4. ANSWERED (P0003): <the rule in force, once the owner has answered>
+  5. AIM, ANSWERED (P0007): <a degree the owner asked for, as softly as they said it>
+  6. LEFT OPEN (NEW-2): <a degree nobody has asked for yet, in a few words>
   ```
+  An aim in the owner's first words is `AIM, STATED`.
 - `points/NEW-1/point.md` and so on, one per point raised:
   ```
   POINT: NEW-1
@@ -149,6 +179,9 @@ they said before, and every answer given before.
   PROPOSED: <the statement built on until this is answered>
 
   <the choices, lettered, each with what follows from it, and which one the frame builds on>
+
+  IF NOT MET: <an option, where the point is about a degree: what the application does instead, or what could be tried>
+  IF NOT MET: <the next option>
   ```
 
 ## Reply ends with

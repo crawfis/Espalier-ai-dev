@@ -293,6 +293,23 @@ A blocking or serious issue with no good fix waits for you, and the rest of the 
 goes on. When nothing more pressing is left, the run goes through the issues kept for
 later, most serious first, a system at a time.
 
+**A degree is not a promise.** How fast, how big and how many are degrees. You are not
+asked how fast something must be, and no role sets a time or a size. You are asked what
+a person sees and can do while something takes long. A degree you give is an aim, kept
+as softly as you said it, unless your own words make it a limit, such as "must" or
+"never more than". A degree nobody gave is left open, and "I do not care yet" is an
+answer: nothing is built for it and nothing is measured against it. The examiner
+measures each aim, and writes down what it saw where a degree is left open. The board
+lists both beside the build to try, and none of it is a fault.
+
+An aim that is missed is one issue, and it keeps no build from being kept. With each aim
+are kept the options for when it cannot be met: what the application would do instead,
+or what could be tried. What is tried next is one of those, and not the same degree
+again. Triage takes one where the aim is not yours. Where it is yours, the issue waits
+for you with the options and the one triage would take:
+`.espalier\espalier issue I0007 fix "<the option, in your words>"`, `later` or `drop`.
+To change the aim itself, or to say you do not care about it yet, answer its point.
+
 **A build to try.** When the assembled application has been examined and nothing is left
 to fix, that version is kept. The run prints `KEPT`, the board leads with it and says
 where it is, and the work goes on. Try it whenever you like:

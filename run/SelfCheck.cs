@@ -1648,10 +1648,15 @@ static class SelfCheck
         var waiting29 = a.Issues().Where(i => i.State == "asked").ToList();
         bool heldBack29 = waiting29.Count > 0 && T.Get(T.Read(N("tree").VersionFile("v9")), Flow.Kept) == null;
         foreach (var i in waiting29) i.Set("STATE", "later");
+        // An aim that was missed is not a broken promise. It holds no build back, though it waits for the owner.
+        var aimWaits29 = a.NewIssue("Aim 7 of the frame was missed: a walk round the park took an hour", "examiner on maze", "", new List<string>(), "maze/v9", "E0001");
+        aimWaits29.Set("AIM", "7");
+        aimWaits29.Set("STATE", "asked");
         Flow.TidyKept(a);
         bool keptThen29 = (T.Get(T.Read(N("tree").VersionFile("v9")), Flow.Kept) ?? "").Contains("nothing was left to fix");
         foreach (var i in waiting29) i.Set("STATE", "asked");
-        Check(heldBack29 && keptThen29, "an assembled version is not kept while an issue waits for the owner, and is kept once none does, whatever is kept for later");
+        aimWaits29.Set("STATE", "dropped");
+        Check(heldBack29 && keptThen29, "an assembled version is not kept while an issue waits for the owner, and is kept once none does, whatever is kept for later and whatever aim was missed");
 
         // What the owner finds is an issue too, and they decide any issue: fix, later or drop. They accept a build, and they can stop a run.
         string mine29 = Regex.Match(Owner.NewIssue(a, "The bench wobbles.", "yard", "Tester"), @"^I\d{4}").Value;
@@ -1797,6 +1802,67 @@ static class SelfCheck
         Flow.Tidy(a);
         Check(groundWaits30 && N("tree/ground").State == "stale" && T.Get(N("tree/ground").L, "STALE BECAUSE") == $"{deep} answer 1" && T.All(N("tree/ground").L, Flow.Waiting).Count == 0,
             "a piece with a change waiting that is set aside for another reason is read again at once for that change, before it is built again");
+
+        // 31. A degree is not a promise. An aim is measured and is never a fault, a degree left open is only looked at,
+        // and what is tried for an aim that was missed is one of the options kept with it.
+        Spec("tree/pond", Leaf("pond", "bound"));
+        Version("tree/pond", "v1", "s-opus", "RAN: built and ran on one pond");
+        Chosen("tree/pond", "v1");
+        string quick31 = NewPoint("framer on app", "The pond fills in about a minute, if it can.", "IF NOT MET: Show how full it is, and let the filling be stopped.", "IF NOT MET: Fill a smaller pond, and say so.");
+        string wide31 = NewPoint("framer on app", "A pond up to ten paces wide is drawn at once.", "ROUTE: decided", "IF NOT MET: Draw it in parts.");
+        File.AppendAllText(a.Rel("frame.md"), $"\n91. AIM, ANSWERED ({quick31}): The pond fills in about a minute,\n    if it can.\n    - Consequence: a large pond may take longer.\n" +
+            $"92. AIM, PROPOSED ({wide31}): A pond up to ten paces wide is drawn at once.\n93. LEFT OPEN: How many ponds a park may hold.\n94. AIM, STATED: \"The fish are counted quickly.\"\n");
+        var said31 = a.FrameSentences();
+        Check(said31.First(s => s.Number == 91) is { Aim: true, Owners: true, LeftOpen: false, Text: "The pond fills in about a minute, if it can." } && said31.First(s => s.Number == 91).Points.SequenceEqual(new[] { quick31 })
+              && said31.First(s => s.Number == 92) is { Aim: true, Owners: false } && said31.First(s => s.Number == 93) is { LeftOpen: true, Aim: false }
+              && a.OptionsFor(said31.First(s => s.Number == 91)).SequenceEqual(new[] { "Show how full it is, and let the filling be stopped.", "Fill a smaller pond, and say so." }),
+            "a sentence of the frame may be an aim or be left open, and the options kept for when an aim cannot be met are on the point it rests on");
+        string Try31(params string[] said) => Roles.Apply(a, new Job("examiner", "tree/pond", "s-opus"),
+            File_("evidence/NEW-1/evidence.md", "Filled the pond from a program that prints what it did.") + "EVIDENCE: NEW-1\nTRIED: 2\nFAULT: NONE\n" + string.Join("\n", said) + "\nNOT TRIED: NONE\nPOINTS: NONE\n",
+            a.NewCallDir("examiner", "tree/pond", "s-opus"));
+        Issue Now31(Issue i) => new(a, i.Id);
+        int issues31 = a.Issues().Count;
+        string first31 = Try31("AIM: 91 MISSED: a pond ten paces wide took 9 minutes to fill", "AIM: 92 missed: it was drawn in two goes", "AIM: 94 MET: 40 fish were counted in a second", "SAW: 93: a park with 300 ponds opened in 4 seconds");
+        var slowFill = a.Issues().First(i => i.Aim == "91" && i.Open);
+        var twoGoes = a.Issues().First(i => i.Aim == "92" && i.Open);
+        var pondRecord = T.Read(N("tree/pond").VersionFile("v1"));
+        Check(first31 == $"ok (0 faults, 3 aims measured and 2 missed, to be weighed: {slowFill.Id}, {twoGoes.Id})" && a.Issues().Count == issues31 + 2
+              && slowFill is { State: "found", About: "Aim 91 of the frame was missed: a pond ten paces wide took 9 minutes to fill" } && slowFill.On.Count == 0
+              && T.All(pondRecord, Flow.Measured).SequenceEqual(new[] { $"91 | missed | a pond ten paces wide took 9 minutes to fill | {slowFill.Evidence}", $"92 | missed | it was drawn in two goes | {slowFill.Evidence}", $"94 | met | 40 fish were counted in a second | {slowFill.Evidence}" })
+              && T.All(pondRecord, Flow.Saw).SequenceEqual(new[] { $"93 | a park with 300 ponds opened in 4 seconds | {slowFill.Evidence}" })
+              && (T.Get(N("tree/pond").L, Flow.Tried) ?? "").EndsWith("faults 0"),
+            "an aim is measured and is no fault: one that was missed becomes one issue to be weighed, and one that was met, and what was seen where a degree is left open, are only written on the record of the version tried");
+        string task31 = Roles.Prepare(a, new Job("triage", "app", "s-opus", "by-hand"), a.NewCallDir("triage", "app", "s-opus")).Message;
+        Check(task31.Contains("IT IS AN AIM THAT WAS MISSED, NOT A BROKEN PROMISE: sentence 91 of the frame, the owner's: The pond fills in about a minute, if it can.\n    IF IT CANNOT BE MET, THE OPTIONS KEPT:\n      1. Show how full it is, and let the filling be stopped.\n      2. Fill a smaller pond, and say so.")
+              && task31.Contains("sentence 92 of the frame, put in by a role: A pond up to ten paces wide is drawn at once.\n    IF IT CANNOT BE MET, THE OPTIONS KEPT:\n      1. Draw it in parts."),
+            "triage is shown what a missed aim says, who set it, and the options that were kept for when it cannot be met");
+        string weighed31 = Roles.Apply(a, new Job("triage", "app", "s-opus", "by-hand"),
+            $"ISSUE: {slowFill.Id}\nWEIGHT: SERIOUS\nAT FAULT: pond\nTO FIX: Show how full the pond is while it fills.\nOPTION: 1\nBECAUSE: a person waits nine minutes and sees nothing\n\n" +
+            $"ISSUE: {twoGoes.Id}\nWEIGHT: SERIOUS\nAT FAULT: pond\nTO FIX: Draw the pond in parts, the near bank first.\nOPTION: 1\nBECAUSE: a wide pond flickers\n", a.NewCallDir("triage", "app", "s-opus"));
+        Check(weighed31.StartsWith("ok (2 weighed: 1 to fix now, 0 for later, 1 for the owner") && Now31(slowFill) is { State: "asked", Weight: "serious" } && T.Get(Now31(slowFill).L, "OPTION") == "1"
+              && Now31(slowFill).On.SequenceEqual(new[] { "pond" }) && Now31(twoGoes) is { State: "fix", Rounds: 1 } && T.Get(Now31(twoGoes).L, "OPTION") == "1" && N("tree/pond").State == "bound",
+            "what is done about a missed aim is one of the kept options: triage takes it for an aim a role set, and an aim the owner set waits for the owner with the option triage would take beside it");
+        // What a trial of the whole application measured is shown beside the build to try.
+        var kept31 = T.Read(N("tree").VersionFile("v9"));
+        T.Add(kept31, Flow.Measured, "91 | missed | a pond ten paces wide took 9 minutes to fill | E0001");
+        T.Add(kept31, Flow.Saw, "93 | a park with 300 ponds opened in 4 seconds | E0001");
+        T.Write(N("tree").VersionFile("v9"), kept31);
+        var notes31 = new List<string>();
+        string board31 = Board.Write(a, Flow.Ready(a, notes31), Array.Empty<Job>(), notes31);
+        Check(board31.Contains("- It is an aim that was missed, not a broken promise. The aim: The pond fills in about a minute, if it can.") && board31.Contains("- Option 2, kept for when it cannot be met: Fill a smaller pond, and say so.")
+              && board31.Contains("- Triage would take: 1") && board31.Contains($"`espalier answer {quick31} "),
+            "the board shows an aim that waits for the owner with what it says, the options kept, the one triage would take, and how to change the aim itself");
+        Check(board31.Contains("None of it is a fault:\n\n- Aim 91 (The pond fills in about a minute, if it can.): missed. a pond ten paces wide took 9 minutes to fill\n- Left open, 93 (How many ponds a park may hold.): a park with 300 ponds opened in 4 seconds"),
+            "beside the build to try, the board gives what was measured against each aim and what was seen where a degree is left open");
+        Version("tree/pond", "v2", "s-opus", "RAN: built and ran on one pond");
+        Chosen("tree/pond", "v2");
+        string second31 = Try31("AIM: 91 MET: a pond ten paces wide filled in 50 seconds", "AIM: 92 MISSED: it was still drawn in two goes");
+        Check(second31 == $"ok (0 faults, 2 aims measured and 1 missed; gone: {slowFill.Id}; still so after a fix: {twoGoes.Id})"
+              && Now31(slowFill).State == "gone" && Now31(twoGoes) is { State: "found", Rounds: 1 } && T.All(Now31(twoGoes).L, "ALSO SEEN").Count == 1 && a.Issues().Count(i => i.Aim == "92") == 1,
+            "an aim that is measured again and met closes its issue, and one still missed after an option was taken is weighed again and stays one issue; neither is closed by going unmentioned");
+        string shape31 = Roles.Prepare(a, new Job("architect", "app", "s-opus", ""), a.NewCallDir("architect", "app", "s-opus")).Message;
+        Check(shape31.Contains("the options kept for when an aim or a limit cannot be met") && shape31.Contains($"{quick31}: The pond fills in about a minute, if it can.\n    1. Show how full it is, and let the filling be stopped.\n    2. Fill a smaller pond, and say so."),
+            "the architect is shown the options that are kept, so that it can say which ones its shape would rule out");
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

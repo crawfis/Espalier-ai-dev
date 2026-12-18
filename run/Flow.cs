@@ -451,6 +451,11 @@ static class Flow
 
     /// <summary>The line of a system's spec that says which of its versions was tried on its own, where the evidence is, and how many faults were named.</summary>
     public const string Tried = "TRIED";
+    /// <summary>
+    /// On the record of a version that was tried: what was measured against an aim ("29 | missed | what | E0007"),
+    /// and what was seen where a degree is left open ("30 | what | E0007").
+    /// </summary>
+    public const string Measured = "MEASURED", Saw = "SAW";
     /// <summary>The line of an assembled version's record that says it was kept: an examination left nothing to fix in it.</summary>
     public const string Kept = "KEPT";
     /// <summary>The line of an assembled version's record that says the owner accepted it, and what they said.</summary>
@@ -559,7 +564,8 @@ static class Flow
         var record = T.Read(root.VersionFile(name));
         if (record.Count == 0 || T.Get(record, Kept) != null) return;
         var issues = a.Issues();
-        if (issues.Any(i => i.State is "found" or "fix" or "asked")) return;
+        // An aim that was missed is not a broken promise: it holds no build back, whoever must say what is done about it.
+        if (issues.Any(i => i.Aim.Length == 0 && i.State is "found" or "fix" or "asked")) return;
         int later = issues.Count(i => i.State == "later");
         T.Set(record, Kept, $"{T.Now()} : it was examined ({examined.Split(' ').ElementAtOrDefault(1)}) and nothing was left to fix; {later} {(later == 1 ? "issue was" : "issues were")} kept for later");
         T.Write(root.VersionFile(name), record);

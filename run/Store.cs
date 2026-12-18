@@ -264,6 +264,11 @@ class Point
     public bool Oversaw => ReadsBack && RaisedByRole == "overseer";
     public string About => T.Get(L, "ABOUT") ?? "";
     public string RuleNow => T.Get(L, "RULE NOW") ?? "";
+    /// <summary>
+    /// What to do, or what could be tried, when the degree this point is about cannot be met. Written
+    /// with the point and kept. None is chosen until something measured says the degree is missed.
+    /// </summary>
+    public List<string> IfNotMet => T.All(L, "IF NOT MET").Select(T.OneLine).Where(x => x.Length > 0).ToList();
     public bool Interrupt => (T.Get(L, "INTERRUPT") ?? "no").StartsWith("y", StringComparison.OrdinalIgnoreCase);
     public Answer? Last => Answers.LastOrDefault();
 
@@ -378,6 +383,12 @@ class Issue
     public int Rank => int.TryParse(T.Get(L, "RANK"), out int n) ? n : int.MaxValue;
     /// <summary>How often it has been sent to be fixed.</summary>
     public int Rounds => int.TryParse(T.Get(L, "ROUNDS"), out int n) ? n : 0;
+    /// <summary>
+    /// The number of the frame's sentence, where the issue is an aim that was missed and not a broken
+    /// promise. Such an issue never holds a build back, and what is tried for it is one of the options
+    /// kept with the aim.
+    /// </summary>
+    public string Aim => (T.Get(L, "AIM") ?? "").Trim();
     /// <summary>Still to be dealt with.</summary>
     public bool Open => State is "found" or "fix" or "later" or "asked";
 
@@ -386,6 +397,18 @@ class Issue
 
     public void Set(string label, string value) { T.Set(L, label, value); Save(); }
     public void Save() => T.Write(File, L);
+}
+
+/// <summary>
+/// One numbered sentence of the frame. A sentence is a promise unless it is marked AIM, a degree
+/// to strive for, or LEFT OPEN, a degree nobody has asked for yet.
+/// </summary>
+record FrameSentence(int Number, string Marks, List<string> Points, string Text)
+{
+    public bool Aim => Regex.IsMatch(Marks, @"\bAIM\b");
+    public bool LeftOpen => Marks.Contains("LEFT OPEN");
+    /// <summary>The owner stated or answered it. Otherwise a role put it in and nobody was asked.</summary>
+    public bool Owners => Regex.IsMatch(Marks, @"\b(STATED|ANSWERED)\b");
 }
 
 /// <summary>One role call that has run: a folder under calls/.</summary>
@@ -528,6 +551,35 @@ class App
 
     public List<Issue> Issues() =>
         Ids("issues", "I").Select(id => new Issue(this, id)).Where(i => i.L.Any(l => l.Trim().Length > 0)).ToList();
+
+    static readonly Regex Sentence = new(@"^\s*(\d+)\.\s+((?:AIM|LEFT OPEN|STATED|ANSWERED|PROPOSED)(?:\s*,\s*(?:AIM|LEFT OPEN|STATED|ANSWERED|PROPOSED))*)\s*(?:\(([^)]*)\))?\s*:\s*(.*)$");
+
+    /// <summary>
+    /// The numbered sentences of the frame, each with how it is marked, the points it rests on and its
+    /// words. Espalier reads them only to find what an aim says, who set it and which points hold the
+    /// options kept for it.
+    /// </summary>
+    public List<FrameSentence> FrameSentences()
+    {
+        var found = new List<FrameSentence>();
+        var lines = T.Read(Rel("frame.md"));
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var m = Sentence.Match(lines[i]);
+            if (!m.Success) continue;
+            string text = m.Groups[4].Value.Trim();
+            // Its words run on until a blank line, a heading, a line under it such as its consequence, or the next sentence.
+            for (int k = i + 1; k < lines.Count && lines[k].Trim() is { Length: > 0 } next && !next.StartsWith("#") && !next.StartsWith("- ") && !Sentence.IsMatch(lines[k]); k++)
+                text += " " + next;
+            found.Add(new FrameSentence(int.Parse(m.Groups[1].Value), m.Groups[2].Value,
+                Regex.Matches(m.Groups[3].Value, @"\bP\d{4}\b").Select(x => x.Value).Distinct().ToList(), text));
+        }
+        return found;
+    }
+
+    /// <summary>What to do when this sentence's aim or limit cannot be met: the options kept on the points it rests on, in order.</summary>
+    public List<string> OptionsFor(FrameSentence s) =>
+        s.Points.Select(id => new Point(this, id)).Where(p => !p.Dropped).SelectMany(p => p.IfNotMet).Distinct().ToList();
 
     /// <summary>Writes a new issue, not weighed yet.</summary>
     public Issue NewIssue(string about, string foundBy, string named, IEnumerable<string> on, string seenOn, string evidence)

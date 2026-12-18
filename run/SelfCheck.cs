@@ -395,10 +395,17 @@ static class SelfCheck
         settled.Put("RULE AS READ", "Two units.");
         tenth.SaveAnswers();
         tenth.Set("ROUTE", "settle");
-        string accept = Roles.Apply(a, new Job("pushback", "P0010", "s-small", "a1"), "RULE AS READ: Two units.\nVERDICT: ACCEPT\nCHANGES: NOTHING\nFOLLOW-UP: NONE\n", a.NewCallDir("pushback", "P0010", "s-small"));
+        string accept = Roles.Apply(a, new Job("pushback", "P0010", "s-small", "a1"), "RULE AS READ: Two units.\nVERDICT: ACCEPT\nCHANGES: A wall is drawn twice as thick as before.\nFOLLOW-UP: NONE\n", a.NewCallDir("pushback", "P0010", "s-small"));
         Check(accept == "ok" && P("P0010").RuleNow == "Two units." && P("P0010").State == "answered" && a.FrameStale().Any(l => l.StartsWith("P0010")),
             "a rule settled without the owner replaced the framer's proposal, and the frame is to be written again for it");
         File.Delete(a.Rel("frame-stale.md"));
+        // A change a model names is shown whatever its verdict. In the two-day build 11 of the 70 pushbacks that accepted an answer named one, and none of those was shown.
+        var noted = new Answer { L = { "ANSWER 1", "AS TYPED: grey", "PUSHBACK: s-small ACCEPT | changes: The floor can no longer be told from the walls.", "PUSHBACK: s-codex NOTICE | changes: Doors stay black.", "PUSHBACK: s-opus ACCEPT", "PUSHBACK: s-far CLARIFY | changes: Windows turn grey.", "STATUS: new" } };
+        Check(P("P0010").Last!.Pushbacks.SequenceEqual(new[] { "s-small ACCEPT | changes: A wall is drawn twice as thick as before." })
+              && Board.Notes(P("P0010").Last!).Changes.SequenceEqual(new[] { ("s-small", "A wall is drawn twice as thick as before.") })
+              && string.Join("|", Board.Pushes(noted)) == "s-small notes what changes: The floor can no longer be told from the walls.|s-codex notes what changes: Doors stay black.|s-far notes what changes: Windows turn grey.|Accepted as read by s-small, s-opus"
+              && Board.Notes(noted).Changes.Select(c => c.Model).SequenceEqual(new[] { "s-small", "s-codex", "s-far" }) && Board.Notes(noted).Accepted.SequenceEqual(new[] { "s-small", "s-opus" }),
+            "a change a pushback model names is shown whatever its verdict: one that accepts the answer and names a change has still named it");
 
         // A question from a pushback model is shown beside the read-back and holds nothing back. An objection sends the answer back.
         foreach (var (id, verdict) in new[] { ("P0011", "CLARIFY"), ("P0012", "OBJECT") })

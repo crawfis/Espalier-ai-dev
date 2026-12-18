@@ -634,3 +634,7 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
 112. A call that cannot be started at all counts as a try. Its result began "failed",
      which is how a tool that cannot be called is told, so it was started again at
      once and for ever. Found while this was built, when a role had no text yet.
+113. What a pushback names on its CHANGES line is shown to the owner whatever its
+     verdict, and the verdict stays as the model gave it. In that build 11 of the 70
+     pushbacks that accepted an answer named a change, and the board and the page
+     showed none of them.

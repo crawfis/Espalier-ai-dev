@@ -61,10 +61,11 @@ static class Board
         var accepted = new List<string>();
         foreach (var (model, verdict, toReadBack, changes, followUp, _) in Parsed(ans))
         {
-            if (verdict == "ACCEPT") { accepted.Add(model); continue; }
-            if (followUp.Length > 0) lines.Add($"{model} {(verdict == "OBJECT" ? "objects" : "asks")}: {followUp}");
-            if (verdict is "NOTICE" or "OBJECT" && changes.Length > 0) lines.Add($"{model} notes what changes: {changes}");
-            if (followUp.Length == 0 && changes.Length == 0) lines.Add($"{model}: {(verdict == "OBJECT" && toReadBack ? "objects to the read-back" : verdict.ToLowerInvariant())}");
+            // A change a model names is given whatever its verdict: one that accepts the answer and names a change has still named it.
+            if (verdict == "ACCEPT") accepted.Add(model);
+            else if (followUp.Length > 0) lines.Add($"{model} {(verdict == "OBJECT" ? "objects" : "asks")}: {followUp}");
+            if (changes.Length > 0) lines.Add($"{model} notes what changes: {changes}");
+            else if (verdict != "ACCEPT" && followUp.Length == 0) lines.Add($"{model}: {(verdict == "OBJECT" && toReadBack ? "objects to the read-back" : verdict.ToLowerInvariant())}");
         }
         if (accepted.Count > 0) lines.Add($"Accepted as read by {string.Join(", ", accepted)}");
         return lines;
@@ -126,9 +127,9 @@ static class Board
         return doubts;
     }
 
-    /// <summary>What changes if the answer stands, as each model noted it, and who accepted the answer as read.</summary>
+    /// <summary>What changes if the answer stands, as each model noted it whatever its verdict, and who accepted the answer as read.</summary>
     public static (List<(string Model, string Text)> Changes, List<string> Accepted) Notes(Answer ans) =>
-        (Parsed(ans).Where(x => x.Verdict != "ACCEPT" && x.Changes.Length > 0).Select(x => (x.Model, x.Changes)).ToList(),
+        (Parsed(ans).Where(x => x.Changes.Length > 0).Select(x => (x.Model, x.Changes)).ToList(),
          Parsed(ans).Where(x => x.Verdict == "ACCEPT").Select(x => x.Model).ToList());
 
     /// <summary>

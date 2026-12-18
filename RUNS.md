@@ -608,8 +608,39 @@ are on one platform and one application, and nothing in the method depends on ei
   marked the last assembly as kept, offered a trial of each of the 13 systems on its
   own and the one collision check that was due, and changed no spec. Asked for a
   triage call there, it wrote a task of 18,000 characters for two issues.
-- **Not run:** rules 103 to 112 on a model: a builder mending a version, triage, the
-  examiner on one system, a run going through issues kept for later; `espalier onward`
+- **Two local models on the pushback seat, replayed:** 2026-12-17, on this machine.
+  The 71 answers pushed back on in that build were sent again, as the same bytes, to
+  `qwen3.6:27b` and to the 3-bit build of Qwen3.8 27B, one model at a time: 142 calls,
+  none failed. The test, its replies and an analysis written by Claude Opus from the
+  saved results are in the application's folder, under `pushback-replay`.
+  - **Against the two cloud readers:** 46 of the 71 answers have a verdict that Claude
+    Sonnet and Codex both gave in the build. Qwen3.8 gave that verdict on 32 and
+    Qwen3.6 on 25. A reader that always said NOTICE would match 28. With 46 pairs the
+    difference is within chance (p = 0.12).
+  - **They differ in one way.** Qwen3.6 said ACCEPT 45 times and Qwen3.8 18 times. On
+    the 28 answers where both cloud readers said something changes, Qwen3.8 named a
+    change on 27 and Qwen3.6 on 20.
+  - **A change was named and not shown.** 15 of the 63 replies that said ACCEPT named a
+    change on their CHANGES line, 11 of them from Qwen3.6, and the program showed a
+    change only under another verdict. Rule 113 shows it. Counted by the change named
+    and not by the verdict, Qwen3.8 matches the cloud readers on 33 of 46 and Qwen3.6
+    on 30.
+  - **Objections neither cloud reader made:** two from Qwen3.8 and one from Qwen3.6,
+    all three to the read-back. Claude Opus, reading the replies without the names,
+    took the two as real and the one as a misreading. It marked 7 of the 36 replies of
+    Qwen3.6 that it read as claiming a check of something the reader was not given,
+    such as the platform's vocabulary, and none of Qwen3.8's.
+  - **Time:** a median of 338 seconds a reply against 130. In the build the local
+    reader's verdict was the last one in on 63 of 71 answers, and an answer waited for
+    it a median of 2 minutes with Qwen3.6 and 4.5 minutes with Qwen3.8 after both
+    cloud verdicts were in.
+  - **Not shown:** which verdicts are right, since nobody marked them. On 15 of the 46,
+    Codex's verdict was on a read-back written again after its objection, which the
+    local readers were not sent. It is one application and one asking of each reader.
+  The seat that `init` writes now names the Qwen3.8 build.
+- **Not run:** rule 113 on a model or on this machine; rules 103 to 112 on a model: a
+  builder mending a version, triage, the examiner on one system, a run going through
+  issues kept for later; `espalier onward`
   on a Project; the setting that stops error dialogs, which cannot be seen to work on
   Linux; an allow rule in the Antigravity CLI's own settings; rules 96 and 99 to 102
   on a model; the question writer under the program; the decomposer on specs marked by an architecture; a system built once

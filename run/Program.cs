@@ -483,7 +483,7 @@ static class Program
                 $"cataloger: {Pick("claude-sonnet", "codex")}",
                 $"framer: {Pick("claude-opus")}", $"surveyor: {Pick("claude-opus")}", $"decomposer: {Pick("claude-opus")}",
                 $"binder: {Pick("claude-sonnet")}", $"question-writer: {Pick("claude-opus", "codex")}",
-                $"pushback: {Pick("claude-sonnet", "codex", "qwen3.6-27b")}", $"collision: {Pick("claude-sonnet", "codex")}",
+                $"pushback: {Pick("claude-sonnet", "codex", "qwen3.8-27b-q3")}", $"collision: {Pick("claude-sonnet", "codex")}",
                 $"answer-writer: {Pick("claude-sonnet")}", $"builder: {Pick("claude-sonnet", "codex")}",
                 $"builder small: {Pick("qwen3.6-27b")}", "small plan: 5", $"comparer: {Pick("claude-sonnet")}",
                 $"overseer: {Pick("claude-opus")}", $"outfitter: {Pick("claude-opus")}", $"repair: {Pick("claude-opus")}", "hold: repair", "",

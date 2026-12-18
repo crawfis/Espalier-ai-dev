@@ -97,6 +97,12 @@ them, by number.
     files, and the tool is never written by a run.
 20. **The method is generic.** What is specific to a platform lives in its pack.
 21. **The method is applied to building the method.**
+22. **A degree is not a promise.** How fast, how big and how many are aims to strive
+    for, or are left open until someone cares. How fast something must be is the wrong
+    question, since the work may take as long as it takes. What can be answered is what
+    the application does when a degree cannot be met. Those answers are kept as options,
+    and one is chosen when it has been measured. A limit tested on every build is the
+    per-task contract again.
 
 One application has been taken from a description to an assembled build under the
 program, on one platform, with one owner. `RUNS.md` says which tenets that run bore out
@@ -121,7 +127,7 @@ platform. An application goes through these steps:
 | 6. Bind each piece to the platform | binder | `binding.md`: every named use checked against the platform. Where they disagree, the spec is fixed first |
 | 7. Build each mini-spec several times | builder | Versions of the piece, from different models. A piece that is built again is mended from the version it replaces |
 | 8. Compare the versions | comparer | Evidence, and the version that is chosen |
-| 9. Try each system on its own, then the assembled application | examiner | Evidence for each promise of the frame: kept, broken, or not tried. A system is tried before anything is built on it. Each fault becomes an issue |
+| 9. Try each system on its own, then the assembled application | examiner | Evidence for each promise of the frame: kept, broken, or not tried. An aim is measured and is no fault. A system is tried before anything is built on it. Each fault becomes an issue |
 | 10. Weigh what was found | triage | A weight for each issue: blocking, serious, minor or nice to have. The first two are fixed now. The other two are kept for later, and a run goes through them when nothing more pressing is left. A build with nothing left to fix is kept, and the owner is told |
 | When a point on a piece must be put to someone | question-writer | A brief, written twice, by models from two vendors |
 | When the platform has changed under an open request | follow-up | Which of the request's items the platform now meets. They are taken off it, and a request met in full is closed |

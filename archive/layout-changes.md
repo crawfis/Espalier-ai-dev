@@ -208,3 +208,21 @@ a piece back whoever had asked for the promise.
 60. A spec carries `WAITING CHANGE` lines while a rule change waits on a piece that is
     built and chosen.
 61. `.stop` is there while a run has been asked to stop.
+
+After the triage replay (RUNS.md, 2026-12-18) showed how one guessed degree became a
+contract. The framer was told to say how long a person will wait and wrote "within a
+few seconds" on a point nobody was asked. The examiner was told that every sentence of
+the frame is a promise, and 9 of the build's 22 faults were against that sentence. It
+then raised a point whose three choices all kept a limit, and the answer ended as "up
+to 30 seconds, measured in the published build".
+
+62. A statement of the frame may be marked `AIM`, a degree to strive for, or
+    `LEFT OPEN`, a degree nobody has asked for yet. Neither is a promise. The quality
+    that asked how big and how fast now asks what happens when something is big or
+    slow.
+63. A point about a degree carries `IF NOT MET` lines: the options kept for when the
+    degree cannot be met.
+64. A version's record carries `MEASURED` and `SAW` lines, from the trial of it.
+65. An issue carries `AIM` where it is an aim that was missed, and `OPTION` for the
+    kept option that is taken.
+66. `architecture.md` may have `## Options kept open`.

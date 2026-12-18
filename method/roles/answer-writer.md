@@ -20,7 +20,10 @@ person's words and the code gets filled in silently.
 2. If the rule cannot be built without something the answer does not say, write that
    part separately as ADDED. Add as little as you can. A detail the builders can settle
    is not added. Do not make firm what the person left open, do not turn an example of
-   theirs into a rule, and do not add a default they did not choose.
+   theirs into a rule, and do not add a default they did not choose. A degree they
+   gave, such as how fast or how large, stays as soft as they said it: "about",
+   "perhaps" and "if it can" are part of the rule. Where they say they do not care
+   yet, the rule is that it is left open.
 3. Find the least obvious consequence: the concrete case where this rule does something
    the person may not expect. Not the typical case.
 4. If the answer replaces an earlier one, say in one sentence why it changed, in the

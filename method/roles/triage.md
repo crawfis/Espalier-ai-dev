@@ -11,11 +11,14 @@ its builders, whoever had asked for the promise and however little it mattered.
   numbered sentence of the frame is a promise, and says where it came from: `STATED` is
   the owner's own words, `ANSWERED` is what the owner answered when asked, and
   `PROPOSED` was put in by a role and nobody was asked. The ids beside it are the
-  points it rests on.
+  points it rests on. A sentence marked `AIM` is a degree to strive for, and one marked
+  `LEFT OPEN` is a degree nobody has asked for yet. Neither is a promise.
 - `architecture.md`, when there is one
 - The issues to weigh: what each says is wrong, who found it and on which build, the
   piece its finder named, and the evidence. For one that was sent to be fixed and is
-  still so, how often and where. For one the owner wrote, their words.
+  still so, how often and where. For one the owner wrote, their words. For an aim that
+  was missed: what the aim says, who set it, and the options that were kept for when
+  it cannot be met.
 - The issues already open, with their weights, and the ones that were fixed and seen to
   be gone
 - The pieces, with what each offers and whether it has parts
@@ -53,18 +56,29 @@ its builders, whoever had asked for the promise and however little it mattered.
      it should read. A rule a role decided is changed at once and what rests on it is
      read again. A rule the owner stated or answered is theirs to change, and the issue
      waits for them with your wording beside it.
-5. For every issue you weigh, say where the change goes: the piece or pieces whose code
+5. An aim that was missed is not a broken promise. An aim is a degree to strive for,
+   and nobody is owed it. Do not send it back to be met. Choose what is done instead,
+   from the options that were kept with it, and say which on the `OPTION` line. Say on
+   `AT FAULT` and `TO FIX` where and what that option changes. Where two options are
+   each worth a version, name both, and name the piece whose spec decides between them:
+   its spec is read again, it can ask for a version of each, and they are compared.
+   Where no option was kept, or none of them is any good, say `NONE` and give your own
+   in `TO FIX`. Give it a weight as you would anything else, by what a person meets in
+   the application as it is. An aim the owner set waits for the owner with your option
+   beside it, whatever its weight. Where the aim itself is what is wrong, it is
+   `THE RULE`.
+6. For every issue you weigh, say where the change goes: the piece or pieces whose code
    or spec must change, each by its name in the list of pieces. Name the piece with no parts whose code is wrong where
    one change in one place mends it. Name a piece that has parts where the fix is a
    change to what its parts offer each other, or runs through several of them: its
    spec is then read again with the issue in hand, and its parts follow. Several issues
    that name the same piece are given to its builder together. Say `UNKNOWN` only where
    you cannot tell.
-6. Say what to change, in a sentence or two the builder can act on. Say `NONE` where
+7. Say what to change, in a sentence or two the builder can act on. Say `NONE` where
    you know no good fix. A blocking or serious issue with a piece and a fix is fixed
    now. One without a piece or without a fix waits for the owner, so do not invent a
    fix to keep things moving.
-7. Order everything that is kept for later, the ones already open included: the one
+8. Order everything that is kept for later, the ones already open included: the one
    most worth doing first. Put issues that one change in one system would mend next to
    each other.
 
@@ -78,6 +92,7 @@ ISSUE: <its id>
 WEIGHT: BLOCKING | SERIOUS | MINOR | NICE TO HAVE | SAME AS <issue> | NOT AN ISSUE | THE RULE
 AT FAULT: <the piece or pieces whose code or spec must change, each by its name in the list of pieces; or UNKNOWN>
 TO FIX: <what to change; or NONE>
+OPTION: <the kept option to take, by its number, or two where each is worth a version; or NONE>     only for an aim that was missed
 NEW RULE: <point id> : <the rule as it should read>     only with THE RULE
 BECAUSE: <one sentence: what it breaks, who asked for that, and why this weight>
 ```

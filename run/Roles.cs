@@ -286,6 +286,12 @@ static class Roles
                 if (systems.Count > 0)
                     Body("the systems the application is already broken into, and what each offers. " + (a.Has("architecture.md") ? "" : "They were named with no architecture written. ") +
                          "Keep a system where it fits. No spec is changed by this call: the specs are read again against what you write", string.Join("\n", systems));
+                // What was kept to do when an aim or a limit cannot be met. Nothing is built for these. The architect says
+                // which of them the shape it chose would rule out, so that a first build does not close one unseen.
+                var kept = a.Points().Where(p => !p.Dropped && p.IfNotMet.Count > 0).ToList();
+                if (kept.Count > 0)
+                    Body("the options kept for when an aim or a limit cannot be met. Nothing is built for them. Under `## Options kept open`, say of each whether your shape leaves it open or rules it out",
+                        string.Join("\n", kept.Select(p => $"{p.Id}: {T.OneLine(p.RuleNow.Length > 0 ? p.RuleNow : T.Get(p.L, "ABOUT"))}" + string.Concat(p.IfNotMet.Select((o, k) => $"\n    {k + 1}. {o}")))));
                 var changed = a.ArchitectureStale();
                 T.Write(Path.Combine(callDir, "architecture-stale-given.txt"), changed);
                 Body("what to write", job.Variant == "revise"
@@ -623,7 +629,8 @@ static class Roles
                     head.Add($"ONE SYSTEM: you are trying {tried.Piece} on its own, apart from what is built on it. Use it through its code, from a program of your own that prints what it did. " +
                              "Go through the promises of the frame this system has a part in, and say NOT TRIED for the rest: they are tried with the whole application.");
                 Give("description.md", "what the owner asked for, in their own words");
-                Give("frame.md", Frame + ". Each sentence of it is something the application promises");
+                Give("frame.md", Frame + ". Each numbered sentence is something the application promises, unless it is marked AIM, a degree to strive for, " +
+                                 "or LEFT OPEN, a degree nobody has asked for yet. Neither of those can be broken: an aim is measured, and what is left open is only looked at");
                 GivePack("pack.md", "how an application on the platform is built and run");
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit);
                 if (a.Has("architecture.md")) Give("architecture.md", Architecture + ". Say where the code does not keep to it");
@@ -655,15 +662,29 @@ static class Roles
                 // Which issues this call was given. Only those are changed by its reply.
                 T.Write(Path.Combine(callDir, "weighed.txt"), weigh.Select(i => i.Id));
                 Give("description.md", "what the owner asked for, in their own words");
-                Give("frame.md", Frame + ". Each numbered sentence is a promise. STATED is the owner's own words, ANSWERED is what the owner answered, " +
-                                 "and PROPOSED was put in by a role and nobody was asked. The ids in brackets are the points the promise rests on");
+                Give("frame.md", Frame + ". Each numbered sentence is a promise, unless it is marked AIM, a degree to strive for, or LEFT OPEN, a degree nobody " +
+                                 "has asked for yet. STATED is the owner's own words, ANSWERED is what the owner answered, " +
+                                 "and PROPOSED was put in by a role and nobody was asked. The ids in brackets are the points the sentence rests on");
+                var sentences = a.FrameSentences();
+                // An aim that was missed is shown with what it says, who set it, and what was kept to do when it cannot be met.
+                string AimShown(Issue i)
+                {
+                    if (i.Aim.Length == 0) return "";
+                    if (sentences.FirstOrDefault(x => x.Number.ToString() == i.Aim) is not { } s)
+                        return $"\n    IT IS AN AIM THAT WAS MISSED, NOT A BROKEN PROMISE: sentence {i.Aim} of the frame, which is no longer there";
+                    var options = a.OptionsFor(s);
+                    return $"\n    IT IS AN AIM THAT WAS MISSED, NOT A BROKEN PROMISE: sentence {s.Number} of the frame, {(s.Owners ? "the owner's" : "put in by a role")}: {s.Text}" +
+                           (options.Count > 0 ? "\n    IF IT CANNOT BE MET, THE OPTIONS KEPT:" + string.Concat(options.Select((o, k) => $"\n      {k + 1}. {o}")) : "\n    NO OPTIONS WERE KEPT FOR IT") +
+                           string.Concat(T.All(i.L, "ALSO SEEN").Select(x => $"\n    MEASURED AGAIN: {x}")) +
+                           (T.Get(i.L, "OPTION") is { Length: > 0 } taken ? $"\n    THE OPTION TAKEN BEFORE: {taken}" : "");
+                }
                 if (a.Has("architecture.md")) Give("architecture.md", Architecture);
                 foreach (string e in weigh.Select(i => i.Evidence).Where(e => e.Length > 0).Distinct())
                     Give($"evidence/{e}/evidence.md", $"the evidence {e}: what was run and what came out");
                 string Shown(Issue i) =>
                     $"{i.Id}\n    WHAT: {i.About}\n    FOUND BY: {T.Get(i.L, "FOUND BY")}{(i.SeenOn.Length > 0 ? ", trying " + i.SeenOn : "")}" +
                     (T.Get(i.L, "NAMED") is { Length: > 0 } named ? $"\n    IT NAMED: {named}" : "") +
-                    (i.Evidence.Length > 0 ? $"\n    EVIDENCE: evidence/{i.Evidence}/evidence.md" : "") +
+                    (i.Evidence.Length > 0 ? $"\n    EVIDENCE: evidence/{i.Evidence}/evidence.md" : "") + AimShown(i) +
                     string.Concat(T.All(i.L, "OWNER SAID").Select(x => $"\n    THE OWNER SAID: {x}")) +
                     (T.Get(i.L, "OWNER WANTS") is { Length: > 0 } wants ? $"\n    THE OWNER WANTS IT: {wants}" : "") +
                     (T.Get(i.L, Issue.OwnerWeighs) is { Length: > 0 } theirs ? $"\n    THE OWNER WEIGHS IT: {theirs.ToUpperInvariant()}. Keep that weight, and say where the change goes and what to change" : "") +
@@ -1877,7 +1898,8 @@ static class Roles
                 var back = new List<string>();
                 foreach (var issue in a.Issues())
                 {
-                    if (!Flow.Covers(n, issue)) continue;
+                    // An aim that was missed is closed by being measured again and met, below, and not by going unmentioned.
+                    if (issue.Aim.Length > 0 || !Flow.Covers(n, issue)) continue;
                     if (issue.State == "fix")
                     {
                         if (still.Contains(issue.Id))
@@ -1917,7 +1939,50 @@ static class Roles
                             if (a.FindNode(word) is { IsAlt: false } atFault && atFault.Key != "tree" && !on.Contains(atFault.Piece)) on.Add(atFault.Piece);
                     raisedIssues.Add(a.NewIssue(parts.Length > 1 ? parts[1] : fault, $"examiner on {n.Piece}", T.OneLine(parts[0]), on, tried, evidence).Id);
                 }
+                // An aim is measured and is never a fault. What was measured is kept on the record of the version that
+                // was tried. An aim that was missed is one issue however often it is measured, and it is weighed with the
+                // options kept for it. What was seen where a degree is left open is kept too, and is no issue at all.
+                int met = 0, missed = 0;
+                string versionFile = tried.Length > 0 ? n.VersionFile(tried.Split('/')[^1]) : "";
+                var record = versionFile.Length > 0 ? T.Read(versionFile) : new List<string>();
+                int before = record.Count;
+                foreach (string line in T.LabelAll(rest, "AIM").SelectMany(x => x.Split('\n')).Select(T.OneLine))
+                {
+                    var m = Regex.Match(line, @"^\W*(\d+)\W+(MET|MISSED)\b\W*(.*)$", RegexOptions.IgnoreCase);
+                    if (!m.Success) continue;
+                    string number = m.Groups[1].Value, what = m.Groups[3].Value.Trim();
+                    bool miss = m.Groups[2].Value.Equals("MISSED", StringComparison.OrdinalIgnoreCase);
+                    T.Add(record, Flow.Measured, $"{number} | {(miss ? "missed" : "met")} | {what} | {evidence}");
+                    var open = a.Issues().FirstOrDefault(i => i.Aim == number && i.Open);
+                    if (!miss)
+                    {
+                        met++;
+                        if (open == null) continue;
+                        T.Set(open.L, "CHECKED", $"{tried} {evidence} gone");
+                        open.Set("STATE", "gone");
+                        seenGone.Add(open.Id);
+                        continue;
+                    }
+                    missed++;
+                    if (open == null)
+                    {
+                        var issue = a.NewIssue($"Aim {number} of the frame was missed: {what}", $"examiner on {n.Piece}", "", new List<string>(), tried, evidence);
+                        issue.Set("AIM", number);
+                        raisedIssues.Add(issue.Id);
+                        continue;
+                    }
+                    T.Add(open.L, "ALSO SEEN", $"{tried} {evidence} : {what}");
+                    T.Set(open.L, "CHECKED", $"{tried} {evidence} still so");
+                    // One option was taken and the aim is still missed: it is weighed again, for the next option.
+                    if (open.State == "fix") { T.Set(open.L, "STATE", open.Rounds >= 2 ? "asked" : "found"); back.Add(open.Id); }
+                    open.Save();
+                }
+                foreach (string line in T.LabelAll(rest, "SAW").SelectMany(x => x.Split('\n')).Select(T.OneLine))
+                    if (Regex.Match(line, @"^\W*(\d+)\W+(.+)$") is { Success: true } s)
+                        T.Add(record, Flow.Saw, $"{s.Groups[1].Value} | {s.Groups[2].Value.Trim()} | {evidence}");
+                if (before > 0 && record.Count > before) T.Write(versionFile, record);
                 return $"ok ({faults.Count} {(faults.Count == 1 ? "fault" : "faults")}"
+                     + (met + missed > 0 ? $", {met + missed} {(met + missed == 1 ? "aim" : "aims")} measured and {missed} missed" : "")
                      + (raisedIssues.Count > 0 ? $", to be weighed: {string.Join(", ", raisedIssues)}" : "")
                      + (seenGone.Count > 0 ? $"; gone: {string.Join(", ", seenGone)}" : "")
                      + (back.Count > 0 ? $"; still so after a fix: {string.Join(", ", back)}" : "") + ")" + extra;
@@ -1944,6 +2009,7 @@ static class Roles
                     string Said(string label) => T.OneLine(said.GetValueOrDefault(label));
                     string weight = Said("WEIGHT").TrimEnd('.').ToUpperInvariant();
                     if (Said("BECAUSE").Length > 0) T.Set(issue.L, "BECAUSE", Said("BECAUSE"));
+                    bool ownerWants = T.Get(issue.L, "OWNER WANTS") != null;
                     T.Remove(issue.L, "OWNER WANTS");
 
                     // The same as one already open: its evidence goes to that one, and no second issue is kept.
@@ -2018,7 +2084,16 @@ static class Roles
                     if (on.Count > 0) T.Set(issue.L, "ON", string.Join(", ", on)); else T.Remove(issue.L, "ON");
                     string fix = Said("TO FIX");
                     if (None(fix)) T.Remove(issue.L, "TO FIX"); else T.Set(issue.L, "TO FIX", fix);
+                    if (None(Said("OPTION"))) T.Remove(issue.L, "OPTION"); else T.Set(issue.L, "OPTION", Said("OPTION"));
                     issue.Save();
+                    // What is done about an aim the owner set is the owner's to say. It waits for them with the option
+                    // triage would take beside it, unless they have already said it is to be fixed, and the rest goes on.
+                    if (issue.Aim.Length > 0 && !ownerWants && a.FrameSentences().FirstOrDefault(x => x.Number.ToString() == issue.Aim) is not { Owners: false })
+                    {
+                        issue.Set("STATE", "asked");
+                        asked++;
+                        continue;
+                    }
                     if (!issue.FixedNow) { issue.Set("STATE", "later"); later++; continue; }
                     // Blocking or serious: fixed now, where a good fix is known and it names a piece. Otherwise a person is asked.
                     if (None(fix) || on.Count == 0) { issue.Set("STATE", "asked"); asked++; continue; }

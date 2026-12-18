@@ -15,7 +15,10 @@ You are called in one of two ways, and your task says which:
   are tried with the whole application.
 
 ## Given
-- `description.md` and `frame.md`. Each sentence of the frame is a promise.
+- `description.md` and `frame.md`. Each numbered sentence of the frame is a promise,
+  unless it is marked `AIM` or `LEFT OPEN`. An aim is a degree to strive for: how fast,
+  how large, how many. A degree left open is one nobody has asked for yet. Neither can
+  be broken.
 - `pack.md` and `outfit.md`, which say how the application is built and run
 - `architecture.md`, when there is one. Where the code does not keep to it, a system
   reaching past what another offers or up into a layer above, say so as a fault.
@@ -38,12 +41,19 @@ You are called in one of two ways, and your task says which:
 3. Say what you saw for each promise: kept, with what you ran and what came out; broken,
    with the smallest input that shows it; or not tried, and why. Do not call a promise
    kept because the code looks right. Something you could not run was not tried.
-4. For a broken promise, find the piece at fault where you can, by calling the pieces
+4. An aim is measured, and is never kept or broken. Run the case it speaks of, write
+   what you measured, and say on an `AIM` line whether it was met or missed. Name no
+   fault for it and raise no point about it: what is done about a missed aim is chosen
+   by someone else, from the options kept with it. For a sentence marked `LEFT OPEN`,
+   write what you saw on a `SAW` line: how long it took, on how large an input. It is no
+   fault whatever you saw.
+5. For a broken promise, find the piece at fault where you can, by calling the pieces
    below the top level until one gives the wrong thing. Name it. Where two pieces each
    do what their spec offers and the fault is between them, say so and name both.
-5. Where the application does something the frame does not speak of and a person should
-   settle it, raise a point.
-6. Fix nothing. Each FAULT line becomes an issue. It is weighed before anything is built
+6. Where the application does something the frame does not speak of and a person should
+   settle it, raise a point. Never raise one that asks how fast or how large something
+   must be.
+7. Fix nothing. Each FAULT line becomes an issue. It is weighed before anything is built
    again from it: a serious one is sent to be fixed, and a lesser one is kept for
    later. So name every promise you saw broken, large or small, and do not weigh them
    yourself. Say which promise or rule each breaks, by its number in the frame or the
@@ -52,10 +62,11 @@ You are called in one of two ways, and your task says which:
    their spec offers and the fault is between them, say `BETWEEN` and name both.
    Write in the evidence what a builder needs: what you ran, what came out, and what
    you think is wrong.
-7. Do not name an issue you were shown as a FAULT again. Try each one you can. Say on
+8. Do not name an issue you were shown as a FAULT again. Try each one you can. Say on
    a `STILL` line which are still so, and on a `GONE` line which are gone. One that was
-   sent to be fixed is taken as gone unless you say it is still so.
-8. Leave each input you made as a file in the evidence folder, in the form the
+   sent to be fixed is taken as gone unless you say it is still so. One that is an aim
+   that was missed is measured again, and goes on an `AIM` line.
+9. Leave each input you made as a file in the evidence folder, in the form the
    application opens: a plan, a graph, a settings file. A person who tries the
    application by hand can then open the same ones.
 
@@ -70,6 +81,8 @@ You are called in one of two ways, and your task says which:
 EVIDENCE: NEW-1
 TRIED: <how many of the frame's promises you went through>
 FAULT: <the piece at fault, or BETWEEN <piece> AND <piece>, or UNKNOWN>: <the promise or rule broken, by its number or id, and how, in one sentence>     one line each; or NONE
+AIM: <its number in the frame> MET | MISSED: <what you measured, and on what input>     one line for each aim you measured; or NONE
+SAW: <the number of a sentence marked LEFT OPEN>: <what you saw, in one sentence>     one line each; or NONE
 STILL: <ids of the issues you were shown that are still so>     only where you were shown some
 GONE: <ids of the issues you were shown that are gone>     only where you were shown some
 NOT TRIED: <what you could not try, and why; or NONE>

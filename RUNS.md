@@ -662,7 +662,28 @@ are on one platform and one application, and nothing in the method depends on ei
     piece that had been built again since the version tried was assembled, 9 to 26
     minutes before. So triage was given no way to say that a fault has since gone:
     on this evidence a run does not need one.
-- **Not run:** rule 113 on a model or on this machine; rule 114 on a model; rules 103
+- **How one guessed degree became a contract**, read from that build's record on
+  2026-12-18 after the owner said that many promises are really aims:
+  - The framer's text asked "how long a person will wait" and told it to give a default.
+    It wrote "within a few seconds" on a point nobody was asked (P0002) and marked the
+    words as its own.
+  - The examiner's text said that each sentence of the frame is a promise. It measured
+    28 seconds and 2 minutes on a 200 by 200 maze, and 9 of the build's 22 faults were
+    against that one sentence.
+  - It then raised a point for the owner whose three choices all kept a limit. The
+    stand-in picked one, and the rule ended as "up to 30 seconds, measured in the
+    published build". In the triage replay, triage read that as the owner's own.
+  - The owner's further point: how fast is the wrong question, since the work may take
+    as long as it takes. What can be answered is what the application does when a
+    degree cannot be met, and those answers are to be kept as options.
+- **Rules 115 to 119** came from this: a degree is an aim or is left open, the examiner
+  measures and names no fault, the options for when an aim cannot be met are kept on
+  its point, a missed aim is met with one of them, and the architect says which of them
+  its shape would rule out. Run with scripted replies only: the self-check has 233
+  cases, and each new rule was broken on purpose to see a case fail.
+- **Not run:** rules 115 to 119 on a model: a framer leaving a degree open, an examiner
+  measuring an aim, triage taking a kept option, an architect saying which options its
+  shape rules out; rule 113 on a model or on this machine; rule 114 on a model; rules 103
   to 112 on a model, but for triage weighing and merging: a builder mending a version,
   a build from a fix triage gave, triage changing a rule, the examiner on one system,
   a run going through issues kept for later; `espalier onward`

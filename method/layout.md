@@ -189,13 +189,22 @@ frame is then written again from the description.
 Purpose, who uses it, inputs, outputs, and what is out of scope, as numbered
 statements, in about 600 words. It says what the application is for and what its
 main parts are. A detail lives in its point and not in the frame. Each statement is one
-of three things:
+of these:
 
 ```
 1. STATED: "<the owner's words>"
 2. PROPOSED (P0003): <the framer's statement>      with its least obvious consequence
 3. ANSWERED (P0003): <the rule in force>           once the owner has answered that point
+4. AIM, ANSWERED (P0007): <a degree to strive for> or AIM, STATED
+5. LEFT OPEN (P0009): <a degree nobody has asked for yet>
 ```
+
+A statement is a promise unless it is marked `AIM` or `LEFT OPEN`. A degree is how
+fast, how large or how many. A degree the owner gave is an aim, written as softly as
+they said it, and is a promise only where their own words make it a limit. A degree
+nobody gave is left open: nothing is built for it and nothing is measured against it.
+No role sets one. The examiner measures an aim and names no fault for it, and writes
+down what it saw where a degree is left open.
 
 A PROPOSED statement the owner could want otherwise names the point that asks them. It
 is built on until they answer. When the rule changes on a point raised on the frame, the
@@ -268,6 +277,9 @@ FORMS: <point> : (a) <one line> (b) <one line>   only where the interface is giv
 SHAPE: <name> : <how it differs from the one proposed>
 <a line or two: what it is better at, and worse>
 LAYER, SYSTEM and FLOW lines of its own, with no interfaces
+
+## Options kept open                            only where a point holds `IF NOT MET` lines
+- <point id>, option <number>: open | ruled out by <what in this shape>
 ```
 
 Espalier draws `architecture.html` from the PART, LAYER, SYSTEM, EXTERNAL, STORE and FLOW
@@ -410,6 +422,8 @@ SUPERSEDED: <why>                       once its spec has been written again, or
 WAS CHOSEN: yes                         kept by Espalier: it was the chosen version when it was set aside
 KEPT: <time> : <why>                    kept by Espalier, on an assembled version: it was examined and nothing was left to fix
 ACCEPTED: <time> : by <who> : <words>   on an assembled version the owner accepted
+MEASURED: <frame statement> | met | missed | <what was measured> | <evidence id>     kept by Espalier, on a version that was tried: one line per aim
+SAW: <frame statement> | <what was seen> | <evidence id>                             the same, where a degree is left open
 ```
 
 A version is never deleted. When its spec changes, it is marked superseded and new
@@ -446,6 +460,7 @@ ABOUT: <one sentence>
 FOR: owner | <seat name>
 INTERRUPT: yes | no
 PROPOSED: <what the role that raised it builds on until it is answered>      where it has one
+IF NOT MET: <an option>                       on a point about a degree, one line each: what to do, or what could be tried, when the degree cannot be met
 LEVEL: shape | detail                         from the role that raised it
 KIND: <writer> defect | settled | choice      one line per question writer
 ROUTE: settle | ask | decided                 kept by Espalier
@@ -465,6 +480,10 @@ STATE: open | answered | dropped | closed
   person. Everything else is a `detail`. A detail that carries a proposal is not asked:
   its route is `decided`, the proposal is built on, and the point is listed for its
   owner, who overturns it by answering it. A point with no LEVEL line is asked.
+- The `IF NOT MET` lines are options that are kept. None is chosen when the point is
+  written, and nothing is built for them. When an aim is measured and missed, triage is
+  shown them, and what is tried next is one of them and not the same degree again. The
+  architect says which of them its shape would rule out.
 - A point is `dropped` when its question no longer arises. The framer drops a point
   only when the owner has said something about the whole application. The overseer
   drops one that asks what another asks, one that no longer arises, and the narrower
@@ -621,6 +640,8 @@ CHECKED: <version> <evidence id> still so | gone       what the next trial said 
 ALSO SEEN: <version> <evidence id> : <words> (<issue>) one line per finding merged into it
 MERGED INTO: <issue>                     on one that an open issue already covered
 NEW RULE: <point id> : <wording>         where triage says the rule is wrong and the rule is the owner's
+AIM: <frame statement>                   where it is an aim that was missed, and not a broken promise
+OPTION: <which kept option>              on such an issue: the option triage takes, or would take where the aim is the owner's
 OWNER SAID: <words> (<who>, <date>)
 OWNER WANTS: fixed now                   until triage has said where the change goes
 ```
@@ -635,7 +656,10 @@ OWNER WANTS: fixed now                   until triage has said where the change 
   system that holds the most serious one, then the next system.
 - `asked`: it waits for the owner. It is blocking or serious and no good fix is known,
   or it names no piece, or it was sent twice and is still so, or triage could not weigh
-  it.
+  it, or it is an aim the owner set that was missed.
+- An issue with an `AIM` line is an aim that was missed. There is one for each aim,
+  however often it is measured: a later measure is an `ALSO SEEN` line. It never keeps
+  a build from being kept. It is `gone` when the aim is measured again and met.
 - `gone`: it was sent to be fixed, and the next trial that covered it did not say it
   was still so. Or a trial said that one kept for later is gone.
 - `merged`: an open issue already covered it. `dropped`: it was no issue, the rule was

@@ -54,7 +54,7 @@ its builders, whoever had asked for the promise and however little it mattered.
      read again. A rule the owner stated or answered is theirs to change, and the issue
      waits for them with your wording beside it.
 5. For every issue you weigh, say where the change goes: the piece or pieces whose code
-   or spec must change, by path. Name the piece with no parts whose code is wrong where
+   or spec must change, each by its name in the list of pieces. Name the piece with no parts whose code is wrong where
    one change in one place mends it. Name a piece that has parts where the fix is a
    change to what its parts offer each other, or runs through several of them: its
    spec is then read again with the issue in hand, and its parts follow. Several issues
@@ -76,7 +76,7 @@ One block for each issue you were given, in any order:
 ```
 ISSUE: <its id>
 WEIGHT: BLOCKING | SERIOUS | MINOR | NICE TO HAVE | SAME AS <issue> | NOT AN ISSUE | THE RULE
-AT FAULT: <the piece or pieces whose code or spec must change, by path; or UNKNOWN>
+AT FAULT: <the piece or pieces whose code or spec must change, each by its name in the list of pieces; or UNKNOWN>
 TO FIX: <what to change; or NONE>
 NEW RULE: <point id> : <the rule as it should read>     only with THE RULE
 BECAUSE: <one sentence: what it breaks, who asked for that, and why this weight>

@@ -961,6 +961,16 @@ static class Roles
     }
 
     /// <summary>
+    /// A piece as a reply names it: by its name in the list of pieces, with or without a version, or by the path of
+    /// its spec, tree/&lt;piece&gt;/spec.md, with or without the folders above it.
+    /// </summary>
+    static string PieceNamed(string word)
+    {
+        string w = Regex.Replace(word.Trim().Trim('`', '.').Replace('\\', '/'), @"/spec\.md$", "");
+        return Regex.Replace(Regex.Replace(w, @"^.*/(?=tree(/|$))", ""), @"/v\d+$", "");
+    }
+
+    /// <summary>
     /// Turns a reply into state. Returns "ok", or the reason the reply could not be used.
     /// Takes the application's lock itself, so a thread of a Project can call it too.
     /// </summary>
@@ -2003,7 +2013,7 @@ static class Roles
                     }
                     T.Set(issue.L, "WEIGHT", level);
                     var on = Regex.Split(Regex.Replace(Said("AT FAULT"), @"\([^)]*\)", " "), @",|;|\s+(?:AND|and)\s+")
-                        .Select(w => Regex.Replace(w.Trim().Trim('`', '.'), @"/v\d+$", "")).Where(w => w.Length > 0)
+                        .Select(PieceNamed).Where(w => w.Length > 0)
                         .Select(w => a.FindNode(w)).Where(x => x is { IsAlt: false }).Select(x => x!.Piece).Distinct().ToList();
                     if (on.Count > 0) T.Set(issue.L, "ON", string.Join(", ", on)); else T.Remove(issue.L, "ON");
                     string fix = Said("TO FIX");

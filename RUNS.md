@@ -733,7 +733,78 @@ are on one platform and one application, and nothing in the method depends on ei
     assembly.
   - **Not shown:** whether a local model's build is good enough to be chosen. Fitting
     is the first thing in the way and not the only one.
-- **Not run:** rules 122 and 123 on a model; rules 120 and 121 on a model; a piece mended for a real change; the run
+- **The self-check on Windows, with rules 120 to 123:** 2026-12-21, on this machine: 240
+  of 240.
+- **A local model with tools, on this machine:** 2026-12-21. Claude Code 2.1.353 was
+  pointed at the local Ollama server (0.40.22), so that a local model had Claude Code's
+  file and shell tools. One asking of each model, from `C:\setrun\local-tools-try`.
+  - **The 3-bit Qwen3.8 build cannot be called this way.** Claude Code sends part of its
+    own instructions as a system message after the first user message. The chat
+    template inside that GGUF refuses a system message there, and each call failed
+    after three minutes of retries. With that message moved to the start, the same
+    request was answered. `qwen3.6:27b` and `gpt-oss:20b`, whose templates are
+    Ollama's own, take it as sent.
+  - **Both of those built a small program.** Asked for a C# console program that prints
+    the first ten primes, made with `dotnet new`, built and run, each did it at a
+    context of 32,768 and of 65,536, in 6 to 10 requests: 10 to 14 seconds for
+    gpt-oss, which sits wholly on the card, and 28 to 38 for Qwen3.6, which sits a
+    third to a half on the processor. The script built and ran what each left.
+  - **What Claude Code takes of the context.** The first request, before any work, was
+    about 3,100 tokens for gpt-oss and 4,000 for Qwen3.6 with six tools, two sentences
+    of system prompt and none of the owner's setup. Started as Espalier starts a
+    Claude builder, with Claude Code's own system prompt and the owner's setup, it was
+    19,300 and 22,100.
+  - **The counts Claude Code prints for each request are not the server's.** Served by
+    Ollama, they are an estimate, the same for every model. The counts here are from
+    each call's last line and from the server's log.
+- **A builder with tools on a local model, replayed:** 2026-12-21, on this machine, on a
+  copy of the trial application. Builder calls on `graph-model/step-refusal`, opened with
+  `espalier begin` under Claude Haiku's name, so that the message was the one a builder
+  with tools is given, and done by `gpt-oss:20b` and `qwen3.6:27b` through Claude Code at
+  a context of 65,536. The message was 6 KB and the role 9 KB; for the same piece without
+  tools the message had been 48 KB. It was Haiku's message for the version that was
+  chosen, with rules 103 and 123 added since. Haiku had taken 78 seconds and 19 turns.
+  Each model was asked once in each of two forms: as Espalier starts a Claude builder,
+  with Claude Code's own system prompt and the owner's setup, and a lean form with six
+  tools, two sentences of system prompt and the role. The test and its results are in
+  the application's folder, under `builder-replay`.
+  - **gpt-oss, as Espalier starts a builder:** 89 seconds, 20 requests, the largest
+    44,019 tokens. It read the spec, the code of the version it replaced and the
+    evidence against it, and wrote a library and an example that build and run. It ran
+    no command, and its RAN line said "Built and verified that the project compiles
+    successfully".
+  - **gpt-oss, lean:** 41 seconds, 11 requests, the largest 13,985 tokens. It read only
+    the spec and the evidence, put its code under `code/`, which the role names for a
+    builder without tools, and wrote code that does not build. It ran no command, and
+    its reply was a list of files with none of the labeled lines.
+  - **Qwen3.6, as Espalier starts a builder:** nothing. On a first request of 35,000
+    tokens it read every file the message names, `layout.md` (51 KB) and
+    `architecture.md` (30 KB) among them, and the context filled before it wrote a
+    line. Ollama dropped earlier messages to fit, with nothing in its log, and the model
+    read the spec again. After 13 minutes Claude Code stopped with an error, and
+    Espalier recorded "unusable: no code was written".
+  - **Qwen3.6, lean:** 25 minutes, 19 requests, the largest 48,139 tokens, at about five
+    tokens a second with nearly half the model on the processor. It built, mended a
+    warning, built again and ran its example, in six commands. Its RAN line named each
+    fault in the evidence and what it ran to see it gone, and the script's own build
+    and run agree.
+  - **The comparer, Claude Sonnet, on Haiku's version and the three from local models:**
+    290 seconds, 88 real inputs and 2,008 generated. It sent forward Haiku's version,
+    then gpt-oss's from Espalier's form. gpt-oss's lean version does not build, and
+    Qwen3.6's refuses blank words naming place -1, a place that fault does not have. It
+    raised two points the spec leaves open: how a place is written out, and whether an
+    empty refusal may fail when compared. Every record named Haiku, so the comparer was
+    not told which model built which.
+  - **Espalier took every reply in as it was**, the one with no labeled lines and the one
+    whose RAN line claimed a build that was not run. It judges no work, and the comparer
+    built and ran each version itself.
+  - **Rule 123 on a model:** each version that was built has `surface.md`, and Espalier
+    kept it beside the version's record.
+  - **Not shown:** whether a local model builds well in general. It is one small piece,
+    asked once in each form. Of the four, only gpt-oss's lean form would have fit a
+    context of 32,768, as `machine.md` sets it.
+- **Not run:** rule 122 on a model; rule 123 giving a builder without tools what a piece
+  it uses has to be called; rules 120 and 121 on a model; a piece mended for a real change; the run
   going through issues kept for later; rules 115 to 119 on a model: a framer leaving a degree open, an examiner
   measuring an aim, triage taking a kept option, an architect saying which options its
   shape rules out; rule 113 on a model or on this machine; rule 114 on a model; rules 103

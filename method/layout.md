@@ -309,10 +309,10 @@ holder is a model named in Espalier's `machine.md`, or a person.
 owner: Roger
 platform-maintainer: Roger
 question-writer: claude-opus, codex
-pushback: claude-sonnet, codex, qwen3.8-27b-q3
+pushback: claude-sonnet, codex
 collision: claude-sonnet, codex
 builder: claude-sonnet, codex
-builder small: qwen3.6-27b
+builder small: claude-haiku
 small plan: 5
 overseer: claude-opus
 outfitter: claude-opus

@@ -504,8 +504,14 @@ static class Roles
             case "builder":
             {
                 var n = Need();
-                cwd = n.CodeDir(job.Variant);
-                work = "Write this version's code here and nowhere else.";
+                // Built again in place: the piece's src folder, which holds the code chosen now, is edited. Otherwise the
+                // version is built in a folder of its own beside src, to be compared.
+                bool inPlace = Flow.InPlace(a, n);
+                cwd = inPlace ? n.SrcDir : n.CodeDir(job.Variant);
+                T.WriteText(Path.Combine(callDir, WorkFolder), cwd);
+                work = inPlace
+                    ? "This folder holds the piece's code as it is chosen now. Change it here, in place, and nowhere else. Its history is in git."
+                    : "Write this version's code here and nowhere else.";
                 Reach();
                 int k = Node.VersionNumber(job.Variant);
                 head.Add($"VERSION: {n.Piece}/{job.Variant}");
@@ -542,26 +548,42 @@ static class Roles
                 // and is told why that one was set aside.
                 if (n.Replaced() is { } was)
                 {
-                    string old = n.CodeDir(was.Name);
-                    string why = T.Get(was.L, "SUPERSEDED") ?? "";
-                    head.Add($"REPLACES: {n.Piece}/{was.Name}");
-                    Give($"{n.Key}/versions/{was.Name}/version.md", $"THE VERSION THIS ONE REPLACES, {n.Piece}/{was.Name}: what built it, what it assumed and what it ran");
+                    string old = n.CodeOf(was.Name), wasPath = $"{n.Piece}/{was.Name}";
+                    // The version in src may not have been set aside itself, where a different spec's version was there.
+                    string why = T.Get(was.L, "SUPERSEDED") ?? n.Versions().Select(v => T.Get(v.L, "SUPERSEDED")).LastOrDefault(x => x != null) ?? "";
+                    head.Add($"REPLACES: {wasPath}");
+                    Give($"{n.Key}/versions/{was.Name}/version.md", $"THE VERSION THIS ONE REPLACES, {wasPath}: what built it, what it assumed and what it ran");
                     Body("the version this one replaces",
                         $"CODE: {Slash(old)}\nSET ASIDE BECAUSE: {why}\n" +
-                        "Start from that code. Copy it into your working folder and change what that reason touches, and nothing else: " +
+                        (inPlace ? "That code is in your working folder. Change what that reason touches, and nothing else: "
+                                 : "Start from that code. Copy it into your working folder and change what that reason touches, and nothing else: ") +
                         "keep its names, its files and what it offers wherever the spec and the current rules still allow them.\n" +
-                        "Where a piece it uses was built again, its code refers to that piece's older version: point it at the CODE given for that piece below, " +
+                        $"Where its code refers to a numbered version of a piece it uses, point it at the {Node.SrcFolder} folder given for that piece below, " +
                         "then build and run it, and change only what no longer fits.\n" +
                         "Start over only where mending would cost more than writing it again, and say so on the RAN line.");
-                    if (!files && CodeText(old) is { Length: > 0 } oldCode) Body($"the code of {n.Piece}/{was.Name}, the version this one replaces", oldCode);
+                    if (!files && CodeText(old) is { Length: > 0 } oldCode) Body($"the code of {wasPath}, the version this one replaces", oldCode);
                 }
                 Give($"{n.Key}/binding.md", "how each platform member it names was checked");
+                // Each piece it uses is given at its src folder, which holds what is chosen now.
+                bool allInSrc = true;
+                string CodeOf(Node x, string c)
+                {
+                    if (T.Get(x.L, Node.InSrc) == c && Directory.Exists(x.SrcDir)) return x.SrcDir;
+                    allInSrc = false;
+                    return ChosenCode(a, x, c);
+                }
                 var uses = new List<string>();
                 foreach (var u in n.UsesPieces.Concat(a.Nodes().Where(c => c.ParentKey == n.Key && !c.IsAlt).Select(c => c.Piece)).Distinct())
                     if (a.FindNode(u) is { } x)
-                        uses.Add($"{x.Piece}\n    OFFERS: {T.Get(x.L, "OFFERS")}\n    CODE: {(x.Chosen is { } c ? Slash(ChosenCode(a, x, c)) : "not built yet; rely on what it offers")}" +
+                        uses.Add($"{x.Piece}\n    OFFERS: {T.Get(x.L, "OFFERS")}\n    CODE: {(x.Chosen is { } c ? Slash(CodeOf(x, c)) : "not built yet; rely on what it offers")}" +
                                  (files && x.Chosen is { } built && SurfaceFile(a, x, built) is { } listed ? $"\n    AS BUILT: {Slash(listed)} : the types and members to call in it" : ""));
-                if (uses.Count > 0) Body("the pieces it uses", string.Join("\n", uses));
+                if (uses.Count > 0)
+                    Body("the pieces it uses", string.Join("\n", uses) + "\n" +
+                        $"Where a CODE above is a piece's {Node.SrcFolder} folder, it always holds the code chosen now. Refer to it there, by its path from your own folder, never to a numbered version such as v3.");
+                T.WriteText(Path.Combine(callDir, "refers.txt"), allInSrc ? "src" : "versions");
+                // The whole application's build records what each piece's src folder held when it was built.
+                if (n.Key == "tree")
+                    T.Write(Path.Combine(callDir, "made-of.txt"), a.Nodes().Where(x => !x.IsAlt && x.Key != "tree" && T.Get(x.L, Node.InSrc) is { Length: > 0 }).Select(x => T.Get(x.L, Node.InSrc)!));
                 // A model without tools cannot open the code of a piece it uses. It is given what that piece's builder
                 // listed as there to be called, and the code itself only where no such list was written.
                 if (!files)
@@ -650,7 +672,7 @@ static class Roles
                 if (a.Has("architecture.md")) Give("architecture.md", Architecture + ". Say where the code does not keep to it");
                 if (whole) Give("tree/spec.md", "THE APPLICATION'S OWN SPEC: what it offers as a whole, and the systems it is assembled from");
                 else Give($"{tried.Key}/spec.md", $"THE SPEC OF {tried.Piece}: what it offers, and the pieces it is made of and uses");
-                string CodeOf(Node x) => Slash(x.CodeDir(T.Get(x.L, "CHOSEN")!.Split('/')[^1]));
+                string CodeOf(Node x) => Slash(ChosenCode(a, x, T.Get(x.L, "CHOSEN")!));
                 var built = a.Nodes().Where(x => !x.IsAlt && T.Get(x.L, "CHOSEN") is { Length: > 0 }
                                                  && (whole ? x.Key == "tree" || x.ParentKey == "tree" : x.Key == tried.Key || x.ParentKey == tried.Key || tried.UsesPieces.Contains(x.Piece)))
                     .Select(x => $"{(x.Key == "tree" ? "the application" : x.Piece)}: {CodeOf(x)}").ToList();
@@ -905,12 +927,20 @@ static class Roles
     /// <summary>What a version has to be called, as its builder listed it: a file beside the version's record.</summary>
     public const string SurfaceName = "surface.md";
 
-    static string ChosenCode(App a, Node x, string chosen)
+    /// <summary>Where the code of the version a piece has chosen is: its src folder, once the version is there. It may be a version of a different spec for the piece.</summary>
+    public static string ChosenCode(App a, Node x, string chosen)
     {
         var v = chosen.Split('/')[^1];
         var owner = chosen.Contains("/alt-") ? a.FindNode(chosen[..chosen.LastIndexOf('/')]) ?? x : x;
-        return T.Get(T.Read(owner.VersionFile(v)), "CODE") ?? owner.CodeDir(v);
+        return owner.CodeOf(v);
     }
+
+    /// <summary>The file in a builder's call folder that names the folder it was given to work in.</summary>
+    const string WorkFolder = "workdir.txt";
+
+    /// <summary>The folder a builder was given to work in: its version's own, or the piece's src folder where it built in place.</summary>
+    static string WorkDir(App a, Job job, string callDir) =>
+        T.ReadText(Path.Combine(callDir, WorkFolder)).Trim() is { Length: > 0 } given ? given : a.FindNode(job.Target)!.CodeDir(job.Variant);
 
     // ---------- the reply ----------
 
@@ -1131,7 +1161,9 @@ static class Roles
             if (!ok)
             {
                 refused.Add(f.Path);
-                T.WriteText(Path.Combine(callDir, "not-applied", T.Slug(f.Path) + ".txt"), f.Content);
+                // A path a model wrote may be a sentence: its name is kept short enough for any file system and for git.
+                string kept = T.Slug(f.Path) is { Length: > 80 } slug ? $"{slug[..80]}-{refused.Count}" : T.Slug(f.Path);
+                T.WriteText(Path.Combine(callDir, "not-applied", kept + ".txt"), f.Content);
                 continue;
             }
             // A role never replaces a file of the pack. It hands in a section or some lines.
@@ -1141,7 +1173,7 @@ static class Roles
                 written.Add(f.Path);
                 continue;
             }
-            string dest = f.Path.StartsWith("code/") ? Path.Combine(a.FindNode(job.Target)!.CodeDir(job.Variant), f.Path["code/".Length..].Replace('/', Path.DirectorySeparatorChar))
+            string dest = f.Path.StartsWith("code/") ? Path.Combine(WorkDir(a, job, callDir), f.Path["code/".Length..].Replace('/', Path.DirectorySeparatorChar))
                 : a.Rel(f.Path);
             string? offered = f.Path.EndsWith("/spec.md") && File.Exists(dest) ? T.Get(T.Read(dest), "OFFERS") : null;
             // How often a spec has been written again is counted by Espalier, whether or not the role copied the line.
@@ -1536,6 +1568,8 @@ static class Roles
                         }
                         return "unusable: the stale spec was neither written again nor left standing" + extra;
                     }
+                    // A spec written again is a new design: several versions are built and compared again, not one in place.
+                    T.Set(n.L, Node.CompareAgain, "its spec was written again");
                     n.Set("REVISED", ((int.TryParse(T.Get(n.L, "REVISED"), out var times) ? times : 0) + 1).ToString());
                     // A different spec for the same piece is written again too, unless this reply already did.
                     foreach (var alt in a.Nodes().Where(x => x.ParentKey == n.Key && x.IsAlt && x.State != "stale" && !written.Contains(x.Key + "/spec.md")))
@@ -1820,7 +1854,7 @@ static class Roles
             {
                 var n = a.FindNode(job.Target);
                 if (n == null) return "unusable: the spec is gone";
-                var dir = n.CodeDir(job.Variant);
+                var dir = WorkDir(a, job, callDir);
                 if (!Directory.Exists(dir) || !Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Any())
                     return "unusable: no code was written" + extra;
                 var v = new List<string>
@@ -1835,6 +1869,11 @@ static class Roles
                 v.AddRange(assumes.Select(x => $"ASSUMES: {x}"));
                 v.Add($"FLAGS: {string.Join(", ", created.Where(i => i[0] == 'F').OrderBy(i => i).DefaultIfEmpty("NONE"))}");
                 v.Add($"RAN: {One("RAN")}");
+                string seen = One("CALLERS SEE");
+                v.Add($"{Node.CallersSee}: {(seen.Length == 0 ? "not said" : None(seen) ? "NOTHING" : seen)}");
+                // How its code was told to refer to the pieces it uses: their src folders, or numbered versions.
+                if (T.ReadText(Path.Combine(callDir, "refers.txt")).Trim() == "src") v.Add($"{Node.RefersTo}: src");
+                v.AddRange(T.Read(Path.Combine(callDir, "made-of.txt")).Select(x => x.Trim()).Where(x => x.Length > 0).Select(x => $"{Node.MadeOf}: {x}"));
                 // The spec was written again while this version was being built: it was built from the older writing.
                 if (specWrittenSince)
                 {

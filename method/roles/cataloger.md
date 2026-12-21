@@ -36,7 +36,9 @@ Your TARGET is `pack`, or one part of the platform: `pack/<part>`.
    left out. Check that before you finish, with the platform's own list of its files
    where it has one.
 6. Where your task says `pack.md` lacks something, write it. RULES is the platform's own
-   file on how to work in it, or NONE. BUILD is the command that builds it. The notes
+   file on how to work in it, or NONE. BUILD is the command that builds it. BUILD
+   OUTPUT names the folders that building one piece of an application writes inside
+   that piece's folder, such as `bin, obj`, or NONE. The notes
    say where its guides are, which of them to trust first, and its rules for branches,
    for reviews and for changing its documents. They also say how an application on the
    platform is written and built, under the heading "Building on it": the language, what

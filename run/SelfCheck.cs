@@ -31,7 +31,8 @@ static class SelfCheck
         T.Write(Path.Combine(tmp, "pack", "pack.md"), new[]
         {
             "PACK: demo", $"PLATFORM: {platform}", "MAINTAINER: Tester", "RULES: <the file in the platform that says how to work in it, if it has one>",
-            "BUILD: <how to build it>", "", "Anything else a role should know before it touches this platform goes here.",
+            "BUILD: <how to build it>", "BUILD OUTPUT: <the folders a build writes inside a version's folder, such as bin, obj>", "",
+            "Anything else a role should know before it touches this platform goes here.",
         });
         // The platform is not under git here. These stand in for its commit and for what changed between two.
         string commit = "c1";
@@ -124,7 +125,7 @@ static class SelfCheck
         Check(N("tree/grid/cells").State == "chosen", "a leaf with two specs was built twice, compared and chosen: " + N("tree/grid/cells").Chosen);
         Check(T.Get(N("tree/grid/cells").L, "EVIDENCE") == "E0001", "the comparison is recorded as evidence E0001");
         Check(T.Get(T.Read(N("tree/grid/cells").VersionFile("v1")), "BUILT BY") == "s-small", "the short-plan leaf went to the small model, which has no tools");
-        Check(File.Exists(Path.Combine(N("tree/grid/cells").CodeDir("v1"), "Cells.cs")), "that model's code came back in the reply and was written to the code folder");
+        Check(File.Exists(Path.Combine(N("tree/grid/cells").SrcDir, "Cells.cs")), "that model's code came back in the reply, was written to the code folder, and the version chosen is in the piece's src folder");
         Check(N("tree/grid").State == "chosen", "the system above it was assembled once its part was chosen");
         Check(P("P0002").State == "answered" && P("P0002").Last is { ByMethod: true, Status: "current" }, "P0002: both writers said settled, a third model accepted, nobody was asked");
         Check(P("P0002").Last!.PushedBy("s-small"), "the model that pushed back on P0002 wrote neither brief");
@@ -158,10 +159,11 @@ static class SelfCheck
         // 2. The maintainer merges the request: draw is released, then the application assembles.
         Owner.Decide(a, false, missing, "merged", "Tester");
         await Scheduler.Run(a, 8, null, false, log);
-        Check(N("tree/draw").State == "chosen" && N("tree/draw").Live().Count == 2, "draw was built twice by two different models and one was chosen: " + N("tree/draw").Chosen);
+        Check(N("tree/draw").State == "chosen" && N("tree/draw").Versions().Count == 2 && N("tree/draw").Live().Count == 1,
+            "draw was built twice by two different models and one was chosen, and the other set aside: " + N("tree/draw").Chosen);
         Check(!T.ReadText(a.Rel(Requests.FileName)).Contains($"### {missing}:") && T.ReadText(a.Rel(Requests.FileName)).Contains("1 more is decided"),
             "a merged request is left out of requests.md, which is written again when a request changes");
-        Check(N("tree/draw").Live().Select(v => T.Get(v.L, "BUILT BY")).Distinct().Count() == 2, "the two versions came from two models");
+        Check(N("tree/draw").Versions().Select(v => T.Get(v.L, "BUILT BY")).Distinct().Count() == 2, "the two versions came from two models");
         Check(N("tree").State == "chosen", "the application is assembled");
         var noted2 = new List<string>();
         bool again2 = Flow.Ready(a, noted2).Any(j => j.Role == "examiner");
@@ -225,17 +227,34 @@ static class SelfCheck
         Check(Number("answer-writer", "s-small") < Math.Min(Number("pushback", "s-small"), Number("pushback", "s-codex")) && pushTask.Contains("AS READ BACK TO THE PERSON") && pushTask.Contains("RULE AS READ: Walls are drawn as filled blocks."),
             "the pushback came after the read-back, and was given the answer as read back");
         Check(P("P0001").RuleNow.Contains("blocks"), "the rule in force is now the owner's");
-        Check(N("tree/draw").Versions().Count == 4 && N("tree/draw").Live().Count == 2, "draw rests on P0001: its old versions are superseded and two new ones built");
+        Check(N("tree/draw").Versions().Count == 4 && (T.Get(T.Read(N("tree/draw").VersionFile(drawChosen2.Split('/')[^1])), "SUPERSEDED") ?? "").StartsWith("P0001 changed")
+              && N("tree/draw").Live() is [{ } drawNow] && Node.VersionNumber(drawNow.Name) > 2,
+            "draw rests on P0001: the version chosen is superseded, and two new ones were built and compared");
         Check(T.ReadText(N("tree/draw").SpecPath).Contains("blocks"), "draw's spec was written again for the new rule");
         var drawTasks3 = Directory.GetDirectories(a.Rel("calls"), "*-builder-tree-draw-*").OrderBy(d => d).Select(d => T.ReadText(Path.Combine(d, "task.md"))).ToList();
         Check(drawTasks3.Count == 4 && drawTasks3.Take(2).All(t => !t.Contains("REPLACES:")) && drawChosen2.Length > 0
               && drawTasks3.Skip(2).All(t => t.Contains($"REPLACES: {drawChosen2}\n") && t.Contains("SET ASIDE BECAUSE: P0001 changed")
-                                             && t.Contains($"CODE: {N("tree/draw").CodeDir(drawChosen2.Split('/')[^1]).Replace('\\', '/')}\n") && t.Contains($"versions/{drawChosen2.Split('/')[^1]}/version.md"))
+                                             && t.Contains($"CODE: {N("tree/draw").SrcDir.Replace('\\', '/')}\n") && t.Contains($"versions/{drawChosen2.Split('/')[^1]}/version.md"))
               && T.Get(T.Read(N("tree/draw").VersionFile(drawChosen2.Split('/')[^1])), Node.WasChosen) == "yes"
               && N("tree/draw").Versions().Count(v => T.Get(v.L, Node.WasChosen) != null) == 1,
             "a first build is written from the spec; a piece built again is given the version that was chosen before, where its code is and why it was set aside, to mend it");
         Check(N("tree/grid/cells").Versions().Count == 1, "cells does not rest on P0001 and was not rebuilt");
-        Check(N("tree").State == "chosen" && N("tree").Versions().Count == 2, "the application was assembled again");
+        // A build of the application has been kept, so a run does not assemble it again for draw. Draw's new code is in
+        // its chosen folder, and the board says how to publish.
+        var notes3 = new List<string>();
+        Flow.Ready(a, notes3);
+        Check(N("tree").State == "chosen" && N("tree").Versions().Count == 1 && T.Get(N("tree/draw").L, Node.InSrc) == N("tree/draw").Chosen
+              && File.Exists(Path.Combine(N("tree/draw").SrcDir, "Piece.cs")) && N("tree/draw").Versions().All(v => !Directory.Exists(N("tree/draw").CodeDir(v.Name)))
+              && notes3.Any(x => x.Contains("been chosen since") && x.Contains("espalier run --publish")),
+            "once a build has been kept, a run does not assemble the application again for a piece built again: the piece's src folder holds its new code, the folders its versions were built in are gone, and the board says how to publish");
+        await Scheduler.Run(a, 8, null, false, log, publish: true);
+        var root3 = T.Read(N("tree").VersionFile("v2"));
+        string rootTask3 = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-builder-tree-s-*").OrderBy(d => d).Last(), "task.md"));
+        Check(N("tree").State == "chosen" && N("tree").Versions().Count == 2 && T.Get(root3, Node.RefersTo) == "src" && T.Get(root3, "CODE") == N("tree").SrcDir
+              && T.All(root3, Node.MadeOf).Contains(N("tree/draw").Chosen!) && !Directory.Exists(N("tree").CodeDir("v2"))
+              && rootTask3.Contains("Change it here, in place") && rootTask3.Contains($"CODE: {N("tree/draw").SrcDir.Replace('\\', '/')}")
+              && (T.Get(T.Read(N("tree").VersionFile("v1")), "SUPERSEDED") ?? "").StartsWith("published again"),
+            "published, the application was assembled again in place, on the src folder of each piece, and its record says which version of each was there");
         var clashes = a.Points().Where(p => p.RaisedByRole == "collision").ToList();
         var clash = clashes.FirstOrDefault() ?? P("none");
         Check(clashes.Count == 1 && clash.Touches.SequenceEqual(new[] { "P0001", "P0002" }) && clash.About.StartsWith("How big is a block") && clash.Text().Contains("(b) Draw one block.")
@@ -271,19 +290,26 @@ static class SelfCheck
 
         // 5. What a piece offers changes: the piece that uses it is written again, and only that one.
         var cells = N("tree/grid/cells");
+        string cellsChosen5 = cells.Chosen ?? "";
         cells.Supersede("marked stale by hand");
         cells.Set("STATE", "stale");
         await Scheduler.Run(a, 8, null, false, log);
         Check(N("tree/grid/cells").State == "chosen" && T.Get(N("tree/grid/cells").L, "OFFERS")!.Contains("neighbors"), "cells was written again with a wider offer, rebuilt and chosen");
-        string cellsTask5 = T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-builder-tree-grid-cells-s-codex").OrderBy(d => d).Last(), "task.md"));
-        Check(cellsTask5.Contains("REPLACES: grid/cells/v1\n") && cellsTask5.Contains("SET ASIDE BECAUSE: marked stale by hand") && !cellsTask5.Contains("--- the code of grid/cells/v1"),
-            "a piece that asks for one version is mended from the one before it, and a model with tools is given where that code is, not the code");
+        var cellsTasks5 = Directory.GetDirectories(a.Rel("calls"), "*-builder-tree-grid-cells-*").Where(d => !d.EndsWith("-s-small")).OrderBy(d => d)
+            .Select(d => T.ReadText(Path.Combine(d, "task.md"))).ToList();
+        string mend5 = cellsTasks5.LastOrDefault(t => t.Contains("REPLACES:")) ?? "";
+        string fresh5 = cellsTasks5.LastOrDefault(t => t.Contains("VERSION: grid/cells/v")) ?? "";
+        Check(cellsChosen5.Contains("/alt-") && mend5.Contains($"REPLACES: {cellsChosen5}\n") && mend5.Contains("SET ASIDE BECAUSE:") && mend5.Contains("Start from that code")
+              && mend5.Contains($"CODE: {N("tree/grid/cells").SrcDir.Replace('\\', '/')}\n") && !mend5.Contains($"--- the code of {cellsChosen5}") && fresh5.Length > 0 && !fresh5.Contains("REPLACES:"),
+            "a spec whose version is in the piece's src folder is mended from it, and a model with tools is given where that code is, not the code; a spec whose version lost is written afresh, since its code is gone");
         Check(N("tree/grid/cells/alt-2").Versions().Count == 2 && N("tree/grid/cells").Chosen!.EndsWith("v2"), "the different spec for cells was written again and rebuilt too, and a new version was chosen: " + N("tree/grid/cells").Chosen);
         Check(T.Get(N("tree/grid").L, "REVISED") == "1", "grid uses cells, so it was written again once");
         Check(N("tree/grid").State == "chosen" && N("tree/grid").Versions().Count == 2, "grid was assembled again");
-        Check(T.Get(N("tree/draw").L, "REVISED") == "1" && N("tree/draw").Versions().Count == 6 && N("tree/draw").State == "chosen" && N("tree/draw").Live().Count == 2,
-            "draw uses grid, whose offer did not change: draw's spec was left alone, and its code was built again on the grid that was built again");
-        Check(N("tree").State == "chosen" && N("tree").Versions().Count == 3, "the application was assembled a third time");
+        Check(T.Get(N("tree/draw").L, "REVISED") == "1" && N("tree/draw").Versions().Count == 4 && N("tree/draw").State == "chosen" && N("tree/draw").Live().Count == 1
+              && T.Get(N("tree/grid").L, Node.InSrc) == N("tree/grid").Chosen && a.Issues().All(i => !i.On.Contains("draw")),
+            "draw uses grid, whose offer did not change: draw's spec was left alone, and its code was not built again, since it refers to grid's src folder, which holds the grid built again; " +
+            "its builder said a piece that uses it sees nothing different, so no issue was raised on draw");
+        Check(N("tree").State == "chosen" && N("tree").Versions().Count == 2, "the application was not assembled again: it waits to be published");
         Flow.Tidy(a);
         Check(Flow.Ready(a, new List<string>()).Count == 0, "nothing is ready after that either");
 
@@ -292,6 +318,7 @@ static class SelfCheck
         int gridRewritings = a.Calls().Count(c => c.Role == "decomposer" && c.Target == "tree/grid");
         int gridBuilds = N("tree/grid").Versions().Count, drawBuilds = N("tree/draw").Versions().Count;
         int gridBindings = a.Calls().Count(c => c.Role == "binder" && c.Target == "tree/grid");
+        int gridTrials = a.Calls().Count(c => c.Role == "examiner" && c.Target == "tree/grid");
         cells = N("tree/grid/cells");
         cells.Supersede("marked stale by hand");
         T.Set(cells.L, "STALE BECAUSE", "marked by hand: row order");
@@ -310,8 +337,11 @@ static class SelfCheck
               && T.Get(N("tree/grid").L, "OFFERS") == "The cells, and which walls each has.",
             "the decomposer answered that the spec stands: it was not written again, and that is not counted as a rewriting");
         Check(N("tree/grid").State == "chosen" && N("tree/grid").Versions().Count == gridBuilds + 1 && a.Calls().Count(c => c.Role == "binder" && c.Target == "tree/grid") == gridBindings
-              && N("tree/draw").Versions().Count == drawBuilds + 2 && T.Get(N("tree/draw").L, "REVISED") == "1" && N("tree").State == "chosen",
-            "a spec left standing is not bound again; it is assembled again, since a piece under it was rebuilt, and what uses it is built again on it with its spec as it was");
+              && N("tree/draw").Versions().Count == drawBuilds && T.Get(N("tree/draw").L, "REVISED") == "1" && N("tree").State == "chosen"
+              && T.Get(N("tree/grid").L, Node.InSrc) == N("tree/grid").Chosen && a.Calls().Count(c => c.Role == "examiner" && c.Target == "tree/grid") == gridTrials + 1
+              && T.ReadText(Path.Combine(Directory.GetDirectories(a.Rel("calls"), "*-builder-tree-grid-s-*").OrderBy(d => d).Last(), "task.md")).Contains("Change it here, in place"),
+            "a spec left standing is not bound again; it is built again in place, since its versions were set aside when what cells offers changed, and the system is tried again. " +
+            "Draw, which uses it, is not built again: it refers to grid's src folder");
         Flow.Tidy(a);
         Check(Flow.Ready(a, new List<string>()).Count == 0, "nothing is ready after a spec was left standing");
 
@@ -798,15 +828,21 @@ static class SelfCheck
               && guessed.Id != null && T.Get(guessed.L, "FLAG") == guessed.Id && T.Get(guessed.L, "BY") == "extra/second/v1"
               && a.Calls().LastOrDefault(c => c.Role == "builder" && c.Target == "tree/extra/second") is { } secondBuild && !secondBuild.Result.Contains("not applied"),
             "a flag and a point that the builder gave the same number each got an id of its own kind, and neither was refused");
-        // The application is assembled on its systems once each has been tried on its own. No examiner ran here, so it waits.
+        // A build has been kept, so the application is assembled again only when it is published. It is then assembled on
+        // its systems once each has been tried on its own. No examiner ran here, so it waits.
+        var notPublished = new List<string>();
+        Flow.Ready(a, notPublished);
+        Check(N("tree").State == "chosen" && notPublished.Any(n => n.Contains("been chosen since") && n.Contains("espalier run --publish")),
+            "a new system built on its own does not have the application assembled again; the board says what has been chosen since the published build");
+        string? published9 = Flow.WhenQuiet(a, publish: true);
         var waitsForTrial = new List<string>();
-        var beforeTrial = Flow.Ready(a, waitsForTrial);
+        var beforeTrial = Flow.Ready(a, waitsForTrial, publish: true);
         int assembliesBefore = N("tree").Versions().Count;
-        Check(N("tree/extra").State == "chosen" && a.Calls().Count(c => c.Role == "comparer" && c.Target == "tree/extra") == 0
+        Check(N("tree/extra").State == "chosen" && a.Calls().Count(c => c.Role == "comparer" && c.Target == "tree/extra") == 0 && (published9 ?? "").Contains("the application is published")
               && N("tree").State != "chosen" && beforeTrial.All(j => j.Target != "tree" || j.Role != "builder") && beforeTrial.Any(j => j is { Role: "examiner", Target: "tree/extra" })
               && waitsForTrial.Any(n => n.Contains("1 piece is built once the systems below it have been tried on their own and what was found is weighed. The first is maze, after extra.")),
             "a system was assembled last, by a model that could run it, and chosen without the comparer; the application is not assembled on a system that has not been tried on its own, and a note says which it waits for");
-        await Scheduler.Run(a, 8, new HashSet<string> { "builder", "comparer", "examiner" }, false, log);
+        await Scheduler.Run(a, 8, new HashSet<string> { "builder", "comparer", "examiner" }, false, log, publish: true);
         Check(N("tree").State == "chosen" && N("tree").Versions().Count == assembliesBefore + 1 && (T.Get(N("tree/extra").L, Flow.Tried) ?? "").StartsWith("extra/v1 E")
               && a.Calls().FindLastIndex(c => c is { Role: "builder", Target: "tree" }) > Started("examiner", "tree/extra"),
             "once the system had been tried, the application was assembled");
@@ -823,7 +859,7 @@ static class SelfCheck
         commit = "c4";
         // The same file name changed in a folder the catalog leaves out. A shortened name is not taken for that one.
         changedFiles = new List<string> { "Draw/Draw.cs", "tests/Grid.cs" };
-        int firstBuilds = N("tree/extra/first").Versions().Count, secondBuilds = N("tree/extra/second").Versions().Count;
+        int firstBuilds = N("tree/extra/first").Versions().Count, secondBuilds = N("tree/extra/second").Versions().Count, extraBuilds = N("tree/extra").Versions().Count;
         Flow.Tidy(a);
         Check(N("tree/extra/first").State == "chosen" && T.Get(N("tree/extra/first").L, "BOUND AT") == "c3",
             "while a part of the platform is still to be read again, no binding is looked at");
@@ -846,8 +882,9 @@ static class SelfCheck
               && T.Get(T.Read(Path.Combine(againDir, "call.md")), "PLATFORM AT") == "c4",
             "the binder was given the binding as it was made and the files that changed, and its call records the commit it read");
         Check(T.Get(N("tree/extra/first").L, "BOUND AT") == "c4" && T.Get(N("tree/extra/first").L, "PLATFORM CHANGED") == null && N("tree/extra/first").State == "chosen"
-              && N("tree/extra/first").Versions().Count == firstBuilds + 1 && N("tree/extra/second").Versions().Count == secondBuilds + 1 && N("tree/extra/second").State == "chosen" && N("tree/extra").State == "chosen",
-            "the piece was bound at the new commit and built again, the piece that uses it was built again on it, and their parent was assembled again");
+              && N("tree/extra/first").Versions().Count == firstBuilds + 1 && N("tree/extra/second").Versions().Count == secondBuilds && N("tree/extra/second").State == "chosen"
+              && N("tree/extra").State == "chosen" && N("tree/extra").Versions().Count == extraBuilds && T.Get(N("tree/extra").L, Flow.Tried) == null,
+            "the piece was bound at the new commit and built again; the piece that uses it, and their parent, refer to its chosen folder and were not built again, and the system is to be tried again");
 
         // A binding that says nowhere which commit it was read at is checked again in full, once.
         var noCommit = N("tree/grid/cells");
@@ -992,15 +1029,18 @@ static class SelfCheck
         var top14 = N("tree");
         top14.Set("CHOSEN", "demo/v1");
         top14.Set("STATE", "chosen");
-        var offered14 = Flow.Ready(a, new List<string>()).FirstOrDefault(j => j is { Role: "examiner", Target: "tree" });
+        // A piece is ready to be built in place, so the trial of the whole application, which reads it, waits for it.
+        var ready14 = Flow.Ready(a, new List<string>());
+        bool waits14 = ready14.Any(j => j.Role == "builder" && N(j.Target) is { } w && Flow.InPlace(a, w)) && ready14.All(j => j is not { Role: "examiner", Target: "tree" });
+        var offered14 = new Job("examiner", "tree", examinations.Last().Model);
         examinerAsks = true;
         int pointsBefore = a.Points().Count;
         string examined14 = offered14 == null ? "" : await ByHand(offered14);
         examinerAsks = false;
         var asked14 = a.Points().LastOrDefault();
-        Check(examined14 == "ok (0 faults)" && (T.Get(N("tree").L, "EXAMINED") ?? "").StartsWith("demo/v1 E")
+        Check(waits14 && examined14 == "ok (0 faults)" && (T.Get(N("tree").L, "EXAMINED") ?? "").StartsWith("demo/v1 E")
               && a.Points().Count == pointsBefore + 1 && asked14 != null && T.Get(asked14.L, "ABOUT") == "A maze of one cell: should it give an empty picture or be refused?",
-            "the examination is recorded against the version it tried, and a point written without its question line takes its first sentence as the question");
+            "a trial of the whole application waits while a piece it reads is written in place; the examination is recorded against the version it tried, and a point written without its question line takes its first sentence as the question");
         Flow.Choose(a, N("tree"), "demo/v1");
         Check(T.Get(N("tree").L, "EXAMINED") == null, "a version chosen anew under the name of one that was examined is not taken as examined");
         int evidenceBefore = a.Items("evidence", "E").Count + Directory.GetDirectories(a.Rel("evidence")).Length;
@@ -1044,12 +1084,14 @@ static class SelfCheck
         pick16 = N("tree/extra/first");
         string other16 = Candidates(pick16).First(v => v != pick16.Chosen);
         var users16 = a.Nodes().Where(m => !m.IsAlt && m.Key != pick16.Key && (m.UsesPieces.Contains(pick16.Piece) || m.Key == pick16.ParentKey) && m.Live().Count > 0).Select(m => m.Key).ToList();
+        var following16 = users16.Where(k => N(k).Live().All(v => Node.FollowsSrc(v.L))).ToList();
+        users16 = users16.Except(following16).ToList();
         string picked16 = Flow.ChooseByHand(a, pick16.Piece, other16, "Tester");
         bool refused16 = false;
         try { Flow.ChooseByHand(a, pick16.Piece, "v99", "Tester"); } catch (EspalierError) { refused16 = true; }
         Check(picked16.StartsWith($"{other16} is now the chosen version") && N(pick16.Key).Chosen == other16 && (T.Get(N(pick16.Key).L, "CHOSEN BY") ?? "").StartsWith("Tester")
-              && users16.Count > 0 && users16.All(k => N(k).Live().Count == 0 && N(k).State == "bound") && refused16,
-            "the owner chose the other version by hand, the pieces built on the first are built again, and a version the piece does not have is refused");
+              && users16.Count > 0 && users16.All(k => N(k).Live().Count == 0 && N(k).State == "bound") && following16.All(k => N(k).Live().Count > 0) && refused16,
+            "the owner chose the other version by hand, the pieces built on the first are built again unless they refer to its src folder, and a version the piece does not have is refused");
 
         // 15. The architecture is written again when the rule on one of its points changes, and an application
         // broken down before it had one has its top specs read again.
@@ -1511,9 +1553,9 @@ static class SelfCheck
             "what a local model prints before the closing tag of its reasoning is dropped, down to the first such tag, and a reply from any other model keeps the tag");
 
         // 28. A model without tools mends too. It cannot open the version it starts from, so it is given that code.
-        string smallMend28 = Directory.GetDirectories(a.Rel("calls"), "*-builder-tree-grid-cells-s-small").OrderBy(d => d)
-            .Select(d => T.ReadText(Path.Combine(d, "task.md"))).LastOrDefault(t => t.Contains("REPLACES:")) ?? "";
-        string from28 = Regex.Match(smallMend28, @"REPLACES: (grid/cells/v\d+)\n").Groups[1].Value;
+        // Cells' chosen version is of its second spec, so that spec's builder mends it; the small model is given its code.
+        string smallMend28 = Roles.Prepare(a, new Job("builder", "tree/grid/cells/alt-2", "s-small", "v9"), a.NewCallDir("builder", "tree/grid/cells/alt-2", "s-small")).Message;
+        string from28 = Regex.Match(smallMend28, @"REPLACES: (grid/cells/(?:alt-\d+/)?v\d+)\n").Groups[1].Value;
         Check(from28.Length > 0 && smallMend28.Contains($"--- the code of {from28}, the version this one replaces ---\n=== Piece.cs ===\n// scripted"),
             "a model without tools is given the code of the version it mends in its message");
 
@@ -1873,8 +1915,20 @@ static class SelfCheck
               && Now31(slowFill).State == "gone" && Now31(twoGoes) is { State: "found", Rounds: 1 } && T.All(Now31(twoGoes).L, "ALSO SEEN").Count == 1 && a.Issues().Count(i => i.Aim == "92") == 1,
             "an aim that is measured again and met closes its issue, and one still missed after an option was taken is weighed again and stays one issue; neither is closed by going unmentioned");
         Flow.Tidy(a);
+        var boatIssue = a.Issues().FirstOrDefault(i => i.On.SequenceEqual(new[] { "boat" }) && (T.Get(i.L, "FOUND BY") ?? "") == "Espalier, when pond/v2 was chosen");
+        Check(N("tree/boat").State == "chosen" && N("tree/boat").Live().Count == 1 && T.Get(N("tree/pond").L, Node.InSrc) == "pond/v2"
+              && boatIssue?.About == "pond/v2 was chosen in place of pond/v1, and its builder did not say what a piece that calls it sees. boat uses pond, and may need to change.",
+            "a piece that refers to the src folder of what it is built on is not set aside when that is built again; it is given an issue to weigh, which says where the builder did not say what a caller sees");
+        boatIssue?.Set("STATE", "dropped");
+        // A version that does not refer to src folders is still set aside, as before src folders were kept.
+        var boat31 = N("tree/boat");
+        var boatRecord = T.Read(boat31.VersionFile("v1"));
+        T.Remove(boatRecord, Node.RefersTo);
+        T.Write(boat31.VersionFile("v1"), boatRecord);
+        File.SetLastWriteTimeUtc(boat31.VersionFile("v1"), DateTime.UtcNow.AddMinutes(-5));
+        Flow.Tidy(a);
         Check(N("tree/boat").State == "bound" && N("tree/boat").Versions().Any(v => T.Get(v.L, "SUPERSEDED") == "pond was built again after it"),
-            "a piece is still set aside when what it was built on is really built again");
+            "a piece built on a numbered version of what it uses is still set aside when that is really built again");
         string shape31 = Roles.Prepare(a, new Job("architect", "app", "s-opus", ""), a.NewCallDir("architect", "app", "s-opus")).Message;
         Check(shape31.Contains("the options kept for when an aim or a limit cannot be met") && shape31.Contains($"{quick31}: The pond fills in about a minute, if it can.\n    1. Show how full it is, and let the filling be stopped.\n    2. Fill a smaller pond, and say so."),
             "the architect is shown the options that are kept, so that it can say which ones its shape would rule out");
@@ -1925,7 +1979,7 @@ static class SelfCheck
             "what a builder lists as there to be called is kept beside its version's record, and not among the code");
         // Before that version is chosen the boat's builder is given the pond's code, as it always was. After, the list.
         Version("tree/pond", "v2", "s-opus", "RAN: built and ran on one pond");
-        T.WriteText(Path.Combine(N("tree/pond").CodeDir("v2"), "Pond.cs"), "public sealed class OldPond { }");
+        T.WriteText(Path.Combine(N("tree/pond").CodeOf("v2"), "Pond.cs"), "public sealed class OldPond { }");
         Chosen("tree/pond", "v2");
         string Task32(string model) => Roles.Prepare(a, new Job("builder", "tree/boat", model, "v3"), a.NewCallDir("builder", "tree/boat", model)).Message;
         string withCode32 = Task32("s-small");
@@ -1939,8 +1993,125 @@ static class SelfCheck
               && full32.Contains("architecture.md : architecture.md, the layers") && !full32.Contains("This is the part of it for this piece"),
             "a builder without tools is given the part of the architecture its piece needs, and one with tools is given the file");
 
+        // 33. Versions matter when a build is published. Each piece's code is in its src folder, and the pieces that use it
+        // refer to it there. A version built beside src is put there once no running call can reach the piece, and the
+        // folders its versions were built in are removed. A piece built again is built in place. The system that holds a
+        // changed piece is tried again, and a piece in another system that calls it is given an issue to weigh, where its
+        // builder said a caller sees something different. A kept build of the whole application is committed.
+        Spec("tree/well", "PIECE: well", "STATE: chosen", "PURPOSE: Hold water.", "OFFERS: water", "USES: piece well/stone : its wall", "USES: piece well/rope : its rope",
+            "SETS: 1 version : it is assembled from its pieces");
+        Spec("tree/well/stone", Leaf("well/stone", "chosen"));
+        Spec("tree/well/rope", Leaf("well/rope", "chosen", "USES: piece well/stone : what it is tied to"));
+        Spec("tree/bucket", Leaf("bucket", "chosen", "USES: piece well/stone : what it rests on"));
+        Spec("tree/pail", Leaf("pail", "chosen", "USES: piece well : what it is filled from"));
+        foreach (string k in new[] { "tree/well/stone", "tree/well/rope", "tree/well", "tree/bucket", "tree/pail" })
+        {
+            Version(k, "v1", "s-opus", "RAN: built and ran on one well", $"{Node.CallersSee}: NOTHING");
+            Chosen(k, "v1");
+        }
+        var stone = N("tree/well/stone");
+        string stone1 = stone.CodeDir("v1");
+        foreach (string made in new[] { "bin/Stone.dll", "obj/Stone.o", "src/bin/Deep.dll" }) T.WriteText(Path.Combine(stone1, made.Replace('/', Path.DirectorySeparatorChar)), "built\n");
+        File.SetAttributes(Path.Combine(stone1, "bin", "Stone.dll"), FileAttributes.ReadOnly);   // as git marks its objects
+        T.WriteText(Path.Combine(stone1, "src", "Stone.cs"), "// stone one\n");
+        T.WriteText(Path.Combine(N("tree/well/rope").CodeDir("v1"), "Rope.proj"), "<Ref Include=\"../../stone/v1/Stone.proj\" /> and v1 of the knot\n");
+        bool ByEspalier(Issue i) => (T.Get(i.L, "FOUND BY") ?? "").StartsWith("Espalier, when well/");
+        // Without the pack's word on what a build writes, nothing is moved, and the board says why.
+        string packFile33 = Path.Combine(a.PackDir, "pack.md");
+        var pack33 = T.Read(packFile33);
+        T.Write(packFile33, pack33.Where(l => !l.StartsWith("BUILD OUTPUT:")));
+        Flow.TidySrc(a);
+        var unsaid33 = new List<string>();
+        Flow.Ready(a, unsaid33);
+        bool noCopy33 = !Directory.Exists(stone.SrcDir) && unsaid33.Any(n => n.Contains("no BUILD OUTPUT line"));
+        T.Write(packFile33, pack33);
+        Flow.TidySrc(a);
+        stone = N("tree/well/stone");
+        string ropeSrc = T.ReadText(Path.Combine(N("tree/well/rope").SrcDir, "Rope.proj"));
+        Check(noCopy33 && T.Get(stone.L, Node.InSrc) == "well/stone/v1" && File.Exists(Path.Combine(stone.SrcDir, "Piece.cs")) && File.Exists(Path.Combine(stone.SrcDir, "src", "Stone.cs"))
+              && !Directory.Exists(Path.Combine(stone.SrcDir, "bin")) && !Directory.Exists(Path.Combine(stone.SrcDir, "obj")) && !Directory.Exists(Path.Combine(stone.SrcDir, "src", "bin"))
+              && !Directory.Exists(stone1) && T.Get(T.Read(stone.VersionFile("v1")), Node.RefersTo) == "src" && T.Get(T.Read(stone.VersionFile("v1")), "CODE") == stone.SrcDir
+              && ropeSrc.Contains("\"../../stone/src/Stone.proj\"") && ropeSrc.Contains("v1 of the knot") && !a.Issues().Any(ByEspalier) && T.Get(pack33, "BUILD OUTPUT") == "bin, obj",
+            "a chosen version built before src folders were kept is put in its piece's src folder, without the folders a build writes at any depth; its references to numbered versions " +
+            "now name src folders, the folder it was built in is gone, read-only files and all, and nothing is raised. Where pack.md does not say what a build writes, nothing is moved and the board says so");
+        // Built again in place: one version, in src, and nothing to compare. A spec written again is compared again.
+        bool inPlace33 = Flow.InPlace(a, stone);
+        T.Set(stone.L, Node.CompareAgain, "its spec was written again");
+        stone.Save();
+        bool compareAgain33 = !Flow.InPlace(a, N("tree/well/stone"));
+        stone = N("tree/well/stone");
+        T.Remove(stone.L, Node.CompareAgain);
+        stone.Save();
+        stone.Supersede("an issue was sent to be fixed in it");
+        stone.Set("STATE", "bound");
+        N("tree/well").Set(Flow.Tried, "well/v1 E0001 faults 0");
+        bool oneInPlace = Flow.Ready(a, new List<string>()).Count(j => j is { Role: "builder", Target: "tree/well/stone" }) == 1;
+        var inPlaceJob = new Job("builder", "tree/well/stone", "s-opus", "v2");
+        string inPlaceDir = a.NewCallDir("builder", "tree/well/stone", "s-opus");
+        string inPlaceTask = Roles.Prepare(a, inPlaceJob, inPlaceDir).Message;
+        T.WriteText(Path.Combine(stone.SrcDir, "src", "Stone.cs"), "// stone two\n");
+        string inPlaceResult = Roles.Apply(a, inPlaceJob, "VERSION: well/stone/v2\nUSED: NONE\nNOT USED: NONE\nASSUMES: NONE\nFLAGS: NONE\nRAN: built and ran on one well\n" +
+                                                          "CALLERS SEE: the stone is heavier, and Lift takes two hands\n", inPlaceDir);
+        Flow.Tidy(a);
+        stone = N("tree/well/stone");
+        var raised33 = a.Issues().Where(ByEspalier).ToList();
+        Check(inPlace33 && compareAgain33 && oneInPlace && inPlaceTask.Contains("Change it here, in place") && inPlaceResult.StartsWith("ok")
+              && stone.State == "chosen" && T.Get(stone.L, Node.InSrc) == "well/stone/v2" && T.Get(T.Read(stone.VersionFile("v2")), "CODE") == stone.SrcDir && !Directory.Exists(stone.CodeDir("v2"))
+              && T.Get(N("tree/well").L, Flow.Tried) == null && N("tree/well").Versions().Count == 1 && N("tree/bucket").Versions().Count == 1 && N("tree/well/rope").Versions().Count == 1,
+            "a piece built again is built in place, one version in its src folder with nothing to compare, unless its spec was written again; the system that holds it is to be tried again, and nothing that uses it is built again");
+        Check(raised33.Count == 2 && raised33.Select(i => string.Join(",", i.On)).OrderBy(p => p).SequenceEqual(new[] { "bucket", "pail" })
+              && raised33.All(i => i.State == "found" && T.Get(i.L, "FOUND BY") == "Espalier, when well/stone/v2 was chosen" && i.About.Contains("Lift takes two hands") && T.Get(i.L, "SEEN ON") == "well/stone/v2"),
+            "a piece in another system that calls the changed piece, or the system it is part of, is given an issue to weigh, with what its builder said a caller sees; a piece in the same system is not");
+        foreach (var i in raised33) i.Set("STATE", "dropped");
+        // While a piece is written in place, no call that reads it starts. A version built beside src is put there only once
+        // no running call can reach the piece.
+        Scheduler.AliveCheck = pid => pid == 4242;
+        string Running33(string role, string target)
+        {
+            string dir = a.NewCallDir(role, target, "s-opus");
+            T.Write(Path.Combine(dir, "call.md"), new[] { $"ROLE: {role}", $"TARGET: {target}", "MODEL: s-opus", "VARIANT: v9", $"STARTED: {T.Now()}", "RESULT: running", "NOTE: launched by process 4242" });
+            return dir;
+        }
+        string writer33 = Running33("builder", "tree/well/stone");
+        var whileWritten = new List<string>();
+        bool heldTrial = Flow.Ready(a, whileWritten).All(j => j.Target != "tree/well");
+        Directory.Delete(writer33, true);
+        bool trialAfter = Flow.Ready(a, new List<string>()).Any(j => j is { Role: "examiner", Target: "tree/well" });
+        Version("tree/well/stone", "v3", "s-opus", "RAN: built and ran on one well", $"{Node.CallersSee}: NOTHING", $"{Node.RefersTo}: src");
+        T.WriteText(Path.Combine(N("tree/well/stone").CodeDir("v3"), "src", "Stone.cs"), "// stone three\n");
+        Chosen("tree/well/stone", "v3");
+        string reader33 = Running33("examiner", "tree/bucket");
+        Flow.TidySrc(a);
+        bool waited33 = T.Get(N("tree/well/stone").L, Node.InSrc) == "well/stone/v2" && T.ReadText(Path.Combine(stone.SrcDir, "src", "Stone.cs")).Contains("stone two");
+        Directory.Delete(reader33, true);
+        Scheduler.AliveCheck = null;
+        Flow.TidySrc(a);
+        Check(heldTrial && trialAfter && waited33 && T.Get(N("tree/well/stone").L, Node.InSrc) == "well/stone/v3" && T.ReadText(Path.Combine(stone.SrcDir, "src", "Stone.cs")).Contains("stone three")
+              && !Directory.Exists(stone.CodeDir("v3")) && (T.Get(T.Read(stone.VersionFile("v2")), "SUPERSEDED") ?? "").Length > 0,
+            "while a piece is written in place, no call that reads it starts; a version built beside src is put there only once no running call can reach the piece, and then its folder is removed");
+        Version("tree/well/stone", "v4", "s-opus", "RAN: built and ran on one well", $"{Node.CallersSee}: NOTHING", $"{Node.RefersTo}: src");
+        string picked33 = Flow.ChooseByHand(a, "well/stone", "v4", "Tester");
+        Check(picked33 == "well/stone/v4 is now the chosen version of well/stone." && new[] { "tree/well/rope", "tree/well", "tree/bucket", "tree/pail" }.All(k => N(k).Live().Count == 1 && N(k).State == "chosen"),
+            "a version chosen by hand does not have the pieces that refer to src folders built again");
+        // A kept build of the whole application is committed, where the application's folder is in git.
+        bool committed33 = true;
+        if (a.GitIn(home, "--version") != null)
+        {
+            a.GitIn(home, "init", "-q");
+            a.GitIn(home, "config", "user.email", "selfcheck@example.invalid");
+            a.GitIn(home, "config", "user.name", "Espalier self-check");
+            a.GitIn(home, "config", "core.hooksPath", "no-hooks");
+            Flow.TidyCommit(a);
+            string? sha33 = Flow.LatestKept(a) is { } kept33 ? T.Get(T.Read(N("tree").VersionFile(kept33.Version.Split('/')[^1])), Node.Commit) : null;
+            string tracked = a.GitIn(home, "ls-files") ?? "";
+            var trackedCode = tracked.Split('\n').Where(f => f.StartsWith("code/")).ToList();
+            committed33 = sha33 is { Length: > 0 } && trackedCode.Contains("code/well/stone/src/src/Stone.cs") && trackedCode.All(f => !f.Contains("/bin/") && !f.Contains("/v1/"))
+                          && tracked.Contains($"{App.StateFolder}/") && T.Read(Path.Combine(a.Code, ".gitignore")).Skip(1).Where(l => l.Length > 0).SequenceEqual(new[] { "bin/", "obj/", "examine/", "compare/" });
+        }
+        Check(committed33, "a kept build of the whole application is committed, with the state and each piece's src folder and without what a build writes, and its record names the commit");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
-        Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
+        Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");
 
         Console.WriteLine(Lines());
@@ -1973,6 +2144,8 @@ static class SelfCheck
     static string examinerNames = "UNKNOWN";
     /// <summary>When set, the scripted builder asks the run that is going to stop, as "espalier stop" does, while its own call runs.</summary>
     static bool builderAsksToStop;
+    /// <summary>What the scripted builder says a piece that uses its piece sees differently.</summary>
+    static string builderCallersSee = "NOTHING";
     /// <summary>What the scripted examiner says of the issues it is shown: STILL, GONE, or nothing at all.</summary>
     static string examinerSays = "STILL";
     /// <summary>The fault the scripted examiner names when it tries one system on its own. It names none in the main run.</summary>
@@ -2050,7 +2223,7 @@ static class SelfCheck
                                "", "PART: Samples", again ? "KIND: examples" : "KIND: library", "FILES: samples", "FOR: Seeing how a maze is drawn.",
                            }
                            .Concat(again ? new[] { "", "PART: Sound", "FILES: Sound", "FOR: Playing a note." } : Array.Empty<string>()).ToArray())
-                     + (again ? "" : File_("pack/pack.md", "PACK: other", "PLATFORM: /elsewhere", "MAINTAINER: Somebody else", "RULES: README.md", "BUILD: make", "", "Guides are in docs/."))
+                     + (again ? "" : File_("pack/pack.md", "PACK: other", "PLATFORM: /elsewhere", "MAINTAINER: Somebody else", "RULES: README.md", "BUILD: make", "BUILD OUTPUT: bin, obj", "", "Guides are in docs/."))
                      + $"PARTS: {(again ? 4 : 3)}\nPACK: {(again ? "LEFT AS IT IS" : "RULES, BUILD and the notes")}\nNOT READ: NONE\n";
 
             case "cataloger" when job.Target == "pack/Samples":
@@ -2205,11 +2378,11 @@ static class SelfCheck
                     return File_("code/Total.cs", "// the total, by the small model")
                          + File_("flags/NEW-1.md", "FLAG: NEW-1", "ASSUMED: the total starts at zero")
                          + File_("points/NEW-1/point.md", "POINT: NEW-1", "ABOUT: Where does the total start?", "LEVEL: detail", "PROPOSED: At zero.")
-                         + $"VERSION: {job.Target}/{v}\nCODE: here\nUSED: NONE\nNOT USED: NONE\nASSUMES: NEW-1=at zero\nFLAGS: NEW-1\nRAN: could not run without tools\n";
+                         + $"VERSION: {job.Target}/{v}\nCODE: here\nUSED: NONE\nNOT USED: NONE\nASSUMES: NEW-1=at zero\nFLAGS: NEW-1\nRAN: could not run without tools\nCALLERS SEE: {builderCallersSee}\n";
                 return (job.Model == "s-small" ? File_("code/Cells.cs", "// cells, by the small model") : "")
                      + (guess ? File_("flags/NEW-1.md", "FLAG: NEW-1", "ASSUMED: walls on the outer edge are drawn too", "STATE: held") : "")
                      + $"VERSION: {job.Target}/{v}\nCODE: here\nUSED: Lib.Grid{(job.Target == "tree/draw" ? ", Lib.Draw.Line" : "")}\nNOT USED: NONE\n" +
-                       $"ASSUMES: {(guess ? "P0001=" + (blocks ? "blocks" : "lines") : "NONE")}\nFLAGS: {(guess ? "NEW-1" : "NONE")}\nRAN: built and ran on one maze\n";
+                       $"ASSUMES: {(guess ? "P0001=" + (blocks ? "blocks" : "lines") : "NONE")}\nFLAGS: {(guess ? "NEW-1" : "NONE")}\nRAN: built and ran on one maze\nCALLERS SEE: {builderCallersSee}\n";
 
             case "follow-up":
                 return $"MET: {followUpMet}\nBECAUSE: the guide now agrees with the source\n";

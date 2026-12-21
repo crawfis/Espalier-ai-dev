@@ -241,3 +241,19 @@ was the largest part that varied.
 
 68. A version may have `surface.md` beside its record: what it has to be called, as its
     builder listed it.
+
+After the trial application's run on 2026-12-21, where one issue took 160 minutes, most of
+it building again four assemblies whose code changed little but the versions it referred
+to (RUNS.md): versions matter when a build is published, not while it is built (README,
+tenet 23). Number 69 is on another branch.
+
+70. Each piece's code folder has `src`, which holds the version chosen now and which the
+    code of the pieces that use it refers to. Numbered version folders are kept only
+    while versions are compared, and a different spec's versions are built beside them
+    as `alt-2-v1`, not in a folder of their own. The application's own code is in
+    `code/_app/src`. A piece built again is changed in `src`. The spec carries `IN SRC`
+    and `COMPARE AGAIN`. A version's record carries `REFERS TO`, `CALLERS SEE`, and on
+    the application, `MADE OF` and `COMMIT`. The pack carries `BUILD OUTPUT`, and `code/`
+    a `.gitignore` written from it. An issue may be found by Espalier, when a version was
+    chosen. The owner's word: "We assume this is all merged in Git, so just overwriting
+    the source code should be fine."

@@ -803,8 +803,37 @@ are on one platform and one application, and nothing in the method depends on ei
   - **Not shown:** whether a local model builds well in general. It is one small piece,
     asked once in each form. Of the four, only gpt-oss's lean form would have fit a
     context of 32,768, as `machine.md` sets it.
-- **Not run:** rule 122 on a model; rule 123 giving a builder without tools what a piece
-  it uses has to be called; rules 120 and 121 on a model; a piece mended for a real change; the run
+- **The trial application in git, and on `src` folders:** 2026-12-21, on this machine.
+  The trial application was moved to `C:\Repos\Github\level-graph` by renaming its
+  folders on the same drive, and made a git repository. The examiner's scratch folder
+  stayed behind: two of its calls from 12-18 had left a shell and a web server running
+  in it, which held the folder.
+  - **Its first commit** held the state and the code of every version: 284 MB in 31,000
+    files, of which `code/` was 36 MB. Its version folders held 9 GB besides `bin`, `obj`
+    and `artifacts`, nearly all of it projects that builders had made to try their code.
+    One file name, written from a garbled path in a builder's reply, was longer than
+    Windows allows, and git needed `core.longpaths`. Espalier now keeps such names short.
+  - **343 files of its code**, most of them project files, named the old folder by its
+    full path, which the move broke. A script pointed them at the new one.
+  - **One `espalier board` with rules 125 to 129** took 131 seconds and called no model.
+    It put the chosen code of 63 pieces in their `src` folders, 630 files and 1.8 MB,
+    pointed 164 references to numbered versions at `src` folders, removed the numbered
+    folders of those pieces, and committed. The application itself was not chosen, and
+    kept its 18 folders. `designer-app`, which uses most of the other pieces, then built
+    from its `src` folder with no errors.
+  - **Not every folder could be removed.** Git marks its objects read-only, which stopped
+    three. Five held a file written by a builder's sandbox under another account, which
+    this account cannot even read. Espalier now unmarks read-only files and leaves only
+    the second kind, and a copy into `src` no longer stops for good where an earlier one
+    left such a file.
+  - **The commit was made after the code was moved**, so it does not hold the numbered
+    versions that the kept build, v18, was made of. The commit before it does. Espalier
+    now commits a kept build before it moves what was chosen since.
+- **Not run:** rules 125 to 129 on a model: a builder changing `src` in place and
+  referring to `src` folders, its `CALLERS SEE` line, an issue raised in the layer above,
+  `run --publish` and its commit; rule 122 on a model; rule 123 giving a builder without
+  tools what a piece it uses has to be called; rules 120 and 121 on a model; a piece
+  mended for a real change; the run
   going through issues kept for later; rules 115 to 119 on a model: a framer leaving a degree open, an examiner
   measuring an aim, triage taking a kept option, an architect saying which options its
   shape rules out; rule 113 on a model or on this machine; rule 114 on a model; rules 103

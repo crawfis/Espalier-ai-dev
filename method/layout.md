@@ -83,7 +83,7 @@ it. It can live in the platform's own repository or in one of its own.
 
 | File | Holds |
 |---|---|
-| `pack.md` | Labeled lines: `PACK`, `PLATFORM` (the library's folder), `MAINTAINER`, `RULES` (the library's own file on how to work in it), `BUILD`. Then notes: anything else a role should know. Under "Building on it" they say how an application on the platform is written and built: its language, what it targets, how it refers to the platform, and how a piece is laid out. The builder and the comparer are given the file |
+| `pack.md` | Labeled lines: `PACK`, `PLATFORM` (the library's folder), `MAINTAINER`, `RULES` (the library's own file on how to work in it), `BUILD`, `BUILD OUTPUT` (the folders a build writes inside a piece's folder, such as `bin, obj`, or `NONE`; without it no `src` folder is kept). Then notes: anything else a role should know. Under "Building on it" they say how an application on the platform is written and built: its language, what it targets, how it refers to the platform, and how a piece is laid out. The builder and the comparer are given the file |
 | `parts.md` | The platform's parts, one block each, and what was left out |
 | `purpose-index.md` | Each capability as a purpose in plain words, then the member and where it is documented. One `## <part>` section per part |
 | `vocabulary.md` | The library's word for a thing and what it means, our word for it where an application has one, and words that collide. One `## <part>` section per part |
@@ -166,7 +166,13 @@ CODE: code
 
 PACK and CODE are folders. A path that is not absolute starts at the application's
 folder. Each piece gets a folder under CODE, and each version of a piece a folder
-inside that (`code/render/layout/v1`).
+inside that (`code/render/layout/v1`) while it is built and compared. A different spec
+for the piece builds beside them (`code/render/layout/alt-2-v1`). Once a version is
+chosen, Espalier puts its code in the piece's `src` folder (`code/render/layout/src`),
+without the folders `BUILD OUTPUT` names, and removes the folders the piece's versions
+were built in. The application's own code is in `code/_app/src`. A piece's code refers to
+the pieces it uses in their `src` folders. A piece built again is changed in its `src`
+folder, in place. What `src` held before is in git, once it was committed.
 
 ### description.md
 
@@ -376,6 +382,8 @@ LEAVES OPEN: <what versions are free to differ in>
 SETS: <number> versions : <why>
 CHOSEN: <version path>                   kept by Espalier
 CHOSEN BY: <who>, <date>                 kept by Espalier, only where the owner chose it by hand
+IN SRC: <version path>                   kept by Espalier: the version whose code is in the piece's src folder
+COMPARE AGAIN: <why>                     kept by Espalier: the spec was written again since, so the next build compares several versions
 EVIDENCE: <evidence id>                  kept by Espalier
 STALE BECAUSE: <what changed>            kept by Espalier, while the spec is stale; reasons that came one after another are set apart by "; "
 STATE BEFORE: <its state before that>    kept by Espalier, while the spec is stale
@@ -419,6 +427,10 @@ NOT USED: <members the spec names that it did not call, and why>
 ASSUMES: <point id>=<answer taken>      one line per guess or per answer built
 FLAGS: <flag ids>
 RAN: <what was built and run, and the result>      or NOT RUN : <what stopped the builder>
+CALLERS SEE: <what a piece that uses it sees differently from the version it replaces>      or NOTHING, or not said
+REFERS TO: src                          kept by Espalier: its code refers to the src folders of the pieces it uses. Without it, to numbered versions
+MADE OF: <version path>                 kept by Espalier, on the application: one line per piece, the version in its src folder when it was built
+COMMIT: <commit>                        kept by Espalier, on the application: the git commit made when this build was kept
 SUPERSEDED: <why>                       once its spec has been written again, or a fault was found in it
 WAS CHOSEN: yes                         kept by Espalier: it was the chosen version when it was set aside
 BUILT AT: <time>                        kept by Espalier: when the version was built. Where it is missing, the time of this file stands in
@@ -633,7 +645,7 @@ built again from an issue until triage has weighed it.
 ```
 ISSUE: I0007
 ABOUT: <what is wrong, in one sentence>
-FOUND BY: examiner on <piece>            or owner (<who>, <date>)
+FOUND BY: examiner on <piece>            or owner (<who>, <date>), or Espalier, when <version path> was chosen
 NAMED: <what its finder named: a piece, BETWEEN two pieces, or UNKNOWN>
 ON: <pieces>                             the pieces whose code or spec must change: its finder's at first, then triage's
 SEEN ON: <version>                       the version that was tried
@@ -790,6 +802,9 @@ by state. A request has one line here, with where it applies; its items are in
 | The platform, to a new commit | The FILES lines in the pack's `parts.md` | Read again the parts whose files changed |
 | The same, once those parts are read | The platform's files named in each `binding.md` | A piece whose binding names a changed file is bound again by the binder, which is told which files; what was built from it is built again. Any other binding is marked good for the new commit |
 | A point raised on the outfit | `RAISED BY: outfitter` | The outfit is written again. If it no longer names something it named, everything built is built again |
+| Another version chosen | `CHOSEN` against `IN SRC` on each spec | Once no running call can reach the piece, its code is copied into its `src` folder, its references to numbered versions are pointed at `src` folders, the versions not chosen are set aside, and the folders its versions were built in are removed. The system that holds it is tried again. Each piece in another system whose `USES: piece` names it, or an assembly it is part of, has an issue `found`, unless the version's `CALLERS SEE` is `NOTHING`. Nothing is built again |
+| Something chosen since the published build | `MADE OF` on the application's chosen version | Nothing, until a run with `--publish`: then that version is set aside and the application is assembled again, in place |
+| A build of the application kept, in a folder in git | No `COMMIT` on its record | The state, each `src` folder and `code/.gitignore` are committed, and the commit is written on the record |
 
 A stale spec is read again by the decomposer, after any stale spec above it, which is
 shown what changed: for each piece the spec uses, what that piece offered when the spec

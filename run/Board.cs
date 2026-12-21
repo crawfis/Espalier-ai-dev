@@ -185,7 +185,7 @@ static class Board
             // The record begins with when: "2026-12-17T07:45:38-05:00 : why".
             var when = build.Why.Split(" : ", 2);
             string day = when[0].Length >= 16 && when.Length == 2 ? $"on {when[0][..10]} at {when[0][11..16]}: {when[1]}" : build.Why;
-            L($"`{build.Version}`, in `{root.CodeDir(name)}`. {(accepted ? "Accepted" : "Kept")} {day.TrimEnd('.')}.");
+            L($"`{build.Version}`, in `{root.CodeOf(name)}`. {(accepted ? "Accepted" : "Kept")} {day.TrimEnd('.')}.");
             int forLater = issues.Count(i => i.State == "later");
             L($"Open against it: {forLater} {(forLater == 1 ? "issue" : "issues")} kept for later, and {held.Count} held {(held.Count == 1 ? "guess" : "guesses")}. The work goes on.");
             if (!accepted) L($"When you have tried it: `espalier accept {name} \"<your words>\"`. What you find: `espalier issue \"<what you saw>\"`");
@@ -206,7 +206,7 @@ static class Board
         if (root is { State: "chosen", Chosen: { } chosen })
         {
             H("The application is assembled");
-            L($"Built as `{chosen}`, in `{root.CodeDir(chosen.Split('/')[^1])}`. Held guesses to look at with it: {held.Count}.");
+            L($"Built as `{chosen}`, in `{root.CodeOf(chosen.Split('/')[^1])}`. Held guesses to look at with it: {held.Count}.");
             if (kept?.Version != chosen)
                 L(issues.Any(i => i.State == "asked") ? "It is not kept: a serious issue below waits for you."
                     : issues.Any(i => i.State is "found" or "fix") ? "It is not kept yet: what was found in it is being weighed or fixed."

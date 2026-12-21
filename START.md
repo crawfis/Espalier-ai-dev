@@ -278,6 +278,43 @@ and changes what the reason touches. A rule you change under a piece that is alr
 built waits until the work in hand is done, and is then taken with the other changes,
 so the piece is read and built again once. The rule itself is in force at once.
 
+**Each piece's code is in one folder.** Under `code\`, each piece has a `src` folder
+that holds the version chosen now, and a piece refers to the pieces it uses there. The
+first build of a piece, and a build after its spec was written again, compares several
+versions in numbered folders beside `src`. The one chosen is copied into `src`, and the
+numbered folders are removed. Every other build changes `src` in place. When the code in
+`src` changes, its system is tried again on its own, and nothing that uses it is built
+again. Where its builder said that a piece using it would see something different, each
+piece in another system that uses it gets an issue, which triage weighs. This needs a
+`BUILD OUTPUT` line in the pack's `pack.md` that names the folders a build writes inside
+a piece's folder, such as `BUILD OUTPUT: bin, obj`, or says `NONE`. Add any folder your
+builders make to try their code. Without the line nothing goes in `src`, the numbered
+folders stay, and a piece is built again whenever a piece it uses is.
+
+**Publishing.** The whole application is assembled and examined once, for a first build
+to try. After that a run works on the systems and leaves the application as it was, and
+the board says how much has been chosen since. To assemble it again from what is chosen
+now, and examine it:
+
+```
+.espalier\espalier run --publish
+```
+
+It goes through the issues kept for later first, so it can take hours, and suits a run
+overnight. To start one at 1:00 each night from Windows Task Scheduler, in a console in
+the application's folder:
+
+```
+schtasks /Create /TN "Espalier publish" /SC DAILY /ST 01:00 /TR "cmd /c cd /d %CD% && .espalier\espalier run --publish > .espalier\publish.log 2>&1"
+```
+
+It runs as you, with your tools signed in, while you are signed in to Windows. Where
+the application's folder is a git repository, a build that is kept, because it was
+examined and nothing is left to fix in it, or that you accept, is committed: the state,
+each `src` folder, and a `code\.gitignore` that leaves out what `BUILD OUTPUT` names and
+what the examiner and the comparer write to try the code. The build's record names the
+commit, so what later runs change does not lose it.
+
 **What is found wrong is an issue.** The examiner names every promise it sees broken,
 and each becomes a file under `.espalier\issues\`. Triage weighs them before anything is
 built again:

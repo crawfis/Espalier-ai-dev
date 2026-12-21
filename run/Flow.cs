@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Espalier;
 
 /// <summary>One role call that could run now.</summary>
@@ -161,11 +163,15 @@ static class Flow
     public static List<string> Reports(Node n) =>
         n.Chosen is { } chosen ? T.All(n.L, Questioned).Where(q => q.StartsWith(chosen + " : ", StringComparison.Ordinal)).ToList() : new();
 
-    /// <summary>The pieces built on a piece, the one above it and every one that uses it, are built again.</summary>
+    /// <summary>
+    /// The pieces built on a piece, the one above it and every one that uses it, are built again. Not one that refers to
+    /// the piece's src folder: what is chosen is put there, and the pieces that use it are given an issue where it differs.
+    /// </summary>
     public static int RebuildUsers(App a, Node n, string why)
     {
         int again = 0;
-        foreach (var m in a.Nodes().Where(m => !m.IsAlt && m.Key != n.Key && (m.UsesPieces.Contains(n.Piece) || m.Key == n.ParentKey) && m.Live().Count > 0))
+        foreach (var m in a.Nodes().Where(m => !m.IsAlt && m.Key != n.Key && (m.UsesPieces.Contains(n.Piece) || m.Key == n.ParentKey)
+                                               && m.Live().Any(v => !Node.FollowsSrc(v.L))))
         {
             m.Supersede(why);
             if (m.State is "building" or "compared" or "chosen") m.Set("STATE", "bound"); else m.Save();
@@ -580,19 +586,23 @@ static class Flow
     /// Only once the application has been assembled and examined, so that a whole build comes first.
     /// Returns what was done, or null where there was nothing to do.
     /// </summary>
-    public static string? WhenQuiet(App a)
+    public static string? WhenQuiet(App a, bool publish = false)
     {
         // The changes that waited on pieces already built are taken first, all together.
         var took = a.Nodes().Where(TakeWaiting).Select(n => n.Piece).ToList();
         if (took.Count > 0)
             return $"The work in hand is done, so the changes that waited are taken together. {(took.Count == 1 ? "This piece is" : $"These {took.Count} pieces are")} read again, each once for all of its changes: {string.Join(", ", took)}.";
-        if (a.FindNode("tree") is not { State: "chosen", Chosen: { } chosen } root || !(T.Get(root.L, "EXAMINED") ?? "").StartsWith(chosen + " ")) return null;
+        // A whole build comes first, and an assembled build is examined before anything else is taken up. Once one has
+        // been kept, the systems are mended on their own while the application waits to be published.
+        var top = a.FindNode("tree");
+        bool whole = top is { State: "chosen", Chosen: { } chosen } && (T.Get(top.L, "EXAMINED") ?? "").StartsWith(chosen + " ");
+        if (!whole && !(Published(a) && top is not { State: "chosen" })) return null;
         var issues = a.Issues();
         if (issues.Any(i => i.State is "found" or "fix")) return null;
         bool Exists(string piece) => a.FindNode(piece) is { IsAlt: false };
         var later = issues.Where(i => i.State == "later" && i.Rounds < 2 && i.On.Any(Exists))
             .OrderBy(i => i.Level).ThenBy(i => i.Rank).ThenBy(i => i.Id, StringComparer.Ordinal).ToList();
-        if (later.Count == 0) return null;
+        if (later.Count == 0) return publish ? Publish(a) : null;
         // The most serious one is taken whatever it names. With it go the others whose pieces all lie in the systems
         // it names, so that each of those systems is read and built again once for all of them.
         var systems = later[0].On.Where(Exists).Select(p => SystemOf("tree/" + p)).Distinct().ToList();
@@ -600,8 +610,34 @@ static class Flow
         foreach (var i in later.Where(i => i.On.Where(Exists).All(p => systems.Contains(SystemOf("tree/" + p)))))
             if (new Issue(a, i.Id) is { State: "later" } now) said.Add(Fix(a, now));
         string where = string.Join(", ", systems.Select(s => s is { Length: > 5 } ? s["tree/".Length..] : "the application"));
-        return said.Count == 0 ? null
+        return said.Count == 0 ? (publish ? Publish(a) : null)
             : $"Nothing more pressing is left, so the issues kept for later in {where} are taken up, most serious first: {string.Join("; ", said)}.";
+    }
+
+    /// <summary>
+    /// Publishing: the published build is set aside, and the whole application is assembled again from what is chosen
+    /// now and examined. Null where nothing was chosen since it was made, or it is already being made again.
+    /// </summary>
+    static string? Publish(App a)
+    {
+        if (a.FindNode("tree") is not { State: "chosen" } root) return null;
+        var since = SincePublished(a);
+        if (since.Count == 0) return null;
+        root.Supersede($"published again: {since.Count} {(since.Count == 1 ? "piece was" : "pieces were")} chosen since");
+        root.Set("STATE", "bound");
+        return $"Nothing more pressing is left, so the application is published: it is assembled from what is chosen now, and examined whole. " +
+               $"Chosen since the last build: {string.Join(", ", since.Take(12))}{(since.Count > 12 ? $", and {since.Count - 12} more" : "")}.";
+    }
+
+    /// <summary>What the board says while the whole application waits to be published.</summary>
+    public static string PublishNote(App a)
+    {
+        var since = SincePublished(a);
+        string build = LatestKept(a)?.Version ?? "the last build";
+        return since.Count == 0 && a.FindNode("tree") is { State: "chosen" }
+            ? $"{build} is the published build, and nothing has been chosen since."
+            : $"{build} is the published build. {(since.Count > 0 ? $"{since.Count} {(since.Count == 1 ? "piece has" : "pieces have")} been chosen since. " : "")}" +
+              "The whole application is assembled and examined when it is published: `espalier run --publish`.";
     }
 
     /// <summary>The outfit has been written with the survey in hand: it says what comes from outside the platform.</summary>
@@ -721,7 +757,12 @@ static class Flow
     /// </summary>
     static string? BuiltBefore(App a, List<Node> nodes, Node n)
     {
-        var oldest = n.Live().Min(v => n.BuiltAt(v.Name));
+        // A version that refers to the chosen code of what it uses follows it, and the published build is made again
+        // only when it is published. Only a version built against numbered versions can be left behind.
+        if (n.Key == "tree" && Published(a)) return null;
+        var pinned = n.Live().Where(v => !Node.FollowsSrc(v.L)).ToList();
+        if (pinned.Count == 0) return null;
+        var oldest = pinned.Min(v => n.BuiltAt(v.Name));
         foreach (string piece in n.UsesPieces.Concat(nodes.Where(k => k.ParentKey == n.Key && !k.IsAlt).Select(k => k.Piece)).Distinct())
         {
             if (a.FindNode(piece) is not { State: "chosen", Chosen: { } chosen } u) continue;
@@ -762,6 +803,303 @@ static class Flow
     /// <summary>True while a person's answer is still being read back or pushed back on.</summary>
     static bool Reading(App a) => a.Points().Any(p => p.State == "open" && p.Last is { Status: "new" });
 
+    /// <summary>
+    /// Puts each chosen version's code in its piece's src folder, where every piece that uses it refers to it. A version
+    /// built in place is there already. One built beside it is copied in, without what a build wrote, once no running call
+    /// can reach the piece, and the folders the piece's versions were built in are removed: git keeps what src held before.
+    /// Where src held another version, the system that holds the piece is tried again, and each piece in another system
+    /// that uses it, or uses a piece it is part of, is given an issue to weigh, unless its builder said a piece that calls
+    /// it sees nothing different. Nothing that uses it is built again.
+    /// </summary>
+    public static void TidySrc(App a)
+    {
+        // Without the pack's word on what a build writes, a copy could take that along, which can be far larger than the code.
+        if (a.Code.Length == 0 || a.BuildOutput() is not { } leave) return;
+        var nodes = a.Nodes();
+        HashSet<string>? busy = null;
+        foreach (var n in nodes.Where(x => !x.IsAlt && x.State == "chosen" && x.Chosen is { Length: > 0 }))
+        {
+            string chosen = n.Chosen!;
+            string? before = T.Get(n.L, Node.InSrc);
+            if (before == chosen && Directory.Exists(n.SrcDir)) continue;
+            var owner = nodes.FirstOrDefault(x => x.IsAlt && x.ParentKey == n.Key && chosen.StartsWith(x.Piece + "/", StringComparison.Ordinal)) ?? n;
+            string v = chosen.Split('/')[^1];
+            var record = T.Read(owner.VersionFile(v));
+            string from = owner.CodeOf(v);
+            if (!Same(from, n.SrcDir))
+            {
+                busy ??= Reached(nodes, a.Calls().Where(Scheduler.RunningNow).Select(c => c.Target));
+                if (busy.Contains(n.Key) || !Directory.Exists(from) || !CopyCode(from, n.SrcDir, leave)) continue;
+                // A version built before src folders were kept refers to the numbered versions of what it uses.
+                if (!Node.FollowsSrc(record)) PointAtSrc(n.SrcDir, nodes);
+                ClearVersions(a, n, nodes, chosen);
+            }
+            record = T.Read(owner.VersionFile(v));
+            T.Set(record, "CODE", n.SrcDir);
+            T.Set(record, Node.RefersTo, "src");
+            owner.WriteVersion(v, record);
+            T.Remove(n.L, Node.CompareAgain);
+            n.Set(Node.InSrc, chosen);
+            if (before == null || before == chosen || n.Key == "tree") continue;
+
+            string? system = SystemOf(n.Key);
+            if (system != null && nodes.FirstOrDefault(x => x.Key == system) is { } held && T.Get(held.L, Tried) != null)
+            {
+                T.Remove(held.L, Tried);
+                held.Save();
+            }
+            string? said = T.Get(record, Node.CallersSee) is { } s ? T.OneLine(s).Trim().TrimEnd('.') : null;
+            if (said != null && said.Equals("NOTHING", StringComparison.OrdinalIgnoreCase)) continue;
+            string see = said is { Length: > 0 }
+                ? $"its builder said a piece that calls it sees this: {said}."
+                : "its builder did not say what a piece that calls it sees.";
+            // The piece and every assembly above it in its own system: a piece in another system may use any of them.
+            var within = new List<string>();
+            for (string k = n.Key; k.StartsWith("tree/", StringComparison.Ordinal); k = k[..k.LastIndexOf('/')])
+            {
+                within.Add(k["tree/".Length..]);
+                if (k == system) break;
+            }
+            foreach (var user in nodes.Where(x => !x.IsAlt && x.Key != "tree" && SystemOf(x.Key) != system && x.Chosen != null && x.UsesPieces.Any(within.Contains)))
+            {
+                string used = user.UsesPieces.First(within.Contains);
+                a.NewIssue($"{chosen} was chosen in place of {before}, and {see} {user.Piece} uses {used}, and may need to change.",
+                    $"Espalier, when {chosen} was chosen", user.Piece, new[] { user.Piece }, chosen, "");
+            }
+        }
+    }
+
+    /// <summary>The folder or one above it holds a git repository. Looked at before git is asked, which is slower.</summary>
+    static bool InGit(string folder)
+    {
+        for (var d = new DirectoryInfo(folder); d != null; d = d.Parent)
+            if (Directory.Exists(Path.Combine(d.FullName, ".git")) || File.Exists(Path.Combine(d.FullName, ".git"))) return true;
+        return false;
+    }
+
+    static bool Same(string x, string y) => Path.GetFullPath(x).TrimEnd(Path.DirectorySeparatorChar).Equals(Path.GetFullPath(y).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Once a version is in src: the versions of the piece that were not chosen are set aside, and the folders its
+    /// versions were built in are removed. Only a version's own folder is removed: one beside src, or one inside the
+    /// folder of a different spec for the piece, as versions were laid out before.
+    /// </summary>
+    static void ClearVersions(App a, Node n, List<Node> nodes, string chosen)
+    {
+        string home = Path.GetDirectoryName(n.SrcDir)!;
+        foreach (var spec in nodes.Where(x => x.Key == n.Key || (x.IsAlt && x.ParentKey == n.Key)))
+        {
+            foreach (var v in spec.Versions())
+            {
+                if ($"{spec.Piece}/{v.Name}" != chosen && T.Get(v.L, "SUPERSEDED") == null)
+                {
+                    T.Set(v.L, "SUPERSEDED", $"{chosen} was chosen, and the folder this one was built in was removed");
+                    spec.WriteVersion(v.Name, v.L);
+                }
+                foreach (string? dir in new[] { T.Get(v.L, "CODE"), spec.CodeDir(v.Name), Path.Combine(a.Code, spec.Piece.Replace('/', Path.DirectorySeparatorChar), v.Name) })
+                    if (dir != null && VersionFolder(dir, home)) DeleteTree(dir);
+            }
+            string before = Path.Combine(a.Code, spec.Piece.Replace('/', Path.DirectorySeparatorChar));
+            if (spec.IsAlt && Directory.Exists(before) && !Directory.EnumerateFileSystemEntries(before).Any())
+                try { Directory.Delete(before); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    static bool VersionFolder(string dir, string home)
+    {
+        string full = Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar), name = Path.GetFileName(full);
+        string parent = Path.GetDirectoryName(full) ?? "";
+        if (Same(parent, home)) return Regex.IsMatch(name, @"^(alt-\d+-)?v\d+$");
+        return Path.GetDirectoryName(parent) is { } above && Same(above, home) && Regex.IsMatch(Path.GetFileName(parent), @"^alt-\d+$") && Regex.IsMatch(name, @"^v\d+$");
+    }
+
+    /// <summary>
+    /// Points code that refers to numbered versions of the pieces at their src folders: in each text file, a path such
+    /// as ../../expand-view/v1/ becomes ../../expand-view/src/. The src folder sits where the versions did, so nothing
+    /// else in the path changes. The names are the last part of each piece's path.
+    /// </summary>
+    public static void PointAtSrc(string folder, List<Node> nodes)
+    {
+        var names = nodes.Where(x => !x.IsAlt).Select(x => x.Key == "tree" ? "_app" : x.Piece[(x.Piece.LastIndexOf('/') + 1)..])
+            .Distinct().OrderByDescending(x => x.Length).Select(Regex.Escape).ToList();
+        if (names.Count == 0) return;
+        var pattern = new Regex($@"(?<=[/\\])(?<name>{string.Join("|", names)})(?<sep>[/\\])(?:alt-\d+\k<sep>)?v\d+(?=[/\\""'<>\s;,)]|$)");
+        foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+        {
+            var info = new FileInfo(file);
+            if (info.Length > 2_000_000) continue;
+            byte[] bytes = File.ReadAllBytes(file);
+            if (Array.IndexOf(bytes, (byte)0) >= 0) continue;
+            bool bom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+            string text;
+            try { text = new System.Text.UTF8Encoding(false, true).GetString(bytes, bom ? 3 : 0, bytes.Length - (bom ? 3 : 0)); }
+            catch (System.Text.DecoderFallbackException) { continue; }
+            string now = pattern.Replace(text, m => $"{m.Groups["name"].Value}{m.Groups["sep"].Value}{Node.SrcFolder}");
+            if (now == text) continue;
+            File.WriteAllBytes(file, (bom ? new byte[] { 0xEF, 0xBB, 0xBF } : Array.Empty<byte>()).Concat(new System.Text.UTF8Encoding(false).GetBytes(now)).ToArray());
+        }
+    }
+
+    /// <summary>
+    /// A build of the whole application that was kept or accepted is committed, where the application's folder is in
+    /// git: its state, and the src folder of each piece without what a build writes. Its record names the commit.
+    /// </summary>
+    public static void TidyCommit(App a)
+    {
+        if (LatestKept(a) is not { } kept || a.FindNode("tree") is not { } root || a.Code.Length == 0 || a.BuildOutput() is not { } leave) return;
+        string name = kept.Version.Split('/')[^1];
+        var record = T.Read(root.VersionFile(name));
+        if (T.Get(record, Node.Commit) != null || !InGit(a.Home) || a.GitIn(a.Home, "rev-parse", "--show-toplevel")?.Trim() is not { Length: > 0 } top) return;
+        string ignore = Path.Combine(a.Code, ".gitignore");
+        if (!File.Exists(ignore))
+            T.Write(ignore, new[] { "# Written by Espalier: what a build writes, as the pack's BUILD OUTPUT line names it, and what the examiner and the comparer write to try the code." }
+                .Concat(leave.Select(x => x + "/")).Concat(new[] { "examine/", "compare/" }));
+        var paths = new List<string> { a.Rel(""), ignore };
+        paths.AddRange(a.Nodes().Where(x => !x.IsAlt && Directory.Exists(x.SrcDir)).Select(x => x.SrcDir));
+        if (a.GitIn(top, new[] { "add", "-A", "--" }.Concat(paths).ToArray()) == null || a.GitIn(top, "add", "-u", "--", a.Code) == null) return;
+        // Where nothing changed since the last commit, the build is in that one.
+        if (a.GitIn(top, "diff", "--cached", "--quiet") == null && a.GitIn(top, "commit", "-q", "-m", $"{kept.Version}: {T.OneLine(kept.Why)}") == null) return;
+        if (a.GitIn(top, "rev-parse", "HEAD")?.Trim() is not { Length: > 0 } sha) return;
+        record = T.Read(root.VersionFile(name));
+        T.Set(record, Node.Commit, sha);
+        root.WriteVersion(name, record);
+        a.Ledger("espalier", "-", kept.Version, "", 0, $"committed: {sha[..Math.Min(12, sha.Length)]}");
+    }
+
+    /// <summary>
+    /// The pieces whose code the given calls may build: each target, the pieces it uses, its parts, and so on down.
+    /// The application's own spec reaches every piece.
+    /// </summary>
+    static HashSet<string> Reached(List<Node> nodes, IEnumerable<string> targets)
+    {
+        var seen = new HashSet<string>();
+        var todo = new Stack<string>(targets.Where(t => t == "tree" || t.StartsWith("tree/", StringComparison.Ordinal)));
+        while (todo.Count > 0)
+        {
+            string key = todo.Pop();
+            if (!seen.Add(key)) continue;
+            foreach (var x in nodes.Where(x => x.ParentKey == key)) todo.Push(x.Key);
+            if (nodes.FirstOrDefault(x => x.Key == key) is { } n)
+                foreach (string u in n.UsesPieces) todo.Push("tree/" + u);
+        }
+        return seen;
+    }
+
+    /// <summary>
+    /// Copies a version's code to a folder of its own, leaving out the folders a build writes. The copy is made
+    /// beside it first and put in place whole, so that nothing reads half of it. Where a file in the folder it replaces
+    /// is held open, as by a build, nothing is replaced and the copy is tried again later. False where it could not be.
+    /// </summary>
+    public static bool CopyCode(string from, string to, List<string> leave)
+    {
+        string fresh = to + ".new", old = to + ".old";
+        // What an earlier copy could not remove stays where it is, and this copy uses a name of its own.
+        if (!DeleteTree(fresh)) fresh = $"{to}.new-{DateTime.UtcNow.Ticks}";
+        if (!DeleteTree(old)) old = $"{to}.old-{DateTime.UtcNow.Ticks}";
+        try
+        {
+            void Copy(string src, string dst)
+            {
+                Directory.CreateDirectory(dst);
+                foreach (string f in Directory.GetFiles(src)) File.Copy(f, Path.Combine(dst, Path.GetFileName(f)));
+                foreach (string d in Directory.GetDirectories(src))
+                    if (!leave.Contains(Path.GetFileName(d), StringComparer.OrdinalIgnoreCase)) Copy(d, Path.Combine(dst, Path.GetFileName(d)));
+            }
+            Copy(from, fresh);
+            // A folder with a file held open is not moved at all, where deleting it could leave half of it behind.
+            if (Directory.Exists(to)) Directory.Move(to, old);
+            Directory.Move(fresh, to);
+            DeleteTree(old);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            DeleteTree(fresh);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Removes a folder and all that is in it, and says whether it is gone. A file marked read-only, as git marks its
+    /// objects, is unmarked first. A file this account may not touch, as a tool's sandbox can leave behind, stays.
+    /// </summary>
+    public static bool DeleteTree(string dir)
+    {
+        if (!Directory.Exists(dir)) return true;
+        try { Directory.Delete(dir, true); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        var all = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
+        foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*", all))
+            try { if (f.Attributes.HasFlag(FileAttributes.ReadOnly)) f.Attributes &= ~FileAttributes.ReadOnly; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        try { Directory.Delete(dir, true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return !Directory.Exists(dir);
+    }
+
+    /// <summary>
+    /// A piece is built again in place: one builder edits its src folder, and nothing is compared. Not before a version
+    /// is in src, and not where the spec was written again since, which is a new design: then several versions are
+    /// built beside src and compared, as for a first build. Not where src holds a version of a different spec for the
+    /// piece either: a builder is given one spec, and would be changing code written to another.
+    /// </summary>
+    public static bool InPlace(App a, Node n) =>
+        !n.IsAlt && T.Get(n.L, Node.InSrc) is { } inSrc && !inSrc.Contains("/alt-") && T.Get(n.L, Node.CompareAgain) == null
+        && Directory.Exists(n.SrcDir) && a.BuildOutput() != null;
+
+    /// <summary>
+    /// The jobs that can start together: a builder that writes a piece in place does not start while another call can
+    /// reach that piece, and no call that can reach it starts while it is being written. A half-written piece is then
+    /// never what another call builds on or tries.
+    /// </summary>
+    static List<Job> NotWhileWritten(App a, List<Node> nodes, List<CallRecord> calls, List<Job> jobs, List<string> notes)
+    {
+        bool Writes(string role, string target) => role == "builder" && nodes.FirstOrDefault(x => x.Key == target) is { } n && InPlace(a, n);
+        var running = calls.Where(Scheduler.RunningNow).ToList();
+        var writing = running.Where(c => Writes(c.Role, c.Target)).Select(c => c.Target).ToHashSet();
+        var reading = Reached(nodes, running.Where(c => !Writes(c.Role, c.Target)).Select(c => c.Target));
+        var kept = new List<Job>();
+        var held = new List<string>();
+        foreach (var j in jobs)
+        {
+            if (!j.Target.StartsWith("tree", StringComparison.Ordinal)) { kept.Add(j); continue; }
+            var reach = Reached(nodes, new[] { j.Target });
+            if (Writes(j.Role, j.Target))
+            {
+                if (reading.Contains(j.Target) || writing.Contains(j.Target)) { held.Add(j.Target); continue; }
+                writing.Add(j.Target);
+            }
+            else if (reach.Overlaps(writing)) continue;
+            else reading.UnionWith(reach);
+            kept.Add(j);
+        }
+        if (held.Count > 0)
+            notes.Add($"{string.Join(", ", held.Distinct().Select(k => k["tree/".Length..]))} {(held.Distinct().Count() == 1 ? "is" : "are")} written in place once the calls that read {(held.Distinct().Count() == 1 ? "it" : "them")} are done.");
+        return kept;
+    }
+
+    /// <summary>A build of the whole application has been kept or accepted. From then on the application is assembled only when it is published.</summary>
+    public static bool Published(App a) => LatestKept(a) != null;
+
+    /// <summary>
+    /// What has been chosen since the published build was made: each piece whose chosen code is not the one the build
+    /// was made of. A build from before the published copy was kept is measured by when its pieces were built.
+    /// </summary>
+    public static List<string> SincePublished(App a)
+    {
+        var nodes = a.Nodes();
+        if (nodes.FirstOrDefault(x => x.Key == "tree") is not { Chosen: { } built } root) return new();
+        string name = built.Split('/')[^1];
+        var record = T.Read(root.VersionFile(name));
+        var madeOf = T.All(record, Node.MadeOf).ToHashSet();
+        var pieces = nodes.Where(x => !x.IsAlt && x.Key != "tree" && x.Chosen != null);
+        if (madeOf.Count > 0) return pieces.Where(x => !madeOf.Contains(x.Chosen!)).Select(x => x.Piece).ToList();
+        var at = root.BuiltAt(name);
+        // The chosen version may be one of a different spec for the same piece.
+        Node Holder(Node x) => nodes.FirstOrDefault(h => h.IsAlt && h.ParentKey == x.Key && x.Chosen!.StartsWith(h.Piece + "/", StringComparison.Ordinal)) ?? x;
+        return pieces.Where(x => Holder(x).BuiltAt(x.Chosen!.Split('/')[^1]) > at).Select(x => x.Piece).ToList();
+    }
+
     /// <summary>The steps that need no model: state that follows from other state.</summary>
     /// <param name="down">The tools that cannot be called just now. A brief or a pushback that only they could give is not waited for.</param>
     public static void Tidy(App a, ISet<string>? down = null)
@@ -798,9 +1136,11 @@ static class Flow
                     n.Set("STATE", "bound");
                     changed = true;
                 }
-                // A part changed under an assembly.
+                // A part changed under an assembly. One whose versions refer to the chosen code of its parts follows them,
+                // and the published build is made again only when it is published.
                 else if (kids.Count > 0 && n.State is "building" or "compared" or "chosen" && kids.Any(k => k.State != "chosen")
-                         && (n.Live().Count > 0 || n.State != "building"))
+                         && (n.Live().Count > 0 || n.State != "building")
+                         && !(n.Key == "tree" && Published(a)) && !(n.Live().Count > 0 && n.Live().All(v => Node.FollowsSrc(v.L))))
                 {
                     n.Supersede("a part changed");
                     n.Set("STATE", "bound");
@@ -809,9 +1149,11 @@ static class Flow
                 // The only version asked for is in.
                 else if (!n.IsAlt && n.State is "bound" or "building")
                 {
-                    var alts = Alts(n);
+                    // Built in place, there is one version and nothing to compare it with.
+                    bool inPlace = InPlace(a, n);
+                    var alts = inPlace ? new List<Node>() : Alts(n);
                     var live = n.Live();
-                    bool complete = live.Count >= n.Sets && alts.All(x => x.Live().Count >= x.Sets);
+                    bool complete = live.Count >= (inPlace ? 1 : n.Sets) && alts.All(x => x.Live().Count >= x.Sets);
                     // A version its builder could not run is run by the comparer first.
                     if (complete && alts.Count == 0 && live.Count == 1 && WasRun(a, live[0].L))
                     {
@@ -910,11 +1252,15 @@ static class Flow
 
             if (!changed) break;
         }
+        // A kept build is committed as it was kept, before what was chosen since is put in the src folders.
+        TidyCommit(a);
+        TidySrc(a);
     }
 
     /// <summary>The role calls that are ready now. Notes say what is not running and why.</summary>
     /// <param name="down">The tools that cannot run just now. Nothing waits for a call that only they could make.</param>
-    public static List<Job> Ready(App a, List<string> notes, ISet<string>? down = null)
+    /// <param name="publish">The run was asked to publish: the whole application may be assembled again and examined.</param>
+    public static List<Job> Ready(App a, List<string> notes, ISet<string>? down = null, bool publish = false)
     {
         var jobs = new List<Job>();
         var calls = a.Calls();
@@ -1123,7 +1469,11 @@ static class Flow
             if (n.State == "compared" && !n.IsAlt && T.Get(n.L, "CHOSEN") == null)
                 notes.Add($"{n.Piece} was compared and no version went forward. The evidence is {T.Get(n.L, "EVIDENCE")}. It waits for the owner.");
             if (n.State is not ("bound" or "building")) continue;
+            // A different spec for a piece that is built in place: there is nothing to compare, so it is not built.
+            if (n.IsAlt && nodes.FirstOrDefault(x => x.Key == n.ParentKey) is { } main && InPlace(a, main)) continue;
             if (waiting.Contains(n.Piece)) { notes.Add($"{n.Piece} waits on a request to the platform."); continue; }
+            // Once a build has been kept, the whole application is assembled again only when it is published.
+            if (n.Key == "tree" && !publish && Published(a)) { notes.Add(PublishNote(a)); continue; }
             if (kids.Any(k => k.State != "chosen")) continue;          // its parts are not built yet
             // Nothing is built before it is known what the application is built with, or while that is being written again.
             if (!Outfitted(a) || a.OutfitStale().Count > 0) { noOutfit = true; continue; }
@@ -1132,13 +1482,16 @@ static class Flow
             if (Untried(n) is { } below) { afterTrial.Add((n.Piece, below["tree/".Length..])); continue; }
 
             var live = n.Live();
+            bool inPlace = InPlace(a, n);
+            int sets = inPlace ? 1 : n.Sets;
+            if (inPlace) alts = new List<Node>();
             int from = n.Versions().Where(v => T.Get(v.L, "SUPERSEDED") != null).Select(v => Node.VersionNumber(v.Name)).DefaultIfEmpty(0).Max();
-            for (int k = from + 1; k <= from + n.Sets; k++)
+            for (int k = from + 1; k <= from + sets; k++)
                 if (live.All(v => v.Name != $"v{k}"))
                     Add("builder", n.Key, PickBuilder(a, n, k, calls, down), $"v{k}");
 
             if (n.IsAlt) continue;
-            bool complete = live.Count >= n.Sets && alts.All(x => x.Live().Count >= x.Sets);
+            bool complete = live.Count >= sets && alts.All(x => x.Live().Count >= x.Sets);
             if (complete && live.Count + alts.Sum(x => x.Live().Count) > 1) Add("comparer", n.Key, First("comparer"));
             // One version, from a model that could not run what it wrote: the comparer builds and runs it.
             else if (complete && live.Count == 1 && alts.Count == 0 && !WasRun(a, live[0].L)) Add("comparer", n.Key, First("comparer"));
@@ -1163,6 +1516,11 @@ static class Flow
             else if (examined[(assembled.Length + 1)..].Split(' ') is [var evidence, "faults", var count])
                 notes.Add($"The assembled application was examined, and {(count == "1" ? "1 fault was" : count + " faults were")} named. What was tried, and what could not be, is in evidence/{evidence}/evidence.md");
         }
+        if (a.Code.Length > 0 && a.BuildOutput() == null && nodes.Any(x => x.State == "chosen" && x.Key != "tree"))
+            notes.Add("pack.md has no BUILD OUTPUT line, so no piece's chosen code is put in its src folder, and a piece is built again whenever a piece it uses is. " +
+                      "Name the folders a build writes inside a version's folder, such as `BUILD OUTPUT: bin, obj`, or `BUILD OUTPUT: NONE`.");
+        // What was chosen since the published build is in it once it is published.
+        if (!publish && Published(a) && nodes.FirstOrDefault(x => x.Key == "tree") is { State: "chosen" } && SincePublished(a).Count > 0) notes.Add(PublishNote(a));
         // A model on a builder seat that has been given builds here, none of which is in use.
         foreach (string m in a.SeatModels("builder").Concat(a.SeatModels("builder small")).Select(m => m.Name).Distinct())
         {
@@ -1257,7 +1615,7 @@ static class Flow
         var distinct = notes.Distinct().ToList();
         notes.Clear();
         notes.AddRange(distinct);
-        return jobs;
+        return NotWhileWritten(a, nodes, calls, jobs, notes);
     }
 
     /// <summary>

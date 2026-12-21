@@ -28,12 +28,6 @@ OLLAMA CONTEXT: 32768
 | claude-haiku | claude | haiku | yes | 900 |
 | codex | codex | default | yes | 900 |
 | gemini | agy | default | yes | 900 |
-| qwen3.6-27b | ollama | qwen3.6:27b | no | 2400 |
-| qwen3.8-27b-q3 | ollama | hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL | no | 2400 |
-| gpt-oss-20b | ollama | gpt-oss:20b | no | 2400 |
-| gemma-4-12b | ollama | hf.co/google/gemma-4-12B-it-qat-q4_0-gguf:Q4_0 | no | 2400 |
-| deepseek-r1-14b | ollama | deepseek-r1:14b | no | 2400 |
-| qwen3.5-9b | ollama | qwen3.5:9b | no | 2400 |
 
 ## What the lines mean
 
@@ -91,8 +85,14 @@ now holds its call for 60.
 The `agy` lines were written on 2026-12-16 from the tool's documentation, and run
 against a stand-in that writes what the documentation shows. On the tool itself, on
 this machine, calls without tools have been answered and six builds have run in
-`auto`, all on 2026-12-16. `RUNS.md` says what they showed. The two newest local rows
-answered `espalier models --try` the same day. A local model that has not been
-downloaded is downloaded by that check, so `ollama pull` a new one first.
+`auto`, all on 2026-12-16. `RUNS.md` says what they showed.
+
+This machine had six local rows, run through `ollama`, until 2026-12-21. They were taken
+out after the runs `RUNS.md` gives for that day: on a 16 GB card no local build was ever
+chosen, with tools or without, and on the pushback seat a local reader was the last
+verdict in on most answers. A machine with a larger card or better local models can add
+rows with `via` set to `ollama`: OLLAMA, OLLAMA CONTEXT and the `ollama` part of PARALLEL
+are kept for that. A local model that has not been downloaded is downloaded by
+`espalier models --try`, so `ollama pull` a new one first.
 
 Check every model with one line each: `espalier models --try`

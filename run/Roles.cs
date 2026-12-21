@@ -511,10 +511,17 @@ static class Roles
                 head.Add($"VERSION: {n.Piece}/{job.Variant}");
                 head.Add($"VERSION INDEX: {(k - 1) % n.Sets + 1} of {n.Sets}. If the SETS line gives each version something different to build, build the one for this index.");
                 if (!files) head.Add("YOU HAVE NO TOOLS. Reply with each code file as a FILE block whose path starts with code/ . " +
-                                     "What follows code/ is the file's place inside this version's folder: code/Keep.cs, not code/simplify/keep/Keep.cs.");
+                                     "What follows code/ is the file's place inside this version's folder: code/Keep.cs, not code/simplify/keep/Keep.cs. " +
+                                     "Reply with surface.md as a FILE block of that name.");
                 GivePack("pack.md", "how the platform is worked with, and how an application on it is written and built: its language, what it targets, how it refers to the platform");
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit + ". Where it and pack.md differ, it is the one to follow");
-                if (a.Has("architecture.md")) Give("architecture.md", Architecture);
+                // A model that is given text gets the part of the architecture its piece needs: its own system, the systems
+                // it may use, the layers and the words. In the builds that did not fit a local model, the whole of it was
+                // 29 KB of a limit of 64, and the spec to build was 3 to 14.
+                string? itsPart = files || !a.Has("architecture.md") || Flow.SystemOf(n.Key) is not { } itsSystem ? null
+                    : Espalier.Architecture.PartFor(T.Read(a.Rel("architecture.md")), itsSystem["tree/".Length..]);
+                if (itsPart != null) Body($"architecture.md, {Architecture}. This is the part of it for this piece", itsPart);
+                else if (a.Has("architecture.md")) Give("architecture.md", Architecture);
                 Give($"{n.Key}/spec.md", "THE SPEC TO BUILD");
                 // The versions built before this one were found at fault, by the comparer, by the comparer of a piece
                 // that uses this one, or by the examiner: this builder is shown what was wrong.
@@ -552,13 +559,20 @@ static class Roles
                 var uses = new List<string>();
                 foreach (var u in n.UsesPieces.Concat(a.Nodes().Where(c => c.ParentKey == n.Key && !c.IsAlt).Select(c => c.Piece)).Distinct())
                     if (a.FindNode(u) is { } x)
-                        uses.Add($"{x.Piece}\n    OFFERS: {T.Get(x.L, "OFFERS")}\n    CODE: {(x.Chosen is { } c ? Slash(ChosenCode(a, x, c)) : "not built yet; rely on what it offers")}");
+                        uses.Add($"{x.Piece}\n    OFFERS: {T.Get(x.L, "OFFERS")}\n    CODE: {(x.Chosen is { } c ? Slash(ChosenCode(a, x, c)) : "not built yet; rely on what it offers")}" +
+                                 (files && x.Chosen is { } built && SurfaceFile(a, x, built) is { } listed ? $"\n    AS BUILT: {Slash(listed)} : the types and members to call in it" : ""));
                 if (uses.Count > 0) Body("the pieces it uses", string.Join("\n", uses));
-                // A model without tools cannot open the code of a piece it uses, so it is given that code.
+                // A model without tools cannot open the code of a piece it uses. It is given what that piece's builder
+                // listed as there to be called, and the code itself only where no such list was written.
                 if (!files)
                     foreach (var u in n.UsesPieces.Distinct())
-                        if (a.FindNode(u) is { Chosen: { } c } x && CodeText(ChosenCode(a, x, c)) is { Length: > 0 } code)
+                    {
+                        if (a.FindNode(u) is not { Chosen: { } c } x) continue;
+                        if (SurfaceFile(a, x, c) is { } surface)
+                            Body($"what {x.Piece} has to be called, as it was built: its types and members. Write against these, as its code is not given", T.ReadText(surface));
+                        else if (CodeText(ChosenCode(a, x, c)) is { Length: > 0 } code)
                             Body($"the code of {x.Piece}, which this piece is written against", code);
+                    }
                 if (files) GivePack("purpose-index.md", "what the platform provides. Search it for the members the spec names");
                 else
                 {
@@ -752,7 +766,7 @@ static class Roles
         {
             string examples = job.Role switch
             {
-                "builder" => "_out/flags/NEW-1.md, _out/points/NEW-1/point.md. The code itself goes in the working folder, not under _out/",
+                "builder" => "_out/surface.md, _out/flags/NEW-1.md, _out/points/NEW-1/point.md. The code itself goes in the working folder, not under _out/",
                 "comparer" => "_out/evidence/NEW-1/evidence.md, with raw output beside it, and _out/points/NEW-2/point.md",
                 "examiner" => "_out/evidence/NEW-1/evidence.md, _out/points/NEW-2/point.md",
                 "cataloger" => "_out/pack/parts.md, _out/pack/purpose-index.md, _out/requests/NEW-1.md",
@@ -879,6 +893,17 @@ static class Roles
         }
         return sb.ToString();
     }
+
+    /// <summary>The file in which the builder of a piece's chosen version listed what is there to be called, where it wrote one.</summary>
+    static string? SurfaceFile(App a, Node x, string chosen)
+    {
+        var owner = chosen.Contains("/alt-") ? a.FindNode(chosen[..chosen.LastIndexOf('/')]) ?? x : x;
+        string file = Path.Combine(Path.GetDirectoryName(owner.VersionFile(chosen.Split('/')[^1]))!, SurfaceName);
+        return File.Exists(file) && new FileInfo(file).Length > 0 ? file : null;
+    }
+
+    /// <summary>What a version has to be called, as its builder listed it: a file beside the version's record.</summary>
+    public const string SurfaceName = "surface.md";
 
     static string ChosenCode(App a, Node x, string chosen)
     {
@@ -1079,8 +1104,11 @@ static class Roles
         var forPack = new Dictionary<string, string>();      // what a role hands in for the pack; put in place below
         static string Plain(string? x) => Regex.Replace((x ?? "").ToLowerInvariant(), @"[^a-z0-9]+", " ").Trim();
         static bool None(string s) => s.Trim().Length == 0 || s.Trim().TrimEnd('.').ToUpperInvariant() is "NONE" or "NOTHING";
+        string surfaceText = "";
         foreach (var f in files)
         {
+            // What a builder lists as there to be called is kept beside its version's record, once that record is written.
+            if (job.Role == "builder" && f.Path == SurfaceName) { surfaceText = f.Content; continue; }
             bool bad = f.Path.Contains("..") || f.Path.Contains(':') || f.Path.StartsWith('/');
             bool spec = f.Path.EndsWith("/spec.md") && (f.Path == job.Target + "/spec.md" || f.Path.StartsWith(job.Target + "/"));
             bool mine = Regex.Match(f.Path, @"[PFRE]\d+").Value is { Length: > 0 } id && created.Contains(id);
@@ -1817,7 +1845,8 @@ static class Roles
                         T.Write(guess.File, guess.L);
                     }
                 }
-                T.Write(n.VersionFile(job.Variant), v);
+                n.WriteVersion(job.Variant, v);
+                if (surfaceText.Trim().Length > 0) T.WriteText(Path.Combine(Path.GetDirectoryName(n.VersionFile(job.Variant))!, SurfaceName), surfaceText.TrimEnd() + "\n");
                 if (specWrittenSince) return "ok (set aside: its spec was written again while it was being built)" + extra;
                 if (n.State == "bound") n.Set("STATE", "building");
                 // A fault it found in the chosen version of a piece it uses or holds. The builder has not run that piece on
@@ -1943,8 +1972,8 @@ static class Roles
                 // was tried. An aim that was missed is one issue however often it is measured, and it is weighed with the
                 // options kept for it. What was seen where a degree is left open is kept too, and is no issue at all.
                 int met = 0, missed = 0;
-                string versionFile = tried.Length > 0 ? n.VersionFile(tried.Split('/')[^1]) : "";
-                var record = versionFile.Length > 0 ? T.Read(versionFile) : new List<string>();
+                string triedName = tried.Length > 0 ? tried.Split('/')[^1] : "";
+                var record = triedName.Length > 0 ? T.Read(n.VersionFile(triedName)) : new List<string>();
                 int before = record.Count;
                 foreach (string line in T.LabelAll(rest, "AIM").SelectMany(x => x.Split('\n')).Select(T.OneLine))
                 {
@@ -1980,7 +2009,7 @@ static class Roles
                 foreach (string line in T.LabelAll(rest, "SAW").SelectMany(x => x.Split('\n')).Select(T.OneLine))
                     if (Regex.Match(line, @"^\W*(\d+)\W+(.+)$") is { Success: true } s)
                         T.Add(record, Flow.Saw, $"{s.Groups[1].Value} | {s.Groups[2].Value.Trim()} | {evidence}");
-                if (before > 0 && record.Count > before) T.Write(versionFile, record);
+                if (before > 0 && record.Count > before) n.WriteVersion(triedName, record);
                 return $"ok ({faults.Count} {(faults.Count == 1 ? "fault" : "faults")}"
                      + (met + missed > 0 ? $", {met + missed} {(met + missed == 1 ? "aim" : "aims")} measured and {missed} missed" : "")
                      + (raisedIssues.Count > 0 ? $", to be weighed: {string.Join(", ", raisedIssues)}" : "")

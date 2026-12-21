@@ -78,6 +78,45 @@ static class Architecture
         return (brief, proposed, others);
     }
 
+    /// <summary>
+    /// The part of architecture.md that the builder of a piece in one system needs, for a model that is given text
+    /// and opens no files: what the application is in short, the layers, the words, that system, and the systems it
+    /// may use. The other systems, the choices, the flows, the traces and the shapes that were not chosen are left
+    /// out. Null where the system is not found under Systems, so that the whole is given.
+    /// </summary>
+    public static string? PartFor(IReadOnlyList<string> lines, string system)
+    {
+        var mine = Parse(lines).Proposed.Systems.FirstOrDefault(s => Same(s.Name, system));
+        if (mine.Name == null) return null;
+        var wanted = new HashSet<string>(mine.Uses, StringComparer.OrdinalIgnoreCase) { mine.Name };
+        static bool Whole(string section) => section is "in short" or "layers" or "words" or "names";
+        var keep = new List<string>();
+        string section = "";
+        bool inWanted = false, found = false;
+        foreach (string line in lines)
+        {
+            if (line.StartsWith("## "))
+            {
+                section = line[3..].Trim().ToLowerInvariant();
+                inWanted = false;
+                if (Whole(section) || section == "systems") keep.Add(line);
+            }
+            else if (section.Length == 0 || Whole(section)) keep.Add(line);
+            else if (section == "systems")
+            {
+                if (Labeled.Match(line.Trim()) is { Success: true } m && m.Groups[1].Value == "SYSTEM")
+                {
+                    string name = m.Groups[2].Value.Split(" : ")[0].Trim();
+                    inWanted = wanted.Contains(name);
+                    found |= Same(name, mine.Name);
+                }
+                if (inWanted) keep.Add(line);
+            }
+        }
+        if (!found) return null;
+        return string.Join("\n", keep).TrimEnd() + "\n\n(The rest of architecture.md is left out here: the other systems, the choices, the flows, the traces and the shapes that were not chosen.)";
+    }
+
     static string E(string s) => WebUtility.HtmlEncode(s);
     static string N(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
     static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);

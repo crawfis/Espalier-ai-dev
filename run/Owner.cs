@@ -263,7 +263,7 @@ static class Owner
         {
             var record = T.Read(root.VersionFile(name));
             T.Set(record, Flow.Accepted, $"{T.Now()} : by {who}{(T.OneLine(note).Length > 0 ? " : " + T.OneLine(note) : "")}");
-            T.Write(root.VersionFile(name), record);
+            root.WriteVersion(name, record);
             a.Ledger("owner", who, $"{root.Piece}/{name}", "", 0, "accepted" + (T.OneLine(note).Length > 0 ? ": " + T.OneLine(note) : ""));
         }
         int later = a.Issues().Count(i => i.State == "later");

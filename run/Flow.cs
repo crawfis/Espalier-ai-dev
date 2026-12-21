@@ -568,7 +568,7 @@ static class Flow
         if (issues.Any(i => i.Aim.Length == 0 && i.State is "found" or "fix" or "asked")) return;
         int later = issues.Count(i => i.State == "later");
         T.Set(record, Kept, $"{T.Now()} : it was examined ({examined.Split(' ').ElementAtOrDefault(1)}) and nothing was left to fix; {later} {(later == 1 ? "issue was" : "issues were")} kept for later");
-        T.Write(root.VersionFile(name), record);
+        root.WriteVersion(name, record);
         a.Ledger("espalier", "-", chosen, "", 0, $"kept: nothing was left to fix, {later} for later");
     }
 
@@ -593,12 +593,15 @@ static class Flow
         var later = issues.Where(i => i.State == "later" && i.Rounds < 2 && i.On.Any(Exists))
             .OrderBy(i => i.Level).ThenBy(i => i.Rank).ThenBy(i => i.Id, StringComparer.Ordinal).ToList();
         if (later.Count == 0) return null;
-        string? system = SystemOf("tree/" + later[0].On.First(Exists));
+        // The most serious one is taken whatever it names. With it go the others whose pieces all lie in the systems
+        // it names, so that each of those systems is read and built again once for all of them.
+        var systems = later[0].On.Where(Exists).Select(p => SystemOf("tree/" + p)).Distinct().ToList();
         var said = new List<string>();
-        foreach (var i in later.Where(i => i.On.Where(Exists).All(p => SystemOf("tree/" + p) == system)))
+        foreach (var i in later.Where(i => i.On.Where(Exists).All(p => systems.Contains(SystemOf("tree/" + p)))))
             if (new Issue(a, i.Id) is { State: "later" } now) said.Add(Fix(a, now));
+        string where = string.Join(", ", systems.Select(s => s is { Length: > 5 } ? s["tree/".Length..] : "the application"));
         return said.Count == 0 ? null
-            : $"Nothing more pressing is left, so the issues kept for later in {(system ?? "tree")["tree/".Length..]} are taken up, most serious first: {string.Join("; ", said)}.";
+            : $"Nothing more pressing is left, so the issues kept for later in {where} are taken up, most serious first: {string.Join("; ", said)}.";
     }
 
     /// <summary>The outfit has been written with the survey in hand: it says what comes from outside the platform.</summary>
@@ -712,12 +715,13 @@ static class Flow
     }
 
     /// <summary>
-    /// The piece that this one uses, or that sits under it, whose chosen version was written after one of this
-    /// piece's own versions. Such a version cannot have been built on it. Null where there is none.
+    /// The piece that this one uses, or that sits under it, whose chosen version was built after one of this
+    /// piece's own versions. Such a version cannot have been built on it. Null where there is none. When a version
+    /// was built is on its record, and not the time of the record's file, which Espalier writes again for other reasons.
     /// </summary>
     static string? BuiltBefore(App a, List<Node> nodes, Node n)
     {
-        var oldest = n.Live().Min(v => File.GetLastWriteTimeUtc(n.VersionFile(v.Name)));
+        var oldest = n.Live().Min(v => n.BuiltAt(v.Name));
         foreach (string piece in n.UsesPieces.Concat(nodes.Where(k => k.ParentKey == n.Key && !k.IsAlt).Select(k => k.Piece)).Distinct())
         {
             if (a.FindNode(piece) is not { State: "chosen", Chosen: { } chosen } u) continue;
@@ -725,7 +729,7 @@ static class Flow
             // The chosen version may be one of a different spec for the same piece.
             var holder = nodes.FirstOrDefault(x => (x.Key == u.Key || (x.ParentKey == u.Key && x.IsAlt)) && chosen == $"{x.Piece}/{name}") ?? u;
             string file = holder.VersionFile(name);
-            if (File.Exists(file) && File.GetLastWriteTimeUtc(file) > oldest) return piece;
+            if (File.Exists(file) && holder.BuiltAt(name) > oldest) return piece;
         }
         return null;
     }

@@ -226,3 +226,18 @@ to 30 seconds, measured in the published build".
 65. An issue carries `AIM` where it is an aim that was missed, and `OPTION` for the
     kept option that is taken.
 66. `architecture.md` may have `## Options kept open`.
+
+After the first run of changes 62 to 66 on a model (RUNS.md, 2026-12-18). Espalier took
+the time of a version's record file as when the version was built. A trial wrote one
+`SAW` line on a record, and the 53 versions built on that version were set aside.
+
+67. A version's record carries `BUILT AT`. Espalier adds it when it first writes a
+    record, from the time the file had, and no longer reads the file's time where the
+    line is there.
+
+After counting what the local models had built (RUNS.md, 2026-12-21): 21 of 27 builds
+offered to one were longer than its context, and the code of the pieces a build uses
+was the largest part that varied.
+
+68. A version may have `surface.md` beside its record: what it has to be called, as its
+    builder listed it.

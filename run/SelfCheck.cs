@@ -1821,6 +1821,12 @@ static class SelfCheck
             File_("evidence/NEW-1/evidence.md", "Filled the pond from a program that prints what it did.") + "EVIDENCE: NEW-1\nTRIED: 2\nFAULT: NONE\n" + string.Join("\n", said) + "\nNOT TRIED: NONE\nPOINTS: NONE\n",
             a.NewCallDir("examiner", "tree/pond", "s-opus"));
         Issue Now31(Issue i) => new(a, i.Id);
+        // A boat is built on the pond, five minutes after the pond was.
+        Spec("tree/boat", Leaf("boat", "bound", "USES: piece pond : the water it floats on"));
+        Version("tree/boat", "v1", "s-opus", "RAN: floated one boat");
+        Chosen("tree/boat", "v1");
+        File.SetLastWriteTimeUtc(N("tree/pond").VersionFile("v1"), DateTime.UtcNow.AddMinutes(-10));
+        File.SetLastWriteTimeUtc(N("tree/boat").VersionFile("v1"), DateTime.UtcNow.AddMinutes(-5));
         int issues31 = a.Issues().Count;
         string first31 = Try31("AIM: 91 MISSED: a pond ten paces wide took 9 minutes to fill", "AIM: 92 missed: it was drawn in two goes", "AIM: 94 MET: 40 fish were counted in a second", "SAW: 93: a park with 300 ponds opened in 4 seconds");
         var slowFill = a.Issues().First(i => i.Aim == "91" && i.Open);
@@ -1832,6 +1838,12 @@ static class SelfCheck
               && T.All(pondRecord, Flow.Saw).SequenceEqual(new[] { $"93 | a park with 300 ponds opened in 4 seconds | {slowFill.Evidence}" })
               && (T.Get(N("tree/pond").L, Flow.Tried) ?? "").EndsWith("faults 0"),
             "an aim is measured and is no fault: one that was missed becomes one issue to be weighed, and one that was met, and what was seen where a degree is left open, are only written on the record of the version tried");
+        // The trial wrote on the record of the pond's version. That is not the pond being built again. In the first run
+        // with aims on a model, one such line set aside 53 versions that were built on the version it was written on.
+        Flow.Tidy(a);
+        Check(N("tree/boat").State == "chosen" && N("tree/boat").Live().Count == 1
+              && N("tree/pond").BuiltAt("v1") < N("tree/boat").BuiltAt("v1") && File.GetLastWriteTimeUtc(N("tree/pond").VersionFile("v1")) > N("tree/boat").BuiltAt("v1"),
+            "writing what a trial measured on a version's record does not make the version look built again: when it was built is on the record, and what was built on it stands");
         string task31 = Roles.Prepare(a, new Job("triage", "app", "s-opus", "by-hand"), a.NewCallDir("triage", "app", "s-opus")).Message;
         Check(task31.Contains("IT IS AN AIM THAT WAS MISSED, NOT A BROKEN PROMISE: sentence 91 of the frame, the owner's: The pond fills in about a minute, if it can.\n    IF IT CANNOT BE MET, THE OPTIONS KEPT:\n      1. Show how full it is, and let the filling be stopped.\n      2. Fill a smaller pond, and say so.")
               && task31.Contains("sentence 92 of the frame, put in by a role: A pond up to ten paces wide is drawn at once.\n    IF IT CANNOT BE MET, THE OPTIONS KEPT:\n      1. Draw it in parts."),
@@ -1860,9 +1872,72 @@ static class SelfCheck
         Check(second31 == $"ok (0 faults, 2 aims measured and 1 missed; gone: {slowFill.Id}; still so after a fix: {twoGoes.Id})"
               && Now31(slowFill).State == "gone" && Now31(twoGoes) is { State: "found", Rounds: 1 } && T.All(Now31(twoGoes).L, "ALSO SEEN").Count == 1 && a.Issues().Count(i => i.Aim == "92") == 1,
             "an aim that is measured again and met closes its issue, and one still missed after an option was taken is weighed again and stays one issue; neither is closed by going unmentioned");
+        Flow.Tidy(a);
+        Check(N("tree/boat").State == "bound" && N("tree/boat").Versions().Any(v => T.Get(v.L, "SUPERSEDED") == "pond was built again after it"),
+            "a piece is still set aside when what it was built on is really built again");
         string shape31 = Roles.Prepare(a, new Job("architect", "app", "s-opus", ""), a.NewCallDir("architect", "app", "s-opus")).Message;
         Check(shape31.Contains("the options kept for when an aim or a limit cannot be met") && shape31.Contains($"{quick31}: The pond fills in about a minute, if it can.\n    1. Show how full it is, and let the filling be stopped.\n    2. Fill a smaller pond, and say so."),
             "the architect is shown the options that are kept, so that it can say which ones its shape would rule out");
+
+        // An issue kept for later may name pieces in more than one system. In the first run of this on a model such an
+        // issue was the most serious one: it was never taken, and the two behind it were held back with it.
+        foreach (var open in a.Issues().Where(i => i.State is "found" or "fix" or "later")) open.Set("STATE", "dropped");
+        Version("tree/boat", "v2", "s-opus", "RAN: floated one boat");
+        Chosen("tree/boat", "v2");
+        Chosen("tree", "v9");
+        N("tree").Set("EXAMINED", "maze/v9 E0001 faults 0");
+        var sinks = Found29("the boat sinks when the pond is full", "boat");
+        var oars = Found29("the boat has no oars", "boat");
+        var lamp = Found29("the yard has no lamp", "yard");
+        Weigh29(Said29(sinks, "MINOR", "pond, boat", "Raise the boat's sides, and stop the pond a hand below its bank."), Said29(oars, "NICE TO HAVE", "boat", "Add two oars."),
+            Said29(lamp, "MINOR", "yard", "Hang a lamp."), $"LATER ORDER: {sinks.Id}, {lamp.Id}, {oars.Id}");
+        string? across31 = Flow.WhenQuiet(a);
+        Check(across31 != null && across31.Contains("the issues kept for later in pond, boat are taken up") && Now29(sinks).State == "fix" && Now29(oars).State == "fix" && Now29(lamp).State == "later"
+              && N("tree/pond").Live().Count == 0 && N("tree/boat").Live().Count == 0,
+            "the most serious issue kept for later is taken up though it names pieces in more than one system, and with it the others that lie in those systems");
+
+        // 32. A model that is given text and opens no files. Its builds did not fit: 21 of the 22 offered in the
+        // application built so far. It is given the part of the architecture its piece needs, and what a piece it uses
+        // has to be called in place of that piece's code.
+        var shape32 = new[]
+        {
+            "ARCHITECTURE: maze", "", "## In short", "A park with a pond.", "", "## Choices", "A pond and not a lake, because a lake needs a shore.", "",
+            "## Layers", "LAYER water : what holds water", "LAYER craft : what floats or stands", "",
+            "## Systems", "SYSTEM: pond : LAYER water : holds the water", "USES: nothing", "NAMESPACE: Park.Pond", "OFFERS:", "Fill: fills the pond to its bank.", "",
+            "SYSTEM: boat : LAYER craft : floats on the pond", "USES: pond", "NAMESPACE: Park.Boat", "OFFERS:", "Float: sets one boat on the water.", "",
+            "SYSTEM: yard : LAYER craft : a place to stand", "USES: nothing", "NAMESPACE: Park.Yard", "OFFERS:", "Stand: holds one person.", "",
+            "## Words", "bank: the edge of the pond.", "", "## Other shapes", "SHAPE: lake : one water for everything", "SYSTEM: lake : LAYER water : all of it",
+        };
+        T.Write(a.Rel("architecture.md"), shape32);
+        string part32 = Architecture.PartFor(shape32, "boat") ?? "";
+        Check(part32.Contains("SYSTEM: boat : LAYER craft") && part32.Contains("NAMESPACE: Park.Pond") && part32.Contains("Fill: fills the pond to its bank.") && part32.Contains("LAYER craft : what floats or stands")
+              && part32.Contains("bank: the edge of the pond.") && part32.Contains("A park with a pond.") && part32.StartsWith("ARCHITECTURE: maze")
+              && !part32.Contains("yard") && !part32.Contains("## Choices") && !part32.Contains("lake") && Architecture.PartFor(shape32, "shed") == null,
+            "the part of the architecture for one system is that system, the systems it may use, the layers, the words and what the application is in short; a system it does not hold gives nothing, so that the whole is given");
+        // The pond is built by a model without tools, which lists what the pond has to be called.
+        string built32 = Roles.Apply(a, new Job("builder", "tree/pond", "s-small", "v3"),
+            File_("code/Pond.cs", "namespace Park.Pond;", "public sealed class Pond { int depth; public bool Fill(int paces) { depth = paces; return true; } }") +
+            File_("surface.md", "Pond", "  Fill(int paces) : bool, true when the pond is full") +
+            "VERSION: pond/v3\nUSED: NONE\nNOT USED: NONE\nASSUMES: NONE\nFLAGS: NONE\nRAN: NOT RUN : no tools\n", a.NewCallDir("builder", "tree/pond", "s-small"));
+        string surface32 = Path.Combine(Path.GetDirectoryName(N("tree/pond").VersionFile("v3"))!, "surface.md");
+        Check(built32.StartsWith("ok") && T.ReadText(surface32).Trim() == "Pond\n  Fill(int paces) : bool, true when the pond is full" && File.Exists(Path.Combine(N("tree/pond").CodeDir("v3"), "Pond.cs"))
+              && !File.Exists(Path.Combine(N("tree/pond").CodeDir("v3"), "surface.md")),
+            "what a builder lists as there to be called is kept beside its version's record, and not among the code");
+        // Before that version is chosen the boat's builder is given the pond's code, as it always was. After, the list.
+        Version("tree/pond", "v2", "s-opus", "RAN: built and ran on one pond");
+        T.WriteText(Path.Combine(N("tree/pond").CodeDir("v2"), "Pond.cs"), "public sealed class OldPond { }");
+        Chosen("tree/pond", "v2");
+        string Task32(string model) => Roles.Prepare(a, new Job("builder", "tree/boat", model, "v3"), a.NewCallDir("builder", "tree/boat", model)).Message;
+        string withCode32 = Task32("s-small");
+        Chosen("tree/pond", "v3");
+        string lean32 = Task32("s-small"), full32 = Task32("s-opus");
+        Check(withCode32.Contains("the code of pond, which this piece is written against") && withCode32.Contains("OldPond")
+              && lean32.Contains("what pond has to be called, as it was built") && lean32.Contains("Fill(int paces) : bool, true when the pond is full") && !lean32.Contains("the code of pond") && !lean32.Contains("int depth")
+              && full32.Contains($"AS BUILT: {surface32.Replace('\\', '/')}") && !full32.Contains("Fill(int paces)"),
+            "a builder without tools is given what a piece it uses has to be called in place of that piece's code, where its builder listed it; one with tools is given where the list is");
+        Check(lean32.Contains("This is the part of it for this piece") && lean32.Contains("SYSTEM: boat : LAYER craft") && lean32.Contains("NAMESPACE: Park.Pond") && !lean32.Contains("SYSTEM: yard") && !lean32.Contains("## Choices")
+              && full32.Contains("architecture.md : architecture.md, the layers") && !full32.Contains("This is the part of it for this piece"),
+            "a builder without tools is given the part of the architecture its piece needs, and one with tools is given the file");
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

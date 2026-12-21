@@ -146,6 +146,18 @@ time, with a list of all of them on the left, grouped by what is needed from you
   can be brought back, and it is used to settle the same question if it comes up again.
 - **Dropped.** Questions that no longer arise. Any of them can be brought back.
 
+These are the **Decisions** view. Across the top of the page are three more:
+
+- **Now.** What waits on you, the build to try, what is running, and the last things
+  that happened. The page opens on it when nothing waits to be answered.
+- **Running.** Each call that is running, and how long it has taken against the usual
+  for its role on its model. What is ready next, why the rest waits, and the last
+  calls. A call opens on a page of its own: what its log says it has done so far, the
+  task it was given, and its files.
+- **Files.** The description, the frame, the survey, the architecture, the outfit, the
+  seats, the requests and the board. A point named in one is a link. A file that waits
+  to be written again says why, and says so while it is being written.
+
 The first time, the framer writes the frame from your description, which takes several
 minutes, and its questions then appear. A strip under the header says what is running.
 What the application is delivered as, and what it is built with, are chosen later, by
@@ -183,6 +195,7 @@ is folded away on its own page, and the front page asks for nothing. Nothing nee
 answer then. When it has finished, the page goes to the read-back by itself. At any
 other time, a strip under the header names each call that is running and for how long.
 A read-back that waits for you is answered before the questions are looked over.
+The Running view has the whole of it.
 
 After each one the page moves to the next of the same kind. While the page is open, an
 answer is read back within about a minute, and the page shows what each model asks as
@@ -204,8 +217,11 @@ top of the page shows what is running.
 ### 4. Go on past the questions
 
 When the page has nothing left for you, the questions are settled for now. The page runs
-only the roles that deal with answers, and the outfitter. The rest are started from the
-console:
+only the roles that deal with answers, and the outfitter, until you say otherwise. On its
+Running view, **Run every role** has it run whatever becomes ready, as `espalier run`
+would, until you switch it back or close the page. It is off each time the page opens.
+**Start now** beside a call that is ready starts that one call, as `espalier call` does.
+The same can be done from the console:
 
 ```
 .espalier\espalier ready                  what is ready now, without starting anything
@@ -217,7 +233,9 @@ console:
 `run` reads what is ready from the state, starts those role calls side by side, turns each
 reply into state, and goes round again. It prints one line when a call starts and one
 when it ends, and stops when nothing is ready. It never stops to wait for you. One run
-at a time works on an application, and the open page counts as one.
+at a time works on an application, and the open page counts as one. A page opened while
+a run is going records only, and says so. That run takes up what you record, and the
+page's Running view can ask it to stop.
 
 A single `call` is not a run, so it can go beside one, and several can go at once from
 separate consoles. Whatever one console has running, no other starts again: a run leaves

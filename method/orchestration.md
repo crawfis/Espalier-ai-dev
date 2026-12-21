@@ -269,7 +269,8 @@ Correct these by number.
 24. The collision models run one after another, not side by side, so that the second
     is shown what the first raised.
 25. One scheduler at a time in an application. The answering page runs the roles that
-    deal with an answer while it is open, and a second `espalier run` is refused.
+    deal with an answer while it is open, and a second `espalier run` is refused. A page
+    opened while a run is going records only, and the run takes up what it records.
 26. The answering page shows one point at a time and leads with what is asked of the
     person now. Once they have answered, that is what a model asked about the answer,
     with a box for each reply; the question and the read-back are beside it or folded
@@ -682,3 +683,14 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      of the code of a piece it uses, and one with tools is told where it is. A version
      with no list is given as code, as before. In those 21 builds the code of the
      pieces used was 15 to 133 KB.
+124. The page has views beside the decisions: what waits on the person and what is
+     going on now, what is running and what is ready, and the application's files. They
+     only read. The page opens on what waits to be answered, and on what is going on when
+     nothing does. In the trial application the board was 848 lines, and what came
+     after the questions could be seen only there or in the files (tenet 3).
+125. The page can start work. A switch has it run every role, as `espalier run` would,
+     and it is off each time the page opens, so no model is called until the person
+     turns it on. One ready call can be started from it, as `espalier call` starts it,
+     and a run in another console can be asked to stop. Before this, going from the
+     questions to the build meant closing the page, since only one scheduler runs in an
+     application (rule 25).

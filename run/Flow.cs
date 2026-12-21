@@ -495,7 +495,8 @@ static class Flow
     /// builder is given the issue. A piece with parts is fixed in its spec, which is read again with
     /// the issue in hand. An issue is sent twice at most; after that, or where it names no piece that
     /// exists, it waits for the owner. Issues kept for later that name only pieces now being built
-    /// again are fixed with it, so a piece is given all of its issues together.
+    /// again are fixed with it, so a piece is given all of its issues together, except one that waits
+    /// on a request to the platform.
     /// </summary>
     public static string Fix(App a, Issue issue)
     {
@@ -531,7 +532,7 @@ static class Flow
         T.Set(issue.L, "ROUNDS", round.ToString());
         issue.Set("STATE", "fix");
         var with = new List<string>();
-        foreach (var other in a.Issues().Where(o => o.Id != issue.Id && o.State == "later" && o.Rounds < 2 && o.On.Count > 0 && o.On.All(sent.Contains)))
+        foreach (var other in a.Issues().Where(o => o.Id != issue.Id && o.State == "later" && o.Rounds < 2 && !o.Held && o.On.Count > 0 && o.On.All(sent.Contains)))
         {
             T.Set(other.L, "ROUNDS", (other.Rounds + 1).ToString());
             other.Set("STATE", "fix");
@@ -590,7 +591,8 @@ static class Flow
         var issues = a.Issues();
         if (issues.Any(i => i.State is "found" or "fix")) return null;
         bool Exists(string piece) => a.FindNode(piece) is { IsAlt: false };
-        var later = issues.Where(i => i.State == "later" && i.Rounds < 2 && i.On.Any(Exists))
+        // One that waits on a request to the platform is passed over until the request is decided: nothing built before then can mend it.
+        var later = issues.Where(i => i.State == "later" && i.Rounds < 2 && !i.Held && i.On.Any(Exists))
             .OrderBy(i => i.Level).ThenBy(i => i.Rank).ThenBy(i => i.Id, StringComparer.Ordinal).ToList();
         if (later.Count == 0) return null;
         // The most serious one is taken whatever it names. With it go the others whose pieces all lie in the systems
@@ -688,6 +690,24 @@ static class Flow
     }
 
     /// <summary>
+    /// An issue kept for later that waited on a request the platform's maintainer then declined cannot be
+    /// mended the way triage said. It waits for the owner, and what it waited on is kept as WAITED ON, so
+    /// that the owner can keep it for later again. One whose request was merged is left kept for later,
+    /// and a run takes it up as it does any other.
+    /// </summary>
+    public static void TidyDeclined(App a)
+    {
+        foreach (var i in a.Issues().Where(i => i.State == "later" && i.RequestState == "declined"))
+        {
+            string request = i.WaitsOn;
+            T.Remove(i.L, Issue.WaitsOnLabel);
+            T.Set(i.L, "WAITED ON", $"{request} declined");
+            T.Set(i.L, "BECAUSE", $"{request}, the request to the platform it waited on, was declined. {T.Get(i.L, "BECAUSE")}".Trim());
+            i.Set("STATE", "asked");
+        }
+    }
+
+    /// <summary>
     /// The platform moved to a new commit and the pack is level with it. An open request names the files
     /// of the platform it is about. Where one of those has changed since the request was written or last
     /// looked at, the platform may now meet it: it is looked at again, and whoever looks is told which
@@ -770,6 +790,7 @@ static class Flow
         TidyPack(a);
         TidyBindings(a);
         TidyRequests(a);
+        TidyDeclined(a);
         TidyCompared(a);
         TidyKept(a);
         var calls = a.Calls();

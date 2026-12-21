@@ -1817,7 +1817,7 @@ static class Roles
                         T.Write(guess.File, guess.L);
                     }
                 }
-                T.Write(n.VersionFile(job.Variant), v);
+                n.WriteVersion(job.Variant, v);
                 if (specWrittenSince) return "ok (set aside: its spec was written again while it was being built)" + extra;
                 if (n.State == "bound") n.Set("STATE", "building");
                 // A fault it found in the chosen version of a piece it uses or holds. The builder has not run that piece on
@@ -1943,8 +1943,8 @@ static class Roles
                 // was tried. An aim that was missed is one issue however often it is measured, and it is weighed with the
                 // options kept for it. What was seen where a degree is left open is kept too, and is no issue at all.
                 int met = 0, missed = 0;
-                string versionFile = tried.Length > 0 ? n.VersionFile(tried.Split('/')[^1]) : "";
-                var record = versionFile.Length > 0 ? T.Read(versionFile) : new List<string>();
+                string triedName = tried.Length > 0 ? tried.Split('/')[^1] : "";
+                var record = triedName.Length > 0 ? T.Read(n.VersionFile(triedName)) : new List<string>();
                 int before = record.Count;
                 foreach (string line in T.LabelAll(rest, "AIM").SelectMany(x => x.Split('\n')).Select(T.OneLine))
                 {
@@ -1980,7 +1980,7 @@ static class Roles
                 foreach (string line in T.LabelAll(rest, "SAW").SelectMany(x => x.Split('\n')).Select(T.OneLine))
                     if (Regex.Match(line, @"^\W*(\d+)\W+(.+)$") is { Success: true } s)
                         T.Add(record, Flow.Saw, $"{s.Groups[1].Value} | {s.Groups[2].Value.Trim()} | {evidence}");
-                if (before > 0 && record.Count > before) T.Write(versionFile, record);
+                if (before > 0 && record.Count > before) n.WriteVersion(triedName, record);
                 return $"ok ({faults.Count} {(faults.Count == 1 ? "fault" : "faults")}"
                      + (met + missed > 0 ? $", {met + missed} {(met + missed == 1 ? "aim" : "aims")} measured and {missed} missed" : "")
                      + (raisedIssues.Count > 0 ? $", to be weighed: {string.Join(", ", raisedIssues)}" : "")

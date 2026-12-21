@@ -681,7 +681,37 @@ are on one platform and one application, and nothing in the method depends on ei
   its point, a missed aim is met with one of them, and the architect says which of them
   its shape would rule out. Run with scripted replies only: the self-check has 233
   cases, and each new rule was broken on purpose to see a case fail.
-- **Not run:** rules 115 to 119 on a model: a framer leaving a degree open, an examiner
+- **The first run of rules 103 to 119 on a model:** 2026-12-18, on the trial copy of the
+  application, which stood at an assembled build with every piece chosen and two issues
+  from the owner. 59 minutes, with nobody answering. Codex was over its limit until the
+  next afternoon and Gemini over its quota, so every call that did work was Claude's.
+  - **Each system was tried on its own (rule 109).** 13 trials by Claude Sonnet, most of
+    one to nine minutes and one of 32. Eleven named no fault and two named one each.
+  - **Triage weighed four issues in three calls (rules 104 to 106).** The owner's two
+    were kept for later, one at the owner's own weight. Of the two faults, one was kept
+    for later as minor and one was dropped as no issue. Nothing was sent back.
+  - **A build was kept (rule 107).** The application was assembled again, examined with
+    47 of its 48 promises tried and no fault, and kept with three issues for later.
+  - **A piece built again from the version it replaces is quick (rule 103).** 53 builds
+    took a median of 23 seconds. These were builds with nothing to change, as the next
+    line says, so this is the floor and not a measure of mending.
+  - **Fault: 53 versions were built again for nothing.** A trial wrote one line of what
+    it saw on the record of the version it tried. Espalier took the time of that file
+    as when the version was built, and set aside everything built on it. Rule 120.
+  - **Fault: the run ended with three issues kept for later and took up none.** The most
+    serious one named pieces in three systems. Rule 121.
+  - **The examiner used the new lines on a frame that has no aims.** On one system it
+    wrote that an aim was met (300 rooms in 108 ms) and on another what it saw, both
+    against a sentence still marked as a promise.
+  - **The local models built nothing.** All 12 builds offered to them were longer than
+    their context. In one such message of 74 KB the spec to build was 3 KB. The whole of
+    `architecture.md` was 29 KB, the code of a piece it uses 15 KB, and the code of the
+    version it replaces 8 KB.
+  - **A tool over its limit cost little.** Two calls to each failed in about four
+    seconds, and Gemini's builds went to another model in the seat. The collision check
+    was offered to Codex twice, and was not made.
+- **Not run:** rules 120 and 121 on a model; a piece mended for a real change; the run
+  going through issues kept for later; rules 115 to 119 on a model: a framer leaving a degree open, an examiner
   measuring an aim, triage taking a kept option, an architect saying which options its
   shape rules out; rule 113 on a model or on this machine; rule 114 on a model; rules 103
   to 112 on a model, but for triage weighing and merging: a builder mending a version,

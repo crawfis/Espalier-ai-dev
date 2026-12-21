@@ -420,6 +420,7 @@ FLAGS: <flag ids>
 RAN: <what was built and run, and the result>      or NOT RUN : <what stopped the builder>
 SUPERSEDED: <why>                       once its spec has been written again, or a fault was found in it
 WAS CHOSEN: yes                         kept by Espalier: it was the chosen version when it was set aside
+BUILT AT: <time>                        kept by Espalier: when the version was built. Where it is missing, the time of this file stands in
 KEPT: <time> : <why>                    kept by Espalier, on an assembled version: it was examined and nothing was left to fix
 ACCEPTED: <time> : by <who> : <words>   on an assembled version the owner accepted
 MEASURED: <frame statement> | met | missed | <what was measured> | <evidence id>     kept by Espalier, on a version that was tried: one line per aim

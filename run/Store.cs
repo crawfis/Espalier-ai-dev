@@ -108,6 +108,32 @@ class Node
     /// <summary>The line of a version's record that says it was the chosen one when it was set aside.</summary>
     public const string WasChosen = "WAS CHOSEN";
 
+    /// <summary>The line of a version's record that says when the version was built.</summary>
+    public const string BuiltAtLabel = "BUILT AT";
+
+    /// <summary>
+    /// When a version was built. Its record is written again when the version is set aside, kept, accepted or tried,
+    /// so the time of the record's file is not when it was built. A record from before the line was kept has none,
+    /// and then the file's time stands in for it, as it always did.
+    /// </summary>
+    public DateTime BuiltAt(string v)
+    {
+        string file = VersionFile(v);
+        return DateTime.TryParse(T.Get(T.Read(file), BuiltAtLabel), null, System.Globalization.DateTimeStyles.RoundtripKind, out var at)
+            ? at.ToUniversalTime() : File.GetLastWriteTimeUtc(file);
+    }
+
+    /// <summary>
+    /// Writes a version's record without changing when the version counts as built: a record with no such line is
+    /// given the time its file had, or this moment where it is new. Every write of a version's record goes through here.
+    /// </summary>
+    public void WriteVersion(string v, List<string> lines)
+    {
+        string file = VersionFile(v);
+        if (T.Get(lines, BuiltAtLabel) == null) T.Set(lines, BuiltAtLabel, (File.Exists(file) ? File.GetLastWriteTimeUtc(file) : DateTime.UtcNow).ToString("o"));
+        T.Write(file, lines);
+    }
+
     /// <summary>
     /// The version a new build of this spec starts from: the last one that was chosen and then set
     /// aside, or else the last one set aside. Null where nothing was built before, or its code is gone.
@@ -130,7 +156,7 @@ class Node
             T.Set(v.L, "SUPERSEDED", why);
             // The version that was built on is the one a later build of the piece starts from.
             if (chosen == $"{Piece}/{v.Name}") T.Set(v.L, WasChosen, "yes");
-            T.Write(VersionFile(v.Name), v.L);
+            WriteVersion(v.Name, v.L);
             // A guess made by a version that no longer counts is no longer held.
             foreach (var f in App.Items("flags", "F").Where(f => T.Get(f.L, "BY") == $"{Piece}/{v.Name}" && T.Get(f.L, "STATE") == "held"))
             {

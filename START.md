@@ -82,10 +82,11 @@ on every command is run in the application's folder, or anywhere under it, as
 
 Then:
 
-1. Write what you want built in `.espalier\description.md`, in your own words. What it
-   is for and who will use it matter most.
-2. Read `.espalier\roles.md`. It says which model holds each role and who answers which
+1. Read `.espalier\roles.md`. It says which model holds each role and who answers which
    kind of question. `method\layout.md` explains its lines.
+2. Say what you want built, in your own words. What it is for and who will use it matter
+   most. The answering page (step 3) opens on a box for it while nothing is written, or
+   write it in `.espalier\description.md`.
 
 For a platform with no pack yet, add `--platform <its folder>`. A pack is started at the
 `--pack` folder. The first run lists the platform's parts in the pack's `parts.md`,
@@ -126,8 +127,10 @@ The page is where the application is framed and its questions are answered:
 .espalier\espalier ask
 ```
 
-It opens in your browser and is served from this machine only. It shows one point at a
-time, with a list of all of them on the left, grouped by what is needed from you:
+It opens in your browser and is served from this machine only. While nothing is written
+of what you want built, it opens on **Start**, a box for it. What you write there is the
+description, as if you had written it in the file, and the framer starts from it. After
+that it shows one point at a time, with a list of all of them on the left, grouped by what is needed from you:
 
 - **Questions for you.** A box to tick for every choice, and one box for your own
   words. You are asked only what changes the shape of the application: what it is for,

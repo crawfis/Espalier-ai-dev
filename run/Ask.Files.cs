@@ -50,7 +50,9 @@ static partial class Ask
                           string.Join("", stale.Select(l => $"<li>{Linked(E(l))}</li>")) + "</ul></div>\n");
             if (key == "architecture" && a.Has("architecture.md"))
                 sb.Append("<p><a href=\"/files/architecture.html\">The architecture in short, with a diagram of each shape</a>, on a page of its own.</p>\n");
-            if (key == "description")
+            if (key == "description" && Unstarted(a))
+                sb.Append("<p class=\"hint\">Nothing is written here yet. Write it on <a href=\"/start\">Start</a>, or in this file.</p>\n");
+            else if (key == "description")
                 sb.Append("<p class=\"hint\">To add to it, say something about the whole application on <a href=\"/decisions\">Decisions</a>. Your words are added here as you give them.</p>\n");
             string text = ReadShared(a.Rel(shown.File));
             const int most = 400_000;

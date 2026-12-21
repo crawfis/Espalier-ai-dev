@@ -1945,11 +1945,22 @@ static class SelfCheck
         var home33 = Path.Combine(tmp, "third");
         var dir33 = Path.Combine(home33, App.StateFolder);
         T.Write(Path.Combine(dir33, "app.md"), new[] { "APP: third", "PACK: ../pack", "CODE: code" });
-        T.Write(Path.Combine(dir33, "description.md"), new[] { "A tool that draws a maze, once more." });
+        T.Write(Path.Combine(dir33, "description.md"), new[] { "> Write what you want built, in your own words, below these lines.", "" });
         T.Write(Path.Combine(dir33, "roles.md"), new[] { "owner: Tester", "framer: s-opus", "hold: cataloger" });
         var c33 = new App(espalier, home33);
         var runs33 = new PageRuns { Roles = true, Answering = new() { "answer-writer", "pushback" } };
         (string Status, string Type, string Content, string? Location) Get33(string path) => Ask.Respond(c33, "GET", path, "", "tok", runs33);
+        // With nothing written of what it is to be, the page opens on a box for it, and what is written there is the description.
+        var blank33 = Get33("/");
+        bool idle33 = Flow.Ready(c33, new List<string>()).All(j => j.Role != "framer");
+        string empty33 = Ask.Respond(c33, "POST", "/start", "token=tok&words=+", "tok", runs33).Content;
+        var described33 = Ask.Respond(c33, "POST", "/start", "token=tok&words=A+tool+that+draws+a+maze%2C+once+more.", "tok", runs33);
+        string text33 = T.ReadText(Path.Combine(dir33, "description.md"));
+        Check(blank33.Content.Contains("<h1>Start</h1>") && blank33.Content.Contains("action=\"/start\"") && blank33.Content.Contains("aria-current=\"page\">Start") && idle33
+              && empty33.Contains("Write what you want built first.") && described33.Location == "/?done=APP.described"
+              && text33.Contains("A tool that draws a maze, once more.") && !text33.Contains("Said later") && T.Read(c33.Rel("ledger.md")).Any(l => l.EndsWith("| owner | Tester | app | description.md | 0 | described"))
+              && Flow.Ready(c33, new List<string>()).Any(j => j.Role == "framer") && !Get33("/now").Content.Contains("href=\"/start\""),
+            "an application with nothing written opens on a box for it; what is written there is the description, as if written in the file, and the framer starts from it");
         var now33 = Get33("/");
         string running33 = Get33("/running").Content;
         var switched33 = Ask.Respond(c33, "POST", "/every", "token=tok&every=on", "tok", runs33);

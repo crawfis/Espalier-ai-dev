@@ -134,7 +134,7 @@ static partial class Ask
         {
             if (method == "GET" && path == "/version") return ("200 OK", "text/plain", Version(a), null);
             // "?done=P0003.replied" says what was just recorded, on the page that comes after it.
-            var done = Regex.Match(target, @"[?&]done=([PF]\d+|APP)\.(answered|replied|confirmed|decided|said|restored|oversee|stands|again|every|only|started|stop)\b");
+            var done = Regex.Match(target, @"[?&]done=([PF]\d+|APP)\.(answered|replied|confirmed|decided|said|restored|oversee|stands|again|every|only|started|stop|described)\b");
             string? said = !done.Success ? null : done.Groups[2].Value switch
             {
                 "answered" => $"{done.Groups[1].Value}: your answer was recorded. It is read back to you before it is settled.",
@@ -144,6 +144,10 @@ static partial class Ask
                 "restored" => $"{done.Groups[1].Value} was brought back.",
                 "stands" => $"{done.Groups[1].Value}: that stands.",
                 "again" => "The questions are looked over again with what you said in hand. What is done with them is read back to you as the first question.",
+                "described" => "What you wrote is the description now. " + (r.Roles && (r.Only()?.Contains("framer") ?? true)
+                    ? "The framer writes the frame from it, which takes several minutes, and its questions then appear here."
+                    : r.Beside ? "The run going in another console writes the frame from it."
+                    : "This page runs nothing as it was opened: start the framer under Running, or with espalier run."),
                 "every" => "This page now runs every role. Each call starts as it becomes ready.",
                 "only" => "This page now runs only the roles for answers. Calls already running finish.",
                 "started" => "The call was started. It is under Running now, and what came of it is said here when it ends.",
@@ -151,6 +155,9 @@ static partial class Ask
                 "oversee" => "All the questions will be looked over together, with every answer you have given. It takes a few minutes. What was done with them is read back to you as the first question.",
                 _ => $"{done.Groups[1].Value} was recorded.",
             };
+            // An application with nothing written of what it is to be opens on a box for it.
+            if (method == "GET" && (path == "/start" || path == "/" && Unstarted(a)))
+                return ("200 OK", "text/html", StartView(a, token, r, said), null);
             // The first thing waiting on the person, at its own address, so that a reload shows the same point.
             // While the questions are being rethought, the ones on hold are not led to.
             // The front, and the decisions, lead to it. With nothing waiting, the front is the view of now, unless the questions are being rethought.
@@ -191,6 +198,17 @@ static partial class Ask
                     return ("303 See Other", "text/plain", "Done.", Act(a, path, One, r));
                 }
                 catch (EspalierError e) { return ("200 OK", "text/html", RunningView(a, token, r, problem: e.Message), null); }
+            // What is to be built, written on the page as it would be in the file.
+            if (path == "/start")
+                try
+                {
+                    if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was recorded. This one is current.");
+                    if (One("words").Trim().Length == 0) throw new EspalierError("Write what you want built first.");
+                    bool first = Unstarted(a);
+                    Owner.Say(a, One("words"));
+                    return ("303 See Other", "text/plain", "Recorded.", first ? "/?done=APP.described" : "/?done=APP.said");
+                }
+                catch (EspalierError e) { return ("200 OK", "text/html", StartView(a, token, r, problem: e.Message, words: One("words")), null); }
             if (One("token") != token) return ("200 OK", "text/html", Page(a, token, runs, id, "That page was out of date, so nothing was recorded. This one is current.", typed), null);
             Point Named() => new Point(a, id) is { L.Count: > 0 } p ? p : throw new EspalierError($"No point {id}.");
             string group = Items(a).FirstOrDefault(i => i.Id == id)?.Group ?? "";
@@ -200,8 +218,9 @@ static partial class Ask
                 case "/say":
                     // Something about the whole application. The questions are rethought, so the person is taken off the one they were on.
                     if (One("whole").Trim().Length == 0) throw new EspalierError("Write what you want to say about the whole thing first.");
+                    bool firstWords = Unstarted(a);
                     Owner.Say(a, One("whole"));
-                    return ("303 See Other", "text/plain", "Recorded.", "/?done=APP.said");
+                    return ("303 See Other", "text/plain", "Recorded.", firstWords ? "/?done=APP.described" : "/?done=APP.said");
                 case "/oversee":
                     Owner.Oversee(a);
                     return ("303 See Other", "text/plain", "Recorded.", "/?done=APP.oversee");
@@ -450,7 +469,7 @@ static partial class Ask
         sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a>\n");
         sb.Append($"<span class=\"counts\">{N("asked")} asked about · {N("confirm")} to confirm · {Count(N("question"), "question")} · {N("working")} being worked on{(N("decided") > 0 ? $" · {N("decided")} decided for you" : "")} · {N("settled")} settled{(N("aside") > 0 ? $" · {N("aside")} set aside" : "")}{(N("dropped") > 0 ? $" · {N("dropped")} dropped" : "")}</span>\n");
         sb.Append($"<span class=\"runs\">{(runs ? (running.Count > 0 ? Count(running.Count, "call") + " running" : "nothing running") : "recording only: <code>espalier run</code> takes answers up")}</span></header>\n");
-        sb.Append(Tabs("decisions", waitsNow, running.Count));
+        sb.Append(Tabs("decisions", waitsNow, running.Count, Unstarted(a)));
         // What is running, where it can be seen. While the questions are rethought it says so in full, with how long it has been at it.
         if (hold is { } h)
         {

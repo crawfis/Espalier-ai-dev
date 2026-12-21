@@ -687,7 +687,11 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      going on now, what is running and what is ready, and the application's files. They
      only read. The page opens on what waits to be answered, and on what is going on when
      nothing does. In the trial application the board was 848 lines, and what came
-     after the questions could be seen only there or in the files (tenet 3).
+     after the questions could be seen only there or in the files (tenet 3). While
+     nothing is written of what the application is to be, the page opens on a box for
+     it, and what is written there is the description, as if written in the file. Before
+     this, the page of an application with no description said that nothing waited on
+     the person, and why nothing ran was only on Running.
 125. The page can start work. A switch has it run every role, as `espalier run` would,
      and it is off each time the page opens, so no model is called until the person
      turns it on. One ready call can be started from it, as `espalier call` starts it,

@@ -27,7 +27,7 @@ static partial class Ask
         var sb = new StringBuilder("<h1>Now</h1>\n<div class=\"cards\">\n");
 
         sb.Append("<section class=\"card\"><h2>Waiting on you</h2>\n");
-        if (waits.Count == 0) sb.Append("<p>Nothing waits on you.</p>\n");
+        if (waits.Count == 0) sb.Append(Unstarted(a) ? "<p>Nothing is written yet of what is to be built. <a href=\"/start\">Write it</a>, and the frame is written from it.</p>\n" : "<p>Nothing waits on you.</p>\n");
         else
         {
             sb.Append("<ul>" + string.Join("", waits.Take(8).Select(i => $"<li><a href=\"/{i.Id}\"><span class=\"id\">{i.Id}</span>{E(i.Title)}</a><br><span class=\"hint\">{E(titles[i.Group])}</span></li>")) + "</ul>\n");

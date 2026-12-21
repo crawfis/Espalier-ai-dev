@@ -357,6 +357,7 @@ tree/<system>/<piece>/spec.md
 tree/<system>/<piece>/binding.md         the binder's result for each named use
 tree/<system>/<piece>/alt-2/spec.md      a different mini-spec for the same piece
 tree/<system>/<piece>/versions/v1/version.md
+tree/<system>/<piece>/versions/v1/surface.md      what the version has to be called, as its builder listed it
 ```
 
 `spec.md`:
@@ -426,6 +427,13 @@ ACCEPTED: <time> : by <who> : <words>   on an assembled version the owner accept
 MEASURED: <frame statement> | met | missed | <what was measured> | <evidence id>     kept by Espalier, on a version that was tried: one line per aim
 SAW: <frame statement> | <what was seen> | <evidence id>                             the same, where a degree is left open
 ```
+
+Beside a version's record, `surface.md` is what the version has to be called, as its
+builder listed it: one line for each type another piece may use, and under it one line
+for each member, with its name, what it takes and what it gives back as the code writes
+them. A builder that is given text and opens no files gets this in place of the code of
+a piece it uses. A version built before this was kept has none, and then the code is
+given.
 
 A version is never deleted. When its spec changes, it is marked superseded and new
 versions take the next numbers. A version built from a spec that another call wrote again

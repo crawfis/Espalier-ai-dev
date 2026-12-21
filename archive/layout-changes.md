@@ -234,3 +234,10 @@ the time of a version's record file as when the version was built. A trial wrote
 67. A version's record carries `BUILT AT`. Espalier adds it when it first writes a
     record, from the time the file had, and no longer reads the file's time where the
     line is there.
+
+After counting what the local models had built (RUNS.md, 2026-12-21): 21 of 27 builds
+offered to one were longer than its context, and the code of the pieces a build uses
+was the largest part that varied.
+
+68. A version may have `surface.md` beside its record: what it has to be called, as its
+    builder listed it.

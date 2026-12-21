@@ -708,9 +708,32 @@ are on one platform and one application, and nothing in the method depends on ei
     `architecture.md` was 29 KB, the code of a piece it uses 15 KB, and the code of the
     version it replaces 8 KB.
   - **A tool over its limit cost little.** Two calls to each failed in about four
-    seconds, and Gemini's builds went to another model in the seat. The collision check
-    was offered to Codex twice, and was not made.
-- **Not run:** rules 120 and 121 on a model; a piece mended for a real change; the run
+    seconds, and Gemini's builds went to another model in the seat. Codex's turn at the
+    collision check failed twice. Claude Sonnet had made its own check of that batch
+    the day before.
+- **What the local models have built so far**, counted on 2026-12-21 from the records of
+  both applications. A local model here is given text and opens no files, so it cannot
+  build or run what it writes.
+  - **27 builds were offered to one.** 21 were longer than its context, 2 gave nothing
+    usable, and 4 were built. None of the 4 was ever chosen: three were in a set where
+    the comparer found a fault in every version, and one was set aside when the outfit
+    changed.
+  - **Why 21 did not fit.** The limit is 64 KB for the role and the message, which is
+    half of a 32,768 context at two bytes a token. The messages were 75 to 230 KB. In
+    each, the whole of `architecture.md` was 29 KB. The code of the pieces it uses was
+    15 to 133 KB, and the code of the version it replaces up to 130 KB. The spec to
+    build was 3 to 14 KB.
+  - **Rule 122** gives such a builder the part of the architecture for its piece. For
+    this application's 13 systems the part is 3 to 13 KB. With it, 7 of the 21 fit.
+  - **Rule 123** has every builder list what its version has to be called, and gives
+    such a builder that list in place of the code of a piece it uses. If the lists
+    came to about 4 KB a message, 11 of the 21 would fit. No list exists yet, so this
+    is a guess at their size and not a measure. Of the other 10, nine are pieces built
+    again from the version they replace, whose code is 9 to 130 KB, and one is an
+    assembly.
+  - **Not shown:** whether a local model's build is good enough to be chosen. Fitting
+    is the first thing in the way and not the only one.
+- **Not run:** rules 122 and 123 on a model; rules 120 and 121 on a model; a piece mended for a real change; the run
   going through issues kept for later; rules 115 to 119 on a model: a framer leaving a degree open, an examiner
   measuring an aim, triage taking a kept option, an architect saying which options its
   shape rules out; rule 113 on a model or on this machine; rule 114 on a model; rules 103

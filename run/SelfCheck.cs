@@ -1896,6 +1896,49 @@ static class SelfCheck
               && N("tree/pond").Live().Count == 0 && N("tree/boat").Live().Count == 0,
             "the most serious issue kept for later is taken up though it names pieces in more than one system, and with it the others that lie in those systems");
 
+        // 32. A model that is given text and opens no files. Its builds did not fit: 21 of the 22 offered in the
+        // application built so far. It is given the part of the architecture its piece needs, and what a piece it uses
+        // has to be called in place of that piece's code.
+        var shape32 = new[]
+        {
+            "ARCHITECTURE: maze", "", "## In short", "A park with a pond.", "", "## Choices", "A pond and not a lake, because a lake needs a shore.", "",
+            "## Layers", "LAYER water : what holds water", "LAYER craft : what floats or stands", "",
+            "## Systems", "SYSTEM: pond : LAYER water : holds the water", "USES: nothing", "NAMESPACE: Park.Pond", "OFFERS:", "Fill: fills the pond to its bank.", "",
+            "SYSTEM: boat : LAYER craft : floats on the pond", "USES: pond", "NAMESPACE: Park.Boat", "OFFERS:", "Float: sets one boat on the water.", "",
+            "SYSTEM: yard : LAYER craft : a place to stand", "USES: nothing", "NAMESPACE: Park.Yard", "OFFERS:", "Stand: holds one person.", "",
+            "## Words", "bank: the edge of the pond.", "", "## Other shapes", "SHAPE: lake : one water for everything", "SYSTEM: lake : LAYER water : all of it",
+        };
+        T.Write(a.Rel("architecture.md"), shape32);
+        string part32 = Architecture.PartFor(shape32, "boat") ?? "";
+        Check(part32.Contains("SYSTEM: boat : LAYER craft") && part32.Contains("NAMESPACE: Park.Pond") && part32.Contains("Fill: fills the pond to its bank.") && part32.Contains("LAYER craft : what floats or stands")
+              && part32.Contains("bank: the edge of the pond.") && part32.Contains("A park with a pond.") && part32.StartsWith("ARCHITECTURE: maze")
+              && !part32.Contains("yard") && !part32.Contains("## Choices") && !part32.Contains("lake") && Architecture.PartFor(shape32, "shed") == null,
+            "the part of the architecture for one system is that system, the systems it may use, the layers, the words and what the application is in short; a system it does not hold gives nothing, so that the whole is given");
+        // The pond is built by a model without tools, which lists what the pond has to be called.
+        string built32 = Roles.Apply(a, new Job("builder", "tree/pond", "s-small", "v3"),
+            File_("code/Pond.cs", "namespace Park.Pond;", "public sealed class Pond { int depth; public bool Fill(int paces) { depth = paces; return true; } }") +
+            File_("surface.md", "Pond", "  Fill(int paces) : bool, true when the pond is full") +
+            "VERSION: pond/v3\nUSED: NONE\nNOT USED: NONE\nASSUMES: NONE\nFLAGS: NONE\nRAN: NOT RUN : no tools\n", a.NewCallDir("builder", "tree/pond", "s-small"));
+        string surface32 = Path.Combine(Path.GetDirectoryName(N("tree/pond").VersionFile("v3"))!, "surface.md");
+        Check(built32.StartsWith("ok") && T.ReadText(surface32).Trim() == "Pond\n  Fill(int paces) : bool, true when the pond is full" && File.Exists(Path.Combine(N("tree/pond").CodeDir("v3"), "Pond.cs"))
+              && !File.Exists(Path.Combine(N("tree/pond").CodeDir("v3"), "surface.md")),
+            "what a builder lists as there to be called is kept beside its version's record, and not among the code");
+        // Before that version is chosen the boat's builder is given the pond's code, as it always was. After, the list.
+        Version("tree/pond", "v2", "s-opus", "RAN: built and ran on one pond");
+        T.WriteText(Path.Combine(N("tree/pond").CodeDir("v2"), "Pond.cs"), "public sealed class OldPond { }");
+        Chosen("tree/pond", "v2");
+        string Task32(string model) => Roles.Prepare(a, new Job("builder", "tree/boat", model, "v3"), a.NewCallDir("builder", "tree/boat", model)).Message;
+        string withCode32 = Task32("s-small");
+        Chosen("tree/pond", "v3");
+        string lean32 = Task32("s-small"), full32 = Task32("s-opus");
+        Check(withCode32.Contains("the code of pond, which this piece is written against") && withCode32.Contains("OldPond")
+              && lean32.Contains("what pond has to be called, as it was built") && lean32.Contains("Fill(int paces) : bool, true when the pond is full") && !lean32.Contains("the code of pond") && !lean32.Contains("int depth")
+              && full32.Contains($"AS BUILT: {surface32.Replace('\\', '/')}") && !full32.Contains("Fill(int paces)"),
+            "a builder without tools is given what a piece it uses has to be called in place of that piece's code, where its builder listed it; one with tools is given where the list is");
+        Check(lean32.Contains("This is the part of it for this piece") && lean32.Contains("SYSTEM: boat : LAYER craft") && lean32.Contains("NAMESPACE: Park.Pond") && !lean32.Contains("SYSTEM: yard") && !lean32.Contains("## Choices")
+              && full32.Contains("architecture.md : architecture.md, the layers") && !full32.Contains("This is the part of it for this piece"),
+            "a builder without tools is given the part of the architecture its piece needs, and one with tools is given the file");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");

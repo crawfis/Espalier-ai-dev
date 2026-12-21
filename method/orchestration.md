@@ -673,3 +673,12 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      up whatever it names, and with it the others whose pieces lie in the systems it
      names. In that run the most serious one named pieces in three systems, so it was
      never taken, and the two behind it were held back with it.
+122. A builder that is given text and opens no files gets the part of the architecture
+     its piece needs: its own system, the systems it may use, the layers and the
+     words. 21 of the 22 builds offered to a local model in the trial application were
+     longer than its context, and the whole architecture was 29 KB of a limit of 64.
+123. Every builder lists what its version has to be called: its types and members, as
+     the code writes them. A builder that opens no files is given that list in place
+     of the code of a piece it uses, and one with tools is told where it is. A version
+     with no list is given as code, as before. In those 21 builds the code of the
+     pieces used was 15 to 133 KB.

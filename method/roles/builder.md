@@ -13,9 +13,13 @@ Building one version of one spec: a mini-spec, or the assembly of pieces already
 - `architecture.md`, when there is one. Keep to its names and its words, and to its
   layers: use only the systems it lets this piece's system use. Where the spec asks
   for something the architecture does not allow, build to the spec and write a flag.
+  Without tools you are given the part of it for this piece: its own system, the
+  systems it may use, the layers and the words.
 - One `spec.md` and its `binding.md`
 - What each piece it uses OFFERS, and that piece's chosen code. The pieces a spec uses
-  are built before it, so the code is there to be called.
+  are built before it, so the code is there to be called. Where the builder of that
+  piece listed what is there to be called, you are given the list: `surface.md`.
+  Without tools you are given it in place of the code.
 - The purpose-index lines for the platform members it names, and read access to the
   platform
 - The current rule on each point it rests on, and on each point raised on the piece
@@ -58,14 +62,24 @@ Building one version of one spec: a mini-spec, or the assembly of pieces already
    If you could not build it, or could not run it, begin the RAN line with `NOT RUN` and
    say what stopped you. The comparer then builds and runs what you wrote before it can
    be chosen.
-5. Stay inside your working folder.
+5. Write `surface.md`: what another piece may call in this version, exactly as your
+   code has it. One line for each type another piece may use. Under it, one line for
+   each member it may call: its name, what it takes and what it gives back, written as
+   the code writes them. Add a few words on what a member does only where its name does
+   not say. Leave out what is private to the piece, and write no bodies. A builder that
+   cannot open your code is given this in its place, so a name that is wrong here
+   becomes a fault there. For a piece nothing else calls, such as a screen, say so in
+   one line.
+6. Stay inside your working folder.
 
 Without tools, reply with each code file as a FILE block whose path starts with `code/`.
 What follows `code/` is the file's place inside this version's folder, so do not repeat
-the piece's path there. You cannot run it, so begin the RAN line with `NOT RUN`.
+the piece's path there. Reply with `surface.md` as a FILE block of that name. You cannot
+run the code, so begin the RAN line with `NOT RUN`.
 
 ## Writes
 - The code, in the working folder
+- `surface.md`: what this version has to be called
 - `flags/NEW-1.md` and so on, one per guess, each holding `FLAG: NEW-1` and
   `ASSUMED: <what you assumed>`
 - A point as well, only where a guess is something a person should settle. Number it on

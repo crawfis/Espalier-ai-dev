@@ -19,11 +19,12 @@ CODEX EFFORT: high
 AGY MODE: auto
 CLAUDE EFFORT: claude-fable high, framer high, architect high, decomposer high
 OLLAMA CONTEXT: 32768
+NOTIFY: pwsh -NoProfile -File C:/Tools/espalier-notify.ps1
 
 | name | via | id | tools | limit |
 |---|---|---|---|---|
 | claude-fable | claude | claude-fable-5-2 | yes | 1800 |
-| claude-opus | claude | claude-opus-5-5 | yes | 900 |
+| claude-opus | claude | claude-opus-5-6 | yes | 900 |
 | claude-sonnet | claude | sonnet | yes | 900 |
 | claude-haiku | claude | haiku | yes | 900 |
 | codex | codex | default | yes | 900 |
@@ -57,11 +58,13 @@ OLLAMA CONTEXT: 32768
   mode to the tool's own settings. A call without tools is given no mode.
 - **GIT** is used only to ask which commit a platform is at and which of its files
   changed between two commits. Nothing is written with it.
-- **NOTIFY** is not set here. It is a command line that a persistent run starts when
-  something begins to wait for you, when a build is kept, when nothing can run, or when the
-  run ends on an error. It is given one line of plain text as its last argument, such as
-  `NOTIFY: pwsh -NoProfile -File C:/Tools/notify.ps1`. A path with a space goes in double
-  quotes. Without the line, Espalier tells you only on the board and the page.
+- **NOTIFY** is a command line that a persistent run starts when something begins to wait
+  for you, when a build is kept, when nothing can run, or when the run ends on an error.
+  It is started in the application's folder and given one line of plain text as its last
+  argument. A path with a space goes in double quotes. The script named here adds each
+  notice, with the time it came, to `notices.log` in the application's folder, and tells
+  you nothing by itself. Without the line, Espalier tells you only on the board and the
+  page.
 - **PARALLEL** is how many calls may run at once through each tool.
 - **CLAUDE SAFE MODE: no** lets a Claude Code role call load what any session of yours
   loads: your own `CLAUDE.md`, skills, hooks, plugins and MCP servers. A call that is
@@ -99,5 +102,9 @@ verdict in on most answers. A machine with a larger card or better local models 
 rows with `via` set to `ollama`: OLLAMA, OLLAMA CONTEXT and the `ollama` part of PARALLEL
 are kept for that. A local model that has not been downloaded is downloaded by
 `espalier models --try`, so `ollama pull` a new one first.
+
+`claude-opus` was Claude Opus 5.5 until 2026-12-22 and is 5.6 from then: every run that
+`RUNS.md` gives before that day, on that name, was on 5.5. The `NOTIFY` line was added
+the same day, for the first persistent run on a model.
 
 Check every model with one line each: `espalier models --try`

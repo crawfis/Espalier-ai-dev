@@ -20,6 +20,8 @@ sealed class PageRuns
     public readonly List<Task> Singles = new();
     /// <summary>What became of the last call started from the page.</summary>
     public volatile string? Said;
+    /// <summary>What the last action recorded from the page said it did, in the words the console prints. Shown once, on the page after it.</summary>
+    public volatile string? Told;
 
     /// <summary>The roles the page's run takes up on its next round: null for every role.</summary>
     public HashSet<string>? Only() => Every ? null : Answering;
@@ -29,7 +31,8 @@ static partial class Ask
 {
     /// <summary>The views across the top of every page, in order. A view is one address.</summary>
     static readonly (string Key, string Path, string Title)[] Views =
-        { ("now", "/now", "Now"), ("decisions", "/decisions", "Decisions"), ("running", "/running", "Running"), ("files", "/files/", "Files") };
+        { ("now", "/now", "Now"), ("decisions", "/decisions", "Decisions"), ("running", "/running", "Running"), ("files", "/files/", "Files"),
+          ("pieces", "/pieces/", "Pieces"), ("history", "/history", "History") };
 
     /// <summary>Whether nothing is written yet of what the application is to be. Start is a view only until it is.</summary>
     static bool Unstarted(App a) => !a.Has("frame.md") && !Flow.Described(a);
@@ -37,13 +40,13 @@ static partial class Ask
     static string Tabs(string view, int waiting, int running, bool start) =>
         "<nav class=\"views\" aria-label=\"Views\">" + string.Join("", (start ? Views.Prepend((Key: "start", Path: "/start", Title: "Start")) : Views).Select(v =>
             $"<a href=\"{v.Path}\"{(v.Key == view ? " aria-current=\"page\"" : "")}>{v.Title}" +
-            (v.Key == "decisions" && waiting > 0 ? $"<b>{waiting}</b>" : v.Key == "running" && running > 0 ? $"<b>{running}</b>" : "") + "</a>")) + "</nav>\n";
+            (v.Key == "decisions" && waiting > 0 ? $"<b>{waiting}</b>" : v.Key == "running" && running > 0 ? $"<b>{running}</b>" : "") + "</a>")) + SearchBox() + "</nav>\n";
 
     /// <summary>How many things wait on the person now. A question on hold while the questions are rethought is not counted.</summary>
-    static int Waiting(List<Point> points, List<(string Id, string File, List<string> L)> held, (string Role, string Lead, string What)? hold)
+    static int Waiting(List<Point> points, List<(string Id, string File, List<string> L)> held, List<Issue> issues, (string Role, string Lead, string What)? hold)
     {
         var onHold = OnHold(points, hold);
-        return Items(points, held).Count(i => i.Waits && !onHold.Contains(i.Id));
+        return Items(points, held, issues).Count(i => i.Waits && !onHold.Contains(i.Id));
     }
 
     /// <summary>Whether a run is going in this application in another process. Only asked when the page runs nothing itself.</summary>
@@ -62,17 +65,19 @@ static partial class Ask
         List<Point> points;
         List<CallRecord> calls;
         List<(string Id, string File, List<string> L)> held;
+        List<Issue> issues;
         using (a.Lock())
         {
             points = a.Points();
             calls = a.Calls();
+            issues = a.Issues();
             held = a.Items("flags", "F").Where(f => (T.Get(f.L, "STATE") ?? "held") == "held").ToList();
         }
-        int waiting = Waiting(points, held, Holding(a));
+        int waiting = Waiting(points, held, issues, Holding(a));
         var running = calls.Where(c => c.Result == "running").ToList();
         var sb = new StringBuilder();
         sb.Append("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
-        sb.Append($"<title>{(waiting > 0 ? $"({waiting}) " : "")}{E(title)}: {E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body>\n");
+        sb.Append($"<title>{(waiting > 0 ? $"({waiting}) " : "")}{E(title)}: {E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body data-waits=\"{waiting}\">\n");
         sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a>\n<span class=\"counts\">{(waiting > 0 ? $"{waiting} waiting on you" : Unstarted(a) ? "nothing is written yet of what is to be built" : "nothing waits on you")}</span>\n");
         sb.Append($"<span class=\"runs\">{RunsLine(a, r, running.Count)}</span></header>\n");
         sb.Append(Tabs(view, waiting, running.Count, Unstarted(a)));
@@ -96,16 +101,16 @@ static partial class Ask
 
     /// <summary>
     /// A state file as HTML: headings, paragraphs, lists, tables, code, and labeled lines as rows.
-    /// Everything is escaped first. A point, a guess and a call folder named in it become links.
+    /// Everything is escaped first. What it names that has a page here becomes a link.
     /// </summary>
-    static string Md(string text)
+    static string Md(App a, string text)
     {
         var sb = new StringBuilder();
         var lines = text.Replace("\r\n", "\n").Split('\n');
         var para = new List<string>();
         void Flush()
         {
-            if (para.Count > 0) sb.Append($"<p>{Inline(string.Join(" ", para))}</p>\n");
+            if (para.Count > 0) sb.Append($"<p>{Inline(a, string.Join(" ", para))}</p>\n");
             para.Clear();
         }
         for (int i = 0; i < lines.Length; i++)
@@ -122,7 +127,7 @@ static partial class Ask
             {
                 Flush();
                 int n = Math.Min(h.Groups[1].Length + 1, 4);
-                sb.Append($"<h{n}>{Inline(h.Groups[2].Value)}</h{n}>\n");
+                sb.Append($"<h{n}>{Inline(a, h.Groups[2].Value)}</h{n}>\n");
             }
             else if (l.TrimStart().StartsWith('|'))
             {
@@ -136,21 +141,24 @@ static partial class Ask
                 {
                     if (head && k == 1) continue;
                     string tag = head && k == 0 ? "th" : "td";
-                    sb.Append("<tr>" + string.Join("", rows[k].Trim('|').Split('|').Select(c => $"<{tag}>{Inline(c.Trim())}</{tag}>")) + "</tr>");
+                    sb.Append("<tr>" + string.Join("", rows[k].Trim('|').Split('|').Select(c => $"<{tag}>{Inline(a, c.Trim())}</{tag}>")) + "</tr>");
                 }
                 sb.Append("</table></div>\n");
             }
             else if (Regex.Match(l, @"^(\s*)([-*]|\d+\.)\s+(.*)$") is { Success: true } li)
             {
                 Flush();
+                // A line set in under the item goes on with it.
+                string item = li.Groups[3].Value;
+                while (i + 1 < lines.Length && Regex.IsMatch(lines[i + 1], @"^\s{2,}(?![-*]\s|\d+\.\s|\||```|\s)")) item += " " + lines[++i].Trim();
                 string mark = li.Groups[2].Value.EndsWith('.') ? E(li.Groups[2].Value) : "•";
-                sb.Append($"<p class=\"li\" style=\"margin-left:{(Math.Min(li.Groups[1].Length, 12) * 0.6 + 0.2).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}rem\"><span class=\"mark\">{mark}</span>{Inline(li.Groups[3].Value)}</p>\n");
+                sb.Append($"<p class=\"li\" style=\"margin-left:{(Math.Min(li.Groups[1].Length, 12) * 0.6 + 0.2).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}rem\"><span class=\"mark\">{mark}</span>{Inline(a, item)}</p>\n");
             }
             else if (T.AnyLabel.IsMatch(l))
             {
                 Flush();
                 int c = l.IndexOf(':');
-                sb.Append($"<p class=\"lab\"><b>{E(l[..c])}:</b>{Inline(l[(c + 1)..])}</p>\n");
+                sb.Append($"<p class=\"lab\"><b>{E(l[..c])}:</b>{Inline(a, l[(c + 1)..])}</p>\n");
             }
             else if (l.Trim().Length == 0) Flush();
             else para.Add(l.Trim());
@@ -160,17 +168,12 @@ static partial class Ask
     }
 
     /// <summary>One line of a state file as HTML: escaped, with code, bold, and the ids that have a page made links.</summary>
-    static string Inline(string s)
+    static string Inline(App a, string? s)
     {
         string html = Regex.Replace(E(s), @"`([^`]+)`", "<code>$1</code>");
         html = Regex.Replace(html, @"\*\*([^*]+)\*\*", "<b>$1</b>");
-        return Linked(html);
+        return Linked(a, html);
     }
-
-    /// <summary>Text already escaped, with each point, guess and call folder it names made a link. One pass, so a link is never linked again.</summary>
-    static string Linked(string html) =>
-        Regex.Replace(html, @"\bcalls/(\d{4,}-[\w.-]+)|\b([PF]\d{4})\b", m => m.Groups[1].Success
-            ? $"<a href=\"/calls/{m.Groups[1].Value}\">{m.Value}</a>" : $"<a href=\"/{m.Groups[2].Value}\">{m.Value}</a>");
 
     /// <summary>A time from a record, short: the hour today, or the day and hour before today.</summary>
     static string When(string time) =>
@@ -201,12 +204,22 @@ static partial class Ask
         ol.log { list-style:none; padding:0; font-size:.92rem; } ol.log li { padding:.3rem 0; border-top:1px solid var(--line); }
         ol.log .kind { display:inline-block; min-width:3.5rem; color:var(--soft); font-size:.8rem; font-weight:600; } ol.log li.uses, ol.log li.ends { color:var(--soft); }
         pre.file { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:.8rem; }
-        .two.files { grid-template-columns:15rem minmax(0,1fr); }
+        .two.files { grid-template-columns:15rem minmax(0,1fr); } .two.files:has(> nav.pieces) { grid-template-columns:21rem minmax(0,1fr); }
         nav.list { padding:0; } nav.list ul { list-style:none; margin:0; padding:0; } nav.list a, nav.list span { display:block; padding:.4rem .5rem; border-radius:8px; color:var(--ink); text-decoration:none; font-size:.95rem; }
         nav.list a.cur { background:var(--card); box-shadow:inset 3px 0 0 var(--accent), 0 0 0 1px var(--line); } nav.list i { display:block; color:var(--soft); font-size:.8rem; font-style:normal; } nav.list .none span { color:var(--soft); }
         .doc { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem 1.3rem; max-width:62rem; } .doc h1 .hint { font-weight:400; font-size:.9rem; }
         .doc p { margin:.45rem 0; } .doc p.lab, .doc p.li { margin:.15rem 0; } .doc .mark { display:inline-block; min-width:2.2rem; padding-right:.3rem; color:var(--soft); } .doc table { border-collapse:collapse; }
         .doc h2, .doc h3, .doc h4 { margin:1.2rem 0 .4rem; } .doc pre { background:var(--page); padding:.6rem; border-radius:6px; overflow-x:auto; } .doc .banner { margin:.5rem 0 1rem; }
-        @media (max-width: 800px) { .two.files { grid-template-columns:minmax(0, 1fr); } main.view { padding:1rem; } }
+        .find { margin:0 0 0 auto; align-self:center; max-width:none; flex:none; } .find input, input.line { font:inherit; font-size:.92rem; color:inherit; background:var(--page); border:1px solid var(--line); border-radius:8px; padding:.25rem .6rem; }
+        .find input { width:17rem; max-width:100%; } input.line { flex:1 1 16rem; padding:.45rem .6rem; } select { font:inherit; color:inherit; background:var(--page); border:1px solid var(--line); border-radius:8px; padding:.25rem; }
+        .find input:focus-visible, input.line:focus-visible, select:focus-visible { outline:2px solid var(--accent); outline-offset:-1px; }
+        .mode p.pick { flex:0 1 auto; display:flex; flex-wrap:wrap; gap:.3rem 1rem; } .pick a { text-decoration:none; } .pick a[aria-current] { color:var(--ink); font-weight:600; border-bottom:2px solid var(--accent); }
+        nav.pieces h2 { padding-left:.5rem; } nav.pieces li a, nav.pieces .none > span { display:flex; justify-content:space-between; align-items:baseline; gap:.75rem; font-size:.9rem; } nav.pieces a > span { padding:0; font-size:.9rem; overflow-wrap:anywhere; }
+        nav.pieces i { text-align:right; flex:none; max-width:55%; }
+        ul.events { list-style:none; padding:0; margin:0; } ul.events li { padding:.3rem 0; border-top:1px solid var(--line); } ul.evidence { columns:18rem; } ul.evidence li { break-inside:avoid; overflow-wrap:anywhere; }
+        mark { background:var(--warnbg); color:inherit; padding:0 .1rem; border-radius:3px; } img.shot { max-width:100%; border:1px solid var(--line); border-radius:8px; }
+        table.calls form, table.calls button { margin:0; } table.calls button { padding:.15rem .6rem; font-size:.88rem; } main .card h2 + p { margin-top:0; }
+        td.when { white-space:nowrap; } main code { overflow-wrap:anywhere; } .focus + .doc { margin-top:1.2rem; }
+        @media (max-width: 800px) { nav.views { flex-wrap:wrap; } .find { margin:.2rem 0 .5rem; } .two.files { grid-template-columns:minmax(0, 1fr); } main.view { padding:1rem; } }
         """;
 }

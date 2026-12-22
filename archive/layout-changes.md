@@ -299,3 +299,10 @@ chose "owner line": a line in ledger.md, like every other owner action.
     only while it goes, and `run.log`, what such runs printed. The first line of the board
     says the same as `run.md`. `machine.md` may have a `NOTIFY` line. The owner chose, on
     2026-12-22, that notices go through a command they name.
+
+With the pieces on the page, on 2026-12-22, choosing a version and having a piece built
+again became buttons there, and the history showed neither.
+
+75. The ledger carries an owner line for a version chosen by hand, `chose <version> by
+    hand`, and for a piece the owner had built again, `to be built again: <their words>`.
+    The commands `choose` and `stale` write the same lines.

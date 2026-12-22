@@ -148,16 +148,25 @@ that it shows one point at a time, with a list of all of them on the left, group
   them by how much rests on each. **Leave as is** takes one off the list, and it comes
   back if its rule changes; from the console, `.espalier\espalier leave P0009`. To
   overturn one, answer it. A guess is right, or wrong and its piece is built again.
+- **Issues waiting on you.** A fault that is serious and has no good fix, or an aim of
+  yours that was missed. It shows what was found, the evidence and the fix that was
+  proposed, if there is one. Press **Fix it now**, **Keep it for later** or **Drop it**,
+  with your own words in the box if you have any.
+- **Issues being dealt with**, and **Issues kept for later.** Nothing here waits on you.
+  Any of them can be opened and decided otherwise.
+- **Requests to the platform.** The ones that are open. Each can be started, marked
+  merged or declined, or given a word on how it is to be met.
 - **Looked over and left as is.** What you took off the list to check.
 - **Set aside.** What you answered, or were asked, before you changed course, where
   what you now want does not rest on it. It is kept and is no longer a rule. Any of it
   can be brought back, and it is used to settle the same question if it comes up again.
 - **Dropped.** Questions that no longer arise. Any of them can be brought back.
 
-These are the **Decisions** view. Across the top of the page are three more:
+These are the **Decisions** view. Across the top of the page are five more:
 
-- **Now.** What waits on you, the build to try, what is running, and the last things
-  that happened. The page opens on it when nothing waits to be answered.
+- **Now.** What waits on you, the build to try, what is running, the issues, and the
+  last things that happened. The page opens on it when nothing waits to be answered. An
+  issue you found in the build is reported here, and the build is accepted here.
 - **Running.** Each call that is running, and how long it has taken against the usual
   for its role on its model. What is ready next, why the rest waits, and the last
   calls. A call opens on a page of its own: what its log says it has done so far, the
@@ -165,6 +174,22 @@ These are the **Decisions** view. Across the top of the page are three more:
 - **Files.** The description, the frame, the survey, the architecture, the outfit, the
   seats, the requests and the board. A point named in one is a link. A file that waits
   to be written again says why, and says so while it is being written.
+- **Pieces.** Every piece under its layer, and where each stands. A piece shows its
+  versions, what it uses and what uses it, its evidence, the issues in it, and what
+  holds it back if it is not built. From there you can choose another version, have the
+  piece built again, or report an issue in it.
+- **History.** Everything that happened, newest first, for everyone, for people, or for
+  one role, piece or id. By each day is about how long people spent.
+
+The **search** box is beside them. An id, such as `P0012` or just `p12`, or the name of a
+piece, goes straight to its page. Other words find the questions, rules, issues, requests,
+guesses and pieces that have all of them. The `/` key goes to the box. Wherever a text
+names a point, an issue, a piece, a call or a piece of evidence, the name is a link.
+
+On **Now** is a button to be told in the browser when something new waits on you. It is
+off until you press it, and tells you only while the page is open in a tab you are not
+looking at. The browser keeps the choice for one address, so open the page at the same
+port each time: `.espalier\espalier ask --port 8080`.
 
 The first time, the framer writes the frame from your description, which takes several
 minutes, and its questions then appear. A strip under the header says what is running.
@@ -223,7 +248,8 @@ listed on the board, the ones it was unsure of first, each with the command to d
 otherwise. A few things come to you even at `nothing`: a fault that is still there after the
 stand-in had it fixed once and would fix it again, a piece it had built again once and
 would build again, an issue you raised that it would drop, and a rule of yours that it
-would change.
+would change. An issue the stand-in is deciding is under Issues being dealt with, and you
+can still decide it yourself.
 
 At every setting, the stand-in also looks over the details that were decided and the
 guesses builders made. It overturns only one that goes against something you said, and it
@@ -437,7 +463,8 @@ To change the aim itself, or to say you do not care about it yet, answer its poi
 
 **A build to try.** When the assembled application has been examined and nothing is left
 to fix, that version is kept. The run prints `KEPT`, the board leads with it and says
-where it is, and the work goes on. Try it whenever you like:
+where it is, and the work goes on. Try it whenever you like. All of this but stopping a run
+of your own is on the page as well, under Now, Decisions and Pieces:
 
 - What you find: `.espalier\espalier issue "<what you saw>"`. Add `--on <piece>` if you
   know where, and `--weight "nice to have"` (or `blocking`, `serious`, `minor`) to give

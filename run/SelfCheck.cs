@@ -2330,7 +2330,7 @@ static class SelfCheck
         var mine36 = a.Points().First(p => Board.Stage(p) == "decided" && p.Last is not { ByStandIn: true });
         string Check36() => Ask.Respond(a, "GET", "/check", "", "tok", true).Content;
         string list36 = Check36(), page36 = Ask.Page(a, "tok", true, mine36.Id);
-        int waits36 = a.Points().Count(p => Board.Stage(p) is "asked" or "confirm" or "question");
+        int waits36 = a.Points().Count(p => Board.Stage(p) is "asked" or "confirm" or "question") + a.Issues().Count(i => i.State == "asked" && StandInWork.For(a, i) == null);
         int light36 = list36.IndexOf("Nothing rests on these yet");
         bool ordered36 = list36.IndexOf($">{guess36}<") is var g36 && g36 > 0 && light36 > g36 && list36.IndexOf($">{mine36.Id}<") > light36;
         var left36 = Ask.Respond(a, "POST", "/leave", $"token=tok&id={mine36.Id}", "tok", true);
@@ -2655,6 +2655,117 @@ static class SelfCheck
         Check(gone38 && timeUp38 && goesOn38 && keptEnds38 && Notices38().Contains("seventh: a build to try was kept, seventh/v2") && Shared38("run.log").Contains("Ending, because a build was kept"),
             "it ends at the time it was given, or once a build is kept that was not kept before it began, which sends a notice; a run that was cut off is not said to be going");
         (Persistent.LookEvery, Persistent.NoticeGap, Persistent.ReadEvery, Persistent.Taken) = (every38, gap38, read38, null);
+
+        // 39. The rest of the page: the pieces, the history, the search and the evidence, which only read, and what is
+        // decided there about issues, the build to try, requests to the platform and pieces. Each button does what the
+        // command does, and the page after it says what the command would have printed.
+        var home39 = Path.Combine(tmp, "eighth");
+        var dir39 = Path.Combine(home39, App.StateFolder);
+        void W39(string file, params string[] lines) => T.Write(Path.Combine(dir39, file.Replace('/', Path.DirectorySeparatorChar)), lines);
+        App D39() => new(espalier, home39);
+        W39("app.md", "APP: eighth", "PACK: ../pack", "CODE: code");
+        W39("description.md", "A tool that draws a maze.");
+        W39("roles.md", "owner: Tester", "framer: s-opus", "stand-in: s-opus", "ask: nothing", "comparer: s-opus", "builder: s-opus", "repair: s-opus", "hold: repair, cataloger");
+        W39("architecture.md", "# Architecture", "## Layers", "LAYER: model : (core) the walls", "LAYER: view : (screen) what is drawn",
+            "## Systems", "SYSTEM: walls : LAYER model : draws walls", "SYSTEM: doors : LAYER view : shows doors", "SYSTEM: roof : LAYER view : covers it");
+        W39("points/P0001/point.md", "POINT: P0001", "RAISED BY: framer on app", "ABOUT: How thick is a wall?", "FOR: owner", "INTERRUPT: no", "PROPOSED: One brick.", "LEVEL: detail", "ROUTE: decided", "RULE NOW: One brick.", "STATE: open");
+        W39("tree/spec.md", "PIECE: eighth", "PURPOSE: Draw a maze.", "USES: piece walls", "USES: piece doors", "STATE: chosen", "CHOSEN: eighth/v1");
+        W39("tree/versions/v1/version.md", "VERSION: eighth/v1", "BUILT BY: s-opus", "RAN: it ran", $"{Flow.Kept}: 2026-12-01T09:00:00-05:00 : it was examined (E0001) and nothing was left to fix");
+        W39("tree/walls/spec.md", "PIECE: walls", "LAYER: model", "PURPOSE: Draw `every` wall.", "EVIDENCE: E0001", "STATE: chosen", "CHOSEN: walls/v2");
+        foreach (int v in new[] { 1, 2 }) W39($"tree/walls/versions/v{v}/version.md", $"VERSION: walls/v{v}", "BUILT BY: s-opus", $"RAN: it drew {v} walls");
+        W39("tree/doors/spec.md", "PIECE: doors", "LAYER: view", "PURPOSE: Show a door in a wall.", "USES: piece walls : a door is cut in one", "STATE: bound");
+        W39("requests/R0001.md", "REQUEST: R0001", "KIND: lacks", "WHAT: A door that turns.", "WHERE: src/Door.cs", "WAITING: doors", "STATE: open", "RAISED BY: binder on tree/doors");
+        W39("requests/R0002.md", "REQUEST: R0002", "KIND: lacks", "WHAT: A window.", "WHERE: src/Window.cs", "WAITING: NONE", "STATE: open", "RAISED BY: binder on tree/walls");
+        W39("evidence/E0001/evidence.md", "# What was run", "- Walls were drawn", "  on all three floors.");
+        W39("evidence/E0001/out/page.html", "<script>alert(1)</script>");
+        File.WriteAllBytes(Path.Combine(dir39, "evidence", "E0001", "out", "shot.png"), new byte[] { 1, 2, 3 });
+        W39("issues/I0001.md", "ISSUE: I0001", "ABOUT: A door has a gap.", "FOUND BY: examiner on eighth", "ON: doors", "SEEN ON: eighth/v1", "EVIDENCE: E0001", "WEIGHT: serious", "TO FIX: Close `it`.", "STATE: asked", $"{StandInWork.Put}: it had it fixed once");
+        W39("issues/I0002.md", "ISSUE: I0002", "ABOUT: A door creaks.", "FOUND BY: examiner on eighth", "ON: doors", "WEIGHT: serious", "STATE: asked");
+        W39("issues/I0003.md", "ISSUE: I0003", "ABOUT: A door is dull.", "FOUND BY: examiner on eighth", "ON: doors", "WEIGHT: minor", "RANK: 1", "STATE: later");
+        W39("issues/I0004.md", "ISSUE: I0004", "ABOUT: A door is slow.", "FOUND BY: examiner on eighth", "ON: doors", "WEIGHT: serious", "STATE: asked", $"{StandInWork.Put}: it had it fixed once");
+        // 160 lines of the roles, then three things a person did, 5 and then 45 minutes apart.
+        W39("ledger.md", Enumerable.Range(0, 160).Select(i => $"2026-12-01T08:00:{i % 60:00}-05:00 | builder | s-opus | walls |  | 0 | ok {i:000}")
+            .Concat(new[] { "10:00", "10:05", "10:50" }.Select((t, i) => $"2026-12-01T{t}:00-05:00 | owner | Tester | P0001 |  | 0 | answered {i}")).ToArray());
+
+        var runs39 = new PageRuns();
+        (string Status, string Type, string Content, string? Location) Get39(string at) => Ask.Respond(D39(), "GET", at, "", "tok", runs39);
+        (string Status, string Type, string Content, string? Location) Post39(string at, params (string Name, string Value)[] form) =>
+            Ask.Respond(D39(), "POST", at, string.Join("&", form.Prepend((Name: "token", Value: "tok")).Select(f => $"{f.Name}={Uri.EscapeDataString(f.Value)}")), "tok", runs39);
+        string All39() => string.Join("\n", Directory.GetFiles(dir39, "*", SearchOption.AllDirectories).Where(f => !Path.GetFileName(f).StartsWith('.')).OrderBy(f => f, StringComparer.Ordinal).Select(f => f + "\n" + File.ReadAllText(f)));
+        string Get(string file, string label) => T.Get(T.Read(D39().Rel(file)), label) ?? "";
+        bool Last39(string says) => T.Read(D39().Rel("ledger.md")).Last(l => l.Length > 0).EndsWith(says);
+        string was39 = All39();
+
+        string pieces39 = Get39("/pieces/").Content, walls39 = Get39("/pieces/walls").Content, doors39 = Get39("/pieces/doors").Content, v39 = Get39("/pieces/walls/v2").Content;
+        Check(pieces39.IndexOf("<h2>view</h2>") is > 0 and var view39 && pieces39.IndexOf("<h2>model</h2>") > view39 && pieces39.Contains("roof<i>not specified yet</i>") && pieces39.Contains("assembled, v1")
+              && pieces39.Contains("It waits on the platform: <a href=\"/R0001\">R0001</a> (open), A door that turns.") && doors39.Contains("What holds it back") && doors39.Contains("A door has a gap.")
+              && walls39.Contains("Draw <code>every</code> wall.") && walls39.Contains("href=\"/pieces/walls/v1\"") && walls39.Contains("<b>chosen</b>") && walls39.Contains("<dt>Used by</dt><dd><a href=\"/pieces/tree\">eighth</a><br><a href=\"/pieces/doors\">doors</a>")
+              && walls39.Contains("href=\"/evidence/E0001\"") && v39.Contains("it drew 2 walls") && Get39("/pieces/nothing").Content.Contains("There is no piece nothing here."),
+            "the pieces are listed by layer with where each stands, and one the architecture names with no spec yet; a piece shows its versions, what uses it, its evidence and its issues, and one not built says what holds it back");
+
+        string people39 = Get39("/history?who=you").Content, first39 = Get39("/history").Content, older39 = Get39("/history?who=all&before=13").Content, one39 = Get39("/history?on=answered+P0001").Content;
+        Check(people39.Contains("answered 2") && !people39.Contains("ok 159") && people39.Contains("about 5 minutes") && first39.IndexOf("answered 2") is > 0 and var top39 && first39.IndexOf("ok 159") > top39
+              && first39.Contains("ok 013") && !first39.Contains("ok 012") && first39.Contains("before=13") && older39.Contains("ok 012") && older39.Contains("ok 000") && !older39.Contains("ok 013") && !older39.Contains(">Older<")
+              && one39.Contains("3 lines"),
+            "the history has the newest first, a page at a time, by person or by what a line names; the time people spent leaves out a long gap");
+
+        bool straight39 = Get39("/search?q=p1").Location == "/P0001" && Get39("/search?q=I0003").Location == "/I0003" && Get39("/search?q=doors").Location == "/pieces/doors" && Get39("/search?q=walls+v2").Location == "/pieces/walls/v2";
+        string words39 = Get39("/search?q=turns+door").Content, none39 = Get39("/search?q=I0099").Content;
+        string evidence39 = Get39("/evidence/E0001").Content, html39 = Get39("/evidence/E0001/out/page.html").Content;
+        string outside39 = Get39("/evidence/E0001/..%2F..%2Fapp.md").Content, shot39 = Get39("/evidence/E0001/out/shot.png").Content;
+        Check(straight39 && words39.Contains("href=\"/R0001\"") && words39.Contains("<mark>turns</mark>") && !words39.Contains("href=\"/R0002\"") && none39.Contains("There is no I0099 here.")
+              && evidence39.Contains("Walls were drawn on all three floors.") && evidence39.Contains("href=\"/evidence/E0001/out/page.html\"") && html39.Contains("&lt;script&gt;alert(1)") && !html39.Contains("<script>alert(1)")
+              && shot39.Contains("data:image/png;base64,AQID") && outside39.Contains("There is no file") && !outside39.Contains("PACK: ../pack"),
+            "a search for an id, a piece or a version goes straight to it, and one for words finds what has them all; evidence shows its record and its files, a page among them as text, and no file outside its folder");
+        Check(All39() == was39, "the pieces, the history, the search and the evidence write nothing");
+
+        // Issues. The two the stand-in has put to the owner wait. The one it decides itself does not, though the owner may.
+        var led39 = Get39("/");
+        string gap39 = Get39("/I0001").Content, stood39 = Get39("/I0002").Content;
+        bool late39 = Ask.Respond(D39(), "POST", "/issue", "token=old&id=I0001&decided=fix", "tok", runs39).Content.Contains("out of date") && Get("issues/I0001.md", "STATE") == "asked";
+        var fix39 = Post39("/issue", ("id", "I0001"), ("decided", "fix"), ("more", "Close it at the corner."));
+        bool fixed39 = Get("issues/I0001.md", "STATE") == "fix" && Get("issues/I0001.md", "OWNER SAID").StartsWith("Close it at the corner. (") && Last39("| I0001 |  | 0 | issue: fix");
+        string slow39 = Get39(fix39.Location ?? "/").Content;
+        Post39("/issue", ("id", "I0004"), ("decided", "later"));
+        var drop39 = Post39("/issue", ("id", "I0003"), ("decided", "drop"));
+        string dropped39 = Get39(drop39.Location ?? "/").Content;
+        Check(led39.Location == "/I0001" && gap39.Contains("data-waits=\"2\"") && gap39.Contains("Close <code>it</code>.") && gap39.Contains("Walls were drawn on all three floors.") && gap39.Contains("value=\"drop\"")
+              && stood39.Contains("The stand-in decides it in your place") && late39 && fixed39 && fix39.Location == "/I0004?done=I0001.told" && slow39.Contains("I0001 is being fixed in doors, and with it I0003") && slow39.Contains("A door is slow.")
+              && Get("issues/I0004.md", "STATE") == "later" && Get("issues/I0003.md", "STATE") == "dropped" && dropped39.Contains("I0003: dropped.") && Get39("/").Location == null,
+            "an issue that waits for the owner is led to like a question, with its evidence and the fix proposed, and one the stand-in decides is not; fix, later and drop do what the command does, with the owner's words kept on it");
+
+        // The build to try, and requests to the platform.
+        string now39 = Get39("/now").Content;
+        var accept39 = Post39("/accept", ("version", "v1"), ("words", "It works."));
+        string after39 = Get39(accept39.Location ?? "/").Content;
+        Check(now39.Contains("action=\"/accept\"") && now39.Contains("eighth/v1") && after39.Contains("eighth/v1: accepted.") && !after39.Contains("action=\"/accept\"")
+              && Get("tree/versions/v1/version.md", Flow.Accepted).EndsWith(" : It works.") && Last39("accepted: It works."),
+            "the build to try is accepted from the page, with what the owner says of it kept on it");
+        string door39 = Get39("/R0001").Content;
+        var told39 = Post39("/told", ("id", "R0001"), ("more", "Turn it on its left side."));
+        var mend39 = Post39("/single", ("role", "repair"), ("target", "R0001"), ("model", "s-opus"), ("variant", ""));
+        Task[] singles39;
+        lock (runs39.Singles) singles39 = runs39.Singles.ToArray();
+        await Task.WhenAll(singles39);
+        string sent39 = Get("requests/R0001.md", "STATE"), made39 = Get39("/R0001").Content;
+        Post39("/request", ("id", "R0001"), ("decided", "merged"));
+        var no39 = Post39("/request", ("id", "R0002"), ("decided", "declined"));
+        Check(door39.Contains("Start the change") && door39.Contains("href=\"/pieces/doors\"") && told39.Location == "/R0001?done=R0001.told" && Get("requests/R0001.md", Owner.MaintainerSaid).StartsWith("Turn it on its left side. (")
+              && mend39.Location == "/running?done=APP.started" && sent39 == "sent" && made39.Contains("branch fix/r0001") && !made39.Contains("Start the change")
+              && Get("requests/R0001.md", "STATE") == "merged" && Get("requests/R0002.md", "STATE") == "declined" && Get39(no39.Location ?? "/").Content.Contains("It was declined."),
+            "a request on hold is started from the page by hand, with what the maintainer says about it in hand, and is recorded there as merged or declined");
+
+        // About a piece.
+        var choose39 = Post39("/choose", ("piece", "tree/walls"), ("version", "walls/v1"));
+        bool chose39 = Get("tree/walls/spec.md", "CHOSEN") == "walls/v1" && Last39("chose walls/v1 by hand") && Get39(choose39.Location ?? "/").Content.Contains("walls/v1 is now the chosen version of walls.");
+        string absent39 = Post39("/choose", ("piece", "tree/walls"), ("version", "walls/v9")).Content;
+        var report39 = Post39("/report", ("piece", "walls"), ("words", "The wall leaks."), ("weight", "minor"));
+        string unknown39 = Post39("/report", ("piece", "walls"), ("words", "It leaks again."), ("weight", "huge")).Content;
+        bool reported39 = report39.Location == "/I0005?done=APP.told" && D39().Issues()[^1] is { Id: "I0005", About: "The wall leaks." } leak39 && leak39.On.SequenceEqual(new[] { "walls" }) && T.Get(leak39.L, Issue.OwnerWeighs) == "minor";
+        Post39("/again", ("piece", "tree/walls"), ("words", "Start over."));
+        Check(chose39 && absent39.Contains("has no version walls/v9") && reported39 && unknown39.Contains("A weight is one of") && unknown39.Contains(">It leaks again.</textarea>")
+              && Get("tree/walls/spec.md", "STATE") == "stale" && Get("tree/walls/spec.md", "STALE BECAUSE") == "Start over." && Last39("to be built again: Start over.") && Get("tree/walls/versions/v1/version.md", "SUPERSEDED").Length > 0,
+            "a version of a piece is chosen by hand on its page, an issue is reported in it, and it is sent to be built again, each on the owner's record; what could not be recorded is put back in the box");
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

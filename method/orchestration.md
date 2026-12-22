@@ -833,3 +833,16 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      none. The text is cut to letters, digits and plain marks, since a model wrote part of
      it and it goes on a command line. With no such line, nothing is sent.
      Rules 146 to 150 have been run with scripted replies only, not on a model.
+
+151. The page has the pieces, the history and a search beside its other views, and whatever
+     a text names that has a page is a link. They only read. A piece says where it stands
+     and what holds it back, in words, and nothing there passes or fails it. The trial
+     application had 64 specs, 175 folders of evidence, 1,639 calls and a ledger of 1,789
+     lines, and a person could follow one from another only by opening files (tenet 3).
+152. An issue that waits for the owner is on the page like a question: it is counted, led
+     to, and shown with its evidence and the fix proposed. One that the stand-in decides
+     (rule 140) is not counted, and the owner can still decide it. The build to try, a
+     request to the platform, and the choice of a version are decided there too. Each
+     button does what the command does and nothing more, and the page after it says what
+     the command would have printed. Before this an issue that waited was only on the
+     board, with the command to type.

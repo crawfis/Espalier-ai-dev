@@ -119,7 +119,7 @@ static partial class Ask
             catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException) { }
     }
 
-    static readonly Regex ItemPath = new(@"^/([PFpf]\d+)$");
+    static readonly Regex ItemPath = new(@"^/([PFIRpfir]\d+)$");
 
     /// <summary>What the page answers to one request. It touches no socket, so the self-check can call it.</summary>
     public static (string Status, string Type, string Content, string? Location) Respond(App a, string method, string target, string body, string token, bool runs) =>
@@ -134,9 +134,11 @@ static partial class Ask
         {
             if (method == "GET" && path == "/version") return ("200 OK", "text/plain", Version(a), null);
             // "?done=P0003.replied" says what was just recorded, on the page that comes after it.
-            var done = Regex.Match(target, @"[?&]done=([PF]\d+|APP)\.(answered|replied|confirmed|decided|said|restored|oversee|stands|again|every|only|started|stop|described|left)\b");
+            var done = Regex.Match(target, @"[?&]done=([PFIR]\d+|APP)\.(told|answered|replied|confirmed|decided|said|restored|oversee|stands|again|every|only|started|stop|described|left)\b");
             string? said = !done.Success ? null : done.Groups[2].Value switch
             {
+                // What the action said it did, in the words the console prints.
+                "told" => r.Told ?? "It was recorded.",
                 "answered" => $"{done.Groups[1].Value}: your answer was recorded. It is read back to you before it is settled.",
                 "replied" => $"{done.Groups[1].Value}: your reply was recorded with your answer. The whole is read back to you once more, and then it stands.",
                 "confirmed" => $"{done.Groups[1].Value} is settled.",
@@ -160,17 +162,17 @@ static partial class Ask
             if (method == "GET" && (path == "/start" || path == "/" && Unstarted(a)))
                 return ("200 OK", "text/html", StartView(a, token, r, said), null);
             // The first thing waiting on the person, at its own address, so that a reload shows the same point.
-            // While the questions are being rethought, the ones on hold are not led to.
+            // While the questions are being rethought, the ones on hold are not led to, and neither is an issue.
             // The front, and the decisions, lead to it. With nothing waiting, the front is the view of now, unless the questions are being rethought.
             if (method == "GET" && path is "/" or "/decisions")
             {
                 var hold = Holding(a);
                 var held = OnHold(a.Points(), hold);
-                return Items(a).FirstOrDefault(i => i.Waits && !held.Contains(i.Id)) is { } first
+                return Items(a).FirstOrDefault(i => i.Waits && !held.Contains(i.Id) && (hold == null || i.Group != "issue")) is { } first
                     ? ("303 See Other", "text/plain", "", $"/{first.Id}{(done.Success ? "?" + done.Value.TrimStart('?', '&') : "")}")
-                    : ("200 OK", "text/html", path == "/" && hold == null ? NowView(a, r, said) : Page(a, token, runs, said: said), null);
+                    : ("200 OK", "text/html", path == "/" && hold == null ? NowView(a, token, r, said) : Page(a, token, runs, said: said), null);
             }
-            if (method == "GET" && path == "/now") return ("200 OK", "text/html", NowView(a, r, said), null);
+            if (method == "GET" && path == "/now") return ("200 OK", "text/html", NowView(a, token, r, said), null);
             if (method == "GET" && path == "/check") return ("200 OK", "text/html", CheckView(a, token, r, said), null);
             if (method == "GET" && path == "/running") return ("200 OK", "text/html", RunningView(a, token, r, said), null);
             if (method == "GET" && Regex.Match(path, @"^/calls/([^/]+)(?:/([^/]+))?$") is { Success: true } call)
@@ -179,6 +181,13 @@ static partial class Ask
                 return a.Has("architecture.md") ? ("200 OK", "text/html", Architecture.Html(a), null) : ("404 Not Found", "text/plain", "There is no architecture yet.", null);
             if (method == "GET" && (path == "/files" || path.StartsWith("/files/")))
                 return ("200 OK", "text/html", FilesView(a, r, path.Length > 7 ? path[7..] : ""), null);
+            if (method == "GET" && (path == "/pieces" || path.StartsWith("/pieces/")))
+                return ("200 OK", "text/html", PiecesView(a, token, r, Uri.UnescapeDataString(path["/pieces".Length..]), said), null);
+            if (method == "GET" && path == "/history") return ("200 OK", "text/html", HistoryView(a, r, target), null);
+            if (method == "GET" && path == "/search")
+                return Straight(a, Asked(target, "q")) is { } straight ? ("303 See Other", "text/plain", "", straight) : ("200 OK", "text/html", SearchView(a, r, Asked(target, "q")), null);
+            if (method == "GET" && Regex.Match(path, @"^/evidence/(E\d{4})(?:/(.*))?$") is { Success: true } seen)
+                return ("200 OK", "text/html", EvidenceView(a, r, seen.Groups[1].Value, Uri.UnescapeDataString(seen.Groups[2].Value)), null);
             if (method == "GET" && ItemPath.Match(path) is { Success: true } at)
                 return ("200 OK", "text/html", Page(a, token, runs, at.Groups[1].Value.ToUpperInvariant(), said: said), null);
             if (method != "POST") return ("404 Not Found", "text/plain", "There is nothing here.", null);
@@ -211,6 +220,23 @@ static partial class Ask
                     return ("303 See Other", "text/plain", "Recorded.", first ? "/?done=APP.described" : "/?done=APP.said");
                 }
                 catch (EspalierError e) { return ("200 OK", "text/html", StartView(a, token, r, problem: e.Message, words: One("words")), null); }
+            // About a piece: a version of it chosen, the piece built again, or an issue reported in it or in the application.
+            if (path is "/choose" or "/again" or "/report")
+                try
+                {
+                    if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was recorded. This one is current.");
+                    return ("303 See Other", "text/plain", "Recorded.", ActOnPiece(a, path, One, r));
+                }
+                catch (EspalierError e) { return ("200 OK", "text/html", PiecesView(a, token, r, One("piece") is { Length: > 0 } piece ? piece : "tree", problem: e.Message, typed: One("words")), null); }
+            // The build to try, accepted with what the person says of it.
+            if (path == "/accept")
+                try
+                {
+                    if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was recorded. This one is current.");
+                    r.Told = Owner.Accept(a, One("version"), One("words"));
+                    return ("303 See Other", "text/plain", "Recorded.", "/now?done=APP.told");
+                }
+                catch (EspalierError e) { return ("200 OK", "text/html", NowView(a, token, r, problem: e.Message), null); }
             if (One("token") != token) return ("200 OK", "text/html", Page(a, token, runs, id, "That page was out of date, so nothing was recorded. This one is current.", typed), null);
             Point Named() => new Point(a, id) is { L.Count: > 0 } p ? p : throw new EspalierError($"No point {id}.");
             string group = Items(a).FirstOrDefault(i => i.Id == id)?.Group ?? "";
@@ -259,6 +285,18 @@ static partial class Ask
                 case "/confirm": Owner.Confirm(a, Named()); how = "confirmed"; break;
                 case "/leave": Owner.Leave(a, Named()); how = "left"; break;
                 case "/flag": Owner.Decide(a, true, id, One("decided")); how = "decided"; break;
+                case "/issue":
+                    r.Told = Owner.DecideIssue(a, id, One("decided"), One("more"));
+                    how = "told";
+                    // One that waited leads on to the next that waits. Any other stays in view, as it is now.
+                    if (group == "issue") break;
+                    return ("303 See Other", "text/plain", "Recorded.", $"/{id}?done={id}.told");
+                case "/request":
+                    r.Told = Owner.Decide(a, false, id, One("decided"));
+                    return ("303 See Other", "text/plain", "Recorded.", $"/{id}?done={id}.told");
+                case "/told":
+                    r.Told = Owner.Told(a, id, One("more"));
+                    return ("303 See Other", "text/plain", "Recorded.", $"/{id}?done={id}.told");
                 default: return ("404 Not Found", "text/plain", "There is nothing here.", null);
             }
             // What is left as it is, or decided from the list to check, leads back to that list.
@@ -338,25 +376,26 @@ static partial class Ask
     static readonly (string Key, string Title)[] Groups =
     {
         ("asked", "Asked about your answers"), ("confirm", "Read back to confirm"), ("question", "Questions for you"),
-        ("working", "Being worked on"), ("check", "To check: decided without you"), ("looked", "Looked over and left as is"),
+        ("issue", "Issues waiting on you"), ("working", "Being worked on"), ("check", "To check: decided without you"), ("looked", "Looked over and left as is"),
+        ("inhand", "Issues being dealt with"), ("later", "Issues kept for later"), ("request", "Requests to the platform"),
         ("settled", "Settled"), ("aside", "Set aside"), ("dropped", "Dropped"),
     };
 
     /// <summary>The groups shown folded: nothing in them waits on the person.</summary>
-    static readonly string[] Folded = { "check", "looked", "settled", "aside", "dropped" };
+    static readonly string[] Folded = { "check", "looked", "inhand", "later", "request", "settled", "aside", "dropped" };
 
-    /// <summary>One line of the list: a point, or a guess a builder made. Waits is true when it needs the person.</summary>
+    /// <summary>One line of the list: a point, a guess a builder made, an issue, or a request to the platform. Waits is true when it needs the person.</summary>
     record Item(string Id, string Title, string Group, string Note)
     {
-        public bool Waits => Group is "asked" or "confirm" or "question";
+        public bool Waits => Group is "asked" or "confirm" or "question" or "issue";
     }
 
     static List<Item> Items(App a)
     {
-        using (a.Lock()) return Items(a.Points(), a.Items("flags", "F").Where(f => (T.Get(f.L, "STATE") ?? "held") == "held").ToList());
+        using (a.Lock()) return Items(a.Points(), a.Items("flags", "F").Where(f => (T.Get(f.L, "STATE") ?? "held") == "held").ToList(), a.Issues());
     }
 
-    static List<Item> Items(List<Point> points, List<(string Id, string File, List<string> L)> held)
+    static List<Item> Items(List<Point> points, List<(string Id, string File, List<string> L)> held, List<Issue> issues)
     {
         var items = new List<Item>();
         // What the owner looked over and left as it is, with the rule as it stood. A rule changed since puts it back on the list.
@@ -375,9 +414,12 @@ static partial class Ask
                 : group == "check" ? (stood ? "the stand-in answered it" : $"{Owner.DecidedBy(p)} decided it") : ""));
         }
         items.AddRange(held.Select(f => new Item(f.Id, T.Get(f.L, "ASSUMED") ?? "", "check", "a guess made while building")));
+        items.AddRange(IssueItems(issues));
         // What reads back something the owner said about the whole application comes before everything else that waits.
         var first = points.Where(p => p.ReadsBack).Select(p => p.Id).ToHashSet();
-        return items.OrderBy(i => first.Contains(i.Id) && i.Group == "question" ? -1 : Array.FindIndex(Groups, g => g.Key == i.Group)).ThenBy(i => i.Id, StringComparer.Ordinal).ToList();
+        return items.OrderBy(i => first.Contains(i.Id) && i.Group == "question" ? -1 : Array.FindIndex(Groups, g => g.Key == i.Group))
+            // Issues stay in the order they came: most serious first.
+            .ThenBy(i => i.Id[0] == 'I' ? "" : i.Id, StringComparer.Ordinal).ToList();
     }
 
     // ---------- the page ----------
@@ -458,13 +500,19 @@ static partial class Ask
         List<Point> points;
         List<CallRecord> calls;
         List<(string Id, string File, List<string> L)> held;
+        List<Issue> issues;
+        List<Requests.Request> requests;
         using (a.Lock())
         {
             points = a.Points();
             calls = a.Calls();
             held = a.Items("flags", "F").Where(f => (T.Get(f.L, "STATE") ?? "held") == "held").ToList();
+            issues = a.Issues();
+            requests = Requests.All(a).Where(q => q.Open).ToList();
         }
-        var items = Items(points, held);
+        var items = Items(points, held, issues);
+        items.AddRange(requests.Select(q => new Item(q.Id, q.Get("WHAT"), "request",
+            (q.State == "sent" ? "a change waits to be merged or declined" : ForMaintainer(a, q) ? "for the maintainer to start" : "open") + (q.Waited ? ", and a piece waits on it" : ""))));
         var running = calls.Where(c => c.Result == "running").ToList();
         // While the questions are being rethought, the ones that wait are on hold.
         var hold = Holding(a);
@@ -472,16 +520,16 @@ static partial class Ask
         // Something read back to the person that still wants its answer. It comes before a look over the questions.
         var readBack = points.FirstOrDefault(p => p.ReadsBack && p.State == "open" && !onHold.Contains(p.Id));
         string firstWaiting = items.FirstOrDefault(i => i.Waits && !onHold.Contains(i.Id))?.Id ?? "";
-        var here = focus == null ? null : items.FirstOrDefault(i => i.Id == focus);
+        var here = focus == null ? null : items.FirstOrDefault(i => i.Id == focus) ?? Unlisted(a, focus);
         if (focus != null && here == null) problem ??= $"There is no {focus} here.";
         int N(string group) => items.Count(i => i.Group == group);
 
         var sb = new StringBuilder();
         sb.Append("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
         int waitsNow = items.Count(i => i.Waits && !onHold.Contains(i.Id));
-        sb.Append($"<title>{(waitsNow > 0 ? $"({waitsNow}) " : "")}{E(here != null ? here.Id + ": " : "")}{E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body{(hold != null ? " data-hold=\"1\"" : "")} data-first=\"{firstWaiting}\">\n");
+        sb.Append($"<title>{(waitsNow > 0 ? $"({waitsNow}) " : "")}{E(here != null ? here.Id + ": " : "")}{E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body{(hold != null ? " data-hold=\"1\"" : "")} data-waits=\"{waitsNow}\" data-first=\"{firstWaiting}\">\n");
         sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a>\n");
-        sb.Append($"<span class=\"counts\">{N("asked")} asked about · {N("confirm")} to confirm · {Count(N("question"), "question")} · {N("working")} being worked on{(N("check") > 0 ? $" · {N("check")} to check" : "")} · {N("settled")} settled{(N("aside") > 0 ? $" · {N("aside")} set aside" : "")}{(N("dropped") > 0 ? $" · {N("dropped")} dropped" : "")}</span>\n");
+        sb.Append($"<span class=\"counts\">{N("asked")} asked about · {N("confirm")} to confirm · {Count(N("question"), "question")}{(N("issue") > 0 ? $" · {Count(N("issue"), "issue")} to decide" : "")} · {N("working")} being worked on{(N("check") > 0 ? $" · {N("check")} to check" : "")} · {N("settled")} settled{(N("aside") > 0 ? $" · {N("aside")} set aside" : "")}{(N("dropped") > 0 ? $" · {N("dropped")} dropped" : "")}</span>\n");
         sb.Append($"<span class=\"runs\">{(runs ? (running.Count > 0 ? Count(running.Count, "call") + " running" : "nothing running") : "recording only: <code>espalier run</code> takes answers up")}</span></header>\n");
         sb.Append(Tabs("decisions", waitsNow, running.Count, Unstarted(a)));
         // What is running, where it can be seen. While the questions are rethought it says so in full, with how long it has been at it.
@@ -629,15 +677,23 @@ static partial class Ask
         string Again(Point p, string summary, string button) =>
             $"<details class=\"again\"><summary>{E(summary)}</summary>\n{AnswerForm(p, button, "Your answer, in full. It replaces the one you gave, and the history is kept.")}</details>\n";
 
-        var point = here == null || here.Id.StartsWith('F') ? null : points.First(p => p.Id == here.Id);
+        var point = here == null || here.Id[0] != 'P' ? null : points.First(p => p.Id == here.Id);
         if (here != null)
             sb.Append($"<h1><span class=\"id\">{here.Id}</span> {E(here.Title)}</h1>\n");
         if (point != null && (point.For != "owner" || a.PeopleFor("owner").Count > 1)) sb.Append($"<p class=\"aside\">For {E(Who(point.For))}</p>\n");
 
         int inView = sb.Length;
         // A thing to check, or one looked over, is drawn as what it is: a point decided for the owner, or a guess.
-        switch (here?.Group is "check" or "looked" ? (here.Id.StartsWith('F') ? "guess" : "decided") : here?.Group)
+        switch (here?.Id[0] switch
         {
+            'I' => "an issue", 'R' => "a request", 'F' => here.Group == "check" ? "guess" : "a guess decided",
+            _ => here?.Group is "check" or "looked" ? "decided" : here?.Group,
+        })
+        {
+            case "an issue": sb.Append(IssueBody(a, here!.Id, token)); break;
+            case "a request": sb.Append(RequestBody(a, here!.Id, token)); break;
+            case "a guess decided": sb.Append(GuessBody(a, here!.Id, token)); break;
+
             case null when hold != null:
                 sb.Append("<h1>Nothing is needed from you right now</h1>\n<p class=\"stage\">The questions in the list are on hold. Some may be dropped or decided for you. " +
                           "This page moves on by itself when there is something for you.</p>\n");
@@ -815,8 +871,7 @@ static partial class Ask
                       $"<details class=\"onhold\"><summary>Show it anyway</summary>\n{shown}</details>\n");
         }
 
-        int requests = a.Items("requests", "R").Count(r => T.Get(r.L, "STATE") is "open" or "sent");
-        sb.Append($"<footer><p>Nothing you answer is final: you can answer any point again. {(requests > 0 ? Count(requests, "request") + " to the platform's maintainer " + (requests == 1 ? "is" : "are") + " open. " : "")}The whole picture is in <code>{E(a.Rel("board.md"))}</code>.</p></footer>\n");
+        sb.Append($"<footer><p>Nothing you answer is final: you can answer any point again. {(requests.Count > 0 ? Count(requests.Count, "request") + " to the platform's maintainer " + (requests.Count == 1 ? "is" : "are") + " open. " : "")}The whole picture is in <code>{E(a.Rel("board.md"))}</code>.</p></footer>\n");
         sb.Append("</main>\n</div>\n<script>" + Script + "</script></body></html>\n");
         return sb.ToString();
     }
@@ -838,7 +893,12 @@ static partial class Ask
 
     const string Script = """
         let dirty = false, seen = null;
-        if (location.search) history.replaceState(null, '', location.pathname);
+        // What was just recorded is said once, so it is taken off the address. A search or a filter stays on it.
+        const query = new URLSearchParams(location.search);
+        if (query.has('done')) {
+          query.delete('done');
+          history.replaceState(null, '', location.pathname + (query.toString() ? '?' + query : '') + location.hash);
+        }
         // When the questions have been rethought, go to what is first for the person, wherever they were.
         try {
           const first = document.body.dataset.first;
@@ -866,6 +926,30 @@ static partial class Ask
         });
         bars(); setInterval(bars, 1000);
         document.addEventListener('input', () => { dirty = true; });
+        // "/" goes to the search box, except while something is being written.
+        document.addEventListener('keydown', e => {
+          if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) return;
+          const find = document.getElementById('find');
+          if (find) { e.preventDefault(); find.focus(); }
+        });
+        // A notice from the browser when something new waits on the person and the page is not in view. Off until it is turned on.
+        try {
+          const waits = +document.body.dataset.waits, was = +(localStorage.getItem('waits') ?? waits), told = document.getElementById('notice');
+          localStorage.setItem('waits', waits);
+          const on = () => 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem('notice') === 'on';
+          if (on() && waits > was && document.hidden)
+            new Notification(document.querySelector('.app').textContent, { body: waits === 1 ? 'One thing waits on you.' : waits + ' things wait on you.' });
+          if (told && 'Notification' in window) {
+            const b = told.querySelector('button'), show = () => { b.textContent = on() ? 'Stop telling me in the browser' : 'Tell me in the browser when something new waits on me'; };
+            b.onclick = async () => {
+              localStorage.setItem('notice', on() ? 'off' : 'on');
+              if (localStorage.getItem('notice') === 'on' && await Notification.requestPermission() !== 'granted')
+                told.querySelector('.why').textContent = ' The browser does not allow notices from this page. It can be changed in the browser, beside the address.';
+              show();
+            };
+            show(); told.hidden = false;
+          }
+        } catch (e) { }
         setInterval(async () => {
           try {
             const now = await (await fetch('/version', { cache: 'no-store' })).text();

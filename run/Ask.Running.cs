@@ -72,7 +72,7 @@ static partial class Ask
             sb.Append("</ul>\n");
         }
         if (notes.Count > 0)
-            sb.Append("<h2>Why the rest waits</h2>\n<ul>" + string.Join("", notes.Select(n => $"<li>{Linked(E(n))}</li>")) + "</ul>\n");
+            sb.Append("<h2>Why the rest waits</h2>\n<ul>" + string.Join("", notes.Select(n => $"<li>{Linked(a, E(n))}</li>")) + "</ul>\n");
 
         var done = calls.Where(c => c.Result != "running").Reverse().Take(40).ToList();
         if (done.Count > 0)
@@ -80,7 +80,7 @@ static partial class Ask
             sb.Append("<h2>The last calls</h2>\n<div class=\"scroll\"><table class=\"calls\"><tr><th>Started</th><th>Call</th><th>Model</th><th>Took</th><th>Result</th></tr>\n");
             foreach (var c in done)
                 sb.Append($"<tr><td>{E(When(c.Started))}</td><td><a href=\"/calls/{E(c.Folder)}\">{E(c.Role)} on {E(c.Target)}</a></td><td>{E(c.Model)}</td><td>{(c.Seconds > 0 ? Took(c.Seconds) : "")}</td>" +
-                          $"<td>{Linked(E(c.Result.Length > 200 ? c.Result[..200] + "…" : c.Result))}</td></tr>\n");
+                          $"<td>{Linked(a, E(c.Result.Length > 200 ? c.Result[..200] + "…" : c.Result))}</td></tr>\n");
             sb.Append("</table></div>\n");
         }
         return Shell(a, r, "running", "Running", sb.ToString(), said, problem);
@@ -109,7 +109,9 @@ static partial class Ask
                 var job = new Job(one("role"), one("target"), one("model"), one("variant"));
                 List<Job> ready;
                 using (a.Lock()) ready = Flow.Ready(a, new List<string>());
-                if (ready.All(j => j.Key != job.Key)) throw new EspalierError($"{job} is not ready now, so it was not started. The list below is as it is now.");
+                // A repair on hold is never ready by itself: starting it is the maintainer's word, as "espalier call repair" is.
+                bool byHand = job.Role == "repair" && a.SeatModels("repair").Any(m => m.Name == job.Model) && Requests.All(a).Any(q => q.Id == job.Target && ForMaintainer(a, q));
+                if (!byHand && ready.All(j => j.Key != job.Key)) throw new EspalierError($"{job} is not ready now, so it was not started. The list below is as it is now.");
                 if (Flow.InHand(a.Calls().Where(c => c.Result == "running").ToList(), job) is { } other)
                     throw new EspalierError($"{job.Role} on {job.Target} is already running ({other.Folder}). Nothing was started.");
                 var t = Task.Run(async () =>
@@ -149,7 +151,7 @@ static partial class Ask
         foreach (var line in record.Where(l => T.AnyLabel.IsMatch(l)))
         {
             int c = line.IndexOf(':');
-            sb.Append($"<dt>{E(line[..c])}</dt><dd>{Linked(E(line[(c + 1)..].Trim()))}</dd>");
+            sb.Append($"<dt>{E(line[..c])}</dt><dd>{Linked(a, E(line[(c + 1)..].Trim()))}</dd>");
         }
         sb.Append("</dl>\n<p class=\"files\">Its files: " + string.Join(" · ", Directory.GetFiles(dir).Select(Path.GetFileName).OrderBy(f => f)
             .Select(f => $"<a href=\"/calls/{E(folder)}/{E(f)}\">{E(f)}</a>")) + "</p>\n");

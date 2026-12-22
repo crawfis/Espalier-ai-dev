@@ -443,6 +443,36 @@ static class Owner
         }
     }
 
+    /// <summary>The owner chooses a version of a piece by hand. What was built on the one chosen before is built again.</summary>
+    public static string Choose(App a, string piece, string version, string? by = null)
+    {
+        using (a.Lock())
+        {
+            string? was = a.FindNode(piece)?.Chosen;
+            string said = Flow.ChooseByHand(a, piece, version, by ?? "the owner");
+            var n = a.FindNode(piece)!;
+            if (n.Chosen != was) a.Ledger("owner", by ?? Environment.UserName, n.Piece, "", 0, $"chose {n.Chosen} by hand");
+            return said;
+        }
+    }
+
+    /// <summary>
+    /// The owner has a piece specified and built again. Its versions are set aside and kept, and why, in their words, is
+    /// given to whoever writes its spec again.
+    /// </summary>
+    public static string BuildAgain(App a, Node n, string? because, string? by = null)
+    {
+        because = T.OneLine(because ?? "");
+        using (a.Lock())
+        {
+            n.Supersede("marked stale by hand");
+            T.Set(n.L, "STALE BECAUSE", because.Length > 0 ? because : "marked by hand");
+            n.Set("STATE", "stale");
+            a.Ledger("owner", by ?? Environment.UserName, n.Piece, "", 0, "to be built again" + (because.Length > 0 ? $": {because}" : ""));
+        }
+        return $"{n.Piece}: stale. It is specified and built again at the next run.";
+    }
+
     /// <summary>The line of a request that holds what the maintainer said about it.</summary>
     public const string MaintainerSaid = "MAINTAINER SAID";
 

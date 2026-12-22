@@ -286,3 +286,11 @@ chose "owner line": a line in ledger.md, like every other owner action.
 72. The ledger may carry an owner line `left as <who> decided it: <rule>`, for a point
     the owner looked over and left as it is. Nothing is written on the point, and the
     rule on the line is how a change to it puts the point back on the list.
+
+73. An issue may carry `ASKED`, `PUT TO OWNER`, `OWNER DECIDED`, `STAND-IN SAID` and
+    `STAND-IN HAD SAID`. A spec may carry the same but for `OWNER DECIDED`, and
+    `BUILD AGAIN`. A flag may carry `STAND-IN SAID` and `LOOKED OVER`, and a point
+    `LOOKED OVER`. The stand-in decides issues that wait for the owner and pieces whose
+    comparisons ran out, by the same `ask` and `wait` lines, and looks over what the roles
+    decided. The owner chose, on 2026-12-22, that it does so at every setting and overturns
+    only what goes against their record.

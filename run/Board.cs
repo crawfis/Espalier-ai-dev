@@ -225,8 +225,8 @@ static class Board
             H("The application is assembled");
             L($"Built as `{chosen}`, in `{root.CodeOf(chosen.Split('/')[^1])}`. Held guesses to look at with it: {held.Count}.");
             if (kept?.Version != chosen)
-                L(issues.Any(i => i.State == "asked") ? "It is not kept: a serious issue below waits for you."
-                    : issues.Any(i => i.State is "found" or "fix") ? "It is not kept yet: what was found in it is being weighed or fixed."
+                L(issues.Any(i => i.State == "asked" && StandInWork.For(a, i) == null) ? "It is not kept: a serious issue below waits for you."
+                    : issues.Any(i => i.State is "found" or "fix" or "asked") ? "It is not kept yet: what was found in it is being weighed or fixed."
                     : (T.Get(root.L, "EXAMINED") ?? "").StartsWith(chosen + " ") ? "It has been examined." : "It has not been examined yet.");
         }
 
@@ -234,7 +234,7 @@ static class Board
         string What(Issue i) => i.About.TrimEnd().TrimEnd('.') + ".";
         string Where(Issue i) => i.On.Count > 0 ? $" In {string.Join(", ", i.On)}." : "";
         string Seen(Issue i) => i.Evidence.Length > 0 ? $" Evidence: `evidence/{i.Evidence}/evidence.md`." : "";
-        var waiting = issues.Where(i => i.State == "asked").OrderBy(i => i.Level).ThenBy(i => i.Id).ToList();
+        var waiting = issues.Where(i => i.State == "asked" && StandInWork.For(a, i) == null).OrderBy(i => i.Level).ThenBy(i => i.Id).ToList();
         if (waiting.Count > 0)
         {
             H($"Issues waiting on {Who(a, "owner")}");
@@ -264,8 +264,19 @@ static class Board
                 if (T.Get(i.L, "NEW RULE") is { Length: > 0 } rule) L($"- Triage thinks the rule is wrong, not the code, and the rule is yours. To change it: `espalier answer {rule.Split(' ')[0]} \"<the rule as you want it>\"`. It proposes: {rule}");
                 if (i.Rounds > 0) L($"- It was sent to be fixed {i.Rounds} {(i.Rounds == 1 ? "time" : "times")} and is still so.");
                 L($"- `espalier issue {i.Id} fix \"<what to do>\"`, `espalier issue {i.Id} later`, or `espalier issue {i.Id} drop`");
+                if (T.Get(i.L, StandInWork.Put) is { Length: > 0 } left) L($"- Put to you because {left}");
                 L();
             }
+        }
+        if (StandInWork.Deciding(a) is { Count: > 0 } deciding)
+        {
+            H("Being decided by the stand-in");
+            foreach (string d in deciding) L("- " + d);
+        }
+        if (StandInWork.Decided(a) is { Count: > 0 } stood)
+        {
+            H("Issues, pieces and guesses the stand-in decided for you");
+            foreach (string d in stood) L("- " + d);
         }
         var inHand = issues.Where(i => i.State is "found" or "fix").ToList();
         var later = issues.Where(i => i.State == "later").OrderBy(i => i.Level).ThenBy(i => i.Rank).ThenBy(i => i.Id).ToList();

@@ -81,6 +81,7 @@ static class Flow
         // A version chosen now has not been tried as a whole, even where it carries the name of one that was.
         T.Remove(n.L, "EXAMINED");
         T.Remove(n.L, "CHOSEN BY");
+        T.Remove(n.L, StandInWork.BuildAgain);
         T.Set(n.L, "CHOSEN", version);
         n.Set("STATE", "chosen");
         foreach (var x in alts) x.Set("STATE", "chosen");
@@ -209,13 +210,19 @@ static class Flow
         if (raisedPoint) return " (no version went forward: a person is asked)";
         int rounds = n.Versions().Count(v => (T.Get(v.L, "SUPERSEDED") ?? "").StartsWith(Faulty)) / Math.Max(1, n.Sets);
         if (rounds >= 2) return " (no version went forward, after it was built again twice: it waits for the owner)";
-        foreach (var s in alts.Prepend(n))
+        SetAside(a, n, evidence);
+        return " (no version went forward: it is built again)";
+    }
+
+    /// <summary>Every version of a piece is set aside for what the comparer found, and the piece is built again with the evidence in hand.</summary>
+    public static void SetAside(App a, Node n, string evidence)
+    {
+        foreach (var s in a.Nodes().Where(k => k.ParentKey == n.Key && k.IsAlt).Prepend(n))
         {
             s.Supersede($"{Faulty}: {evidence}");
             if (s.Key == n.Key) T.Set(s.L, "FAULTS", evidence);
             s.Set("STATE", "bound");
         }
-        return " (no version went forward: it is built again)";
     }
 
     /// <summary>
@@ -227,16 +234,24 @@ static class Flow
         List<CallRecord>? calls = null;
         foreach (var n in a.Nodes())
         {
+            // It no longer waits for someone to say what is done with it.
+            if ((n.State != "compared" || T.Get(n.L, "CHOSEN") != null) && (T.Get(n.L, StandInWork.Asked) != null || T.Get(n.L, StandInWork.Put) != null))
+            {
+                StandInWork.Clear(n.L);
+                n.Save();
+            }
             if (n.IsAlt || n.State != "compared" || T.Get(n.L, "CHOSEN") != null || T.Get(n.L, "EVIDENCE") is not { } evidence) continue;
             calls ??= a.Calls();
             var last = calls.LastOrDefault(c => c.Role == "comparer" && c.Target == n.Key && c.Result.StartsWith("ok"));
             if (last == null) continue;
             string reply = T.ReadText(a.Rel($"calls/{last.Folder}/reply.md"));
             if (T.Label(reply, "FORWARD") is not { } forward) continue;
-            // It waits only while a question the comparer raised is still open and with someone.
+            // It waits only while a question the comparer raised is still open and with someone. One the stand-in answered is built on.
             bool asked = System.Text.RegularExpressions.Regex.Matches(T.OneLine(T.Label(reply, "POINTS")), @"P\d{4}")
-                .Select(m => new Point(a, m.Value)).Any(p => p.L.Count > 0 && p.State == "open" && !p.Decided);
+                .Select(m => new Point(a, m.Value)).Any(p => p.L.Count > 0 && p.State == "open" && !p.Decided && p.Last is not { ByStandIn: true, Status: "read back" or "current" });
             Compared(a, n, T.OneLine(forward), evidence, asked);
+            // Its comparisons ran out: from now on it waits for a person, or for the stand-in in their place.
+            if (n.State == "compared" && !asked && T.Get(n.L, StandInWork.Asked) == null) n.Set(StandInWork.Asked, T.Now());
         }
     }
 
@@ -505,10 +520,12 @@ static class Flow
         if (asks == "nothing") return "roles.md says ask: nothing";
         if (asks == "critical" && !Critical(p)) return "roles.md says ask: critical, and it is not";
         if (!OfShape(p)) return "it is a detail";
-        if (a.Wait is { } wait && p.AskedAt is { } at && DateTimeOffset.Now - at >= wait)
-            return $"nobody answered it in {(wait.TotalHours >= 1 ? $"{wait.TotalHours:0.#} hours" : $"{wait.TotalMinutes:0} minutes")}";
+        if (a.Wait is { } wait && p.AskedAt is { } at && DateTimeOffset.Now - at >= wait) return Nobody(wait);
         return null;
     }
+
+    /// <summary>Why the stand-in takes what waited for a person longer than the wait line.</summary>
+    public static string Nobody(TimeSpan wait) => $"nobody answered it in {(wait.TotalHours >= 1 ? $"{wait.TotalHours:0.#} hours" : $"{wait.TotalMinutes:0} minutes")}";
 
     /// <summary>The walk-throughs of a frame, by number, each with the points it is marked with, from the heading Walk-throughs to the next heading.</summary>
     public static Dictionary<string, List<string>> WalkThroughs(List<string> frame)
@@ -586,7 +603,7 @@ static class Flow
     public static string IssueBatch(List<Issue> found)
     {
         uint h = 2166136261;
-        foreach (char c in string.Join(",", found.Select(i => $"{i.Id}#{i.Rounds}#{T.All(i.L, "OWNER SAID").Count}"))) h = (h ^ c) * 16777619;
+        foreach (char c in string.Join(",", found.Select(i => $"{i.Id}#{i.Rounds}#{T.All(i.L, "OWNER SAID").Count + T.All(i.L, StandInWork.Said).Count}"))) h = (h ^ c) * 16777619;
         return $"w{h:x8}";
     }
 
@@ -906,6 +923,8 @@ static class Flow
         string? was = n.Chosen;
         if (was == full && n.State == "chosen") return $"{full} is already the chosen version of {n.Piece}.";
         Choose(a, n, full);
+        // The owner chose where the stand-in had said what is done: what it said is kept for the record it is shown.
+        if (!StandInWork.IsStandIn(by)) StandInWork.Overtaken(n.L);
         n.Set("CHOSEN BY", $"{by}, {DateTime.Now:yyyy-MM-dd}");
         int again = was != null && was != full ? RebuildUsers(a, n, $"{n.Piece} was chosen again by hand") : 0;
         return $"{full} is now the chosen version of {n.Piece}." + (again > 0 ? $" Built again, since they were built on {was}: {again} {(again == 1 ? "piece" : "pieces")}." : "");
@@ -1224,6 +1243,7 @@ static class Flow
         TidyRequests(a);
         TidyDeclined(a);
         TidyCompared(a);
+        StandInWork.TidyIssues(a);
         TidyKept(a);
         var calls = a.Calls();
         for (int round = 0; round < 20; round++)
@@ -1599,7 +1619,12 @@ static class Flow
                 continue;
             }
             if (n.State == "compared" && !n.IsAlt && T.Get(n.L, "CHOSEN") == null)
-                notes.Add($"{n.Piece} was compared and no version went forward. The evidence is {T.Get(n.L, "EVIDENCE")}. It waits for the owner.");
+            {
+                // Its comparisons ran out, and the owner's setting does not put that to them: the stand-in says what is done.
+                if (StandInWork.For(a, n) != null) Add(StandInName, n.Key, StandIn(a));
+                else notes.Add($"{n.Piece} was compared and no version went forward. The evidence is {T.Get(n.L, "EVIDENCE")}. It waits for the owner." +
+                               (T.Get(n.L, StandInWork.Put) is { } left ? $" It was put to them because {left}. To choose one: espalier choose {n.Piece} <version>" : ""));
+            }
             if (n.State is not ("bound" or "building")) continue;
             // A different spec for a piece that is built in place: there is nothing to compare, so it is not built.
             if (n.IsAlt && nodes.FirstOrDefault(x => x.Key == n.ParentKey) is { } main && InPlace(a, main)) continue;
@@ -1634,6 +1659,8 @@ static class Flow
                 Add("examiner", system.Key, Examiner(a));
         // What was found is weighed before anything is built again from it: all that is waiting, in one call.
         if (unweighed.Count > 0) Add("triage", "app", weigher, IssueBatch(unweighed));
+        // One that waits for a person, and that the owner's setting does not put to them, is decided by the stand-in.
+        foreach (var i in issues.Where(i => StandInWork.For(a, i) != null)) Add(StandInName, i.Id, StandIn(a));
         if (afterTrial.Count > 0)
             notes.Add($"{afterTrial.Count} {(afterTrial.Count == 1 ? "piece is" : "pieces are")} built once the systems below {(afterTrial.Count == 1 ? "it" : "them")} have been tried on their own and what was found is weighed. " +
                       $"The first is {afterTrial[0].Piece}, after {afterTrial[0].System}.");
@@ -1746,6 +1773,10 @@ static class Flow
         else if (forMaintainer.Count > 3)
             notes.Add($"{forMaintainer.Count} requests, {forMaintainer[0]} to {forMaintainer[^1]}, are for the platform maintainer. " +
                       $"One at a time: espalier call repair <request>. Or all at once: give {Requests.FileName}, beside the board, to whoever works on the platform");
+
+        // ---- a look over what was decided with nobody asked ----
+        // It comes last: with little to look over, it waits until nothing else is ready or running.
+        if (StandInWork.LookDue(a, jobs.Count > 0 || calls.Any(Scheduler.RunningNow))) Add(StandInName, "app", StandIn(a), StandInWork.Look);
 
         notes.RemoveAll(string.IsNullOrWhiteSpace);
         var distinct = notes.Distinct().ToList();

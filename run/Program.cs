@@ -372,6 +372,10 @@ static class Program
         var node = role is "decomposer" or "binder" or "builder" or "comparer" or "examiner" ? a.FindNode(target) : null;
         if (node != null) target = node.Key;
         if (role is "question-writer" or "pushback" or "answer-writer" or "repair") target = target.ToUpperInvariant();
+        // The stand-in answers a point, decides an issue, says what is done with a piece, or looks over what was decided (app).
+        if (role == Flow.StandInName && target != "app")
+            target = Regex.IsMatch(target, @"^[PI]\d{4}$", RegexOptions.IgnoreCase) ? target.ToUpperInvariant()
+                : (a.FindNode(target) ?? throw new EspalierError($"The stand-in is called on a point, an issue, a piece or app, and there is no {target}.")).Key;
         // The cataloger's target is the pack, or one part of the platform by name.
         var pack = role == "cataloger" ? a.Pack() : null;
         PackPart? part = null;
@@ -400,7 +404,8 @@ static class Program
                 "framer" when a.Has("frame.md") => "revise",
                 "pushback" or "answer-writer" => $"a{FindPoint(a, target).Last?.N ?? 0}",
                 "collision" => Flow.CollisionBatch(a).Key,
-                Flow.StandInName when FindPoint(a, target).Last is { ByStandIn: true, Status: "sent back" } sentBack => $"a{sentBack.N}",
+                Flow.StandInName when target == "app" => StandInWork.Look,
+                Flow.StandInName when target.StartsWith('P') && FindPoint(a, target).Last is { ByStandIn: true, Status: "sent back" } sentBack => $"a{sentBack.N}",
                 "triage" => Flow.IssueBatch(a.Issues().Where(i => i.State == "found").ToList()),
                 _ => "",
             };

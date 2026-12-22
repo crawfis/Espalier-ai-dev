@@ -506,9 +506,14 @@ static class Roles
 
             case Flow.StandInName:
             {
-                var p = NeedPoint();
-                Body($"points/{p.Id}/point.md", T.ReadText(p.File));
-                foreach (var b in p.Briefs()) Body($"brief by {b.Writer}", b.Text);
+                bool other = StandInWork.Takes(job);
+                var p = other ? new Point(a, job.Target) : NeedPoint();
+                if (other) StandInWork.Task(a, job, callDir, Body, Give);
+                else
+                {
+                    Body($"points/{p.Id}/point.md", T.ReadText(p.File));
+                    foreach (var b in p.Briefs()) Body($"brief by {b.Writer}", b.Text);
+                }
                 Give("description.md", "what the owner wants built, in their own words");
                 Give("frame.md", Frame);
                 Give("owner.md", "who the owner is and how they decide, in their own words");
@@ -516,6 +521,7 @@ static class Roles
                 string record = Path.Combine(callDir, "record.md");
                 T.WriteText(record, Record(a));
                 GiveFile(record, "the owner's record: what they answered here and in the other applications owner.md names, and what they did with the stand-in's earlier answers");
+                if (other) break;
                 Body("what was proposed when the point was raised, which is built on until it is answered",
                     T.Get(p.L, "PROPOSED") is { Length: > 0 } proposed ? proposed : p.RuleNow.Length > 0 ? p.RuleNow : "Nothing was proposed.");
                 var resting = a.Nodes().Where(n => n.RestsOn.Contains(p.Id)).Take(12).Select(n => $"{n.Piece}: {T.Get(n.L, "PURPOSE")}");
@@ -569,6 +575,9 @@ static class Roles
                     Give($"evidence/{faults}/evidence.md", "WHAT WAS FOUND WRONG with the versions built before this one. They were set aside. Do not repeat their faults");
                 // Every issue that is being fixed in this piece is given to its builder together.
                 string mainPiece = n.IsAlt ? n.ParentKey["tree/".Length..] : n.Piece;
+                // Its comparisons ran out, and the stand-in had it built again with something to do differently.
+                if ((n.IsAlt ? a.FindNode(mainPiece) : n) is { } told && T.Get(told.L, StandInWork.BuildAgain) is { Length: > 0 } differently)
+                    Body("WHAT TO DO DIFFERENTLY THIS TIME, from the stand-in, in the owner's place", differently);
                 var toFix = a.Issues().Where(i => i.State == "fix" && i.On.Contains(mainPiece)).ToList();
                 foreach (string e in toFix.Select(i => i.Evidence).Where(e => e.Length > 0 && e != T.Get(n.L, "FAULTS")).Distinct())
                     Give($"evidence/{e}/evidence.md", $"the evidence for an issue to fix in this piece: what was run and what came out");
@@ -756,6 +765,7 @@ static class Roles
                     (T.Get(i.L, "NAMED") is { Length: > 0 } named ? $"\n    IT NAMED: {named}" : "") +
                     (i.Evidence.Length > 0 ? $"\n    EVIDENCE: evidence/{i.Evidence}/evidence.md" : "") + AimShown(i) +
                     string.Concat(T.All(i.L, "OWNER SAID").Select(x => $"\n    THE OWNER SAID: {x}")) +
+                    string.Concat(T.All(i.L, StandInWork.Said).Select(x => $"\n    THE STAND-IN SAID, IN THE OWNER'S PLACE: {x}")) +
                     (T.Get(i.L, "OWNER WANTS") is { Length: > 0 } wants ? $"\n    THE OWNER WANTS IT: {wants}" : "") +
                     (T.Get(i.L, Issue.OwnerWeighs) is { Length: > 0 } theirs ? $"\n    THE OWNER WEIGHS IT: {theirs.ToUpperInvariant()}. Keep that weight, and say where the change goes and what to change" : "") +
                     (T.Get(i.L, "CHECKED") is { Length: > 0 } check ? $"\n    IT WAS SENT TO BE FIXED {i.Rounds} {(i.Rounds == 1 ? "time" : "times")}, in {string.Join(", ", i.On)}, and was looked at again: {check}" : "");
@@ -915,7 +925,8 @@ static class Roles
     /// the stand-in had answered before them, each answer of the stand-in's they left as it was, and then each point
     /// a person answered in the applications owner.md names.
     /// </summary>
-    public static string Record(App a)
+    /// <param name="ids">Where given, takes the id of everything on the record, so that what cites it can be checked.</param>
+    public static string Record(App a, ISet<string>? ids = null)
     {
         var sb = new StringBuilder("# The owner's record\n\n");
         static string Said(Answer x) => $"{x.Get("AS TYPED")}{string.Concat(x.Replies.Select(r => $" / replied ({r.To}): {r.Text}"))}" +
@@ -926,6 +937,7 @@ static class Roles
                          ?? answers.LastOrDefault(x => x.ByPerson);
             var left = answers.LastOrDefault(x => x.ByStandIn && x.Get("CONFIRMED").Length > 0);
             if (person == null && left == null) return;
+            ids?.Add(id);
             sb.Append($"{id}: {about}\n");
             if (person != null)
             {
@@ -937,6 +949,7 @@ static class Roles
         }
         int before = sb.Length;
         foreach (var p in a.Points().Where(p => !p.ReadsBack)) Point(p.Id, p.About, p.Answers);
+        StandInWork.Record(a, sb, ids);
         if (sb.Length == before) sb.Append("Nothing answered by a person in this application yet.\n");
         foreach (var folder in a.RecordFolders())
         {
@@ -1940,6 +1953,9 @@ static class Roles
                 p.SaveAnswers();
                 return result;
             }
+
+            case Flow.StandInName when StandInWork.Takes(job):
+                return StandInWork.Took(a, job, rest, callDir) + extra;
 
             case Flow.StandInName:
             {

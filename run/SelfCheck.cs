@@ -2353,6 +2353,183 @@ static class SelfCheck
               && asked36.Contains($"Built on until you answer:</b> {put36.RuleNow}") && asked36.Contains("Sure: ") && asked36.Contains("action=\"/leave\""),
             "the stand-in's answers are on the list to check, and leave as is confirms one; a point put to the owner after the stand-in answered it shows that answer as what is built on until they answer");
 
+        // 37. The stand-in's other work: an issue that waits for the owner, a piece whose comparisons ran out, and a look
+        // over what was decided with nobody asked, which overturns only what goes against something on the owner's record.
+        var home37 = Path.Combine(tmp, "sixth");
+        var dir37 = Path.Combine(home37, App.StateFolder);
+        T.Write(Path.Combine(dir37, "app.md"), new[] { "APP: sixth", "PACK: ../pack", "CODE: code" });
+        T.Write(Path.Combine(dir37, "description.md"), new[] { "A tool that draws a maze." });
+        void Seats37(params string[] more) => T.Write(Path.Combine(dir37, "roles.md"), new[] { "owner: Tester", "framer: s-opus", "stand-in: s-opus", "answer-writer: s-small", "pushback: s-small", "comparer: s-opus", "builder: s-opus", "hold: cataloger" }.Concat(more));
+        App D37() => new(espalier, home37);
+        Point P37(string id) => new(D37(), id);
+        Issue I37(string id) => new(D37(), id);
+        void Point37(string id, string by, string route, params string[] more) =>
+            T.Write(Path.Combine(dir37, "points", id, "point.md"), new[] { $"POINT: {id}", $"RAISED BY: {by}", $"ABOUT: Question {id}?", "FOR: owner", "INTERRUPT: no", $"PROPOSED: As proposed for {id}.",
+                $"LEVEL: {(route == "decided" ? "detail" : "shape")}", $"ROUTE: {route}", $"RULE NOW: As proposed for {id}.", "STATE: open" }.Concat(more).Concat(new[] { "", $"Question {id}?" }));
+        void Spec37(string piece, params string[] more) =>
+            T.Write(Path.Combine(dir37, "tree", piece, "spec.md"), new[] { $"PIECE: {(piece.Length > 0 ? piece : "sixth")}", $"PURPOSE: Be {piece}." }.Concat(more));
+        Spec37("", "STATE: bound");
+        Spec37("floor", "STATE: bound");
+        Spec37("walls", "STATE: compared", "EVIDENCE: E0001");
+        T.Write(Path.Combine(dir37, "evidence", "E0001", "evidence.md"), new[] { "Every version leaves a gap." });
+        foreach (int v in new[] { 1, 2, 3, 4 })
+            T.Write(Path.Combine(dir37, "tree", "walls", "versions", $"v{v}", "version.md"), new[] { $"VERSION: walls/v{v}", "BUILT BY: s-opus", "RAN: it ran" }.Concat(v < 3 ? new[] { $"SUPERSEDED: {Flow.Faulty}: E0001" } : Array.Empty<string>()));
+        T.Write(Path.Combine(dir37, "calls", "0001-comparer", "call.md"), new[] { "ROLE: comparer", "TARGET: tree/walls", "MODEL: s-opus", "VARIANT: ", "RESULT: ok" });
+        T.Write(Path.Combine(dir37, "calls", "0001-comparer", "reply.md"), new[] { "EVIDENCE: E0001", "FORWARD: NONE", "POINTS: P0009" });
+        Point37("P0001", "framer on app", "ask");
+        var own37 = P37("P0001");
+        own37.NewAnswer("Tester", "Never leave a gap in a wall.", "current").Put("RULE AS READ", "A wall never has a gap.");
+        own37.SaveAnswers();
+        own37.Set("STATE", "answered");
+        Point37("P0009", "comparer on walls", "ask");
+        string Issue37(string about, string by, params string[] on)
+        {
+            var i = D37().NewIssue(about, by, "", on, "", "");
+            T.Set(i.L, "WEIGHT", "serious");
+            i.Set("STATE", "asked");
+            return i.Id;
+        }
+        string gap37 = Issue37("A wall has a gap.", "examiner on walls", "floor");
+        List<string> For37() => Flow.Ready(D37(), new List<string>()).Where(j => j.Role == Flow.StandInName && j.Target != "app" && j.Target[0] != 'P').Select(j => j.Target).OrderBy(x => x, StringComparer.Ordinal).ToList();
+
+        // Which reach the stand-in, at each setting. The comparer's question holds the piece only until the stand-in has answered it.
+        Seats37("ask: nothing");
+        Flow.Tidy(D37());
+        bool held37 = !For37().Contains("tree/walls") && T.Get(D37().FindNode("walls")!.L, "ASKED") == null;
+        var nine37 = P37("P0009");
+        nine37.NewAnswer("stand-in (s-opus)", "(b)", "read back").Put("RULE AS READ", "Otherwise.");
+        nine37.SaveAnswers();
+        Flow.Tidy(D37());
+        var nothing37 = For37();
+        Seats37("ask: critical"); var critical37 = For37();
+        Seats37("ask: shape"); var shape37 = For37();
+        Seats37("ask: shape", "wait: 2h");
+        bool fresh37 = For37().Count == 0;
+        I37(gap37).Set("ASKED", DateTimeOffset.Now.AddHours(-3).ToString("yyyy-MM-ddTHH:mm:sszzz"));
+        var late37 = For37();
+        Check(held37 && nothing37.SequenceEqual(new[] { gap37, "tree/walls" }) && critical37.SequenceEqual(new[] { "tree/walls" }) && shape37.Count == 0 && fresh37 && late37.SequenceEqual(new[] { gap37 }),
+            "an issue that waits for the owner is the stand-in's only at ask: nothing, and a piece whose comparisons ran out at critical too, once the stand-in has answered what the comparer asked; with a wait line either is after that long");
+
+        async Task<string> Stand37(string target, string says, string variant = "")
+        {
+            standInSays = says;
+            var app = D37();
+            var j = new Job(Flow.StandInName, target, "s-opus", variant);
+            var (d, r) = await Scheduler.Start(app, j, CancellationToken.None);
+            standInSays = "";
+            task37 = T.ReadText(Path.Combine(d, "task.md"));
+            return Scheduler.Finish(app, j, d, r);
+        }
+        const string Why37 = "FROM: P0001\nSURE: low\nWHY: The owner wants no gaps.\n";
+
+        // Issues.
+        Seats37("ask: nothing");
+        string board37 = Board.Write(D37(), new List<Job>(), Array.Empty<Job>(), new List<string>());
+        bool deciding37 = board37.Contains("Being decided by the stand-in") && !board37.Contains("Issues waiting on");
+        string fixed37 = await Stand37(gap37, "DECIDE: fix\nTO FIX: Close it.\n" + Why37);
+        bool sent37 = I37(gap37) is { State: "fix", Rounds: 1 } f37 && T.Get(f37.L, "TO FIX") == "Close it." && T.All(f37.L, "OWNER SAID").Count == 0 && T.Get(f37.L, "ASKED") == null
+                      && T.Get(f37.L, StandInWork.Said) is { } said37 && said37.StartsWith("fix | The owner wants no gaps. | P0001 | low | stand-in (s-opus)") && T.Get(D37().FindNode("floor")!.L, "STATE") == "bound"
+                      && task37.Contains("DECIDE THIS ISSUE") && task37.Contains("record.md") && task37.Contains("the spec of floor");
+        bool listed37 = Board.Write(D37(), new List<Job>(), Array.Empty<Job>(), new List<string>()).Contains("Issues, pieces and guesses the stand-in decided for you");
+        I37(gap37).Set("STATE", "asked");
+        Flow.Tidy(D37());
+        string again37 = await Stand37(gap37, "DECIDE: fix\n" + Why37);
+        bool twice37 = I37(gap37).State == "asked" && T.Get(I37(gap37).L, "PUT TO OWNER") != null && !For37().Contains(gap37)
+                       && Board.Write(D37(), new List<Job>(), Array.Empty<Job>(), new List<string>()) is var b37 && b37.Contains("Issues waiting on") && b37.Contains("Put to you because the stand-in had it fixed once");
+        Check(deciding37 && fixed37.StartsWith("ok") && sent37 && listed37 && again37.Contains("put to the owner") && twice37,
+            "the stand-in decides an issue in the owner's place, and says so on it in its own name; it has one fixed once, and where that did not mend it and it would fix it again, the issue is put to the owner, at every setting");
+        Owner.DecideIssue(D37(), gap37, "later", "It can wait.", "Tester");
+        string record37 = Roles.Record(D37());
+        Check(I37(gap37) is { State: "later" } l37 && T.All(l37.L, StandInWork.Said).Count == 0 && T.Get(l37.L, "PUT TO OWNER") == null && record37.Contains("THE STAND-IN HAD SAID: fix |") && record37.Contains("THE OWNER DECIDED: later (Tester"),
+            "what the owner decides about an issue replaces what the stand-in said, and both are on the record it is shown");
+
+        string mine37 = Issue37("The floor is dull.", "owner (Tester, 2026-12-22)", "floor");
+        string left37 = await Stand37(mine37, "DECIDE: drop\n" + Why37);
+        string rule37 = Issue37("The rule is wrong.", "examiner on walls", "walls");
+        I37(rule37).Set("NEW RULE", "P0001 : A wall may have a gap.");
+        string yours37 = await Stand37(rule37, "DECIDE: rule\n" + Why37);
+        string free37 = Issue37("The other rule is wrong.", "examiner on walls", "walls");
+        I37(free37).Set("NEW RULE", "P0009 : Never otherwise.");
+        string changed37 = await Stand37(free37, "DECIDE: rule\n" + Why37);
+        string dropped37 = Issue37("The wall hums.", "examiner on walls", "walls");
+        await Stand37(dropped37, "DECIDE: drop\n" + Why37);
+        Check(left37.Contains("put to the owner") && I37(mine37).State == "asked" && yours37.Contains("that rule is yours") && I37(rule37).State == "asked" && P37("P0001").Answers.Count == 1
+              && changed37.StartsWith("ok (the stand-in changed") && I37(free37).State == "dropped" && P37("P0009").Last is { ByStandIn: true, Status: "new" } n37 && n37.Get("AS TYPED") == "Never otherwise." && I37(dropped37).State == "dropped",
+            "the stand-in drops no issue the owner found and changes no rule the owner gave: those are put to them; a rule they did not give it may change, and that is read back like any answer");
+
+        // A piece whose comparisons ran out.
+        string nowhere37 = await Stand37("tree/walls", "CHOOSE: v1\n" + Why37);
+        string rebuilt37 = await Stand37("tree/walls", "CHOOSE: BUILD AGAIN\nTO FIX: Draw the corners last.\n" + Why37);
+        var walls37 = D37().FindNode("walls")!;
+        bool anew37 = nowhere37.StartsWith("unusable") && walls37.State == "bound" && walls37.Live().Count == 0 && T.Get(walls37.L, "FAULTS") == "E0001" && T.Get(walls37.L, "ASKED") == null;
+        var (told37, toldReply37) = await Scheduler.Start(D37(), new Job("builder", "tree/walls", "s-opus", "v5"), CancellationToken.None);
+        bool shown37 = T.ReadText(Path.Combine(told37, "task.md")).Contains("Draw the corners last.");
+        Scheduler.Finish(D37(), new Job("builder", "tree/walls", "s-opus", "v5"), told37, toldReply37);
+        void RunOut37()
+        {
+            var w = D37().FindNode("walls")!;
+            T.Remove(w.L, "CHOSEN");
+            T.Set(w.L, "EVIDENCE", "E0001");
+            w.Set("STATE", "compared");
+            // The point its comparer raised is being read back again: here it is settled.
+            P37("P0009").Set("STATE", "answered");
+            Flow.Tidy(D37());
+        }
+        RunOut37();
+        string more37 = await Stand37("tree/walls", "CHOOSE: BUILD AGAIN\n" + Why37);
+        bool toOwner37 = more37.Contains("put to the owner") && !For37().Contains("tree/walls") && D37().FindNode("walls")!.State == "compared";
+        Check(anew37 && shown37 && toOwner37,
+            "the stand-in may have a piece whose comparisons ran out built once more, and its builder is told what to do differently; when that runs out too and it would build again, the piece is put to the owner");
+        T.Remove((walls37 = D37().FindNode("walls")!).L, "PUT TO OWNER");
+        walls37.Save();
+        string chose37 = await Stand37("tree/walls", "CHOOSE: v5\n" + Why37);
+        walls37 = D37().FindNode("walls")!;
+        Check(chose37.Contains("chose walls/v5") && walls37.State == "chosen" && walls37.Chosen == "walls/v5" && (T.Get(walls37.L, "CHOSEN BY") ?? "").StartsWith("stand-in (s-opus)") && T.Get(walls37.L, "ASKED") == null && T.Get(walls37.L, StandInWork.BuildAgain) == null
+              && Board.Write(D37(), new List<Job>(), Array.Empty<Job>(), new List<string>()).Contains("espalier choose walls <version>"),
+            "or it chooses one of its versions, which is then the chosen one as if the owner had chosen it, and is listed for them");
+
+        // The look over what was decided.
+        for (int k = 20; k < 24; k++) Point37($"P00{k}", "builder on walls", "decided");
+        T.Write(Path.Combine(dir37, "flags", "F0001.md"), new[] { "FLAG: F0001", "BY: floor/v1", "ASSUMED: a gap is fine", "STATE: held" });
+        T.Write(Path.Combine(dir37, "flags", "F0002.md"), new[] { "FLAG: F0002", "BY: Espalier", "ON: floor", "ASSUMED: floor still fits", "STATE: held" });
+        bool idle37 = StandInWork.LookDue(D37(), false) && !StandInWork.LookDue(D37(), true) && StandInWork.Unlooked(D37()).Count == 5;
+        for (int k = 24; k < 30; k++) Point37($"P00{k}", "builder on walls", "decided");
+        idle37 = idle37 && StandInWork.LookDue(D37(), true);
+        Seats37("ask: shape");
+        bool ready37 = Flow.Ready(D37(), new List<string>()).Any(j => j is { Role: Flow.StandInName, Target: "app", Variant: StandInWork.Look });
+        var bare37 = new App(espalier, home35b);
+        T.Write(Path.Combine(dir35b, "points", "P0003", "point.md"), new[] { "POINT: P0003", "RAISED BY: builder on doors", "ABOUT: Grey?", "FOR: owner", "LEVEL: detail", "ROUTE: decided", "RULE NOW: Grey.", "STATE: open" });
+        bool some37 = StandInWork.LookDue(bare37, false);
+        T.WriteText(new Point(bare37, "P0001").File.Replace("point.md", "answers.md"), "");
+        bool none37 = StandInWork.Unlooked(bare37).Count == 1 && !StandInWork.LookDue(bare37, false);
+        Check(idle37 && ready37 && some37 && none37,
+            "what was decided with nobody asked is looked over at every setting, once enough of it has gathered or nothing else is ready; with nothing on the owner's record there is nothing to hold it against, and no call is made");
+        string looked37 = await Stand37("app", "OVERTURN: P0020\nANSWER: No gap.\nFROM: P0001\nSURE: high\nWHY: It leaves a gap.\n\nOVERTURN: P0021\nANSWER: Blue.\nFROM: my own judgment\nSURE: high\nWHY: Nicer.\n\n" +
+            "OVERTURN: F0001\nANSWER: A gap is not fine.\nFROM: P0001\nSURE: high\nWHY: They said so.\n\nOVERTURN: P0022\nANSWER: Blue.\nFROM: P0777\nSURE: high\nWHY: Not there.\n", StandInWork.Look);
+        var flag37 = T.Read(Path.Combine(dir37, "flags", "F0001.md"));
+        var floor37 = D37().FindNode("floor")!;
+        Check(looked37.Contains("overturned: P0020, F0001") && looked37.Contains("P0021, P0022") && P37("P0020") is { Route: "ask", Last: { ByStandIn: true, Status: "new" } o37 } && o37.Get("FROM") == "P0001"
+              && P37("P0021").Decided && P37("P0021").Answers.Count == 0 && P37("P0022").Decided && T.Get(flag37, "STATE") == "overturned" && (T.Get(floor37.L, "STALE BECAUSE") ?? "").Contains("A gap is not fine")
+              && task37.Contains("LOOK OVER WHAT WAS DECIDED") && task37.Contains("a gap is fine") && !task37.Contains("floor still fits"),
+            "a detail or a guess is overturned only where what it goes against is on the owner's record; one overturned on the stand-in's own judgment, or on something that is not there, stays as it was; what is overturned is answered and read back");
+        bool seen37 = StandInWork.Unlooked(D37()).Count == 0;
+        P37("P0023").Set("RULE NOW", "Something else.");
+        seen37 = seen37 && StandInWork.Unlooked(D37()).Select(x => x.Id).SequenceEqual(new[] { "P0023" });
+        Owner.Decide(D37(), true, "F0001", "confirmed", "Tester");
+        Check(seen37 && T.Get(T.Read(Path.Combine(dir37, "flags", "F0001.md")), "STATE") == "confirmed" && Roles.Record(D37()).Contains("THE OWNER CONFIRMED IT"),
+            "what was looked over is not looked over again until its rule changes, and a guess the stand-in overturned can still be confirmed by the owner");
+        // The owner left a detail as it is: that is their word on it, and the stand-in does not go over it.
+        Point37("P0030", "builder on walls", "decided");
+        bool before37 = StandInWork.Unlooked(D37()).Any(x => x.Id == "P0030");
+        Owner.Leave(D37(), P37("P0030"), "Tester");
+        bool after37 = StandInWork.Unlooked(D37()).Any(x => x.Id == "P0030");
+        P37("P0030").Set("RULE NOW", "A rule that changed since.");
+        Check(before37 && !after37 && StandInWork.Unlooked(D37()).Any(x => x.Id == "P0030"),
+            "a detail the owner looked over and left as it is is not looked over by the stand-in, unless its rule changed since");
+        P37("P0030").Set("STATE", "superseded");
+        string unusable37 = await Stand37("app", "Nothing goes against it.", StandInWork.Look);
+        Check(unusable37.StartsWith("unusable") && StandInWork.Unlooked(D37()).Count == 1, "a look with no OVERTURN line is not taken, and what it was shown is shown again");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");
@@ -2378,6 +2555,8 @@ static class SelfCheck
 
     static string File_(string path, params string[] lines) => $"=== FILE: {path} ===\n{string.Join("\n", lines)}\n=== END FILE ===\n";
 
+    /// <summary>What the scripted stand-in says of an issue, a piece or a look, and the task it was given last.</summary>
+    static string standInSays = "", task37 = "";
     /// <summary>What the scripted model says for each call.</summary>
     /// <summary>How the scripted comparer writes its FORWARD line: by name, by the folder of the code, or NONE.</summary>
     static string forwardAs = "";
@@ -2574,6 +2753,10 @@ static class SelfCheck
                        $"RULE: {rule}\nBREAKS: NOTHING\nTOUCHES: NONE\nCHECKS\nEvidence: read the frame\nOutside practice: none found\nAgainst: blocks read better when small\nDOUBTS: none\n";
 
             // The stand-in, in the fourth application. P0005 and P0007 it is unsure of. One pushback objects to its answer on P0003, before its reply and after.
+            case Flow.StandInName when standInSays.Length > 0:
+                return standInSays;
+            case Flow.StandInName when job.Variant == StandInWork.Look:
+                return "Nothing goes against the record.\nOVERTURN: NONE\n";
             case Flow.StandInName when message.Contains("THE OBJECTIONS TO YOUR ANSWER"):
                 return "It stands.\nREPLY: The owner chose the same on the first application.\n";
             case Flow.StandInName:

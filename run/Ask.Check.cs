@@ -51,7 +51,7 @@ static partial class Ask
             points = a.Points();
             held = a.Items("flags", "F").Where(f => (T.Get(f.L, "STATE") ?? "held") == "held").ToList();
         }
-        var items = Items(points, held);
+        var items = Items(points, held, new());
         var check = items.Where(i => i.Group == "check").ToList();
         var rest = Resting(a, check.Select(i => i.Id), held);
         var sb = new StringBuilder("<h1>To check</h1>\n");
@@ -68,6 +68,7 @@ static partial class Ask
                       string.Join("", light.Select(Row)) + "</ul></details>\n");
         int looked = items.Count(i => i.Group == "looked");
         if (looked > 0) sb.Append($"<p class=\"hint\">{Count(looked, "point")} you looked over and left as {(looked == 1 ? "it is" : "they are")} are listed under Decisions.</p>\n");
+        sb.Append(StandInDecided(a));
         return Shell(a, r, "decisions", "To check", sb.ToString(), said);
     }
 

@@ -844,6 +844,10 @@ The role that proposed a detail is named in place of the overseer. On an answer 
 stand-in gave, leaving it as it is confirms it, and the line reads `left as the stand-in
 answered it`.
 
+A version the owner chose by hand, and a piece they had built again, have a line each,
+with the piece in the place of the inputs: `chose walls/v1 by hand`, and `to be built
+again: <their words>`.
+
 ### board.md
 
 Generated from the other files and never edited by hand. It leads with the build to

@@ -252,7 +252,7 @@ static class Program
                 return 0;
 
             case "choose":
-                Console.WriteLine(Flow.ChooseByHand(a, Arg(1, "a piece, such as grid/cells"), Arg(2, "a version, such as v2"), opt.GetValueOrDefault("by") ?? "the owner"));
+                Console.WriteLine(Owner.Choose(a, Arg(1, "a piece, such as grid/cells"), Arg(2, "a version, such as v2"), opt.GetValueOrDefault("by")));
                 return 0;
 
             case "ask":
@@ -287,13 +287,7 @@ static class Program
                     }
                     return 0;
                 }
-                using (a.Lock())
-                {
-                    n.Supersede("marked stale by hand");
-                    T.Set(n.L, "STALE BECAUSE", opt.GetValueOrDefault("because") ?? "marked by hand");
-                    n.Set("STATE", "stale");
-                }
-                Console.WriteLine($"{n.Piece}: stale. It is specified and built again at the next run.");
+                Console.WriteLine(Owner.BuildAgain(a, n, opt.GetValueOrDefault("because"), opt.GetValueOrDefault("by")));
                 return 0;
             }
 

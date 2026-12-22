@@ -47,7 +47,7 @@ static partial class Ask
                 sb.Append($"<div class=\"banner\"><p>Being written again now, by the {E(writer)} on {E(now.Model)}, for {Since(now.Started)}. <a href=\"/calls/{E(now.Folder)}\">The call</a></p></div>\n");
             if (stale.Count > 0)
                 sb.Append("<div class=\"banner\"><p>" + (now == null ? "It waits to be written again, because:" : "Because:") + "</p><ul>" +
-                          string.Join("", stale.Select(l => $"<li>{Linked(E(l))}</li>")) + "</ul></div>\n");
+                          string.Join("", stale.Select(l => $"<li>{Linked(a, E(l))}</li>")) + "</ul></div>\n");
             if (key == "architecture" && a.Has("architecture.md"))
                 sb.Append("<p><a href=\"/files/architecture.html\">The architecture in short, with a diagram of each shape</a>, on a page of its own.</p>\n");
             if (key == "description" && Unstarted(a))
@@ -56,7 +56,7 @@ static partial class Ask
                 sb.Append("<p class=\"hint\">To add to it, say something about the whole application on <a href=\"/decisions\">Decisions</a>. Your words are added here as you give them.</p>\n");
             string text = ReadShared(a.Rel(shown.File));
             const int most = 400_000;
-            sb.Append(Md(text.Length > most ? text[..most] : text));
+            sb.Append(Md(a, text.Length > most ? text[..most] : text));
             if (text.Length > most) sb.Append($"<p class=\"hint\">Only its first {most / 1000} KB is shown. The whole is in <code>{E(a.Rel(shown.File))}</code>.</p>\n");
         }
         sb.Append("</article>\n</div>\n");

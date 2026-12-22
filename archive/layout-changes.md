@@ -294,3 +294,10 @@ chose "owner line": a line in ledger.md, like every other owner action.
     comparisons ran out, by the same `ask` and `wait` lines, and looks over what the roles
     decided. The owner chose, on 2026-12-22, that it does so at every setting and overturns
     only what goes against their record.
+
+With the pieces on the page, on 2026-12-22, choosing a version and having a piece built
+again became buttons there, and the history showed neither.
+
+75. The ledger carries an owner line for a version chosen by hand, `chose <version> by
+    hand`, and for a piece the owner had built again, `to be built again: <their words>`.
+    The commands `choose` and `stale` write the same lines.

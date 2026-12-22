@@ -177,10 +177,39 @@ static class Scheduler
     /// "tree/render", or "app" for everything else.
     /// </param>
     /// <param name="watch">Keep going when nothing is ready, and pick up what a person's answer makes ready.</param>
+    /// <summary>
+    /// The calls this process started one at a time, outside any run's round, and has running: the
+    /// page starts them when a person asks. A run in this process leaves them alone, as it leaves
+    /// alone a call another process has running.
+    /// </summary>
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> Singles = new();
+
+    /// <summary>
+    /// Runs one call from start to recorded result, as "espalier call" does, beside whatever else
+    /// is running. Cut off by ct, it is recorded as stopped and is ready again at the next run.
+    /// </summary>
+    public static async Task<string> Single(App a, Job job, CancellationToken ct)
+    {
+        if (!Singles.TryAdd(job.Key, 0) || Flow.InHand(a.Calls().Where(c => c.Result == "running").ToList(), job) is not null)
+        {
+            Singles.TryRemove(job.Key, out _);
+            throw new AlreadyRunning($"{job.Role} on {job.Target} is already running. Nothing was started.");
+        }
+        try
+        {
+            var (callDir, result) = await Start(a, job, ct);
+            if (!ct.IsCancellationRequested) return Finish(a, job, callDir, result);
+            using (a.Lock()) WriteCall(callDir, job, "stopped: the page was closed before it finished", result.Seconds, "");
+            return "stopped";
+        }
+        finally { Singles.TryRemove(job.Key, out _); }
+    }
+
     /// <param name="heedStop">End when someone has asked this application's run to stop. The answering page's own run does not: it ends when the page is closed.</param>
+    /// <param name="scope">Asked on every round for the roles to run, in place of only: the page can be switched from the roles for answers to every role while it runs.</param>
     /// <param name="publish">Once the work in hand is done, assemble the whole application again from what is chosen now, and examine it.</param>
     public static async Task<int> Run(App a, int max, HashSet<string>? only, bool dry, TextWriter log, string? under = null,
-        bool watch = false, CancellationToken stop = default, bool heedStop = true, bool publish = false)
+        bool watch = false, CancellationToken stop = default, bool heedStop = true, Func<HashSet<string>?>? scope = null, bool publish = false)
     {
         using var oneRun = dry ? null : a.Running();
         // A stop that was asked for is for the run that was going then, not for this one.
@@ -218,6 +247,7 @@ static class Scheduler
         {
             while (true)
             {
+                if (scope != null) only = scope();
                 List<Job> ready;
                 var notes = new List<string>();
                 // A usage limit ends and a sign-in is renewed, so a tool that could not be called is tried again later in the same run.
@@ -251,7 +281,7 @@ static class Scheduler
                 if (stopping && running.Count == 0) break;
                 // The work in hand is done. Only a full run goes on from there to what was kept for later.
                 if (!dry && !stopping && only == null && under == null && running.Count == 0 && !cts.IsCancellationRequested
-                    && !ready.Any(j => !down.ContainsKey(a.Machine.Models[j.Model].Via)) && !a.Calls().Any(RunningElsewhere))
+                    && !ready.Any(j => !down.ContainsKey(a.Machine.Models[j.Model].Via)) && !a.Calls().Any(RunningElsewhere) && Singles.IsEmpty)
                 {
                     string? went;
                     using (a.Lock()) went = Flow.WhenQuiet(a, publish);
@@ -263,7 +293,7 @@ static class Scheduler
                 if (!cts.IsCancellationRequested && !stopping)
                     foreach (var job in ready)
                     {
-                        if (running.Values.Any(r => r.Key == job.Key)) continue;
+                        if (running.Values.Any(r => r.Key == job.Key) || Singles.ContainsKey(job.Key)) continue;
                         if (only != null && !only.Contains(job.Role)) continue;
                         if (!InScope(job)) continue;
                         var m = a.Machine.Models[job.Model];

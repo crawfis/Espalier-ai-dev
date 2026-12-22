@@ -2040,7 +2040,65 @@ static class SelfCheck
               && full32.Contains("architecture.md : architecture.md, the layers") && !full32.Contains("This is the part of it for this piece"),
             "a builder without tools is given the part of the architecture its piece needs, and one with tools is given the file");
 
-        // 33. Versions matter when a build is published. Each piece's code is in its src folder, and the pieces that use it
+        // 33. The page's views, and what it can start. The front shows what is going on when nothing waits. The
+        // switch changes what the page's own run takes up. One ready call is started from the page as "espalier
+        // call" starts it, and only while it is ready. The views only read, and serve no file outside a call.
+        var home33 = Path.Combine(tmp, "third");
+        var dir33 = Path.Combine(home33, App.StateFolder);
+        T.Write(Path.Combine(dir33, "app.md"), new[] { "APP: third", "PACK: ../pack", "CODE: code" });
+        T.Write(Path.Combine(dir33, "description.md"), new[] { "> Write what you want built, in your own words, below these lines.", "" });
+        T.Write(Path.Combine(dir33, "roles.md"), new[] { "owner: Tester", "framer: s-opus", "hold: cataloger" });
+        var c33 = new App(espalier, home33);
+        var runs33 = new PageRuns { Roles = true, Answering = new() { "answer-writer", "pushback" } };
+        (string Status, string Type, string Content, string? Location) Get33(string path) => Ask.Respond(c33, "GET", path, "", "tok", runs33);
+        // With nothing written of what it is to be, the page opens on a box for it, and what is written there is the description.
+        var blank33 = Get33("/");
+        bool idle33 = Flow.Ready(c33, new List<string>()).All(j => j.Role != "framer");
+        string empty33 = Ask.Respond(c33, "POST", "/start", "token=tok&words=+", "tok", runs33).Content;
+        var described33 = Ask.Respond(c33, "POST", "/start", "token=tok&words=A+tool+that+draws+a+maze%2C+once+more.", "tok", runs33);
+        string text33 = T.ReadText(Path.Combine(dir33, "description.md"));
+        Check(blank33.Content.Contains("<h1>Start</h1>") && blank33.Content.Contains("action=\"/start\"") && blank33.Content.Contains("aria-current=\"page\">Start") && idle33
+              && empty33.Contains("Write what you want built first.") && described33.Location == "/?done=APP.described"
+              && text33.Contains("A tool that draws a maze, once more.") && !text33.Contains("Said later") && T.Read(c33.Rel("ledger.md")).Any(l => l.EndsWith("| owner | Tester | app | description.md | 0 | described"))
+              && Flow.Ready(c33, new List<string>()).Any(j => j.Role == "framer") && !Get33("/now").Content.Contains("href=\"/start\""),
+            "an application with nothing written opens on a box for it; what is written there is the description, as if written in the file, and the framer starts from it");
+        var now33 = Get33("/");
+        string running33 = Get33("/running").Content;
+        var switched33 = Ask.Respond(c33, "POST", "/every", "token=tok&every=on", "tok", runs33);
+        bool every33 = switched33.Location == "/running?done=APP.every" && runs33.Only() == null && Get33("/running").Content.Contains("Only the roles for answers");
+        bool kept33 = Ask.Respond(c33, "POST", "/every", "token=old&every=off", "tok", runs33).Content.Contains("out of date") && runs33.Every;
+        Ask.Respond(c33, "POST", "/every", "token=tok&every=off", "tok", runs33);
+        var job33 = Flow.Ready(c33, new List<string>()).First(j => j.Role == "framer");
+        string start33 = $"token=tok&role=framer&target=app&model={job33.Model}&variant={job33.Variant}";
+        var started33 = Ask.Respond(c33, "POST", "/single", start33, "tok", runs33);
+        Task[] singles33;
+        lock (runs33.Singles) singles33 = runs33.Singles.ToArray();
+        await Task.WhenAll(singles33);
+        var call33 = c33.Calls().FirstOrDefault(c => c.Role == "framer");
+        var again33 = Ask.Respond(c33, "POST", "/single", start33, "tok", runs33);
+        Check(now33.Location == null && now33.Content.Contains("<h1>Now</h1>") && now33.Content.Contains("aria-current=\"page\">Now")
+              && running33.Contains("framer on app") && running33.Contains("action=\"/single\"") && running33.Contains("Run every role") && every33 && kept33 && runs33.Only()!.SetEquals(runs33.Answering)
+              && started33.Location == "/running?done=APP.started" && call33 != null && call33.Result.StartsWith("ok") && c33.Has("frame.md") && (runs33.Said ?? "").Contains("ok")
+              && again33.Content.Contains("is not ready now") && c33.Calls().Count == 1,
+            "with nothing waiting the page opens on what is going on; it can be switched to run every role and back; it starts one ready call when asked, and not again once it is done");
+        int ledger33 = T.Read(c33.Rel("ledger.md")).Count;
+        T.WriteText(c33.Rel($"calls/{call33?.Folder}/log.jsonl"), "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Reading the description.\"},"
+            + "{\"type\":\"tool_use\",\"name\":\"Read\",\"input\":{\"file_path\":\"description.md\"}}]}}\n{\"type\":\"item.completed\",\"item\":{\"type\":\"command_execution\",\"command\":\"dotnet build\"}}\nnot a line of json\n");
+        T.Write(c33.Rel("frame-stale.md"), new[] { "P0001 was answered again" });
+        string callPage33 = Get33($"/calls/{call33?.Folder}").Content, callFile33 = Get33($"/calls/{call33?.Folder}/call.md").Content;
+        string outside33 = Get33($"/calls/{call33?.Folder}/..").Content + Get33("/calls/..%2F..%2Fapp.md").Content + Get33("/files/..%2Fapp").Content;
+        string frame33 = Get33("/files/frame").Content;
+        Check(callPage33.Contains("Reading the description.") && callPage33.Contains("Read description.md") && callPage33.Contains("shell dotnet build") && callPage33.Contains("not a line of json")
+              && callFile33.Contains("ROLE: framer") && !outside33.Contains("APP: third") && Regex.Matches(outside33, "There is no").Count == 3
+              && frame33.Contains("It waits to be written again") && frame33.Contains("<a href=\"/P0001\">P0001</a>") && frame33.Contains("STATED: It draws a maze")
+              && Get33("/decisions").Location is { } first33 && first33.StartsWith("/P") && Ask.Page(c33, "tok", true).Contains("<nav class=\"views\"")
+              && T.Read(c33.Rel("ledger.md")).Count == ledger33,
+            "a call's page shows what its log says it did; a file says why it waits to be written again, with each point a link; no file outside a call or the list is served; the views write nothing");
+        // The page's run asks on every round which roles to take up, so the switch holds for a run that is already going.
+        await Scheduler.Run(c33, 2, new HashSet<string> { "nobody" }, false, log, scope: () => new HashSet<string> { "framer" });
+        Check(c33.Calls().Count(c => c.Role == "framer") == 2, "the page's own run takes up the roles the switch says, in place of those it was started with");
+
+        // 34. Versions matter when a build is published. Each piece's code is in its src folder, and the pieces that use it
         // refer to it there. A version built beside src is put there once no running call can reach the piece, and the
         // folders its versions were built in are removed. A piece built again is built in place. The system that holds a
         // changed piece is tried again, and a piece in another system that calls it is given an issue to weigh, where its
@@ -2064,28 +2122,28 @@ static class SelfCheck
         T.WriteText(Path.Combine(N("tree/well/rope").CodeDir("v1"), "Rope.proj"), "<Ref Include=\"../../stone/v1/Stone.proj\" /> and v1 of the knot\n");
         bool ByEspalier(Issue i) => (T.Get(i.L, "FOUND BY") ?? "").StartsWith("Espalier, when well/");
         // Without the pack's word on what a build writes, nothing is moved, and the board says why.
-        string packFile33 = Path.Combine(a.PackDir, "pack.md");
-        var pack33 = T.Read(packFile33);
-        T.Write(packFile33, pack33.Where(l => !l.StartsWith("BUILD OUTPUT:")));
+        string packFile34 = Path.Combine(a.PackDir, "pack.md");
+        var pack34 = T.Read(packFile34);
+        T.Write(packFile34, pack34.Where(l => !l.StartsWith("BUILD OUTPUT:")));
         Flow.TidySrc(a);
-        var unsaid33 = new List<string>();
-        Flow.Ready(a, unsaid33);
-        bool noCopy33 = !Directory.Exists(stone.SrcDir) && unsaid33.Any(n => n.Contains("no BUILD OUTPUT line"));
-        T.Write(packFile33, pack33);
+        var unsaid34 = new List<string>();
+        Flow.Ready(a, unsaid34);
+        bool noCopy34 = !Directory.Exists(stone.SrcDir) && unsaid34.Any(n => n.Contains("no BUILD OUTPUT line"));
+        T.Write(packFile34, pack34);
         Flow.TidySrc(a);
         stone = N("tree/well/stone");
         string ropeSrc = T.ReadText(Path.Combine(N("tree/well/rope").SrcDir, "Rope.proj"));
-        Check(noCopy33 && T.Get(stone.L, Node.InSrc) == "well/stone/v1" && File.Exists(Path.Combine(stone.SrcDir, "Piece.cs")) && File.Exists(Path.Combine(stone.SrcDir, "src", "Stone.cs"))
+        Check(noCopy34 && T.Get(stone.L, Node.InSrc) == "well/stone/v1" && File.Exists(Path.Combine(stone.SrcDir, "Piece.cs")) && File.Exists(Path.Combine(stone.SrcDir, "src", "Stone.cs"))
               && !Directory.Exists(Path.Combine(stone.SrcDir, "bin")) && !Directory.Exists(Path.Combine(stone.SrcDir, "obj")) && !Directory.Exists(Path.Combine(stone.SrcDir, "src", "bin"))
               && !Directory.Exists(stone1) && T.Get(T.Read(stone.VersionFile("v1")), Node.RefersTo) == "src" && T.Get(T.Read(stone.VersionFile("v1")), "CODE") == stone.SrcDir
-              && ropeSrc.Contains("\"../../stone/src/Stone.proj\"") && ropeSrc.Contains("v1 of the knot") && !a.Issues().Any(ByEspalier) && T.Get(pack33, "BUILD OUTPUT") == "bin, obj",
+              && ropeSrc.Contains("\"../../stone/src/Stone.proj\"") && ropeSrc.Contains("v1 of the knot") && !a.Issues().Any(ByEspalier) && T.Get(pack34, "BUILD OUTPUT") == "bin, obj",
             "a chosen version built before src folders were kept is put in its piece's src folder, without the folders a build writes at any depth; its references to numbered versions " +
             "now name src folders, the folder it was built in is gone, read-only files and all, and nothing is raised. Where pack.md does not say what a build writes, nothing is moved and the board says so");
         // Built again in place: one version, in src, and nothing to compare. A spec written again is compared again.
-        bool inPlace33 = Flow.InPlace(a, stone);
+        bool inPlace34 = Flow.InPlace(a, stone);
         T.Set(stone.L, Node.CompareAgain, "its spec was written again");
         stone.Save();
-        bool compareAgain33 = !Flow.InPlace(a, N("tree/well/stone"));
+        bool compareAgain34 = !Flow.InPlace(a, N("tree/well/stone"));
         stone = N("tree/well/stone");
         T.Remove(stone.L, Node.CompareAgain);
         stone.Save();
@@ -2101,47 +2159,47 @@ static class SelfCheck
                                                           "CALLERS SEE: the stone is heavier, and Lift takes two hands\n", inPlaceDir);
         Flow.Tidy(a);
         stone = N("tree/well/stone");
-        var raised33 = a.Issues().Where(ByEspalier).ToList();
-        Check(inPlace33 && compareAgain33 && oneInPlace && inPlaceTask.Contains("Change it here, in place") && inPlaceResult.StartsWith("ok")
+        var raised34 = a.Issues().Where(ByEspalier).ToList();
+        Check(inPlace34 && compareAgain34 && oneInPlace && inPlaceTask.Contains("Change it here, in place") && inPlaceResult.StartsWith("ok")
               && stone.State == "chosen" && T.Get(stone.L, Node.InSrc) == "well/stone/v2" && T.Get(T.Read(stone.VersionFile("v2")), "CODE") == stone.SrcDir && !Directory.Exists(stone.CodeDir("v2"))
               && T.Get(N("tree/well").L, Flow.Tried) == null && N("tree/well").Versions().Count == 1 && N("tree/bucket").Versions().Count == 1 && N("tree/well/rope").Versions().Count == 1,
             "a piece built again is built in place, one version in its src folder with nothing to compare, unless its spec was written again; the system that holds it is to be tried again, and nothing that uses it is built again");
-        Check(raised33.Count == 2 && raised33.Select(i => string.Join(",", i.On)).OrderBy(p => p).SequenceEqual(new[] { "bucket", "pail" })
-              && raised33.All(i => i.State == "found" && T.Get(i.L, "FOUND BY") == "Espalier, when well/stone/v2 was chosen" && i.About.Contains("Lift takes two hands") && T.Get(i.L, "SEEN ON") == "well/stone/v2"),
+        Check(raised34.Count == 2 && raised34.Select(i => string.Join(",", i.On)).OrderBy(p => p).SequenceEqual(new[] { "bucket", "pail" })
+              && raised34.All(i => i.State == "found" && T.Get(i.L, "FOUND BY") == "Espalier, when well/stone/v2 was chosen" && i.About.Contains("Lift takes two hands") && T.Get(i.L, "SEEN ON") == "well/stone/v2"),
             "a piece in another system that calls the changed piece, or the system it is part of, is given an issue to weigh, with what its builder said a caller sees; a piece in the same system is not");
-        foreach (var i in raised33) i.Set("STATE", "dropped");
+        foreach (var i in raised34) i.Set("STATE", "dropped");
         // While a piece is written in place, no call that reads it starts. A version built beside src is put there only once
         // no running call can reach the piece.
         Scheduler.AliveCheck = pid => pid == 4242;
-        string Running33(string role, string target)
+        string Running34(string role, string target)
         {
             string dir = a.NewCallDir(role, target, "s-opus");
             T.Write(Path.Combine(dir, "call.md"), new[] { $"ROLE: {role}", $"TARGET: {target}", "MODEL: s-opus", "VARIANT: v9", $"STARTED: {T.Now()}", "RESULT: running", "NOTE: launched by process 4242" });
             return dir;
         }
-        string writer33 = Running33("builder", "tree/well/stone");
+        string writer34 = Running34("builder", "tree/well/stone");
         var whileWritten = new List<string>();
         bool heldTrial = Flow.Ready(a, whileWritten).All(j => j.Target != "tree/well");
-        Directory.Delete(writer33, true);
+        Directory.Delete(writer34, true);
         bool trialAfter = Flow.Ready(a, new List<string>()).Any(j => j is { Role: "examiner", Target: "tree/well" });
         Version("tree/well/stone", "v3", "s-opus", "RAN: built and ran on one well", $"{Node.CallersSee}: NOTHING", $"{Node.RefersTo}: src");
         T.WriteText(Path.Combine(N("tree/well/stone").CodeDir("v3"), "src", "Stone.cs"), "// stone three\n");
         Chosen("tree/well/stone", "v3");
-        string reader33 = Running33("examiner", "tree/bucket");
+        string reader34 = Running34("examiner", "tree/bucket");
         Flow.TidySrc(a);
-        bool waited33 = T.Get(N("tree/well/stone").L, Node.InSrc) == "well/stone/v2" && T.ReadText(Path.Combine(stone.SrcDir, "src", "Stone.cs")).Contains("stone two");
-        Directory.Delete(reader33, true);
+        bool waited34 = T.Get(N("tree/well/stone").L, Node.InSrc) == "well/stone/v2" && T.ReadText(Path.Combine(stone.SrcDir, "src", "Stone.cs")).Contains("stone two");
+        Directory.Delete(reader34, true);
         Scheduler.AliveCheck = null;
         Flow.TidySrc(a);
-        Check(heldTrial && trialAfter && waited33 && T.Get(N("tree/well/stone").L, Node.InSrc) == "well/stone/v3" && T.ReadText(Path.Combine(stone.SrcDir, "src", "Stone.cs")).Contains("stone three")
+        Check(heldTrial && trialAfter && waited34 && T.Get(N("tree/well/stone").L, Node.InSrc) == "well/stone/v3" && T.ReadText(Path.Combine(stone.SrcDir, "src", "Stone.cs")).Contains("stone three")
               && !Directory.Exists(stone.CodeDir("v3")) && (T.Get(T.Read(stone.VersionFile("v2")), "SUPERSEDED") ?? "").Length > 0,
             "while a piece is written in place, no call that reads it starts; a version built beside src is put there only once no running call can reach the piece, and then its folder is removed");
         Version("tree/well/stone", "v4", "s-opus", "RAN: built and ran on one well", $"{Node.CallersSee}: NOTHING", $"{Node.RefersTo}: src");
-        string picked33 = Flow.ChooseByHand(a, "well/stone", "v4", "Tester");
-        Check(picked33 == "well/stone/v4 is now the chosen version of well/stone." && new[] { "tree/well/rope", "tree/well", "tree/bucket", "tree/pail" }.All(k => N(k).Live().Count == 1 && N(k).State == "chosen"),
+        string picked34 = Flow.ChooseByHand(a, "well/stone", "v4", "Tester");
+        Check(picked34 == "well/stone/v4 is now the chosen version of well/stone." && new[] { "tree/well/rope", "tree/well", "tree/bucket", "tree/pail" }.All(k => N(k).Live().Count == 1 && N(k).State == "chosen"),
             "a version chosen by hand does not have the pieces that refer to src folders built again");
         // A kept build of the whole application is committed, where the application's folder is in git.
-        bool committed33 = true;
+        bool committed34 = true;
         if (a.GitIn(home, "--version") != null)
         {
             a.GitIn(home, "init", "-q");
@@ -2149,13 +2207,13 @@ static class SelfCheck
             a.GitIn(home, "config", "user.name", "Espalier self-check");
             a.GitIn(home, "config", "core.hooksPath", "no-hooks");
             Flow.TidyCommit(a);
-            string? sha33 = Flow.LatestKept(a) is { } kept33 ? T.Get(T.Read(N("tree").VersionFile(kept33.Version.Split('/')[^1])), Node.Commit) : null;
+            string? sha34 = Flow.LatestKept(a) is { } kept34 ? T.Get(T.Read(N("tree").VersionFile(kept34.Version.Split('/')[^1])), Node.Commit) : null;
             string tracked = a.GitIn(home, "ls-files") ?? "";
             var trackedCode = tracked.Split('\n').Where(f => f.StartsWith("code/")).ToList();
-            committed33 = sha33 is { Length: > 0 } && trackedCode.Contains("code/well/stone/src/src/Stone.cs") && trackedCode.All(f => !f.Contains("/bin/") && !f.Contains("/v1/"))
+            committed34 = sha34 is { Length: > 0 } && trackedCode.Contains("code/well/stone/src/src/Stone.cs") && trackedCode.All(f => !f.Contains("/bin/") && !f.Contains("/v1/"))
                           && tracked.Contains($"{App.StateFolder}/") && T.Read(Path.Combine(a.Code, ".gitignore")).Skip(1).Where(l => l.Length > 0).SequenceEqual(new[] { "bin/", "obj/", "examine/", "compare/" });
         }
-        Check(committed33, "a kept build of the whole application is committed, with the state and each piece's src folder and without what a build writes, and its record names the commit");
+        Check(committed34, "a kept build of the whole application is committed, with the state and each piece's src folder and without what a build writes, and its record names the commit");
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

@@ -156,9 +156,8 @@ work: nothing in it passes or fails a piece. Each role's text is in `method\role
 
 cd <the application's folder>
 <espalier>\espalier init --pack <the pack's folder>
-notepad .espalier\description.md              what you want built, in your own words
 .espalier\espalier run --only cataloger       read the platform, if its pack has no catalog yet
-.espalier\espalier ask                        frame it, and answer its questions in the browser
+.espalier\espalier ask                        say what you want built, and answer its questions
 .espalier\espalier call surveyor app          then go on, one role at a time
 ```
 

@@ -820,7 +820,7 @@ are on one platform and one application, and nothing in the method depends on ei
     and compared them (one comparison took 31 minutes), tried its system ("still so"),
     then built again everything above it and examined the whole application, in 17 and
     34 minutes. Two rounds took 23 calls and 160 minutes of calls, and changed nothing.
-    Rule 124.
+    Rule 126.
   - **What a change costs above its own system.** From the last trial of the changed
     systems to the trial of the whole application took 29 minutes after I0002 and 80
     after the first round of I0003: each piece above is built again because its code
@@ -829,7 +829,7 @@ are on one platform and one application, and nothing in the method depends on ei
     four seconds each, and their builds went to Codex. Claude Haiku built two small
     pieces in the `builder small` seat. The local models named in `roles.md` had no row
     in `machine.md` and were passed over.
-- **Rule 124** came from this: triage is shown the open requests to the platform and may
+- **Rule 126** came from this: triage is shown the open requests to the platform and may
   say an issue waits on one. No run takes the issue up until the request is decided, and
   `requests.md` and the board list the issues waiting on each request. The self-check
   covers it, at 243 of 243 on this machine.
@@ -845,7 +845,7 @@ are on one platform and one application, and nothing in the method depends on ei
     Windows allows, and git needed `core.longpaths`. Espalier now keeps such names short.
   - **343 files of its code**, most of them project files, named the old folder by its
     full path, which the move broke. A script pointed them at the new one.
-  - **One `espalier board` with rules 125 to 129** took 131 seconds and called no model.
+  - **One `espalier board` with rules 127 to 131** took 131 seconds and called no model.
     It put the chosen code of 63 pieces in their `src` folders, 630 files and 1.8 MB,
     pointed 164 references to numbered versions at `src` folders, removed the numbered
     folders of those pieces, and committed. The application itself was not chosen, and
@@ -859,7 +859,7 @@ are on one platform and one application, and nothing in the method depends on ei
   - **The commit was made after the code was moved**, so it does not hold the numbered
     versions that the kept build, v18, was made of. The commit before it does. Espalier
     now commits a kept build before it moves what was chosen since.
-- **Not run:** rules 124 to 129 on a model: an issue waiting on a request to the
+- **Not run:** rules 126 to 131 on a model: an issue waiting on a request to the
   platform, a builder changing `src` in place and referring to `src` folders, its
   `CALLERS SEE` line, an issue raised in the layer above, `run --publish` and its
   commit; rule 122 on a model; rule 123 giving a builder without tools what a piece it

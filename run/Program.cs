@@ -547,7 +547,8 @@ static class Program
             }));
 
         Console.WriteLine($"{a.Name} is set up in {home}\n  state: {dir}\n  code:  {a.Code}\n  pack:  {a.PackDir}\n" +
-                          $"Next: write {a.Rel("description.md")}, check {a.Rel("roles.md")}, then run here: .espalier\\espalier run");
+                          $"Next: check {a.Rel("roles.md")}, then say what you want built on the answering page: .espalier\\espalier ask\n" +
+                          $"  Or write it in {a.Rel("description.md")} and run here: .espalier\\espalier run");
         return 0;
     }
 

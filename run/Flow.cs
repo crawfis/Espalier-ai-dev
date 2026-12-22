@@ -1278,6 +1278,9 @@ static class Flow
         TidySrc(a);
     }
 
+    /// <summary>Whether the description has words in it. Lines that start with &gt; or # say what to write, and do not count.</summary>
+    public static bool Described(App a) => T.Read(a.Rel("description.md")).Any(l => l.Trim().Length > 0 && !l.StartsWith('>') && !l.StartsWith('#'));
+
     /// <summary>The role calls that are ready now. Notes say what is not running and why.</summary>
     /// <param name="down">The tools that cannot run just now. Nothing waits for a call that only they could make.</param>
     /// <param name="publish">The run was asked to publish: the whole application may be assembled again and examined.</param>
@@ -1351,8 +1354,7 @@ static class Flow
         // ---- the application ----
         if (!a.Has("frame.md"))
         {
-            bool described = T.Read(a.Rel("description.md")).Any(l => l.Trim().Length > 0 && !l.StartsWith('>') && !l.StartsWith('#'));
-            if (described) Add("framer", "app", First("framer"));
+            if (Described(a)) Add("framer", "app", First("framer"));
             else notes.Add($"Nothing to start from. Write what you want built, in your own words, in {a.Rel("description.md")}");
         }
         else

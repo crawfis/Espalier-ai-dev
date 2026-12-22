@@ -273,7 +273,8 @@ Correct these by number.
 24. The collision models run one after another, not side by side, so that the second
     is shown what the first raised.
 25. One scheduler at a time in an application. The answering page runs the roles that
-    deal with an answer while it is open, and a second `espalier run` is refused.
+    deal with an answer while it is open, and a second `espalier run` is refused. A page
+    opened while a run is going records only, and the run takes up what it records.
 26. The answering page shows one point at a time and leads with what is asked of the
     person now. Once they have answered, that is what a model asked about the answer,
     with a box for each reply; the question and the read-back are beside it or folded
@@ -500,7 +501,7 @@ Correct these by number.
     changed were rebuilt and the pieces that used them were left standing, with code
     that still referred to the versions set aside. All 40 pieces were chosen and the
     application did not build, which the examiner found. The rule goes by the time
-    each version's file was written. Since rule 125 it holds only for a version that
+    each version's file was written. Since rule 127 it holds only for a version that
     refers to numbered versions, as every version built before then does, until its
     piece's code is put in `src`.
 85. A Claude model is asked for an effort where `machine.md` gives one, for all of them
@@ -688,13 +689,28 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      of the code of a piece it uses, and one with tools is told where it is. A version
      with no list is given as code, as before. In those 21 builds the code of the
      pieces used was 15 to 133 KB.
-124. Triage is shown the open requests to the platform, and an issue that nothing built
+124. The page has views beside the decisions: what waits on the person and what is
+     going on now, what is running and what is ready, and the application's files. They
+     only read. The page opens on what waits to be answered, and on what is going on when
+     nothing does. In the trial application the board was 848 lines, and what came
+     after the questions could be seen only there or in the files (tenet 3). While
+     nothing is written of what the application is to be, the page opens on a box for
+     it, and what is written there is the description, as if written in the file. Before
+     this, the page of an application with no description said that nothing waited on
+     the person, and why nothing ran was only on Running.
+125. The page can start work. A switch has it run every role, as `espalier run` would,
+     and it is off each time the page opens, so no model is called until the person
+     turns it on. One ready call can be started from it, as `espalier call` starts it,
+     and a run in another console can be asked to stop. Before this, going from the
+     questions to the build meant closing the page, since only one scheduler runs in an
+     application (rule 25).
+126. Triage is shown the open requests to the platform, and an issue that nothing built
      can mend until the platform changes waits on the request that asks for the
      change. No run takes it up until the request is decided. A blocking or serious one
      waits for the owner, and so does one whose request is declined. In the first run of
      rule 121 on a model, an issue whose fix said the platform had to change first was
      sent twice: 23 calls and 160 minutes, and it was still so.
-125. Each piece's chosen code is in its `src` folder, and a piece refers to the `src`
+127. Each piece's chosen code is in its `src` folder, and a piece refers to the `src`
      folder of each piece it uses, not to a numbered version. When a version built beside
      `src` is chosen, Espalier copies it in once no running call can reach the piece, and
      points its references to numbered versions at `src` folders. The versions not chosen
@@ -704,26 +720,26 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      piece was built twice, and then four assemblies above it were built again, which
      changed little but the versions they referred to. Its code folder held about 2,000
      numbered folders.
-126. Several versions of a piece are built and compared on its first build, after its
+128. Several versions of a piece are built and compared on its first build, after its
      spec was written again, and where `src` holds a version of a different spec for it.
      Every other build is one builder changing `src` in place, which starts only when no
      running call can reach the piece, and no call that can reach it starts until it is
      done. The owner's word: overwrite the code, since git keeps it, and keep working
      until all the fixes and changes are in.
-127. When a new version is put in `src`, nothing that uses it is built again. The system
+129. When a new version is put in `src`, nothing that uses it is built again. The system
      that holds it is tried again, and a piece in another system that uses it, or uses
      an assembly it is part of, is given an issue that triage weighs as any other. The
      builder says on its `CALLERS SEE` line what a piece that uses it would see
      differently. `NOTHING` raises no issue. A change raises issues in the layer above
      it in place of building that layer again.
-128. Once a build of the whole application has been kept, a run does not assemble it
+130. Once a build of the whole application has been kept, a run does not assemble it
      again. A run with `--publish` does, after the issues kept for later, in place from
      what is in each `src` then, and examines it. Its record lists the version in each
      `src` it was made of. The board says how much has been chosen since. Where the
      application's folder is in git, a kept build is committed: the state, each `src`
      folder and `code/.gitignore`, which leaves out what a build writes and what the
      examiner and the comparer write to try the code. Tenet 23.
-129. Nothing goes in `src` until `pack.md` says on its `BUILD OUTPUT` line what a build
+131. Nothing goes in `src` until `pack.md` says on its `BUILD OUTPUT` line what a build
      writes inside a piece's folder, or says `NONE`. Without it, versions stay in their
      numbered folders and pieces are built again as rule 84 says. A copy of the trial
      application that left out only `bin`, `obj` and `artifacts` filled the disk: its

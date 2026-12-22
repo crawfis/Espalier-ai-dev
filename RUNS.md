@@ -859,7 +859,53 @@ are on one platform and one application, and nothing in the method depends on ei
   - **The commit was made after the code was moved**, so it does not hold the numbered
     versions that the kept build, v18, was made of. The commit before it does. Espalier
     now commits a kept build before it moves what was chosen since.
-- **Not run:** rules 126 to 131 on a model: an issue waiting on a request to the
+- **The self-check on Windows, with rules 132 to 138:** 2026-12-22, on this machine: 264
+  of 264. Twelve of the new rules were each broken on purpose, one at a time, and each
+  made a check fail. One check, on what the stand-in says going into the description,
+  missed at first, because the program wrote the answer as typed where its words were
+  not in it, and was made stricter.
+- **The stand-in, replayed on the trial application:** 2026-12-22, on this machine, on a
+  copy of the trial application's state in `C:\setrun\stand-in-replay`, without its
+  calls or its code. The 55 points that the session standing in for the owner had
+  answered, all but the 4 that read something back to the owner, were put back as they
+  were before any answer. Every answer the session gave was left out, and so were two
+  notes it had added to the description that said which points take which answer.
+  `owner.md` named the earlier run of the same description, `C:\setrun\graph-levels`,
+  whose 78 answers are the owner's own. `roles.md` said `ask: nothing`, so the stand-in
+  answered all 55. Only the stand-in ran: 55 calls on Claude Opus 5.5 through Claude
+  Code, four at a time, under a quarter of an hour in all. Each took about a minute, and
+  every reply could be used.
+  - **It answered as the session had on 45, nearly so on 5, and otherwise on 5.** A
+    separate call judged each pair against the point's choices, by whether the same
+    thing would be built. The five that differed, and three others, were checked by
+    hand.
+  - **The five that differed are points the owner's record does not settle.** Three
+    rest on the stand-in's own judgment and two on answers in the record that do not
+    decide them: whether picking the other end's cell swaps the entrance and the exit
+    or is refused, whether the simplifying step itself folds loops up to a size,
+    whether a plan with no entrance is grown with a warning or refused, whether a word
+    written twice on one place is read once or refused, and whether empty quotes in a
+    saved file are refused. On the last, the session's own reply to pushback leaned the
+    stand-in's way.
+  - **How sure it said it was went with how often it differed.** Of the 12 it was sure
+    of, none differed. Of the 41 it was fairly sure of, 4 did. Of the 2 it was unsure
+    of, 1 did, and an unsure answer is put to the owner as well, so that one would have
+    reached them.
+  - **At `ask: critical`, 7 of the 55 would have reached the owner**, and on those the
+    two agreed, one of them nearly. At `shape`, 30 would have. The 25 details never
+    would. On those the two agreed on 21, and nearly on 2.
+  - **It cited the owner's record first on 39 of the 55**, its own judgment on 9, and
+    the description on 4. On one it cited its own answer to another point earlier in
+    the same run, read from the state, and said so.
+  - **Not shown:** agreement with the owner, since the session is itself a stand-in.
+    The replay read the frame and the specs as they ended, which already carry the
+    session's answers, so 45 of 55 is more than a stand-in answering as the run went
+    would get. Not run: read-back and pushback on its answers, and so how often an
+    objection puts a point to the owner, its reply to an objection, the wait line, and
+    the hold on a system's breakdown.
+- **Not run:** rules 132 to 138 on a model beyond the stand-in's own answers: their
+  read-back and pushback, its reply to an objection, `wait`, the hold on a system's
+  breakdown; rules 126 to 131 on a model: an issue waiting on a request to the
   platform, a builder changing `src` in place and referring to `src` folders, its
   `CALLERS SEE` line, an issue raised in the layer above, `run --publish` and its
   commit; rule 122 on a model; rule 123 giving a builder without tools what a piece it

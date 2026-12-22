@@ -726,7 +726,7 @@ static class Roles
                     (T.Get(i.L, Issue.OwnerWeighs) is { Length: > 0 } theirs ? $"\n    THE OWNER WEIGHS IT: {theirs.ToUpperInvariant()}. Keep that weight, and say where the change goes and what to change" : "") +
                     (T.Get(i.L, "CHECKED") is { Length: > 0 } check ? $"\n    IT WAS SENT TO BE FIXED {i.Rounds} {(i.Rounds == 1 ? "time" : "times")}, in {string.Join(", ", i.On)}, and was looked at again: {check}" : "");
                 Body("the issues to weigh", string.Join("\n\n", weigh.Select(Shown)));
-                string Line(Issue i) => $"{i.Id} ({i.State}{(i.Weight.Length > 0 ? ", " + i.Weight : "")}){(i.On.Count > 0 ? " in " + string.Join(", ", i.On) : "")}: {i.About}";
+                string Line(Issue i) => $"{i.Id} ({i.State}{(i.Weight.Length > 0 ? ", " + i.Weight : "")}{(i.Held ? ", waits on " + i.WaitsOn : "")}){(i.On.Count > 0 ? " in " + string.Join(", ", i.On) : "")}: {i.About}";
                 var open = all.Where(i => i.State is "fix" or "later" or "asked").ToList();
                 Body("the issues already open", open.Count == 0 ? "None." : string.Join("\n", open.OrderBy(i => i.Level).ThenBy(i => i.Rank).Select(Line)));
                 var closed = all.Where(i => i.State == "gone").ToList();
@@ -738,6 +738,11 @@ static class Roles
                     $"{(x.Key == "tree" ? x.Piece + " (the application)" : x.Piece)}{(pieces.Any(k => k.ParentKey == x.Key) ? " (has parts)" : "")}: {Offers(x)}")));
                 if (files) head.Add("RULES: each point's rule in force is in points/<id>/point.md under the application state, on its RULE NOW line. answers.md beside it says who answered it.");
                 else Body("the rules in force", a.RulesText());
+                // An issue that only a change to the platform can mend waits on the request that asks for the change.
+                var asks = Requests.All(a).Where(r => r.Open).ToList();
+                Body("the requests to the platform that are open", asks.Count == 0 ? "None." : string.Join("\n", asks.Select(r =>
+                    $"{r.Id} ({r.Kind}{(r.State == "sent" ? ", sent" : "")}): {r.Get("WHAT")}" + (files ? "" : $"\n    WHERE: {r.Get("WHERE")}"))) +
+                    (files && asks.Count > 0 ? "\nEach is in full in requests/<id>.md under the application state." : ""));
                 break;
             }
 
@@ -2153,6 +2158,9 @@ static class Roles
                     string fix = Said("TO FIX");
                     if (None(fix)) T.Remove(issue.L, "TO FIX"); else T.Set(issue.L, "TO FIX", fix);
                     if (None(Said("OPTION"))) T.Remove(issue.L, "OPTION"); else T.Set(issue.L, "OPTION", Said("OPTION"));
+                    // Only a change to the platform can mend it: it waits on the open request that asks for that change.
+                    T.Set(issue.L, Issue.WaitsOnLabel, Said("WAITS ON"));
+                    if (!issue.Held) T.Remove(issue.L, Issue.WaitsOnLabel); else T.Set(issue.L, Issue.WaitsOnLabel, issue.WaitsOn);
                     issue.Save();
                     // What is done about an aim the owner set is the owner's to say. It waits for them with the option
                     // triage would take beside it, unless they have already said it is to be fixed, and the rest goes on.
@@ -2163,8 +2171,9 @@ static class Roles
                         continue;
                     }
                     if (!issue.FixedNow) { issue.Set("STATE", "later"); later++; continue; }
-                    // Blocking or serious: fixed now, where a good fix is known and it names a piece. Otherwise a person is asked.
-                    if (None(fix) || on.Count == 0) { issue.Set("STATE", "asked"); asked++; continue; }
+                    // Blocking or serious: fixed now, where a good fix is known and it names a piece, and the platform need not
+                    // change first. Otherwise a person is asked.
+                    if (None(fix) || on.Count == 0 || issue.Held) { issue.Set("STATE", "asked"); asked++; continue; }
                     fixNow.Add(id);
                 }
                 // They are sent once every block has been read, so that an issue this reply keeps for later on the same

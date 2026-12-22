@@ -96,7 +96,7 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | The application `chosen` and examined, and no issue `found`, `fix` or `asked` | no call | That assembled version is kept. The run says so and goes on |
 | A `chosen` piece whose chosen code is not in its `src` folder, no running call that can reach it, and a `BUILD OUTPUT` line in `pack.md` | no call | The code is copied in, and its references to numbered versions are pointed at `src` folders. The versions not chosen are set aside, and the folders the piece's versions were built in are removed. Where another version was there: the system that holds the piece is to be tried again, and each piece in another system that uses it, or uses a piece it is part of, has an issue, `found`, unless its builder said a piece that uses it sees `NOTHING` |
 | A kept build of the application with no `COMMIT` line, in a folder in git, and a `BUILD OUTPUT` line | no call | `code/.gitignore` is written where there is none: the folders `BUILD OUTPUT` names, `examine/` and `compare/`. The state, each `src` folder and `code/.gitignore` are committed, and the commit is written on the build's record |
-| Nothing ready and nothing running, in a full run | no call | The changes that waited on built pieces are taken, all together. Where there are none, every issue kept for later in the system that holds the most serious one is sent to be fixed. Where there are none either, in a run with `--publish`, and something was chosen since the published build: that build is set aside, and the application is assembled again, in place |
+| Nothing ready and nothing running, in a full run | no call | The changes that waited on built pieces are taken, all together. Where there are none, every issue kept for later in the system that holds the most serious one is sent to be fixed, but for one that waits on an open request to the platform. Where there are none either, in a run with `--publish`, and something was chosen since the published build: that build is set aside, and the application is assembled again, in place |
 | An open request that names a file the platform has changed since | follow-up, on the follow-up seat's first model or else the cataloger's | The items the platform now meets are taken off the request, which is closed when none is left |
 | An open point with a brief missing | question-writer, once per model in the seat | A brief and its KIND |
 | Every brief in | no call | The route: `settle` if the KINDs agree on defect or settled, or if only models hold the point's seat. Otherwise `ask` |
@@ -176,7 +176,8 @@ Some things do wait, and none of them on an answer:
 - A rule that changes under a piece that is built and chosen waits on that piece's
   spec until the work in hand is done. The person who changed it is not waiting: the
   rule is in force at once, and every piece built from then on is given it.
-- An issue kept for later waits until nothing more pressing is left.
+- An issue kept for later waits until nothing more pressing is left. One that waits on
+  a request to the platform waits until the request is decided.
 - A piece named on a request's WAITING line waits for the maintainer to say `merged`
   or `declined`. Its siblings go on.
 - A role on the `hold` line waits for someone to start it. Repair is held by default,
@@ -687,6 +688,12 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      of the code of a piece it uses, and one with tools is told where it is. A version
      with no list is given as code, as before. In those 21 builds the code of the
      pieces used was 15 to 133 KB.
+124. Triage is shown the open requests to the platform, and an issue that nothing built
+     can mend until the platform changes waits on the request that asks for the
+     change. No run takes it up until the request is decided. A blocking or serious one
+     waits for the owner, and so does one whose request is declined. In the first run of
+     rule 121 on a model, an issue whose fix said the platform had to change first was
+     sent twice: 23 calls and 160 minutes, and it was still so.
 125. Each piece's chosen code is in its `src` folder, and a piece refers to the `src`
      folder of each piece it uses, not to a numbered version. When a version built beside
      `src` is chosen, Espalier copies it in once no running call can reach the piece, and

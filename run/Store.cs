@@ -478,6 +478,16 @@ class Issue
     /// <summary>The pieces whose code or spec must change, by path, as triage or its finder named them.</summary>
     public List<string> On => (T.Get(L, "ON") ?? "").Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
 
+    /// <summary>The line of an issue that names the request to the platform that has to be met before anything is built for it.</summary>
+    public const string WaitsOnLabel = "WAITS ON";
+    /// <summary>The request it waits on, such as R0008, or "" where it waits on none.</summary>
+    public string WaitsOn => Regex.Match(T.Get(L, WaitsOnLabel) ?? "", @"\bR\d{4}\b", RegexOptions.IgnoreCase).Value.ToUpperInvariant();
+    /// <summary>The state of the request it waits on: open, sent, merged or declined; "" where it waits on none, or the request is gone.</summary>
+    public string RequestState =>
+        WaitsOn.Length > 0 && System.IO.File.Exists(App.Rel($"requests/{WaitsOn}.md")) ? (T.Get(T.Read(App.Rel($"requests/{WaitsOn}.md")), "STATE") ?? "open").Trim().ToLowerInvariant() : "";
+    /// <summary>The request it waits on is still open or sent. Nothing is built for it meanwhile, and no run takes it up.</summary>
+    public bool Held => RequestState is "open" or "sent";
+
     public void Set(string label, string value) { T.Set(L, label, value); Save(); }
     public void Save() => T.Write(File, L);
 }

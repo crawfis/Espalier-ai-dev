@@ -1685,6 +1685,53 @@ static class SelfCheck
         Check(spent29 == null && last29 != null && last29.Contains("kept for later in yard") && Now29(bench) is { State: "fix", Rounds: 2 } && Flow.Fix(a, Now29(bench)).Contains("waits for the owner") && Now29(bench).State == "asked",
             "an issue kept for later is taken up twice at most; after that it is left on the list, and sent a third time it waits for the owner");
 
+        // An issue that only a change to the platform can mend waits on the request that asks for that change. Triage is shown
+        // the open requests and names one. No run takes the issue up, or sends it along with another, until the request is decided.
+        string[] Request29(string id, string what) => new[] { $"REQUEST: {id}", "KIND: missing", $"WHAT: {what}", "WHERE: src/Hinge.cs (Oil)", "WAITING: NONE", "STATE: open", "RAISED BY: binder on tree/park/gate", "", "- In src/Hinge.cs, let a hinge be oiled." };
+        T.Write(a.Rel("requests/R0095.md"), Request29("R0095", "Let a hinge be oiled from outside the gate"));
+        T.Write(a.Rel("requests/R0096.md"), Request29("R0096", "Let a hinge be greased"));
+        var creak = Found29("the gate creaks", "park/gate");
+        var loud = Found29("the gate bangs shut", "park/gate");
+        var hum = Found29("the gate hums in the wind", "park/gate");
+        var drip = Found29("the gate drips", "park/gate");
+        string triageTask29 = Roles.Prepare(a, new Job("triage", "app", "s-opus", "by-hand"), a.NewCallDir("triage", "app", "s-opus")).Message;
+        string waits29 = Weigh29(Said29(creak, "MINOR", "park/gate", "Oil it once the platform allows.", "WAITS ON: R0095\n"), Said29(loud, "SERIOUS", "park/gate", "Oil it.", "WAITS ON: R0095 (the hinge)\n"),
+            Said29(hum, "MINOR", "park/gate", "Tighten it.", "WAITS ON: NONE\n"), Said29(drip, "MINOR", "park/gate", "Grease it.", "WAITS ON: R0096\n"), $"LATER ORDER: {creak.Id}, {drip.Id}, {hum.Id}");
+        string board29w = Board.Write(a, new List<Job>(), Array.Empty<Job>(), new List<string>());
+        string asks29 = Requests.Build(a);
+        Check(triageTask29.Contains("--- the requests to the platform that are open ---") && triageTask29.Contains("R0095 (missing): Let a hinge be oiled from outside the gate")
+              && waits29.StartsWith("ok (4 weighed: 0 to fix now, 3 for later, 1 for the owner")
+              && Now29(creak) is { State: "later", WaitsOn: "R0095", Held: true } && Now29(loud) is { State: "asked", WaitsOn: "R0095" } && Now29(hum) is { State: "later", WaitsOn: "" }
+              && board29w.Contains($"It waits on R0095, a request to the platform, so no run takes it up until that is decided.")
+              && board29w.Contains($"    - Issues waiting on it: {creak.Id} (minor): the gate creaks; {loud.Id} (serious): the gate bangs shut")
+              && asks29.Contains("An issue found in the application is waiting on these") && asks29.Contains($"- An issue waiting on it: {creak.Id} (minor), the gate creaks"),
+            "triage is shown the open requests to the platform and may say an issue waits on one: kept for later it stays there, and serious it waits for the owner; the board and requests.md list the issues waiting on each request");
+        string? passed29 = Flow.WhenQuiet(a);
+        Check(passed29 == $"Nothing more pressing is left, so the issues kept for later in park are taken up, most serious first: {hum.Id} is being fixed in park/gate."
+              && Now29(creak).State == "later" && Now29(drip).State == "later" && Now29(hum).State == "fix",
+            "an issue that waits on an open request is passed over when what was kept for later is taken up, and is not sent along with another issue on the same piece");
+        hum.Set("STATE", "gone");
+        Version("tree/park/gate", "v3", "s-opus", "RAN: built and ran on one park"); Chosen("tree/park/gate", "v3");
+        var met29 = T.Read(a.Rel("requests/R0095.md")); T.Set(met29, "STATE", "merged"); T.Write(a.Rel("requests/R0095.md"), met29);
+        var declined29 = T.Read(a.Rel("requests/R0096.md")); T.Set(declined29, "STATE", "declined"); T.Write(a.Rel("requests/R0096.md"), declined29);
+        Flow.TidyDeclined(a);
+        Flow.TidyDeclined(a);
+        bool dripAsked29 = Now29(drip) is { State: "asked", WaitsOn: "" } && T.Get(Now29(drip).L, "WAITED ON") == "R0096 declined"
+                           && (T.Get(Now29(drip).L, "BECAUSE") ?? "").StartsWith("R0096, the request to the platform it waited on, was declined.");
+        Now29(drip).Set("STATE", "later");
+        Flow.TidyDeclined(a);
+        bool keptAgain29 = Now29(drip).State == "later";
+        drip.Set("STATE", "dropped");
+        loud.Set("STATE", "dropped");
+        string? released29 = Flow.WhenQuiet(a);
+        Check(dripAsked29 && keptAgain29 && released29 == $"Nothing more pressing is left, so the issues kept for later in park are taken up, most serious first: {creak.Id} is being fixed in park/gate."
+              && Now29(creak) is { State: "fix", Rounds: 1 },
+            "once its request is merged the issue is taken up as any other; once it is declined the issue waits for the owner, who can keep it for later again");
+        creak.Set("STATE", "gone");
+        Version("tree/park/gate", "v4", "s-opus", "RAN: built and ran on one park"); Chosen("tree/park/gate", "v4");
+        File.Delete(a.Rel("requests/R0095.md"));
+        File.Delete(a.Rel("requests/R0096.md"));
+
         // A build is kept only when nothing is left to fix. An issue that waits for the owner as serious keeps it from being kept.
         Flow.TidyKept(a);
         var waiting29 = a.Issues().Where(i => i.State == "asked").ToList();

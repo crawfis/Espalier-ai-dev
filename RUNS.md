@@ -803,6 +803,36 @@ are on one platform and one application, and nothing in the method depends on ei
   - **Not shown:** whether a local model builds well in general. It is one small piece,
     asked once in each form. Of the four, only gpt-oss's lean form would have fit a
     context of 32,768, as `machine.md` sets it.
+- **The run going through issues kept for later (rule 121):** 2026-12-21, on this
+  machine, on the trial copy of the application, from the build kept on 2026-12-18. 78
+  calls from 09:58 until it was asked to stop at 14:22. Gemini was over its quota.
+  - **Rule 120 held at the start.** None of the 234 version records had `BUILT AT` yet.
+    Counted from the files before the run began, no piece would be set aside.
+  - **The first issues were mended.** With nothing else to do, the run took up I0002, which named
+    three systems, and I0001 with it. Three specs were read again in three to four
+    minutes each, and seven more were left standing in seconds. The trial of one system
+    said I0001 was gone, and the trial of the whole application said I0002 was. A build
+    was kept at 11:48. The systems' trials named three new minor faults, kept for later,
+    and one more that triage merged into one of them.
+  - **Fault: an issue only the platform can mend was sent twice.** I0003 was next. Its
+    `TO FIX` said nothing could be built until the platform met request R0008, and that
+    R0008 should be listed as waited on by the issue. Each round built the piece twice
+    and compared them (one comparison took 31 minutes), tried its system ("still so"),
+    then built again everything above it and examined the whole application, in 17 and
+    34 minutes. Two rounds took 23 calls and 160 minutes of calls, and changed nothing.
+    Rule 124.
+  - **What a change costs above its own system.** From the last trial of the changed
+    systems to the trial of the whole application took 29 minutes after I0002 and 80
+    after the first round of I0003: each piece above is built again because its code
+    names the exact version of each piece it uses.
+  - **A tool over its limit cost little again.** Seven calls to Gemini failed in about
+    four seconds each, and their builds went to Codex. Claude Haiku built two small
+    pieces in the `builder small` seat. The local models named in `roles.md` had no row
+    in `machine.md` and were passed over.
+- **Rule 124** came from this: triage is shown the open requests to the platform and may
+  say an issue waits on one. No run takes the issue up until the request is decided, and
+  `requests.md` and the board list the issues waiting on each request. The self-check
+  covers it, at 243 of 243 on this machine.
 - **The trial application in git, and on `src` folders:** 2026-12-21, on this machine.
   The trial application was moved to `C:\Repos\Github\level-graph` by renaming its
   folders on the same drive, and made a git repository. The examiner's scratch folder
@@ -829,12 +859,12 @@ are on one platform and one application, and nothing in the method depends on ei
   - **The commit was made after the code was moved**, so it does not hold the numbered
     versions that the kept build, v18, was made of. The commit before it does. Espalier
     now commits a kept build before it moves what was chosen since.
-- **Not run:** rules 125 to 129 on a model: a builder changing `src` in place and
-  referring to `src` folders, its `CALLERS SEE` line, an issue raised in the layer above,
-  `run --publish` and its commit; rule 122 on a model; rule 123 giving a builder without
-  tools what a piece it uses has to be called; rules 120 and 121 on a model; a piece
-  mended for a real change; the run
-  going through issues kept for later; rules 115 to 119 on a model: a framer leaving a degree open, an examiner
+- **Not run:** rules 124 to 129 on a model: an issue waiting on a request to the
+  platform, a builder changing `src` in place and referring to `src` folders, its
+  `CALLERS SEE` line, an issue raised in the layer above, `run --publish` and its
+  commit; rule 122 on a model; rule 123 giving a builder without tools what a piece it
+  uses has to be called; a piece mended for a real change; rules 115 to 119 on a
+  model: a framer leaving a degree open, an examiner
   measuring an aim, triage taking a kept option, an architect saying which options its
   shape rules out; rule 113 on a model or on this machine; rule 114 on a model; rules 103
   to 112 on a model, but for triage weighing and merging: a builder mending a version,

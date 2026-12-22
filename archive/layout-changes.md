@@ -242,10 +242,19 @@ was the largest part that varied.
 68. A version may have `surface.md` beside its record: what it has to be called, as its
     builder listed it.
 
+After a run took up the issues kept for later (RUNS.md, 2026-12-21): one that only a
+change to the platform could mend was sent to be fixed twice, and everything above its
+piece was built again and the whole application examined each time. It was still so.
+Triage had written that the request should be listed as waited on by the issue, and
+there was nowhere to say so.
+
+69. An issue may carry `WAITS ON`: the open request to the platform whose change must
+    come first. One whose request was declined carries `WAITED ON` instead.
+
 After the trial application's run on 2026-12-21, where one issue took 160 minutes, most of
 it building again four assemblies whose code changed little but the versions it referred
 to (RUNS.md): versions matter when a build is published, not while it is built (README,
-tenet 23). Number 69 is on another branch.
+tenet 23).
 
 70. Each piece's code folder has `src`, which holds the version chosen now and which the
     code of the pieces that use it refers to. Numbered version folders are kept only

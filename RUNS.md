@@ -820,7 +820,7 @@ are on one platform and one application, and nothing in the method depends on ei
     and compared them (one comparison took 31 minutes), tried its system ("still so"),
     then built again everything above it and examined the whole application, in 17 and
     34 minutes. Two rounds took 23 calls and 160 minutes of calls, and changed nothing.
-    Rule 124.
+    Rule 126.
   - **What a change costs above its own system.** From the last trial of the changed
     systems to the trial of the whole application took 29 minutes after I0002 and 80
     after the first round of I0003: each piece above is built again because its code
@@ -829,11 +829,11 @@ are on one platform and one application, and nothing in the method depends on ei
     four seconds each, and their builds went to Codex. Claude Haiku built two small
     pieces in the `builder small` seat. The local models named in `roles.md` had no row
     in `machine.md` and were passed over.
-- **Rule 124** came from this: triage is shown the open requests to the platform and may
+- **Rule 126** came from this: triage is shown the open requests to the platform and may
   say an issue waits on one. No run takes the issue up until the request is decided, and
   `requests.md` and the board list the issues waiting on each request. The self-check
   covers it, at 243 of 243 on this machine.
-- **Not run:** rule 124 on a model; rule 122 on a model; rule 123 giving a builder without tools what a piece
+- **Not run:** rule 126 on a model; rule 122 on a model; rule 123 giving a builder without tools what a piece
   it uses has to be called; a piece mended for a real change; rules 115 to 119 on a model: a framer leaving a degree open, an examiner
   measuring an aim, triage taking a kept option, an architect saying which options its
   shape rules out; rule 113 on a model or on this machine; rule 114 on a model; rules 103

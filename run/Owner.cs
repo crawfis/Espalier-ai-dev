@@ -28,8 +28,9 @@ static class Owner
         by = Who(a, "owner", by);
         using (a.Lock())
         {
+            bool first = !Flow.Described(a);
             if (!Note(a, text, by, "")) return "That is in the description already, word for word. Nothing was added.";
-            a.Ledger("owner", by, "app", "description.md", 0, "said");
+            a.Ledger("owner", by, "app", "description.md", 0, first ? "described" : "said");
         }
         return a.Has("frame.md")
             ? "Recorded in the description. The frame is written again from it, questions that no longer arise are dropped, and what it was taken to mean is read back to you."
@@ -45,9 +46,12 @@ static class Owner
         static string Plain(string x) => Regex.Replace(x.ToLowerInvariant(), @"[^a-z0-9]+", " ").Trim();
         var file = a.Rel("description.md");
         string body = text.Replace("\r\n", "\n").Trim(), was = File.Exists(file) ? T.ReadText(file) : "";
-        if (Plain(was).Contains(Plain(body))) return false;
+        bool first = !Flow.Described(a);
+        if (!first && Plain(was).Contains(Plain(body))) return false;
         string on = $"{DateTime.Now:yyyy-MM-dd}{(where.Length > 0 ? ", " + where : "")}";
-        T.WriteText(file, was.TrimEnd() + $"\n\nSaid later by {by} about the whole application ({on}):\n{body}\n");
+        // The first words are the description itself, below the lines that say what to write, as if written in the file.
+        T.WriteText(file, first ? (was.TrimEnd().Length > 0 ? was.TrimEnd() + "\n\n" : "") + body + "\n"
+                                : was.TrimEnd() + $"\n\nSaid later by {by} about the whole application ({on}):\n{body}\n");
         if (a.Has("frame.md")) T.Append(a.Rel("frame-stale.md"), $"{Said} ({on}) {T.OneLine(body)}");
         return true;
     }

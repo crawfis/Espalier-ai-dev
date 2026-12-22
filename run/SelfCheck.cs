@@ -1986,6 +1986,64 @@ static class SelfCheck
               && full32.Contains("architecture.md : architecture.md, the layers") && !full32.Contains("This is the part of it for this piece"),
             "a builder without tools is given the part of the architecture its piece needs, and one with tools is given the file");
 
+        // 33. The page's views, and what it can start. The front shows what is going on when nothing waits. The
+        // switch changes what the page's own run takes up. One ready call is started from the page as "espalier
+        // call" starts it, and only while it is ready. The views only read, and serve no file outside a call.
+        var home33 = Path.Combine(tmp, "third");
+        var dir33 = Path.Combine(home33, App.StateFolder);
+        T.Write(Path.Combine(dir33, "app.md"), new[] { "APP: third", "PACK: ../pack", "CODE: code" });
+        T.Write(Path.Combine(dir33, "description.md"), new[] { "> Write what you want built, in your own words, below these lines.", "" });
+        T.Write(Path.Combine(dir33, "roles.md"), new[] { "owner: Tester", "framer: s-opus", "hold: cataloger" });
+        var c33 = new App(espalier, home33);
+        var runs33 = new PageRuns { Roles = true, Answering = new() { "answer-writer", "pushback" } };
+        (string Status, string Type, string Content, string? Location) Get33(string path) => Ask.Respond(c33, "GET", path, "", "tok", runs33);
+        // With nothing written of what it is to be, the page opens on a box for it, and what is written there is the description.
+        var blank33 = Get33("/");
+        bool idle33 = Flow.Ready(c33, new List<string>()).All(j => j.Role != "framer");
+        string empty33 = Ask.Respond(c33, "POST", "/start", "token=tok&words=+", "tok", runs33).Content;
+        var described33 = Ask.Respond(c33, "POST", "/start", "token=tok&words=A+tool+that+draws+a+maze%2C+once+more.", "tok", runs33);
+        string text33 = T.ReadText(Path.Combine(dir33, "description.md"));
+        Check(blank33.Content.Contains("<h1>Start</h1>") && blank33.Content.Contains("action=\"/start\"") && blank33.Content.Contains("aria-current=\"page\">Start") && idle33
+              && empty33.Contains("Write what you want built first.") && described33.Location == "/?done=APP.described"
+              && text33.Contains("A tool that draws a maze, once more.") && !text33.Contains("Said later") && T.Read(c33.Rel("ledger.md")).Any(l => l.EndsWith("| owner | Tester | app | description.md | 0 | described"))
+              && Flow.Ready(c33, new List<string>()).Any(j => j.Role == "framer") && !Get33("/now").Content.Contains("href=\"/start\""),
+            "an application with nothing written opens on a box for it; what is written there is the description, as if written in the file, and the framer starts from it");
+        var now33 = Get33("/");
+        string running33 = Get33("/running").Content;
+        var switched33 = Ask.Respond(c33, "POST", "/every", "token=tok&every=on", "tok", runs33);
+        bool every33 = switched33.Location == "/running?done=APP.every" && runs33.Only() == null && Get33("/running").Content.Contains("Only the roles for answers");
+        bool kept33 = Ask.Respond(c33, "POST", "/every", "token=old&every=off", "tok", runs33).Content.Contains("out of date") && runs33.Every;
+        Ask.Respond(c33, "POST", "/every", "token=tok&every=off", "tok", runs33);
+        var job33 = Flow.Ready(c33, new List<string>()).First(j => j.Role == "framer");
+        string start33 = $"token=tok&role=framer&target=app&model={job33.Model}&variant={job33.Variant}";
+        var started33 = Ask.Respond(c33, "POST", "/single", start33, "tok", runs33);
+        Task[] singles33;
+        lock (runs33.Singles) singles33 = runs33.Singles.ToArray();
+        await Task.WhenAll(singles33);
+        var call33 = c33.Calls().FirstOrDefault(c => c.Role == "framer");
+        var again33 = Ask.Respond(c33, "POST", "/single", start33, "tok", runs33);
+        Check(now33.Location == null && now33.Content.Contains("<h1>Now</h1>") && now33.Content.Contains("aria-current=\"page\">Now")
+              && running33.Contains("framer on app") && running33.Contains("action=\"/single\"") && running33.Contains("Run every role") && every33 && kept33 && runs33.Only()!.SetEquals(runs33.Answering)
+              && started33.Location == "/running?done=APP.started" && call33 != null && call33.Result.StartsWith("ok") && c33.Has("frame.md") && (runs33.Said ?? "").Contains("ok")
+              && again33.Content.Contains("is not ready now") && c33.Calls().Count == 1,
+            "with nothing waiting the page opens on what is going on; it can be switched to run every role and back; it starts one ready call when asked, and not again once it is done");
+        int ledger33 = T.Read(c33.Rel("ledger.md")).Count;
+        T.WriteText(c33.Rel($"calls/{call33?.Folder}/log.jsonl"), "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Reading the description.\"},"
+            + "{\"type\":\"tool_use\",\"name\":\"Read\",\"input\":{\"file_path\":\"description.md\"}}]}}\n{\"type\":\"item.completed\",\"item\":{\"type\":\"command_execution\",\"command\":\"dotnet build\"}}\nnot a line of json\n");
+        T.Write(c33.Rel("frame-stale.md"), new[] { "P0001 was answered again" });
+        string callPage33 = Get33($"/calls/{call33?.Folder}").Content, callFile33 = Get33($"/calls/{call33?.Folder}/call.md").Content;
+        string outside33 = Get33($"/calls/{call33?.Folder}/..").Content + Get33("/calls/..%2F..%2Fapp.md").Content + Get33("/files/..%2Fapp").Content;
+        string frame33 = Get33("/files/frame").Content;
+        Check(callPage33.Contains("Reading the description.") && callPage33.Contains("Read description.md") && callPage33.Contains("shell dotnet build") && callPage33.Contains("not a line of json")
+              && callFile33.Contains("ROLE: framer") && !outside33.Contains("APP: third") && Regex.Matches(outside33, "There is no").Count == 3
+              && frame33.Contains("It waits to be written again") && frame33.Contains("<a href=\"/P0001\">P0001</a>") && frame33.Contains("STATED: It draws a maze")
+              && Get33("/decisions").Location is { } first33 && first33.StartsWith("/P") && Ask.Page(c33, "tok", true).Contains("<nav class=\"views\"")
+              && T.Read(c33.Rel("ledger.md")).Count == ledger33,
+            "a call's page shows what its log says it did; a file says why it waits to be written again, with each point a link; no file outside a call or the list is served; the views write nothing");
+        // The page's run asks on every round which roles to take up, so the switch holds for a run that is already going.
+        await Scheduler.Run(c33, 2, new HashSet<string> { "nobody" }, false, log, scope: () => new HashSet<string> { "framer" });
+        Check(c33.Calls().Count(c => c.Role == "framer") == 2, "the page's own run takes up the roles the switch says, in place of those it was started with");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", "v1", "Cells.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");

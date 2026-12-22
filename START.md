@@ -422,6 +422,9 @@ now, and examine it:
 .espalier\espalier run --publish
 ```
 
+A piece that holds copies of other pieces' code, such as a package, is built again first
+if any of that code has changed. The board says when one is behind.
+
 It goes through the issues kept for later first, so it can take hours, and suits a run
 overnight. To start one at 1:00 each night from Windows Task Scheduler, in a console in
 the application's folder:

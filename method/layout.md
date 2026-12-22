@@ -406,6 +406,7 @@ PURPOSE: <one sentence: why the application needs this>
 LAYER: <the layer the architecture puts it in>      on a system's spec
 OFFERS: <what other pieces may rely on, in words>
 USES: piece <path> : <what it relies on from that piece>
+GATHERS: piece <path> : <what it takes>      in place of USES, where that piece's code is copied into what this one puts out
 USES: platform <member> : <for what>
 USES: outside <library> : <for what>     only a library that outfit.md names
 RESTS ON: <point id> : <the rule it relies on>
@@ -446,6 +447,9 @@ STATE, CHOSEN and EVIDENCE are kept by Espalier. A role leaves them out.
 - The binder checks the `USES: platform` lines. A `USES: outside` line is not checked
   against anything: the builder finds out whether the library does what the line says.
 - A parent's `USES: piece` lines name its children, so assembling is the parent's job.
+- A `GATHERS: piece` line counts as a `USES: piece` line for the order of building and for
+  the code a builder is given. It differs when the named piece changes: this one is not
+  given an issue or specified again, and is built again when the application is published.
 - `binding.md` has one entry per `USES: platform` line: bound as written, rebound to
   another member, reshaped, asked (a point id), adapter (a piece path), or requested (a
   request id). It records what was tried, in that order. Each entry names the file of
@@ -465,7 +469,7 @@ FLAGS: <flag ids>
 RAN: <what was built and run, and the result>      or NOT RUN : <what stopped the builder>
 CALLERS SEE: <what a piece that uses it sees differently from the version it replaces>      or NOTHING, with or without why, or not said
 REFERS TO: src                          kept by Espalier: its code refers to the src folders of the pieces it uses. Without it, to numbered versions
-MADE OF: <version path>                 kept by Espalier, on the application: one line per piece, the version in its src folder when it was built
+MADE OF: <version path>                 kept by Espalier, on the application and on a piece that gathers others: one line per piece whose code went into it, with the version
 COMMIT: <commit>                        kept by Espalier, on the application: the git commit made when this build was kept
 SUPERSEDED: <why>                       once its spec has been written again, or a fault was found in it
 WAS CHOSEN: yes                         kept by Espalier: it was the chosen version when it was set aside
@@ -901,6 +905,7 @@ by state. A request has one line here, with where it applies; its items are in
 | A point raised on the outfit | `RAISED BY: outfitter` | The outfit is written again. If it no longer names something it named, everything built is built again |
 | Another version chosen | `CHOSEN` against `IN SRC` on each spec | Once no running call can reach the piece, its code is copied into its `src` folder, its references to numbered versions are pointed at `src` folders, the versions not chosen are set aside, and the folders its versions were built in are removed. The system that holds it is tried again. Each piece in another system whose `USES: piece` names it, or an assembly it is part of, has an issue `found`, unless the version's `CALLERS SEE` is `NOTHING`. Nothing is built again |
 | Something chosen since the published build | `MADE OF` on the application's chosen version | Nothing, until a run with `--publish`: then that version is set aside and the application is assembled again, in place |
+| Code that a piece gathers, or that such code is built from | `MADE OF` on the gathering piece's chosen version | The board says how many pieces it is behind. Before the application is next assembled, the gathering piece is set aside, built again and its system tried |
 | A build of the application kept, in a folder in git | No `COMMIT` on its record | The state, each `src` folder and `code/.gitignore` are committed, and the commit is written on the record |
 
 A stale spec is read again by the decomposer, after any stale spec above it, which is

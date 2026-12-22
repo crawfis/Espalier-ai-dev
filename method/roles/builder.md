@@ -52,6 +52,8 @@ Building one version of one spec: a mini-spec, or the assembly of pieces already
    `pack.md` gives for an application on this platform. Where `pack.md` gives none, use
    the language of the platform's own samples and say so on the RAN line.
    Call the pieces it uses through their code as it is: their types and their members.
+   A piece marked GATHERED is the exception: its code goes into yours. Take all of it
+   again from the folder given, as it is there, and change nothing in it.
    Do not write a second form of something a piece you use already holds. Where a piece
    it uses is not built yet, write against what that piece OFFERS and write a flag for
    each thing you had to assume about its code.

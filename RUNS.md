@@ -903,12 +903,36 @@ are on one platform and one application, and nothing in the method depends on ei
     would get. Not run: read-back and pushback on its answers, and so how often an
     objection puts a point to the owner, its reply to an objection, the wait line, and
     the hold on a system's breakdown.
-- **Not run:** rules 132 to 138 on a model beyond the stand-in's own answers: their
+- **The first run on `src` folders (rules 127 to 130):** 2026-12-22, on this machine, on
+  the trial application in `C:\Repos\Github\level-graph`, from 10:22 until nothing was
+  left to do at 13:07. 43 calls and 187 minutes of calls, 78 of them the examiner's and 56
+  the builders'. Gemini was over its quota.
+  - **The four issues open at the start were fixed and seen to be gone**, and so were
+    three that the run raised. Two minor ones were left. The owner had sent one to be
+    fixed with their own idea for it, which triage used: its first round went to a piece
+    where nothing could be built, and the second mended it.
+  - **Pieces were changed in place, and nothing above them was built again** but for one
+    piece that an issue was raised on. No piece went round: one was built three times, for
+    three different issues.
+  - **Issues were raised in the layer above, and triage weighed them well.** It read the
+    code of the piece each one named and dropped those that could not reach it.
+  - **Fault: three changes that callers could see raised no issue.** Each piece's spec had
+    been written again. Rule 154.
+  - **Fault: `NOTHING`, and why, raised three issues.** Rule 154.
+  - **An issue in two systems was still "being fixed" at the end**, with both pieces
+    built. Rule 155.
+  - **A builder made a git branch**, because a hook on this machine refused edits on the
+    main branch. Rule 156. It also left the logs of its own builds in `src`.
+  - **A piece that holds copies of other pieces' code was gathered again twice**, about 35
+    minutes of calls with its trials, and an issue for a third was kept for later. Nothing
+    has been done about this.
+  - **A rename broke an example.** The fix for a naming rule renamed a type, which left
+    the example of the system above it not building: one more trial, comparison and build.
+- **Not run:** rules 154 to 156 on a model; rules 132 to 138 on a model beyond the
+  stand-in's own answers: their
   read-back and pushback, its reply to an objection, `wait`, the hold on a system's
-  breakdown; rules 126 to 131 on a model: an issue waiting on a request to the
-  platform, a builder changing `src` in place and referring to `src` folders, its
-  `CALLERS SEE` line, an issue raised in the layer above, `run --publish` and its
-  commit; rule 122 on a model; rule 123 giving a builder without tools what a piece it
+  breakdown; rule 126 on a model: an issue waiting on a request to the
+  platform; `run --publish` and its commit (rule 130); rule 122 on a model; rule 123 giving a builder without tools what a piece it
   uses has to be called; a piece mended for a real change; rules 115 to 119 on a
   model: a framer leaving a degree open, an examiner
   measuring an aim, triage taking a kept option, an architect saying which options its

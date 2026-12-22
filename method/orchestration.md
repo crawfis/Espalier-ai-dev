@@ -852,3 +852,17 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      page says so and goes on as before. The page says what a persistent run is doing, in
      the words the board has. It has been tried on Windows with an application that had
      nothing ready, not on a model.
+154. A spec written again keeps the line that says which version is in its `src` folder,
+     so the version built from it is chosen in place of that one and rule 129 holds for
+     it. In the first run on `src` folders the line was lost with the old spec, the next
+     version passed for a first build, and three changes that callers could see raised no
+     issue. A builder that says `NOTHING` and adds why has said nothing changed: one that
+     did so raised three issues, which triage closed.
+155. An issue that names pieces in more than one system is seen to be gone only when the
+     whole application is tried, which after rule 130 is when it is published. Once its
+     pieces are built, the board says that it waits for that, and not that it is being
+     fixed.
+156. A role leaves git alone in the application's folder: no branch, commit, stash or
+     reset. Several roles work in one checkout, and Espalier commits a kept build on the
+     branch it finds. In the same run a hook on the machine refused edits on the main
+     branch and said to make one, and a builder did, and switched back when it was done.

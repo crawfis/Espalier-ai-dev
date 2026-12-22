@@ -146,6 +146,13 @@ class Node
     }
     /// <summary>The line of a version's record where its builder said what a piece that uses it would see differently.</summary>
     public const string CallersSee = "CALLERS SEE";
+    /// <summary>
+    /// True where a builder said that callers see nothing different, alone or with a word on why. One that goes on to
+    /// name an exception has said something: an issue too many is dropped by triage, and one too few is never seen.
+    /// </summary>
+    public static bool SeesNothing(string said) =>
+        Regex.Match(said.Trim(), @"^(?:(?i:NOTHING|NONE)(?=\s*(?:$|[.;:,(\u2013\u2014-]))|(?:NOTHING|NONE)(?=\s))(.*)$", RegexOptions.Singleline) is { Success: true } m
+        && !Regex.IsMatch(m.Groups[1].Value, @"\b(?:except|but|apart|other than|unless|however|save for|beyond|though)\b", RegexOptions.IgnoreCase);
     /// <summary>The lines of a published build's record: the version of each piece that was in its src folder.</summary>
     public const string MadeOf = "MADE OF";
 

@@ -57,6 +57,11 @@ OLLAMA CONTEXT: 32768
   mode to the tool's own settings. A call without tools is given no mode.
 - **GIT** is used only to ask which commit a platform is at and which of its files
   changed between two commits. Nothing is written with it.
+- **NOTIFY** is not set here. It is a command line that a persistent run starts when
+  something begins to wait for you, when a build is kept, when nothing can run, or when the
+  run ends on an error. It is given one line of plain text as its last argument, such as
+  `NOTIFY: pwsh -NoProfile -File C:/Tools/notify.ps1`. A path with a space goes in double
+  quotes. Without the line, Espalier tells you only on the board and the page.
 - **PARALLEL** is how many calls may run at once through each tool.
 - **CLAUDE SAFE MODE: no** lets a Claude Code role call load what any session of yours
   loads: your own `CLAUDE.md`, skills, hooks, plugins and MCP servers. A call that is

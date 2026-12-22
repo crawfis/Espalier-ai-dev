@@ -274,6 +274,7 @@ The same can be done from the console:
 .espalier\espalier call surveyor app      run one role call. The page may stay open
 .espalier\espalier run --only surveyor    run every call of one role. Close the page first
 .espalier\espalier run                    run everything that is ready, until nothing is
+.espalier\espalier run --persist          the same, but rest when nothing is, and go on later
 ```
 
 `run` reads what is ready from the state, starts those role calls side by side, turns each
@@ -286,6 +287,29 @@ page's Running view can ask it to stop.
 A single `call` is not a run, so it can go beside one, and several can go at once from
 separate consoles. Whatever one console has running, no other starts again: a run leaves
 it to finish there, and a second `call` for it says so and starts nothing.
+
+**Leaving it to run.** With `--persist` the run does not end when nothing is ready. It
+rests: it makes no call and uses no model, and goes on when you answer something, a tool
+is back from its limit, or anything else becomes ready.
+
+```
+.espalier\espalier run --persist                  until it is stopped
+.espalier\espalier run --persist --until 07:00    until the next 7:00
+.espalier\espalier run --persist --until kept     until a build is kept
+.espalier\espalier stop                           from another console: end it cleanly
+```
+
+At a time, or at a kept build, it starts no new call and lets the running ones finish. The
+first lines of `.espalier\board.md` say whether it is working or resting, since when, and
+what it waits on. What it prints is also in `.espalier\run.log`, with times. Open the page
+beside it to answer: the page then records, and the run takes up what you record.
+
+Before you leave it, set how much is to wait for you, with the `ask` and `wait` lines of
+`.espalier\roles.md` (see Being asked less). You can change them while it runs. To be told
+when something waits for you, name a command on a `NOTIFY` line in `machine.md`, which
+says how. Keep the computer from going to sleep: a run does nothing while it sleeps. If
+the computer restarts, start the run again, and it goes on from the state. Once a first
+build has been kept, add `--publish` to have the whole application assembled again.
 
 To run one role over everything that is ready for it: `.espalier\espalier run --only
 decomposer`. How many go at once through each tool is the `PARALLEL` line of `machine.md`.

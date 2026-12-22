@@ -577,7 +577,9 @@ class App
         }
     }
     public readonly Machine Machine;
-    public readonly List<string> Seats;
+    /// <summary>The lines of roles.md, as they were when it was last read.</summary>
+    public List<string> Seats { get; private set; }
+    DateTime _seatsAt;
 
     public App(string root, string home)
     {
@@ -594,7 +596,25 @@ class App
         Platform = (T.Get(T.Read(Path.Combine(PackDir, "pack.md")), "PLATFORM") ?? "").Trim();
         Code = Path.GetFullPath(Path.Combine(Home, T.Get(app, "CODE") is { Length: > 0 } code ? code : "code"));
         Machine = new Machine(root);
+        _seatsAt = File.GetLastWriteTimeUtc(Path.Combine(Dir, "roles.md"));
         Seats = T.Read(Path.Combine(Dir, "roles.md"));
+    }
+
+    /// <summary>
+    /// Reads roles.md again where it was saved since it was last read, so that a change to who holds a role, or to the
+    /// ask or the wait line, holds from the next look of a run that is going. True when it was read again. A file that is
+    /// empty or missing is one being saved in this moment, and is left for the next look.
+    /// </summary>
+    public bool RereadSeats()
+    {
+        string file = Path.Combine(Dir, "roles.md");
+        var at = File.GetLastWriteTimeUtc(file);
+        if (at == _seatsAt) return false;
+        var lines = T.Read(file);
+        if (lines.All(l => l.Trim().Length == 0)) return false;
+        _seatsAt = at;
+        Seats = lines;
+        return true;
     }
 
     public string Rel(string rel) => Path.Combine(Dir, rel.Replace('/', Path.DirectorySeparatorChar));

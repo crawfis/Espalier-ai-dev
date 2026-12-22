@@ -651,6 +651,8 @@ MERGED INTO: <issue>                     on one that an open issue already cover
 NEW RULE: <point id> : <wording>         where triage says the rule is wrong and the rule is the owner's
 AIM: <frame statement>                   where it is an aim that was missed, and not a broken promise
 OPTION: <which kept option>              on such an issue: the option triage takes, or would take where the aim is the owner's
+WAITS ON: <request>                      from triage: the open request to the platform whose change must come first
+WAITED ON: <request> declined            kept by Espalier, on one whose request was declined
 OWNER SAID: <words> (<who>, <date>)
 OWNER WANTS: fixed now                   until triage has said where the change goes
 ```
@@ -662,10 +664,14 @@ OWNER WANTS: fixed now                   until triage has said where the change 
   hand. An issue is sent twice at most.
 - `later`: minor or nice to have. Nothing is built on it and no builder is shown it.
   When the work in hand is done, a run takes up every issue kept for later in the
-  system that holds the most serious one, then the next system.
+  system that holds the most serious one, then the next system. One with a `WAITS ON`
+  line is passed over while its request is open or sent: nothing built can mend it
+  before the platform changes. Once the request is merged it is taken up like the rest.
+  Once it is declined, the issue waits for the owner.
 - `asked`: it waits for the owner. It is blocking or serious and no good fix is known,
   or it names no piece, or it was sent twice and is still so, or triage could not weigh
-  it, or it is an aim the owner set that was missed.
+  it, or it is an aim the owner set that was missed. Or it is blocking or serious and
+  waits on a request to the platform, or the request it waited on was declined.
 - An issue with an `AIM` line is an aim that was missed. There is one for each aim,
   however often it is measured: a later measure is an `ALSO SEEN` line. It never keeps
   a build from being kept. It is `gone` when the aim is measured again and met.
@@ -722,9 +728,10 @@ source is what is wrong, it leaves the source alone and adds a `SOURCE WRONG` li
 
 Generated from `requests/` and never edited by hand: every open request in full, in one
 file that can be handed to whoever makes the changes in the platform. Requests a piece
-waits on come first. Then what documents and source disagree on, grouped by which of
+waits on come first, then those only an issue waits on, each with the issues named.
+Then what documents and source disagree on, grouped by which of
 the two is believed wrong. Last, the defects and missing things that were found while
-the platform was read and that no piece waits on. Each item has a number,
+the platform was read and that nothing waits on. Each item has a number,
 `R0004.2` for the second item of `R0004`. Where an item shortened a file's name and only
 one file the platform tracks fits, the full path is written in its place; where several
 fit, a line under the item says which it was taken to be, or that it is not clear.
@@ -786,7 +793,8 @@ by state. A request has one line here, with where it applies; its items are in
 | An issue triage says is the rule's fault | `NEW RULE` in its reply | A rule a role decided is changed, and what rests on it is read again. A rule the owner stated or answered is left, and the issue waits for them |
 | A fault a comparer pins on a piece below the one it compared | `FAULT IN` in its reply | That piece's versions are set aside and it is built again with the evidence, twice at most |
 | A fault a builder reports in a piece it uses | `FAULT IN` in its reply | The comparer builds and runs the chosen version of that piece, with the report. The version stays chosen meanwhile |
-| A merged request | `WAITING: <piece>` in the request | Release the pieces that were waiting |
+| A merged request | `WAITING: <piece>` in the request, `WAITS ON: <request>` in an issue | Release the pieces that were waiting. An issue kept for later that waited on it is taken up again like the rest |
+| A declined request | `WAITS ON: <request>` in an issue | An issue kept for later that waited on it waits for the owner |
 | The platform, to a new commit | The FILES lines in the pack's `parts.md` | Read again the parts whose files changed |
 | The same, once those parts are read | The platform's files named in each `binding.md` | A piece whose binding names a changed file is bound again by the binder, which is told which files; what was built from it is built again. Any other binding is marked good for the new commit |
 | A point raised on the outfit | `RAISED BY: outfitter` | The outfit is written again. If it no longer names something it named, everything built is built again |

@@ -24,6 +24,9 @@ static class Requests
 
     public static List<Request> All(App a) => a.Items("requests", "R").Select(r => Parse(r.Id, r.L)).ToList();
 
+    /// <summary>The open issues that wait on a request: only the change it asks for can mend them.</summary>
+    public static List<Issue> IssuesOn(App a, string id) => a.Issues().Where(i => i.Open && i.WaitsOn == id).ToList();
+
     static readonly Regex LabelLine = new(@"^[A-Z][A-Z '\-]{0,30}:(\s|$)");
 
     /// <summary>The labeled lines, then one item per list entry. A line that continues an entry is joined to it.</summary>
@@ -202,7 +205,8 @@ static class Requests
         var folder = new DirectoryInfo(a.Rel("requests"));
         var files = folder.Exists ? folder.GetFiles("R*.md") : Array.Empty<FileInfo>();
         if (files.Length == 0) return File.Exists(file) ? file : null;
-        string stamp = $"{a.PlatformAt()}|{files.Length}|{files.Max(f => f.LastWriteTimeUtc.Ticks)}|{files.Sum(f => f.Length)}";
+        string held = string.Join(",", a.Issues().Where(i => i.Open && i.WaitsOn.Length > 0).Select(i => $"{i.Id}:{i.WaitsOn}:{i.Weight}"));
+        string stamp = $"{a.PlatformAt()}|{files.Length}|{files.Max(f => f.LastWriteTimeUtc.Ticks)}|{files.Sum(f => f.Length)}|{held}";
         lock (Written)
         {
             if (!always && File.Exists(file) && Written.TryGetValue(file, out var was) && was == stamp) return file;
@@ -263,6 +267,7 @@ static class Requests
         L("Each item has a number: R0004.2 is the second item of request R0004. Use it to say what was done about an item.");
         L($"When a request is decided, {(people.Count > 0 ? people[0] : "the maintainer")} records it from the application's folder: `espalier request <request> merged` or `declined`.");
 
+        var held = open.ToDictionary(r => r.Id, r => IssuesOn(a, r.Id));
         int section = 0;
         void Section(string title, string says, List<Request> requests, Func<string, bool>? only = null)
         {
@@ -285,6 +290,7 @@ static class Requests
                     if (r.Get(label) is { Length: > 0 } v) L($"- {word}: {v}{(label == "RAISED BY" && r.Get("PLATFORM AT") is { Length: > 0 } then ? $", with the platform at commit `{then}`" : "")}");
                 foreach (var said in T.All(r.L, Owner.MaintainerSaid)) L($"- The maintainer said: {said}");
                 if (r.Waited) L($"- Waiting on it: {r.Get("WAITING")}");
+                foreach (var i in held.GetValueOrDefault(r.Id) ?? new List<Issue>()) L($"- An issue waiting on it: {i.Id} ({i.Weight}), {i.About}");
                 foreach (var note in r.Loose) L($"- Note: {note}");
                 if (only != null && its.Count < r.Items.Count) L($"- {its.Count} of its {r.Items.Count} items are here. The others are in another section.");
                 if (its.Count > 0) L();
@@ -299,10 +305,13 @@ static class Requests
         }
 
         var waitedOn = open.Where(r => r.Waited).ToList();
-        var rest = open.Where(r => !r.Waited).ToList();
+        var issueWaits = open.Where(r => !r.Waited && held[r.Id].Count > 0).ToList();
+        var rest = open.Where(r => !r.Waited && held[r.Id].Count == 0).ToList();
         var docs = rest.Where(r => r.AboutDocuments).ToList();
         Section("A piece of the application is waiting on these",
             "Nothing that uses them is built until they are decided.", waitedOn);
+        Section("An issue found in the application is waiting on these",
+            "Each issue can only be mended by the change asked for, so it is not taken up until the request is decided.", issueWaits);
         Section("Documents and source disagree, and the source is believed wrong",
             "Each is a change to code, or a ruling that the code is right and the document is to say so. A request about documents does not ask for the code to be changed: " +
             "that needs the maintainer's word.", docs, i => Believed(i) == "source");

@@ -94,7 +94,7 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | The application `chosen`, and that version not yet tried | examiner, on the examiner seat's first model or else the comparer's | Evidence of what was tried of the frame, and `EXAMINED`. Each fault is an issue, `found`, and the issues it was shown are still so or gone. What it measured of an aim, and what it saw where a degree is left open, is kept on the version's record. An aim that was missed is an issue too, with `AIM` |
 | An issue that is `found` | triage, once for all that are, on the triage seat's first model or else the framer's | A weight for each. Blocking or serious, with a piece and a fix: `fix`, and the piece is built again or its spec read again. Minor or nice to have: `later`. The same as an open one: `merged`. No issue: `dropped`. The rule's fault: the rule is changed, or the issue waits for the owner where the rule is theirs. Anything else: `asked` |
 | The application `chosen` and examined, and no issue `found`, `fix` or `asked` | no call | That assembled version is kept. The run says so and goes on |
-| Nothing ready and nothing running, in a full run | no call | The changes that waited on built pieces are taken, all together. Where there are none, every issue kept for later in the system that holds the most serious one is sent to be fixed |
+| Nothing ready and nothing running, in a full run | no call | The changes that waited on built pieces are taken, all together. Where there are none, every issue kept for later in the system that holds the most serious one is sent to be fixed, but for one that waits on an open request to the platform |
 | An open request that names a file the platform has changed since | follow-up, on the follow-up seat's first model or else the cataloger's | The items the platform now meets are taken off the request, which is closed when none is left |
 | An open point with a brief missing | question-writer, once per model in the seat | A brief and its KIND |
 | Every brief in | no call | The route: `settle` if the KINDs agree on defect or settled, or if only models hold the point's seat. Otherwise `ask` |
@@ -174,7 +174,8 @@ Some things do wait, and none of them on an answer:
 - A rule that changes under a piece that is built and chosen waits on that piece's
   spec until the work in hand is done. The person who changed it is not waiting: the
   rule is in force at once, and every piece built from then on is given it.
-- An issue kept for later waits until nothing more pressing is left.
+- An issue kept for later waits until nothing more pressing is left. One that waits on
+  a request to the platform waits until the request is decided.
 - A piece named on a request's WAITING line waits for the maintainer to say `merged`
   or `declined`. Its siblings go on.
 - A role on the `hold` line waits for someone to start it. Repair is held by default,
@@ -698,3 +699,9 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      and a run in another console can be asked to stop. Before this, going from the
      questions to the build meant closing the page, since only one scheduler runs in an
      application (rule 25).
+126. Triage is shown the open requests to the platform, and an issue that nothing built
+     can mend until the platform changes waits on the request that asks for the
+     change. No run takes it up until the request is decided. A blocking or serious one
+     waits for the owner, and so does one whose request is declined. In the first run of
+     rule 121 on a model, an issue whose fix said the platform had to change first was
+     sent twice: 23 calls and 160 minutes, and it was still so.

@@ -243,6 +243,7 @@ static class Board
                 else if (Where(i).Length + Seen(i).Length > 0) L($"-{Where(i)}{Seen(i)}");
                 if (T.Get(i.L, "BECAUSE") is { Length: > 0 } why) L($"- Why it waits: {why}");
                 if (T.Get(i.L, "TO FIX") is { Length: > 0 } fix) L($"- A fix that was proposed: {fix}");
+                if (i.Held) L($"- Nothing built can mend it until the platform meets {i.WaitsOn}, a request to the platform that is still {i.RequestState}.");
                 if (T.Get(i.L, "NEW RULE") is { Length: > 0 } rule) L($"- Triage thinks the rule is wrong, not the code, and the rule is yours. To change it: `espalier answer {rule.Split(' ')[0]} \"<the rule as you want it>\"`. It proposes: {rule}");
                 if (i.Rounds > 0) L($"- It was sent to be fixed {i.Rounds} {(i.Rounds == 1 ? "time" : "times")} and is still so.");
                 L($"- `espalier issue {i.Id} fix \"<what to do>\"`, `espalier issue {i.Id} later`, or `espalier issue {i.Id} drop`");
@@ -263,7 +264,8 @@ static class Board
                 L("To have one fixed now: `espalier issue <issue> fix`. To drop one: `espalier issue <issue> drop`");
                 L();
                 foreach (var i in later)
-                    L($"- {i.Id} ({i.Weight}): {What(i)}{Where(i)}{Seen(i)}" + (T.Get(i.L, "TO FIX") is { Length: > 0 } fix ? $" To fix: {fix}" : "") + (i.On.Count == 0 ? " It names no piece, so no run takes it up." : ""));
+                    L($"- {i.Id} ({i.Weight}): {What(i)}{Where(i)}{Seen(i)}" + (T.Get(i.L, "TO FIX") is { Length: > 0 } fix ? $" To fix: {fix}" : "") + (i.On.Count == 0 ? " It names no piece, so no run takes it up." : "")
+                      + (i.Held ? $" It waits on {i.WaitsOn}, a request to the platform, so no run takes it up until that is decided." : ""));
             }
         }
         int closed = issues.Count(i => !i.Open);
@@ -444,6 +446,7 @@ static class Board
                 if (r.Get("WHERE") is { Length: > 0 } where) L($"    - Where: {where}");
                 if (r.Get("SOURCE WRONG") is { Length: > 0 } sw) L($"    - The source, not the document, is wrong here: {sw}");
                 if (r.Waited && r.Open) L($"    - Waiting on it: {r.Get("WAITING")}");
+                if (r.Open && Requests.IssuesOn(a, r.Id) is { Count: > 0 } onIt) L($"    - Issues waiting on it: {string.Join("; ", onIt.Select(i => $"{i.Id} ({i.Weight}): {i.About}"))}");
                 if (r.Get("CHANGE") is { Length: > 0 } c) L($"    - Change: {c}");
             }
         }

@@ -22,6 +22,7 @@ its builders, whoever had asked for the promise and however little it mattered.
 - The issues already open, with their weights, and the ones that were fixed and seen to
   be gone
 - The pieces, with what each offers and whether it has parts
+- The requests to the platform that are still open, each with what it asks for
 - Read access to the application's state and code: every spec, every point with its
   rule in force, the evidence folders, and the chosen code
 
@@ -78,7 +79,13 @@ its builders, whoever had asked for the promise and however little it mattered.
    you know no good fix. A blocking or serious issue with a piece and a fix is fixed
    now. One without a piece or without a fix waits for the owner, so do not invent a
    fix to keep things moving.
-8. Order everything that is kept for later, the ones already open included: the one
+8. Where nothing built in the application can mend an issue until the platform changes
+   (the existing code it is built on, which only its maintainer changes), and an open
+   request asks for that change, name the request on `WAITS ON`. Say in
+   `TO FIX` what to change once the platform has it. No run takes the issue up until the
+   request is decided, and a blocking or serious one waits for the owner. Where only part
+   of what an issue needs is the platform's, it does not wait: say what can be built now.
+9. Order everything that is kept for later, the ones already open included: the one
    most worth doing first. Put issues that one change in one system would mend next to
    each other.
 
@@ -94,6 +101,7 @@ AT FAULT: <the piece or pieces whose code or spec must change, each by its name 
 TO FIX: <what to change; or NONE>
 OPTION: <the kept option to take, by its number, or two where each is worth a version; or NONE>     only for an aim that was missed
 NEW RULE: <point id> : <the rule as it should read>     only with THE RULE
+WAITS ON: <the open request whose change must come first; or NONE>
 BECAUSE: <one sentence: what it breaks, who asked for that, and why this weight>
 ```
 Then one line for everything kept for later:

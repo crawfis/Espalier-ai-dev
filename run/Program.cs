@@ -18,6 +18,11 @@ static class Program
                                                      --publish then assembles the whole application from
                                                      what is chosen and examines it; without it, once a
                                                      build has been kept, the systems are mended on their own
+          espalier run --persist [--until <when>]    keep going: with nothing to do the run rests, uses no model,
+                                                     and goes on when something becomes ready. It ends when it is
+                                                     asked to stop, or at --until: a time (07:00), or 'kept', when
+                                                     a build is kept. What it prints is also in .espalier\run.log.
+                                                     The options of run above can go with it
           espalier ready [--under <part>]            say what would run now, and write the board
                                                      <part> is 'pack' (reading the platform), a system
                                                      (tree/render), or 'app' for the rest
@@ -129,7 +134,7 @@ static class Program
         for (int i = 0; i < argv.Length; i++)
         {
             if (!argv[i].StartsWith("--")) { pos.Add(argv[i]); continue; }
-            bool flag = argv[i] is "--try" or "--dry" or "--watch" or "--no-open" or "--publish" || i + 1 >= argv.Length;
+            bool flag = argv[i] is "--try" or "--dry" or "--watch" or "--no-open" or "--publish" or "--persist" || i + 1 >= argv.Length;
             opt[argv[i][2..]] = flag ? "yes" : argv[++i];
         }
         if (pos.Count == 0 || pos[0] is "help" or "-h") { Console.WriteLine(Usage); return 0; }
@@ -147,9 +152,12 @@ static class Program
         switch (cmd)
         {
             case "run":
+                if (opt.ContainsKey("until") && !opt.ContainsKey("persist")) throw new EspalierError("--until says when a persistent run ends: espalier run --persist --until 07:00");
+                if (opt.ContainsKey("persist") && opt.ContainsKey("dry")) throw new EspalierError("--dry starts nothing, so it does not go with --persist.");
                 return await Scheduler.Run(a, int.TryParse(opt.GetValueOrDefault("max"), out var mx) ? mx : 6,
                     opt.TryGetValue("only", out var o) ? o.Split(',').Select(x => x.Trim()).ToHashSet() : null,
-                    opt.ContainsKey("dry"), Console.Out, opt.GetValueOrDefault("under"), opt.ContainsKey("watch"), publish: opt.ContainsKey("publish"));
+                    opt.ContainsKey("dry"), Console.Out, opt.GetValueOrDefault("under"), opt.ContainsKey("watch"), publish: opt.ContainsKey("publish"),
+                    keep: opt.ContainsKey("persist") ? new Persistent(a, opt.GetValueOrDefault("until")) : null);
 
             case "ready":
                 return await Scheduler.Run(a, 99, null, true, Console.Out, opt.GetValueOrDefault("under"));

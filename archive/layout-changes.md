@@ -278,3 +278,11 @@ nothing, just decide" to "only critical or architectural issues" to "all major d
     An answer may be given `BY: stand-in (<model>)`, with `FROM`, `SURE` and `WHY`, and a
     `REPLY` line once it has replied to an objection. The owner's words on waiting: "System A
     shouldn't block System B in waiting for an answer about System A."
+
+72. An issue may carry `ASKED`, `PUT TO OWNER`, `OWNER DECIDED`, `STAND-IN SAID` and
+    `STAND-IN HAD SAID`. A spec may carry the same but for `OWNER DECIDED`, and
+    `BUILD AGAIN`. A flag may carry `STAND-IN SAID` and `LOOKED OVER`, and a point
+    `LOOKED OVER`. The stand-in decides issues that wait for the owner and pieces whose
+    comparisons ran out, by the same `ask` and `wait` lines, and looks over what the roles
+    decided. The owner chose, on 2026-12-22, that it does so at every setting and overturns
+    only what goes against their record.

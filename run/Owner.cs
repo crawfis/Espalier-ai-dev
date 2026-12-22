@@ -314,48 +314,56 @@ static class Owner
     /// </summary>
     public static string DecideIssue(App a, string id, string what, string words, string? by = null)
     {
-        id = id.ToUpperInvariant();
         what = what.ToLowerInvariant();
         if (what is not ("fix" or "later" or "drop")) throw new EspalierError("An issue is decided as fix, later or drop: espalier issue <issue> fix|later|drop [\"<your words>\"]");
-        string who = by ?? Environment.UserName;
-        using (a.Lock())
+        using (a.Lock()) return DecideIssueHere(a, id.ToUpperInvariant(), what, words, by ?? Environment.UserName);
+    }
+
+    /// <summary>The same, for the owner or for the stand-in in their place. The caller holds the application's lock.</summary>
+    public static string DecideIssueHere(App a, string id, string what, string words, string who)
+    {
+        bool standIn = StandInWork.IsStandIn(who);
+        var issue = new Issue(a, id);
+        if (issue.L.Count == 0) throw new EspalierError($"No issue {id}.");
+        if (issue.State is "merged") throw new EspalierError($"{id} was merged into {T.Get(issue.L, "MERGED INTO")}. Decide that one.");
+        if (T.OneLine(words).Length > 0) T.Add(issue.L, "OWNER SAID", $"{T.OneLine(words)} ({who}, {DateTime.Now:yyyy-MM-dd})");
+        StandInWork.Clear(issue.L);
+        if (!standIn)
         {
-            var issue = new Issue(a, id);
-            if (issue.L.Count == 0) throw new EspalierError($"No issue {id}.");
-            if (issue.State is "merged") throw new EspalierError($"{id} was merged into {T.Get(issue.L, "MERGED INTO")}. Decide that one.");
-            if (T.OneLine(words).Length > 0) T.Add(issue.L, "OWNER SAID", $"{T.OneLine(words)} ({who}, {DateTime.Now:yyyy-MM-dd})");
-            string said;
-            switch (what)
-            {
-                case "later":
-                    T.Set(issue.L, "RANK", (a.Issues().Count(i => i.State == "later") + 1).ToString());
-                    issue.Set("STATE", "later");
-                    said = $"{id}: kept for later. Nothing is built on it.";
-                    break;
-                case "drop":
-                    T.Set(issue.L, "BECAUSE", $"dropped by {who}");
-                    issue.Set("STATE", "dropped");
-                    said = $"{id}: dropped.";
-                    break;
-                default:
-                    T.Remove(issue.L, "ROUNDS");
-                    if (issue.Level > 1) T.Set(issue.L, "WEIGHT", "serious");
-                    if (issue.On.Any(p => a.FindNode(p) is { IsAlt: false }))
-                    {
-                        issue.Save();
-                        said = Flow.Fix(a, issue) + ".";
-                    }
-                    else
-                    {
-                        T.Set(issue.L, "OWNER WANTS", "fixed now");
-                        issue.Set("STATE", "found");
-                        said = $"{id}: to be fixed. It names no piece yet, so it is weighed again at the next run to find where the change goes.";
-                    }
-                    break;
-            }
-            a.Ledger("owner", who, id, "", 0, $"issue: {what}");
-            return said;
+            StandInWork.Overtaken(issue.L);
+            T.Set(issue.L, StandInWork.OwnerDecided, $"{what} ({who}, {DateTime.Now:yyyy-MM-dd})");
         }
+        string said;
+        switch (what)
+        {
+            case "later":
+                T.Set(issue.L, "RANK", (a.Issues().Count(i => i.State == "later") + 1).ToString());
+                issue.Set("STATE", "later");
+                said = $"{id}: kept for later. Nothing is built on it.";
+                break;
+            case "drop":
+                T.Set(issue.L, "BECAUSE", $"dropped by {who}");
+                issue.Set("STATE", "dropped");
+                said = $"{id}: dropped.";
+                break;
+            default:
+                T.Remove(issue.L, "ROUNDS");
+                if (issue.Level > 1) T.Set(issue.L, "WEIGHT", "serious");
+                if (issue.On.Any(p => a.FindNode(p) is { IsAlt: false }))
+                {
+                    issue.Save();
+                    said = Flow.Fix(a, issue) + ".";
+                }
+                else
+                {
+                    T.Set(issue.L, "OWNER WANTS", standIn ? "fixed now, said by the stand-in in their place" : "fixed now");
+                    issue.Set("STATE", "found");
+                    said = $"{id}: to be fixed. It names no piece yet, so it is weighed again at the next run to find where the change goes.";
+                }
+                break;
+        }
+        a.Ledger(standIn ? Flow.StandInName : "owner", who, id, "", 0, $"issue: {what}");
+        return said;
     }
 
     /// <summary>
@@ -406,27 +414,38 @@ static class Owner
         decided = decided.ToLowerInvariant();
         if (!(flag ? decided is "confirmed" or "overturned" : decided is "merged" or "declined"))
             throw new EspalierError(flag ? "A flag is confirmed or overturned." : "A request is merged or declined.");
+        using (a.Lock()) return DecideHere(a, flag, id, decided, by ?? Environment.UserName);
+    }
+
+    /// <summary>
+    /// The same, for the owner or for the stand-in in their place, with why where that is said. The caller holds the
+    /// application's lock. A guess the stand-in overturned can still be confirmed by the owner: the piece is then
+    /// read again with that.
+    /// </summary>
+    public static string DecideHere(App a, bool flag, string id, string decided, string by, string because = "")
+    {
         var file = a.Rel($"{(flag ? "flags" : "requests")}/{id}.md");
         if (!File.Exists(file)) throw new EspalierError($"No {(flag ? "flag" : "request")} {id}.");
-        using (a.Lock())
+        var l = T.Read(file);
+        bool standIn = StandInWork.IsStandIn(by);
+        bool takenBack = flag && !standIn && decided == "confirmed" && T.Get(l, "STATE") == "overturned" && T.Get(l, StandInWork.Said) != null;
+        if (flag && !takenBack && T.Get(l, "STATE") is { } was && was != "held")
+            throw new EspalierError($"{id} is no longer held (it is '{was}'), so there is nothing to decide.");
+        T.Set(l, "STATE", decided);
+        if (takenBack) StandInWork.Overtaken(l);
+        T.Write(file, l);
+        string why = $"{id} was {(takenBack ? "confirmed by the owner after all" : "overturned")}: {T.Get(l, "ASSUMED")}{(because.Length > 0 ? $". Instead: {because}" : "")}";
+        // An overturned guess: the piece that made it is specified and built again. A guess Espalier wrote
+        // names the piece it left as it was, and that piece is written again.
+        if ((decided == "overturned" || takenBack) && T.Get(l, "BY") is { } maker)
         {
-            var l = T.Read(file);
-            if (flag && T.Get(l, "STATE") is { } was && was != "held")
-                throw new EspalierError($"{id} is no longer held (it is '{was}'), so there is nothing to decide.");
-            T.Set(l, "STATE", decided);
-            T.Write(file, l);
-            // An overturned guess: the piece that made it is specified and built again. A guess Espalier wrote
-            // names the piece it left as it was, and that piece is written again.
-            if (decided == "overturned" && T.Get(l, "BY") is { } maker)
-            {
-                // One written before the guess named its piece on a line of its own names it first in what it assumed.
-                string? left = T.Get(l, "ON") ?? (maker == "Espalier" && Regex.Match(T.Get(l, "ASSUMED") ?? "", @"^(\S+) still fits") is { Success: true } m ? m.Groups[1].Value : null);
-                if (left is { Length: > 0 }) Flow.WriteAgain(a, left, $"{id} was overturned: {T.Get(l, "ASSUMED")}");
-                else if (a.FindNode(Regex.Replace(maker, @"/v\d+$", "")) is { } n)
-                    Flow.Change(n, $"{id} was overturned", $"{id} was overturned: {T.Get(l, "ASSUMED")}");
-            }
-            a.Ledger(flag ? "owner" : "platform-maintainer", by ?? Environment.UserName, id, "", 0, decided);
+            // One written before the guess named its piece on a line of its own names it first in what it assumed.
+            string? left = T.Get(l, "ON") ?? (maker == "Espalier" && Regex.Match(T.Get(l, "ASSUMED") ?? "", @"^(\S+) still fits") is { Success: true } m ? m.Groups[1].Value : null);
+            if (left is { Length: > 0 }) Flow.WriteAgain(a, left, why);
+            else if (a.FindNode(Regex.Replace(maker, @"/v\d+$", "")) is { } n)
+                Flow.Change(n, $"{id} was {(takenBack ? "confirmed after all" : "overturned")}", why);
         }
+        a.Ledger(standIn ? Flow.StandInName : flag ? "owner" : "platform-maintainer", by, id, "", 0, decided);
         return $"{id}: {decided}.";
     }
 }

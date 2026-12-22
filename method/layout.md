@@ -353,8 +353,11 @@ stand-in: claude-opus
   the outfitter for the owner, from a collision check or the overseer, and one with
   `INTERRUPT: yes`. `nothing`: none. A detail never reaches a person. The stand-in
   answers every point that waits for a person and that the line does not put to them.
+  An issue that waits for the owner reaches them at `shape` and `critical`. A piece whose
+  comparisons ran out reaches them at `shape` only.
 - `wait`, where it is given, is how long a point waits for a person before the stand-in
-  answers it, such as `2h` or `90m`. With no line, it waits as long as it takes.
+  answers it, such as `2h` or `90m`. With no line, it waits as long as it takes. It holds
+  for an issue and for a piece whose comparisons ran out as well.
 - `stand-in` is the model that answers as the owner would. Where it is not listed, the
   framer seat's first model does. What reads back the owner's own words, or what the
   overseer did, stays theirs.
@@ -407,7 +410,12 @@ RESTS ON: <point id> : <the rule it relies on>
 LEAVES OPEN: <what versions are free to differ in>
 SETS: <number> versions : <why>
 CHOSEN: <version path>                   kept by Espalier
-CHOSEN BY: <who>, <date>                 kept by Espalier, only where the owner chose it by hand
+CHOSEN BY: <who>, <date>                 kept by Espalier, only where the owner chose it by hand, or the stand-in for them
+ASKED: <time>                            kept by Espalier: when its comparisons ran out and it began to wait for a person
+PUT TO OWNER: <why>                      the stand-in left it to the owner
+STAND-IN SAID: <choose <version>, or build again> | <why> | <from> | <sure> | <who>, <date>
+STAND-IN HAD SAID: <the same>            once the owner has chosen themselves
+BUILD AGAIN: <what to do differently>    from the stand-in, for the next builder, until a version is chosen
 IN SRC: <version path>                   kept by Espalier: the version whose code is in the piece's src folder
 COMPARE AGAIN: <why>                     kept by Espalier: the spec was written again since, so the next build compares several versions
 EVIDENCE: <evidence id>                  kept by Espalier
@@ -521,6 +529,7 @@ DROPPED: <why> (<date>)                       on a dropped point
 SET ASIDE: <date>                             on a dropped point that was set aside at a change of course
 ASKED: <time>                                 kept by Espalier: when it began to wait for a person
 PUT TO OWNER: <why>                           on a point the stand-in answered that goes to the person all the same
+LOOKED OVER: <rule> <time>                    on a decided detail the stand-in has looked over, with a name for the rule it saw
 STATE: open | answered | dropped | closed
 ```
 
@@ -669,10 +678,13 @@ BY: <version path>                       or Espalier, for a spec it left as it w
 ON: <piece>                              only on one by Espalier: the piece it left as it was
 ASSUMED: <what was assumed>
 POINT: <the point opened for it>
+LOOKED OVER: <time>                      the stand-in looked at it and left it
+STAND-IN SAID: overturned: <what it should be> | <why> | <from> | <sure> | <who>, <date>
 STATE: held | confirmed | overturned | superseded
 ```
 
-Held flags are shown to the owner with the assembled application.
+Held flags are shown to the owner with the assembled application. One the stand-in
+overturned can still be confirmed by the owner.
 
 ### issues/
 
@@ -704,7 +716,12 @@ OPTION: <which kept option>              on such an issue: the option triage tak
 WAITS ON: <request>                      from triage: the open request to the platform whose change must come first
 WAITED ON: <request> declined            kept by Espalier, on one whose request was declined
 OWNER SAID: <words> (<who>, <date>)
+OWNER DECIDED: fix | later | drop (<who>, <date>)
 OWNER WANTS: fixed now                   until triage has said where the change goes
+STAND-IN SAID: <fix, later, drop or rule <point>> | <why> | <from> | <sure> | <who>, <date>
+STAND-IN HAD SAID: <the same>            once the owner has decided it themselves
+ASKED: <time>                            kept by Espalier: when it began to wait for a person
+PUT TO OWNER: <why>                      the stand-in left it to the owner
 ```
 
 - `found`: not weighed yet. Triage weighs every such issue in one call.
@@ -721,7 +738,8 @@ OWNER WANTS: fixed now                   until triage has said where the change 
 - `asked`: it waits for the owner. It is blocking or serious and no good fix is known,
   or it names no piece, or it was sent twice and is still so, or triage could not weigh
   it, or it is an aim the owner set that was missed. Or it is blocking or serious and
-  waits on a request to the platform, or the request it waited on was declined.
+  waits on a request to the platform, or the request it waited on was declined. Where the
+  `ask` line does not put it to the owner, the stand-in decides it.
 - An issue with an `AIM` line is an aim that was missed. There is one for each aim,
   however often it is measured: a later measure is an `ALSO SEEN` line. It never keeps
   a build from being kept. It is `gone` when the aim is measured again and met.

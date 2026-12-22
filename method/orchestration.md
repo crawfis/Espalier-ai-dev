@@ -103,6 +103,9 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | Route `settle` | pushback, by a model that wrote no brief on it | ACCEPT or NOTICE: answered, and listed for its owner. CLARIFY or OBJECT: the route becomes `ask` |
 | A point waiting for a person that the `ask` line in `roles.md` does not put to them, or that has waited longer than its `wait` line | stand-in, on the stand-in seat's first model or else the framer's | An answer as the owner would give it, with where it came from and how sure it is. It goes through the rows below as a person's answer does |
 | The stand-in's answer, sent back | stand-in, once more, with the objections | Its reply. Where a model still objects after it, or the stand-in was unsure, the point is put to the owner as well, unless `ask: nothing`. The answer is built on meanwhile |
+| An issue that is `asked`, that the `ask` line does not put to the owner or that has waited longer than the `wait` line | stand-in | `fix`, `later` or `drop`, done as when the owner says it, or a new wording of a rule the owner did not give. What it may not decide is put to the owner |
+| A piece no version of which went forward after it was built again twice, by the same two lines | stand-in | One of its versions, chosen as if by hand, or the piece built again, once, with what to do differently |
+| Ten or more decided details and guesses the stand-in has not looked over, or any where nothing else is ready or running, and something on the owner's record | stand-in, one look at a time | Each one that goes against the record is overturned: a detail gets the stand-in's answer, and the piece a guess was made in has its spec read again. The rest are marked as looked over |
 | A person's answer, just typed | answer-writer | The rule as read, what was added, and whether the person left the choice open. What the answer said about more than its point goes into the description |
 | That answer, read back | pushback, by every model in the seat, on the rule as read | A verdict from each, and for an objection, whether it is against the answer or against the read-back |
 | Every verdict in, and an objection to the read-back only | answer-writer, once more | The read-back, written again. The models that objected judge it again |
@@ -778,3 +781,25 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
 138. A system's own breakdown waits while a walk-through traced through it waits for a
      person unanswered. The other systems go on. The owner's words: "System A shouldn't
      block System B in waiting for an answer about System A."
+139. The stand-in decides an issue that waits for the owner where `ask: nothing` is set, or
+     once it has waited longer than the `wait` line. An issue that stops work is among what
+     is critical, so at `critical` and `shape` it is the owner's. A piece whose comparisons
+     ran out is the owner's only at `shape`.
+140. Three things are put to the owner at every setting, `nothing` too: an issue the stand-in
+     had fixed once, that is still so, and that it would have fixed again; an issue the owner
+     found that it would drop; and a rule the owner gave that it would change. So is a piece
+     it had built again once and would build again. Without this, a fault no builder can mend
+     would go round for ever with nobody told.
+141. The stand-in looks over what was decided with nobody asked, at every setting: the decided
+     details, and the guesses no point was opened for. It overturns one only where it goes
+     against something on the owner's record, and the program checks that its FROM line names
+     an entry that is there. Its own judgment overturns nothing. In the trial application's
+     overnight run, a session standing in for the owner overturned about 25 details, some on
+     its own judgment, and that is a choice for the owner.
+142. A look is given at most 60 at a time, and none is made while nothing is on the owner's
+     record. What was looked over is not looked over again until its rule changes.
+143. A question the comparer raised holds its piece only until someone has answered it, and
+     the stand-in's answer counts, since it is built on.
+144. What the owner decides about an issue, a guess or a piece goes into the record the
+     stand-in is given, beside what the stand-in had said.
+     Rules 139 to 144 have been run with scripted replies only, not on a model.

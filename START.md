@@ -211,6 +211,19 @@ With `wait: 2h` in `roles.md`, a question that waits for you two hours is answer
 stand-in as well, and listed the same way. Without it, a question waits as long as it
 takes, and is built on meanwhile.
 
+The same two lines cover two other things that wait for you. An issue with no good fix
+goes to the stand-in at `nothing`. A piece that was built again twice, with no version
+good enough to go forward, goes to it at `nothing` and `critical`. What it decided is
+listed on the board, the ones it was unsure of first, each with the command to decide
+otherwise. A few things come to you even at `nothing`: a fault that is still there after the
+stand-in had it fixed once and would fix it again, a piece it had built again once and
+would build again, an issue you raised that it would drop, and a rule of yours that it
+would change.
+
+At every setting, the stand-in also looks over the details that were decided and the
+guesses builders made. It overturns only one that goes against something you said, and it
+must name what. This takes a call now and then, and none until you have answered something.
+
 A system is not broken down while a walk-through in the frame that passes through it
 waits for your answer. The other systems are.
 

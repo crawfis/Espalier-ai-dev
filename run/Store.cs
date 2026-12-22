@@ -383,7 +383,7 @@ class Point
         return text;
     }
 
-    static readonly Regex PointLabel = new(@"^(POINT|RAISED BY|ABOUT|FOR|INTERRUPT|PROPOSED|KIND|ROUTE|RULE NOW|COLLISION|TOUCHES|FOUND BY|ALSO|LEVEL|DROPPED|SET ASIDE|DECIDED|REPLACES|READS BACK|ASKED|PUT TO OWNER|STATE):");
+    static readonly Regex PointLabel = new(@"^(POINT|RAISED BY|ABOUT|FOR|INTERRUPT|PROPOSED|KIND|ROUTE|RULE NOW|COLLISION|TOUCHES|FOUND BY|ALSO|LEVEL|DROPPED|SET ASIDE|DECIDED|REPLACES|READS BACK|ASKED|PUT TO OWNER|LOOKED OVER|STATE):");
 
     /// <summary>For a question the collision check raised: the points whose answers it arises between.</summary>
     public List<string> Touches => Regex.Matches(T.Get(L, "TOUCHES") ?? "", @"P\d+").Select(m => m.Value).ToList();

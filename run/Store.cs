@@ -61,8 +61,14 @@ class Node
     public int Plan => T.PlanRows(L);
     public string? Chosen => T.Get(L, "CHOSEN");
     public List<string> UsesPlatform => T.All(L, "USES").Where(u => u.StartsWith("platform ")).ToList();
-    public List<string> UsesPieces =>
-        T.All(L, "USES").Where(u => u.StartsWith("piece ")).Select(u => u["piece ".Length..].Split(':')[0].Trim()).ToList();
+    List<string> PiecesOn(string label) =>
+        T.All(L, label).Where(u => u.StartsWith("piece ")).Select(u => u["piece ".Length..].Split(':')[0].Trim()).ToList();
+    /// <summary>The pieces its code calls, or is assembled from.</summary>
+    public List<string> CallsPieces => PiecesOn("USES");
+    /// <summary>The pieces whose code goes into what this one puts out: it holds copies, which fall behind.</summary>
+    public List<string> Gathers => PiecesOn("GATHERS");
+    /// <summary>Every piece it is built from, called or gathered.</summary>
+    public List<string> UsesPieces { get { var calls = CallsPieces; return calls.Concat(Gathers.Except(calls)).ToList(); } }
     public List<string> RestsOn => T.All(L, "RESTS ON").Select(r => r.Split(':')[0].Trim()).ToList();
 
     /// <summary>How many versions the spec asks for: the first number on its SETS line.</summary>

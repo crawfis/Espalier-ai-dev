@@ -380,7 +380,8 @@ static class Flow
     {
         foreach (var n in a.Nodes())
         {
-            if (!n.UsesPieces.Contains(piece) || alreadyWritten.Contains(n.Key + "/spec.md")) continue;
+            // One that only gathers its code takes the code as it is, whatever it offers.
+            if (!n.CallsPieces.Contains(piece) || alreadyWritten.Contains(n.Key + "/spec.md")) continue;
             // It is being read again already: the reason is kept, so that a reading begun before this change is followed by another.
             if (n.State == "stale") { MarkStale(n, "", $"what {piece} offers changed"); continue; }
             int times = TimesStaleFor(n, piece);
@@ -713,13 +714,19 @@ static class Flow
         var took = a.Nodes().Where(TakeWaiting).Select(n => n.Piece).ToList();
         if (took.Count > 0)
             return $"The work in hand is done, so the changes that waited are taken together. {(took.Count == 1 ? "This piece is" : $"These {took.Count} pieces are")} read again, each once for all of its changes: {string.Join(", ", took)}.";
+        // The application is about to be assembled, for the first time or by a publishing that has begun: nothing goes in
+        // it that holds copies of code that has changed since.
+        if (a.FindNode("tree") is { State: "bound" or "building" } && (publish || !Published(a)) && a.Nodes().Where(IsSystem).All(x => x.State == "chosen")
+            && GatherAgain(a) is { } gathered)
+            return $"The application is assembled next, so what holds copies of other pieces' code is gathered again first: {gathered}.";
         // A whole build comes first, and an assembled build is examined before anything else is taken up. Once one has
         // been kept, the systems are mended on their own while the application waits to be published.
         var top = a.FindNode("tree");
         bool whole = top is { State: "chosen", Chosen: { } chosen } && (T.Get(top.L, "EXAMINED") ?? "").StartsWith(chosen + " ");
         if (!whole && !(Published(a) && top is not { State: "chosen" })) return null;
         var issues = a.Issues();
-        if (issues.Any(i => i.State is "found" or "fix")) return null;
+        // One that only the whole application's trial can show to be gone waits for this, and is not waited for.
+        if (issues.Any(i => i.State is "found" or "fix" && !WaitsForPublish(a, i))) return null;
         bool Exists(string piece) => a.FindNode(piece) is { IsAlt: false };
         // One that waits on a request to the platform is passed over until the request is decided: nothing built before then can mend it.
         var later = issues.Where(i => i.State == "later" && i.Rounds < 2 && !i.Held && i.On.Any(Exists))
@@ -738,17 +745,70 @@ static class Flow
 
     /// <summary>
     /// Publishing: the published build is set aside, and the whole application is assembled again from what is chosen
-    /// now and examined. Null where nothing was chosen since it was made, or it is already being made again.
+    /// now and examined. A piece that holds copies of code that has changed is gathered again first. Null where nothing
+    /// was chosen since it was made, or it is already being made again.
     /// </summary>
     static string? Publish(App a)
     {
         if (a.FindNode("tree") is not { State: "chosen" } root) return null;
         var since = SincePublished(a);
-        if (since.Count == 0) return null;
-        root.Supersede($"published again: {since.Count} {(since.Count == 1 ? "piece was" : "pieces were")} chosen since");
+        string? gathered = GatherAgain(a);
+        if (since.Count == 0 && gathered == null) return null;
+        root.Supersede(since.Count == 0 ? "published again: what it holds copies in was gathered again"
+            : $"published again: {since.Count} {(since.Count == 1 ? "piece was" : "pieces were")} chosen since");
         root.Set("STATE", "bound");
-        return $"Nothing more pressing is left, so the application is published: it is assembled from what is chosen now, and examined whole. " +
-               $"Chosen since the last build: {string.Join(", ", since.Take(12))}{(since.Count > 12 ? $", and {since.Count - 12} more" : "")}.";
+        return $"Nothing more pressing is left, so the application is published: it is assembled from what is chosen now, and examined whole." +
+               (since.Count == 0 ? "" : $" Chosen since the last build: {string.Join(", ", since.Take(12))}{(since.Count > 12 ? $", and {since.Count - 12} more" : "")}.") +
+               (gathered == null ? "" : $" Gathered again first, since they hold copies of other pieces' code: {gathered}.");
+    }
+
+    /// <summary>
+    /// The pieces whose code goes into what a spec gathers: each it names, the parts of that one, and what they are built
+    /// on in turn. Not one that is built on the gathering piece itself, which would keep each behind the other for ever.
+    /// </summary>
+    public static List<Node> GatheredBy(List<Node> nodes, Node spec)
+    {
+        var named = spec.Gathers;
+        if (named.Count == 0) return new();
+        string piece = spec.IsAlt ? spec.ParentKey : spec.Key;
+        var from = Reached(nodes, named.Select(g => "tree/" + g));
+        return nodes.Where(x => !x.IsAlt && x.Key != "tree" && x.Chosen != null && from.Contains(x.Key) && !Reached(nodes, new[] { x.Key }).Contains(piece)).ToList();
+    }
+
+    /// <summary>
+    /// The built pieces that hold copies of code that is no longer the chosen one, each with the pieces that changed. One
+    /// that gathers another that is behind is behind too, since that one is about to change.
+    /// </summary>
+    public static List<(Node Piece, List<string> Changed)> Behind(List<Node> nodes)
+    {
+        var holding = nodes.Where(x => !x.IsAlt && x.Key != "tree" && x is { State: "chosen", Chosen: not null })
+            .Select(x => (Piece: x, Spec: Holder(nodes, x))).Where(x => x.Spec.Gathers.Count > 0)
+            .Select(x => (x.Piece, x.Spec, From: GatheredBy(nodes, x.Spec))).ToList();
+        var behind = holding.Select(x => (x.Piece, Changed: NotIn(nodes, x.Spec, x.Piece.Chosen!.Split('/')[^1], x.From))).Where(x => x.Changed.Count > 0).ToList();
+        for (bool more = true; more;)
+        {
+            more = false;
+            foreach (var x in holding.Where(x => behind.All(b => b.Piece.Key != x.Piece.Key)))
+                if (x.From.Select(f => f.Piece).Where(f => behind.Any(b => b.Piece.Piece == f)).ToList() is { Count: > 0 } through) { behind.Add((x.Piece, through)); more = true; }
+        }
+        return behind;
+    }
+
+    /// <summary>Sets aside each piece that holds copies of code that has changed, to be built again. What it did, or null where none was behind.</summary>
+    static string? GatherAgain(App a)
+    {
+        var nodes = a.Nodes();
+        var said = new List<string>();
+        foreach (var (n, changed) in Behind(nodes))
+        {
+            string of = $"{string.Join(", ", changed.Take(6))}{(changed.Count > 6 ? $", and {changed.Count - 6} more" : "")}";
+            string why = $"to be gathered again, for the code chosen now of {of}";
+            n.Supersede(why);
+            foreach (var alt in nodes.Where(k => k.ParentKey == n.Key && k.IsAlt)) { alt.Supersede(why); alt.Set("STATE", "bound"); }
+            n.Set("STATE", "bound");
+            said.Add($"{n.Piece} ({of})");
+        }
+        return said.Count == 0 ? null : string.Join("; ", said);
     }
 
     /// <summary>What the board says while the whole application waits to be published.</summary>
@@ -951,7 +1011,8 @@ static class Flow
     /// can reach the piece, and the folders the piece's versions were built in are removed: git keeps what src held before.
     /// Where src held another version, the system that holds the piece is tried again, and each piece in another system
     /// that uses it, or uses a piece it is part of, is given an issue to weigh, unless its builder said a piece that calls
-    /// it sees nothing different. Nothing that uses it is built again.
+    /// it sees nothing different. Nothing that uses it is built again. One that gathers its code is given no issue: the
+    /// change is always the same, to take the code again, and that is done when the application is published.
     /// </summary>
     public static void TidySrc(App a)
     {
@@ -1002,9 +1063,9 @@ static class Flow
                 within.Add(k["tree/".Length..]);
                 if (k == system) break;
             }
-            foreach (var user in nodes.Where(x => !x.IsAlt && x.Key != "tree" && SystemOf(x.Key) != system && x.Chosen != null && x.UsesPieces.Any(within.Contains)))
+            foreach (var user in nodes.Where(x => !x.IsAlt && x.Key != "tree" && SystemOf(x.Key) != system && x.Chosen != null && x.CallsPieces.Any(within.Contains)))
             {
-                string used = user.UsesPieces.First(within.Contains);
+                string used = user.CallsPieces.First(within.Contains);
                 a.NewIssue($"{chosen} was chosen in place of {before}, and {see} {user.Piece} uses {used}, and may need to change.",
                     $"Espalier, when {chosen} was chosen", user.Piece, new[] { user.Piece }, chosen, "");
             }
@@ -1232,14 +1293,20 @@ static class Flow
         var nodes = a.Nodes();
         if (nodes.FirstOrDefault(x => x.Key == "tree") is not { Chosen: { } built } root) return new();
         string name = built.Split('/')[^1];
-        var record = T.Read(root.VersionFile(name));
-        var madeOf = T.All(record, Node.MadeOf).ToHashSet();
-        var pieces = nodes.Where(x => !x.IsAlt && x.Key != "tree" && x.Chosen != null);
+        return NotIn(nodes, root, name, nodes.Where(x => !x.IsAlt && x.Key != "tree" && x.Chosen != null));
+    }
+
+    /// <summary>The spec that a piece's chosen version was built from, which may be a different spec for the same piece.</summary>
+    static Node Holder(List<Node> nodes, Node x) =>
+        nodes.FirstOrDefault(h => h.IsAlt && h.ParentKey == x.Key && x.Chosen!.StartsWith(h.Piece + "/", StringComparison.Ordinal)) ?? x;
+
+    /// <summary>Those of the pieces whose chosen code is not what a version was made of, by its record, or by when each was built where the record does not say.</summary>
+    static List<string> NotIn(List<Node> nodes, Node built, string version, IEnumerable<Node> pieces)
+    {
+        var madeOf = T.All(T.Read(built.VersionFile(version)), Node.MadeOf).ToHashSet();
         if (madeOf.Count > 0) return pieces.Where(x => !madeOf.Contains(x.Chosen!)).Select(x => x.Piece).ToList();
-        var at = root.BuiltAt(name);
-        // The chosen version may be one of a different spec for the same piece.
-        Node Holder(Node x) => nodes.FirstOrDefault(h => h.IsAlt && h.ParentKey == x.Key && x.Chosen!.StartsWith(h.Piece + "/", StringComparison.Ordinal)) ?? x;
-        return pieces.Where(x => Holder(x).BuiltAt(x.Chosen!.Split('/')[^1]) > at).Select(x => x.Piece).ToList();
+        var at = built.BuiltAt(version);
+        return pieces.Where(x => Holder(nodes, x).BuiltAt(x.Chosen!.Split('/')[^1]) > at).Select(x => x.Piece).ToList();
     }
 
     /// <summary>The steps that need no model: state that follows from other state.</summary>
@@ -1596,6 +1663,7 @@ static class Flow
         var afterOthers = new List<(string Piece, string Uses)>();
         int staleBelow = 0;
         bool noOutfit = false;
+        var behind = Behind(nodes);
         var holds = WalkThroughHolds(a);
         var waiting = new HashSet<string>();
         foreach (var r in a.Items("requests", "R"))
@@ -1646,6 +1714,8 @@ static class Flow
             // It is built against the code of the pieces it uses, so they are built first.
             if (UnbuiltUses(n, nodes) is { Count: > 0 } first) { afterOthers.Add((n.Piece, first[0].Piece)); continue; }
             if (Untried(n) is { } below) { afterTrial.Add((n.Piece, below["tree/".Length..])); continue; }
+            // A piece that holds copies of code that has changed is gathered again first, once nothing else is running.
+            if (n.Key == "tree" && behind.Count > 0) continue;
 
             var live = n.Live();
             bool inPlace = InPlace(a, n);
@@ -1676,6 +1746,10 @@ static class Flow
         var waitingChanges = nodes.Where(x => T.All(x.L, Waiting).Count > 0).Select(x => x.Piece).ToList();
         if (waitingChanges.Count > 0)
             notes.Add($"{waitingChanges.Count} built {(waitingChanges.Count == 1 ? "piece has" : "pieces have")} a change waiting, taken together when the work in hand is done: {string.Join(", ", waitingChanges)}.");
+        bool assembling = nodes.Any(x => x.Key == "tree" && x.State != "chosen") && (publish || !Published(a));
+        foreach (var (n, changed) in behind)
+            notes.Add($"{n.Piece} holds copies of other pieces' code and is behind {changed.Count} {(changed.Count == 1 ? "piece" : "pieces")}: {string.Join(", ", changed.Take(6))}{(changed.Count > 6 ? $", and {changed.Count - 6} more" : "")}. " +
+                      (assembling ? "It is gathered again before the application is assembled." : "It is gathered again when the application is published."));
         // The assembled application is tried against what was asked for, once for each version of it that is chosen.
         if (nodes.FirstOrDefault(x => x.Key == "tree") is { State: "chosen" } whole && T.Get(whole.L, "CHOSEN") is { Length: > 0 } assembled)
         {

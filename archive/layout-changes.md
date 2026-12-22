@@ -313,3 +313,9 @@ After the first run on `src` folders, on 2026-12-22.
     wrote it and whichever spec the call was for. Before this the line was lost with the
     old text, and came back when the next version was put in `src`. `CALLERS SEE:
     NOTHING` may be followed by why.
+
+77. A spec may have `GATHERS: piece` lines, in place of `USES: piece`, for the pieces whose
+    code is copied into what it puts out. A version built from such a spec has `MADE OF`
+    lines, as the application's has. A spec written before this keeps its `USES` lines and
+    works as it did until it is written again. A version with no `MADE OF` lines is
+    measured by when it and the pieces it gathers were built.

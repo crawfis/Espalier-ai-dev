@@ -616,9 +616,10 @@ static class Roles
                     return ChosenCode(a, x, c);
                 }
                 var uses = new List<string>();
+                var gathers = n.Gathers;
                 foreach (var u in n.UsesPieces.Concat(a.Nodes().Where(c => c.ParentKey == n.Key && !c.IsAlt).Select(c => c.Piece)).Distinct())
                     if (a.FindNode(u) is { } x)
-                        uses.Add($"{x.Piece}\n    OFFERS: {T.Get(x.L, "OFFERS")}\n    CODE: {(x.Chosen is { } c ? Slash(CodeOf(x, c)) : "not built yet; rely on what it offers")}" +
+                        uses.Add($"{x.Piece}{(gathers.Contains(u) ? "\n    GATHERED: its code goes into this piece. Take all of it again from CODE, as it is there, and change nothing in it" : "")}\n    OFFERS: {T.Get(x.L, "OFFERS")}\n    CODE: {(x.Chosen is { } c ? Slash(CodeOf(x, c)) : "not built yet; rely on what it offers")}" +
                                  (files && x.Chosen is { } built && SurfaceFile(a, x, built) is { } listed ? $"\n    AS BUILT: {Slash(listed)} : the types and members to call in it" : ""));
                 if (uses.Count > 0)
                     Body("the pieces it uses", string.Join("\n", uses) + "\n" +
@@ -627,6 +628,10 @@ static class Roles
                 // The whole application's build records what each piece's src folder held when it was built.
                 if (n.Key == "tree")
                     T.Write(Path.Combine(callDir, "made-of.txt"), a.Nodes().Where(x => !x.IsAlt && x.Key != "tree" && T.Get(x.L, Node.InSrc) is { Length: > 0 }).Select(x => T.Get(x.L, Node.InSrc)!));
+                // One that gathers other pieces' code records the versions it was given: the chosen one of each it names,
+                // and of what those are built from, what their src folders hold.
+                else if (gathers.Count > 0)
+                    T.Write(Path.Combine(callDir, "made-of.txt"), Flow.GatheredBy(a.Nodes(), n).Select(x => gathers.Contains(x.Piece) ? x.Chosen! : T.Get(x.L, Node.InSrc) ?? x.Chosen!));
                 // A model without tools cannot open the code of a piece it uses. It is given what that piece's builder
                 // listed as there to be called, and the code itself only where no such list was written.
                 if (!files)

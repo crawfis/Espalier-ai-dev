@@ -2881,6 +2881,105 @@ static class SelfCheck
             "a run started from the page waits until the calls running there are done, and no other is started there meanwhile; it takes the place of the page's own, and goes on after the page is closed; Now says since when it rests and what it waits on");
         (Persistent.LookEvery, Persistent.Taken, Ask.StartsRun) = (look40, null, starts40);
 
+        // 41. A piece that holds copies of other pieces' code. A change in one of them raises no issue on it and does not
+        // have it built again: it is gathered again once, when the application is published, tried, and only then assembled.
+        var home41 = Path.Combine(tmp, "tenth");
+        void W41(string file, params string[] lines) => T.Write(Path.Combine(home41, App.StateFolder, file.Replace('/', Path.DirectorySeparatorChar)), lines);
+        W41("app.md", "APP: tenth", "PACK: ../pack", "CODE: code");
+        W41("description.md", "A tool that draws a maze.");
+        W41("roles.md", "owner: Tester", "framer: s-opus", "decomposer: s-opus", "builder: s-opus", "comparer: s-opus", "examiner: s-codex", "triage: s-opus", "answer-writer: s-small", "hold: cataloger");
+        var a41 = new App(espalier, home41);
+        Node N41(string piece) => new(a41, piece == "tree" ? "tree" : "tree/" + piece);
+        foreach (string f in new[] { "frame.md", "survey.md", "architecture.md" }) W41(f, "Written by hand.");
+        W41("outfit.md", "OUTFIT: tenth", "AFTER SURVEY: yes");
+        var day41 = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        int hour41 = 0;
+        void Build41(string piece, string version, params string[] more)
+        {
+            var x = N41(piece);
+            x.WriteVersion(version, new[] { $"VERSION: {x.Piece}/{version}", "BUILT BY: s-opus", "RAN: built and ran on one maze", $"{Node.RefersTo}: src", $"BUILT AT: {day41.AddHours(++hour41):o}" }.Concat(more).ToList());
+            T.WriteText(Path.Combine(x.CodeDir(version), "Piece.cs"), $"// {piece} {version}\n");
+            T.Set(x.L, "CHOSEN", $"{x.Piece}/{version}");
+            x.Set("STATE", "chosen");
+        }
+        void Spec41(string piece, params string[] uses) =>
+            T.Write(N41(piece).SpecPath, new[] { $"PIECE: {(piece == "tree" ? "tenth" : piece)}", "STATE: bound", $"PURPOSE: Be {piece}.", $"OFFERS: what {piece} gives" }.Concat(uses).Append("SETS: 1 version : by hand"));
+        void Settle41(string piece) { var x = N41(piece); x.Set(Flow.Tried, $"{x.Chosen} E0001 faults 0"); }
+        List<Job> Ready41(bool publish, out string notes) { var l = new List<string>(); var r = Flow.Ready(a41, l, publish: publish); notes = string.Join("\n", l); return r; }
+        string Reply41(string piece, string version)
+        {
+            var job = new Job("builder", "tree/" + piece, "s-opus", version);
+            string dir = a41.NewCallDir("builder", job.Target, "s-opus");
+            string message = Roles.Prepare(a41, job, dir).Message;
+            Roles.Apply(a41, job, $"VERSION: {piece}/{version}\nUSED: NONE\nNOT USED: NONE\nASSUMES: NONE\nFLAGS: NONE\nRAN: built and ran on one maze\nCALLERS SEE: NOTHING\n", dir);
+            Flow.Tidy(a41);
+            return message;
+        }
+        Spec41("tree", "USES: piece floor : all", "USES: piece house : all", "USES: piece crate : all", "USES: piece truck : all");
+        Spec41("floor", "USES: piece floor/plank : its wood");
+        Spec41("floor/plank");
+        Spec41("house", "USES: piece floor : what it stands on");
+        Spec41("crate", "GATHERS: piece floor : its source", "GATHERS: piece house : its source");
+        Spec41("truck", "GATHERS: piece crate : its files");
+        foreach (string p in new[] { "floor/plank", "floor", "house", "crate", "truck", "tree" }) Build41(p, "v1");
+        Flow.TidySrc(a41);
+        foreach (string p in new[] { "floor", "house", "crate", "truck" }) Settle41(p);
+        N41("tree").Set("EXAMINED", "tenth/v1 E0001 faults 0");
+        Flow.TidyKept(a41);
+        bool level41 = Flow.Published(a41) && Flow.Behind(a41.Nodes()).Count == 0 && Flow.WhenQuiet(a41, publish: true) == null;
+        Build41("floor/plank", "v2", $"{Node.CallersSee}: a plank is longer");
+        Flow.TidySrc(a41);
+        Settle41("floor");
+        var raised41 = a41.Issues();
+        Ready41(false, out string says41);
+        Check(level41 && raised41.Count == 1 && raised41[0].On.SequenceEqual(new[] { "house" }) && new[] { "crate", "truck" }.All(p => N41(p).State == "chosen" && N41(p).Versions().Count == 1)
+              && says41.Contains("crate holds copies of other pieces' code and is behind 1 piece: floor/plank. It is gathered again when the application is published."),
+            "a piece that gathers another's code is given no issue when that code changes, and is not built again, while one that calls it is given one; the board says what it is behind, even where the change is in a part of what it names");
+        // An issue in two systems is seen to be gone only by the whole application's trial, so publishing does not wait for it.
+        raised41[0].Set("STATE", "dropped");
+        var across41 = a41.NewIssue("The floor and the house do not meet.", "examiner on house", "", new[] { "floor/plank", "house" }, "", "");
+        T.Set(across41.L, "WEIGHT", "minor"); T.Set(across41.L, "ROUNDS", "1"); across41.Set("STATE", "fix");
+        string? idle41 = Flow.WhenQuiet(a41);
+        string? went41 = Flow.WhenQuiet(a41, publish: true);
+        var first41 = Ready41(true, out _);
+        Check(idle41 == null && (went41 ?? "").Contains("Gathered again first") && (went41 ?? "").Contains("crate (floor/plank)") && new[] { "tree", "crate", "truck" }.All(p => N41(p).State == "bound")
+              && new[] { "floor", "floor/plank", "house" }.All(p => N41(p).State == "chosen") && first41.Where(j => j.Role == "builder").Select(j => j.Target).SequenceEqual(new[] { "tree/crate" }),
+            "publishing sets aside the application and each piece that holds copies of changed code, and nothing else; the first is built again before one that gathers it, and an issue only the whole application can show to be gone does not hold publishing back");
+        string task41 = Reply41("crate", "v2");
+        var made41 = T.All(T.Read(N41("crate").VersionFile("v2")), Node.MadeOf);
+        var trial41 = Ready41(true, out _);
+        bool triedFirst41 = trial41.Any(j => j is { Role: "examiner", Target: "tree/crate" }) && trial41.All(j => j.Role != "builder");
+        Settle41("crate");
+        bool next41 = Ready41(true, out _).Where(j => j.Role == "builder").Select(j => j.Target).SequenceEqual(new[] { "tree/truck" });
+        Reply41("truck", "v2");
+        Settle41("truck");
+        bool assembles41 = Ready41(true, out string clear41).Any(j => j is { Role: "builder", Target: "tree" }) && !clear41.Contains("holds copies");
+        Check(task41.Contains("GATHERED: its code goes into this piece") && made41.OrderBy(x => x).SequenceEqual(new[] { "floor/plank/v2", "floor/v1", "house/v1" }) && triedFirst41 && next41 && assembles41,
+            "a piece that is gathered again is told which code goes into it, records the versions it took, parts included, and is tried; then the piece that gathers it, and then the application is assembled");
+        // More changes before the application is assembled: it is not assembled from what is behind.
+        Build41("house", "v2", $"{Node.CallersSee}: NOTHING");
+        Flow.TidySrc(a41);
+        Settle41("house");
+        bool held41 = Ready41(true, out string before41).All(j => j.Target != "tree") && before41.Contains("behind 1 piece: house. It is gathered again before the application is assembled.");
+        bool left41 = Flow.WhenQuiet(a41) == null && N41("crate").State == "chosen";
+        string? more41 = Flow.WhenQuiet(a41, publish: true);
+        Check(held41 && left41 && (more41 ?? "").Contains("gathered again first: crate (house)") && N41("crate").State == "bound" && N41("truck").State == "bound",
+            "code that changes after publishing began has what holds it gathered again before the application is assembled, although an issue is still being fixed, and only in a run that publishes");
+        // One that gathers a piece that is behind is behind as well, whatever its own record says.
+        Build41("crate", "v3", $"{Node.MadeOf}: floor/v1", $"{Node.MadeOf}: floor/plank/v2", $"{Node.MadeOf}: house/v1");
+        Build41("truck", "v3", $"{Node.MadeOf}: crate/v3", $"{Node.MadeOf}: floor/v1", $"{Node.MadeOf}: floor/plank/v2", $"{Node.MadeOf}: house/v2");
+        var chain41 = Flow.Behind(a41.Nodes());
+        // Two pieces that would each be behind the other for ever: the one that reaches back is not counted.
+
+        var house41 = N41("house");
+        T.Add(house41.L, "USES", "piece crate : how it is shipped");
+        house41.Save();
+        bool noLoop41 = Flow.GatheredBy(a41.Nodes(), N41("crate")).All(x => x.Piece != "house") && Flow.Behind(a41.Nodes()).Count == 0;
+        Flow.SpreadOffer(a41, "floor", new List<string>());
+        Check(chain41.Count == 2 && chain41.Any(b => b.Piece.Piece == "crate" && b.Changed.SequenceEqual(new[] { "house" })) && chain41.Any(b => b.Piece.Piece == "truck" && b.Changed.SequenceEqual(new[] { "crate" }))
+              && noLoop41 && N41("house").State == "stale" && N41("crate").State == "chosen",
+            "what gathers a piece that is behind is behind too; two pieces built on each other do not keep each other behind; a change in what a piece offers does not have a piece that only gathers it specified again");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");

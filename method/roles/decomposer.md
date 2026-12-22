@@ -61,6 +61,11 @@ In every spec:
 5. In `USES: platform` lines, name only members the survey lists. If a piece needs
    something the survey marks PARTIAL or MISSING, say so in the line and leave it to the
    binder.
+   Where a piece's code is copied into what this piece puts out, as in a package, an
+   installer or a single file, write `GATHERS: piece` for it in place of `USES: piece`.
+   Name each piece whose code is taken; its parts come with it. A piece that this one
+   only calls is a `USES: piece` line. Where the spec you are given has a `USES` line
+   for a piece it copies, change it to `GATHERS` when you write the spec again.
 6. In `RESTS ON` lines, name every point the piece depends on, with the rule you took.
 7. Write SETS as a number and a reason: `SETS: 1 version : a direct table of calls`,
    or `SETS: 2 versions : the wording of step 3 could be read two ways`. Where the piece

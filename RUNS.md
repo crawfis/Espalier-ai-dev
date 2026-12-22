@@ -924,11 +924,12 @@ are on one platform and one application, and nothing in the method depends on ei
   - **A builder made a git branch**, because a hook on this machine refused edits on the
     main branch. Rule 156. It also left the logs of its own builds in `src`.
   - **A piece that holds copies of other pieces' code was gathered again twice**, about 35
-    minutes of calls with its trials, and an issue for a third was kept for later. Nothing
-    has been done about this.
+    minutes of calls with its trials, and an issue for a third was kept for later. Rule 157.
+  - **The issue in two systems would also have held back publishing**, had the published
+    build still been chosen. Found by reading the program afterwards. Rule 158.
   - **A rename broke an example.** The fix for a naming rule renamed a type, which left
     the example of the system above it not building: one more trial, comparison and build.
-- **Not run:** rules 154 to 156 on a model; rules 132 to 138 on a model beyond the
+- **Not run:** rules 154 to 158 on a model; rules 132 to 138 on a model beyond the
   stand-in's own answers: their
   read-back and pushback, its reply to an objection, `wait`, the hold on a system's
   breakdown; rule 126 on a model: an issue waiting on a request to the

@@ -201,6 +201,7 @@ Some things do wait, and none of them on an answer:
 | What a piece OFFERS, when its spec is written again | Every spec that `USES` that piece |
 | A spec written again | Any different spec for the same piece. The next build of the piece compares several versions |
 | A piece that is no longer `chosen` | Every assembly above it whose versions refer to numbered versions: they are superseded, and it is built again when its parts are chosen. One that refers to `src` folders uses what is there, and the application waits to be published |
+| A piece's chosen code, where another piece `GATHERS` it | No spec and no issue. The gathering piece is built again once, before the application is next assembled |
 | A piece's chosen code, put in its `src` folder | No spec. The system that holds it is tried again. A piece in another system that uses it has an issue to weigh, unless its builder said it sees nothing different |
 | A request, merged or declined | Nothing. The pieces that waited are released |
 | A guess, overturned | The piece that made it, in the same way |
@@ -866,3 +867,15 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      reset. Several roles work in one checkout, and Espalier commits a kept build on the
      branch it finds. In the same run a hook on the machine refused edits on the main
      branch and said to make one, and a builder did, and switched back when it was done.
+157. A piece whose output holds copies of other pieces' code, such as a package or an
+     installer, names them on `GATHERS: piece` lines in place of `USES`. A change in one
+     of them raises no issue on it, since what to do is always the same: take the code
+     again. That is done once, when the application is published. Each such piece that is
+     behind is built again, those that gather it after it, and its system is tried;
+     then the application is assembled. Until then the board says how many pieces it is
+     behind. The parts of what it names count, and so does a change its builder said no
+     caller sees, because a copy is out of date either way. The cost: a change that cannot
+     be gathered is found out at publishing, not on the day.
+158. An issue that waits for the whole application's trial (rule 155) does not hold back
+     publishing, or the issues kept for later. Before this it did both: it counted as
+     being fixed, so the trial that could close it never came.

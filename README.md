@@ -103,6 +103,13 @@ them, by number.
     the application does when a degree cannot be met. Those answers are kept as options,
     and one is chosen when it has been measured. A limit tested on every build is the
     per-task contract again.
+23. **Versions matter when a build is published, not while it is built.** While the
+    application is being built, each piece's code is in one folder, and a piece uses
+    what is there now, not the version it was built against. A piece built again is
+    changed in place. Where that breaks a piece that uses it, the break is an issue for
+    that piece, not a reason to keep the old version. What a build is made of is pinned
+    only when it is published and kept, by a commit. The several versions of one piece
+    that are built to be compared (tenet 12) are a choice, not versioning.
 
 One application has been taken from a description to an assembled build under the
 program, on one platform, with one owner. `RUNS.md` says which tenets that run bore out

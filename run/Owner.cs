@@ -271,7 +271,7 @@ static class Owner
             a.Ledger("owner", who, $"{root.Piece}/{name}", "", 0, "accepted" + (T.OneLine(note).Length > 0 ? ": " + T.OneLine(note) : ""));
         }
         int later = a.Issues().Count(i => i.State == "later");
-        return $"{root.Piece}/{name}: accepted. It is in {root.CodeDir(name)}. The work goes on: {later} {(later == 1 ? "issue is" : "issues are")} kept for later, and the next run takes them up, most serious first.";
+        return $"{root.Piece}/{name}: accepted. It is in {root.CodeOf(name)}. The work goes on: {later} {(later == 1 ? "issue is" : "issues are")} kept for later, and the next run takes them up, most serious first.";
     }
 
     /// <summary>

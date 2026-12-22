@@ -84,7 +84,7 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | A `draft` node that names platform members | binder | `binding.md`; the node is `bound`, and its spec records the platform's commit |
 | The platform at a new commit, every part read again, and a binding that names a file that changed | no call | The node is `draft` again and its versions superseded. The binder is next, and is given the binding as it was made and the files that changed |
 | A `draft` node that names none | no call | `bound` |
-| A `bound` node, its pieces all `chosen`, every system below it settled, with fewer versions than SETS asks, and an outfit that is not waiting to be written again | builder, one call per missing version. It is given the version it replaces, where there is one, and every issue being fixed in the piece | The code, and `version.md`; the node is `building` |
+| A `bound` node, its pieces all `chosen`, every system below it settled, with fewer versions than SETS asks, and an outfit that is not waiting to be written again. Once a build of the application has been kept, not the application, except in a run with `--publish` | builder, one call per missing version. A piece whose code is in its `src` folder, and whose spec was not written again since, asks for one, which changes `src` in place, and not while a call that can reach the piece runs. It is given the version it replaces, where there is one, every issue being fixed in the piece, and the `src` folder of each piece it uses | The code, and `version.md`; the node is `building` |
 | Every version in, and more than one | comparer | Evidence. Its first FORWARD version is `chosen`. A fault it pins on a piece below sends that piece back to its builders, twice at most, and this one is built again after it. Where nothing goes forward and it asked nobody, its versions are set aside and it is built again with the evidence, twice at most |
 | Every version in, and only one, which its builder ran | no call | That version is `chosen` |
 | Every version in, and only one, which its builder did not run: a model without tools, or a RAN line that begins NOT RUN or is empty | comparer | It builds and runs the version, which is chosen only if it is sent forward |
@@ -94,7 +94,9 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | The application `chosen`, and that version not yet tried | examiner, on the examiner seat's first model or else the comparer's | Evidence of what was tried of the frame, and `EXAMINED`. Each fault is an issue, `found`, and the issues it was shown are still so or gone. What it measured of an aim, and what it saw where a degree is left open, is kept on the version's record. An aim that was missed is an issue too, with `AIM` |
 | An issue that is `found` | triage, once for all that are, on the triage seat's first model or else the framer's | A weight for each. Blocking or serious, with a piece and a fix: `fix`, and the piece is built again or its spec read again. Minor or nice to have: `later`. The same as an open one: `merged`. No issue: `dropped`. The rule's fault: the rule is changed, or the issue waits for the owner where the rule is theirs. Anything else: `asked` |
 | The application `chosen` and examined, and no issue `found`, `fix` or `asked` | no call | That assembled version is kept. The run says so and goes on |
-| Nothing ready and nothing running, in a full run | no call | The changes that waited on built pieces are taken, all together. Where there are none, every issue kept for later in the system that holds the most serious one is sent to be fixed, but for one that waits on an open request to the platform |
+| A `chosen` piece whose chosen code is not in its `src` folder, no running call that can reach it, and a `BUILD OUTPUT` line in `pack.md` | no call | The code is copied in, and its references to numbered versions are pointed at `src` folders. The versions not chosen are set aside, and the folders the piece's versions were built in are removed. Where another version was there: the system that holds the piece is to be tried again, and each piece in another system that uses it, or uses a piece it is part of, has an issue, `found`, unless its builder said a piece that uses it sees `NOTHING` |
+| A kept build of the application with no `COMMIT` line, in a folder in git, and a `BUILD OUTPUT` line | no call | `code/.gitignore` is written where there is none: the folders `BUILD OUTPUT` names, `examine/` and `compare/`. The state, each `src` folder and `code/.gitignore` are committed, and the commit is written on the build's record |
+| Nothing ready and nothing running, in a full run | no call | The changes that waited on built pieces are taken, all together. Where there are none, every issue kept for later in the system that holds the most serious one is sent to be fixed, but for one that waits on an open request to the platform. Where there are none either, in a run with `--publish`, and something was chosen since the published build: that build is set aside, and the application is assembled again, in place |
 | An open request that names a file the platform has changed since | follow-up, on the follow-up seat's first model or else the cataloger's | The items the platform now meets are taken off the request, which is closed when none is left |
 | An open point with a brief missing | question-writer, once per model in the seat | A brief and its KIND |
 | Every brief in | no call | The route: `settle` if the KINDs agree on defect or settled, or if only models hold the point's seat. Otherwise `ask` |
@@ -190,8 +192,9 @@ Some things do wait, and none of them on an answer:
 | What the owner says about the whole application | The frame, which is written again from the description |
 | A point dropped, or brought back | Every spec with `RESTS ON` that point |
 | What a piece OFFERS, when its spec is written again | Every spec that `USES` that piece |
-| A spec written again | Any different spec for the same piece |
-| A piece that is no longer `chosen` | Every assembly above it: its versions are superseded, and it is built again when its parts are chosen |
+| A spec written again | Any different spec for the same piece. The next build of the piece compares several versions |
+| A piece that is no longer `chosen` | Every assembly above it whose versions refer to numbered versions: they are superseded, and it is built again when its parts are chosen. One that refers to `src` folders uses what is there, and the application waits to be published |
+| A piece's chosen code, put in its `src` folder | No spec. The system that holds it is tried again. A piece in another system that uses it has an issue to weigh, unless its builder said it sees nothing different |
 | A request, merged or declined | Nothing. The pieces that waited are released |
 | A guess, overturned | The piece that made it, in the same way |
 | An issue sent to be fixed | The pieces it names. One with no parts is built again by a builder that is given the issue. One with parts has its spec read again with the issue in hand |
@@ -498,7 +501,9 @@ Correct these by number.
     changed were rebuilt and the pieces that used them were left standing, with code
     that still referred to the versions set aside. All 40 pieces were chosen and the
     application did not build, which the examiner found. The rule goes by the time
-    each version's file was written.
+    each version's file was written. Since rule 127 it holds only for a version that
+    refers to numbered versions, as every version built before then does, until its
+    piece's code is put in `src`.
 85. A Claude model is asked for an effort where `machine.md` gives one, for all of them
     or by name. With none given, two models at the same default effort did very
     different amounts of work on the same framing: one thought nine times as long.
@@ -705,3 +710,38 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      waits for the owner, and so does one whose request is declined. In the first run of
      rule 121 on a model, an issue whose fix said the platform had to change first was
      sent twice: 23 calls and 160 minutes, and it was still so.
+127. Each piece's chosen code is in its `src` folder, and a piece refers to the `src`
+     folder of each piece it uses, not to a numbered version. When a version built beside
+     `src` is chosen, Espalier copies it in once no running call can reach the piece, and
+     points its references to numbered versions at `src` folders. The versions not chosen
+     are set aside and the folders the piece's versions were built in are removed: git
+     keeps what was committed. Rule 84 is kept for versions that refer to numbered
+     versions. In the trial application one issue took 23 calls and 160 minutes: its
+     piece was built twice, and then four assemblies above it were built again, which
+     changed little but the versions they referred to. Its code folder held about 2,000
+     numbered folders.
+128. Several versions of a piece are built and compared on its first build, after its
+     spec was written again, and where `src` holds a version of a different spec for it.
+     Every other build is one builder changing `src` in place, which starts only when no
+     running call can reach the piece, and no call that can reach it starts until it is
+     done. The owner's word: overwrite the code, since git keeps it, and keep working
+     until all the fixes and changes are in.
+129. When a new version is put in `src`, nothing that uses it is built again. The system
+     that holds it is tried again, and a piece in another system that uses it, or uses
+     an assembly it is part of, is given an issue that triage weighs as any other. The
+     builder says on its `CALLERS SEE` line what a piece that uses it would see
+     differently. `NOTHING` raises no issue. A change raises issues in the layer above
+     it in place of building that layer again.
+130. Once a build of the whole application has been kept, a run does not assemble it
+     again. A run with `--publish` does, after the issues kept for later, in place from
+     what is in each `src` then, and examines it. Its record lists the version in each
+     `src` it was made of. The board says how much has been chosen since. Where the
+     application's folder is in git, a kept build is committed: the state, each `src`
+     folder and `code/.gitignore`, which leaves out what a build writes and what the
+     examiner and the comparer write to try the code. Tenet 23.
+131. Nothing goes in `src` until `pack.md` says on its `BUILD OUTPUT` line what a build
+     writes inside a piece's folder, or says `NONE`. Without it, versions stay in their
+     numbered folders and pieces are built again as rule 84 says. A copy of the trial
+     application that left out only `bin`, `obj` and `artifacts` filled the disk: its
+     version folders held 9 GB besides those, nearly all of it written by builders
+     checking their code, against tens of megabytes of source.

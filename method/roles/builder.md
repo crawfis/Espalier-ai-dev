@@ -20,6 +20,9 @@ Building one version of one spec: a mini-spec, or the assembly of pieces already
   are built before it, so the code is there to be called. Where the builder of that
   piece listed what is there to be called, you are given the list: `surface.md`.
   Without tools you are given it in place of the code.
+- Where that code is: the piece's `src` folder, which always holds the version chosen
+  now. Refer to it there, never to a numbered version such as `v3`, so that this
+  version uses what is chosen without being built again.
 - The purpose-index lines for the platform members it names, and read access to the
   platform
 - The current rule on each point it rests on, and on each point raised on the piece
@@ -30,15 +33,18 @@ Building one version of one spec: a mini-spec, or the assembly of pieces already
 - Where issues are being fixed in this piece: each one, what triage said to change,
   and its evidence. Fix all of them in this version, and say on the RAN line what you
   ran to see each one gone
-- A working folder for this version, and which version this is
+- A working folder for this version, and which version this is. Where the piece is
+  built again in place, the working folder is its `src` folder, which holds the
+  version this one replaces: change it there. Git keeps what it held.
 
 ## Does
-0. Where you are given a version this one replaces, mend it. Copy its code into your
-   working folder and change what the reason it was set aside touches, and nothing
-   else. Keep its names, its files and what it offers wherever the spec and the current
-   rules still allow them: the pieces that use it were written against them. Where the
-   reason is that a piece it uses was built again, point the code at that piece as it
-   now is, build it, run it, and change only what no longer fits. Start over only where
+0. Where you are given a version this one replaces, mend it. Where it is not already
+   in your working folder, copy its code there. Change what the reason it was set
+   aside touches, and nothing else. A change that breaks a piece that uses this one is
+   that piece's to fix: say what it sees on the CALLERS SEE line, and keep going. Keep its names, its files and what it offers wherever the spec and the current
+   rules still allow them: the pieces that use it were written against them. Where its
+   code refers to a numbered version of a piece it uses, point it at the `src` folder
+   given for that piece, build it, run it, and change only what no longer fits. Start over only where
    mending would cost more than writing it again, and say so on the RAN line. A first
    build has no such version and is written from the spec.
 1. Build what the spec says, using the platform members it names. Write nothing that a
@@ -96,4 +102,5 @@ ASSUMES: <point id>=<answer taken>, one line per guess; or NONE
 FLAGS: <flag ids, or NONE>
 FAULT IN: <a piece this one uses or holds> : <what is wrong with its chosen code, and where>     one line each, only where you found one
 RAN: <what you built and ran, on what, and the result; or NOT RUN : <what stopped you>>
+CALLERS SEE: <what a piece that uses this one would see differently from the version this one replaces; or NOTHING>
 ```

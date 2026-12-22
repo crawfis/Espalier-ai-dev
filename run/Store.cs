@@ -102,8 +102,55 @@ class Node
 
     public string VersionFile(string v) => Path.Combine(Dir, "versions", v, "version.md");
 
-    public string CodeDir(string v) =>
-        Path.Combine(App.Code, (Key == "tree" ? "_app" : Piece).Replace('/', Path.DirectorySeparatorChar), v);
+    /// <summary>
+    /// The folder a version is built in when it is not built in place: beside the piece's src folder, so that its code
+    /// refers to other pieces by the same paths. A version of a different spec for the piece is named after that spec.
+    /// Once a version is chosen it is put in src, and these folders are removed.
+    /// </summary>
+    public string CodeDir(string v) => IsAlt
+        ? Path.Combine(App.Code, MainFolder, $"{Piece[(Piece.LastIndexOf('/') + 1)..]}-{v}")
+        : Path.Combine(App.Code, MainFolder, v);
+
+    string MainFolder => (Key == "tree" ? "_app" : IsAlt ? ParentKey["tree/".Length..] : Piece).Replace('/', Path.DirectorySeparatorChar);
+
+    /// <summary>
+    /// The piece's code: the version chosen now, which a build of the piece writes over. A piece that uses this one
+    /// refers to it here and never to a numbered version, so it follows what is chosen. Git keeps what was here before.
+    /// A different spec for the piece shares its piece's.
+    /// </summary>
+    public string SrcDir => Path.Combine(App.Code, MainFolder, SrcFolder);
+    public const string SrcFolder = "src";
+    /// <summary>The line of a spec that says which version's code is in its src folder. Kept by Espalier.</summary>
+    public const string InSrc = "IN SRC";
+    /// <summary>The line of a spec written again since its src folder was: several versions are built and compared again.</summary>
+    public const string CompareAgain = "COMPARE AGAIN";
+    /// <summary>The line of a published build's record that names the commit it was kept in.</summary>
+    public const string Commit = "COMMIT";
+    /// <summary>The line of a version's record that says its code refers to the src folders of the pieces it uses.</summary>
+    public const string RefersTo = "REFERS TO";
+
+    /// <summary>
+    /// Where a version's code is now: src where it is the version put there, else the folder it was built in, which
+    /// may be gone. A record written before the application was moved names a folder elsewhere; the folder is then
+    /// looked for where the version would be built now, and where a different spec's version was built before.
+    /// </summary>
+    public string CodeOf(string v)
+    {
+        var main = IsAlt ? App.FindNode(ParentKey) ?? this : this;
+        if (T.Get(main.L, InSrc) == $"{Piece}/{v}" && Directory.Exists(main.SrcDir)) return main.SrcDir;
+        string? said = T.Get(T.Read(VersionFile(v)), "CODE");
+        if (said != null && Directory.Exists(said)) return said;
+        if (Directory.Exists(CodeDir(v))) return CodeDir(v);
+        string before = Path.Combine(App.Code, Piece.Replace('/', Path.DirectorySeparatorChar), v);
+        return IsAlt && Directory.Exists(before) ? before : CodeDir(v);
+    }
+    /// <summary>The line of a version's record where its builder said what a piece that uses it would see differently.</summary>
+    public const string CallersSee = "CALLERS SEE";
+    /// <summary>The lines of a published build's record: the version of each piece that was in its src folder.</summary>
+    public const string MadeOf = "MADE OF";
+
+    /// <summary>A version whose code refers to the src folders of what it uses, and to no numbered version.</summary>
+    public static bool FollowsSrc(List<string> version) => T.Get(version, RefersTo) == "src";
 
     /// <summary>The line of a version's record that says it was the chosen one when it was set aside.</summary>
     public const string WasChosen = "WAS CHOSEN";
@@ -135,14 +182,24 @@ class Node
     }
 
     /// <summary>
-    /// The version a new build of this spec starts from: the last one that was chosen and then set
-    /// aside, or else the last one set aside. Null where nothing was built before, or its code is gone.
+    /// The version a new build of this spec starts from: the one in the piece's src folder, where it is a version of
+    /// this spec, since a different spec for the piece is a different design. Else the last one that was chosen and
+    /// then set aside, or else the last one set aside, whose code is still there. Null where nothing was built
+    /// before, or its code is gone.
     /// </summary>
     public (string Name, List<string> L)? Replaced()
     {
+        // A folder that holds only what a build wrote, as one that could not all be removed may, holds no code.
+        var leave = App.BuildOutput() ?? new List<string>();
+        bool HasCode(string dir) => Directory.Exists(dir) && Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)
+            .Any(f => !Path.GetRelativePath(dir, f).Split(Path.DirectorySeparatorChar).SkipLast(1).Any(d => leave.Contains(d, StringComparer.OrdinalIgnoreCase)));
+        var main = IsAlt ? App.FindNode(ParentKey) ?? this : this;
+        if (T.Get(main.L, InSrc) is { Length: > 0 } inSrc && inSrc[..inSrc.LastIndexOf('/')] == Piece && HasCode(main.SrcDir)
+            && File.Exists(VersionFile(inSrc.Split('/')[^1])))
+            return (inSrc.Split('/')[^1], T.Read(VersionFile(inSrc.Split('/')[^1])));
         foreach (var v in Versions().Where(v => T.Get(v.L, "SUPERSEDED") != null)
                      .OrderByDescending(v => T.Get(v.L, WasChosen) != null).ThenByDescending(v => VersionNumber(v.Name)))
-            if (Directory.Exists(CodeDir(v.Name)) && Directory.EnumerateFiles(CodeDir(v.Name), "*", SearchOption.AllDirectories).Any())
+            if (HasCode(CodeOf(v.Name)))
                 return v;
         return null;
     }
@@ -470,6 +527,42 @@ class App
 {
     public const string StateFolder = ".espalier";
     public readonly string Root, Home, Name, Dir, PackDir, Platform, Code;
+
+    /// <summary>
+    /// The folders a build writes inside a version's folder, as the pack's BUILD OUTPUT line names them. They are
+    /// left out when a version's code is copied: NONE where a build writes nothing there. Null where the pack does not
+    /// say, and then no copy is made, since what a build leaves can be far larger than the code.
+    /// </summary>
+    public List<string>? BuildOutput()
+    {
+        string said = (T.Get(T.Read(Path.Combine(PackDir, "pack.md")), "BUILD OUTPUT") ?? "").Trim();
+        if (said.Length == 0 || said.StartsWith('<')) return null;
+        if (said.TrimEnd('.').Equals("NONE", StringComparison.OrdinalIgnoreCase)) return new();
+        return said.Split(',', ';').Select(x => x.Trim().Trim('`', '/', '\\')).Where(x => x.Length > 0).ToList();
+    }
+
+    /// <summary>Runs git in a folder of the application's. Its output, or null when git is missing or says no.</summary>
+    public string? GitIn(string folder, params string[] args)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo(Machine.Setting("GIT", "git").Trim('`', '"'))
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            };
+            foreach (var x in new[] { "-c", "core.quotepath=off", "-C", folder }.Concat(args)) psi.ArgumentList.Add(x);
+            using var p = Process.Start(psi);
+            if (p == null) return null;
+            var stdout = p.StandardOutput.ReadToEndAsync();
+            var stderr = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(120000)) { try { p.Kill(true); } catch (InvalidOperationException) { } return null; }
+            return p.ExitCode == 0 && stdout.Wait(5000) && stderr.Wait(5000) ? stdout.Result : null;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or FileNotFoundException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
     public readonly Machine Machine;
     public readonly List<string> Seats;
 

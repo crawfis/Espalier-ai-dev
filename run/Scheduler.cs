@@ -144,6 +144,10 @@ static class Scheduler
     public static bool RunningElsewhere(CallRecord c) =>
         c.Result == "running" && LaunchedBy(c.Note) is { } pid && pid != Environment.ProcessId && Alive(pid);
 
+    /// <summary>A call that is running now, in this process or in another.</summary>
+    public static bool RunningNow(CallRecord c) =>
+        c.Result == "running" && LaunchedBy(c.Note) is { } pid && (pid == Environment.ProcessId || Alive(pid));
+
     /// <summary>The self-check puts its own answer here in place of asking the system about a process.</summary>
     public static Func<int, bool>? AliveCheck;
 
@@ -203,8 +207,9 @@ static class Scheduler
 
     /// <param name="heedStop">End when someone has asked this application's run to stop. The answering page's own run does not: it ends when the page is closed.</param>
     /// <param name="scope">Asked on every round for the roles to run, in place of only: the page can be switched from the roles for answers to every role while it runs.</param>
+    /// <param name="publish">Once the work in hand is done, assemble the whole application again from what is chosen now, and examine it.</param>
     public static async Task<int> Run(App a, int max, HashSet<string>? only, bool dry, TextWriter log, string? under = null,
-        bool watch = false, CancellationToken stop = default, bool heedStop = true, Func<HashSet<string>?>? scope = null)
+        bool watch = false, CancellationToken stop = default, bool heedStop = true, Func<HashSet<string>?>? scope = null, bool publish = false)
     {
         using var oneRun = dry ? null : a.Running();
         // A stop that was asked for is for the run that was going then, not for this one.
@@ -255,7 +260,7 @@ static class Scheduler
                 using (a.Lock())
                 {
                     Flow.Tidy(a, downNow);
-                    ready = Flow.Ready(a, notes, downNow);
+                    ready = Flow.Ready(a, notes, downNow, publish);
                     // While it watches with nothing to do, the board is written only when something changed.
                     string state = string.Join("|", ready.Select(j => j.Key)) + "#" + string.Join("|", notes) + "#" + string.Join("|", running.Values.Select(j => j.Key))
                                    + "#" + (File.Exists(a.Rel("ledger.md")) ? new FileInfo(a.Rel("ledger.md")).Length : 0);
@@ -266,7 +271,7 @@ static class Scheduler
                 if (!dry && Flow.LatestKept(a) is { } latest && latest.Version != kept)
                 {
                     kept = latest.Version;
-                    log.WriteLine($"\n  KEPT    {latest.Version}: a build to try. {latest.Why}\n          It is in {a.FindNode("tree")?.CodeDir(latest.Version.Split('/')[^1])}. The run goes on.\n");
+                    log.WriteLine($"\n  KEPT    {latest.Version}: a build to try. {latest.Why}\n          It is in {a.FindNode("tree")?.CodeOf(latest.Version.Split('/')[^1])}. The run goes on.\n");
                 }
                 if (!dry && heedStop && !stopping && File.Exists(a.Rel(StopFile)))
                 {
@@ -279,7 +284,7 @@ static class Scheduler
                     && !ready.Any(j => !down.ContainsKey(a.Machine.Models[j.Model].Via)) && !a.Calls().Any(RunningElsewhere) && Singles.IsEmpty)
                 {
                     string? went;
-                    using (a.Lock()) went = Flow.WhenQuiet(a);
+                    using (a.Lock()) went = Flow.WhenQuiet(a, publish);
                     if (went != null) { log.WriteLine("  note    " + went); continue; }
                 }
                 foreach (var p in a.Points().Where(p => p.Interrupt && p.State == "open" && told.Add(p.Id)))

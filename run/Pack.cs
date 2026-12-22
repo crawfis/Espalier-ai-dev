@@ -154,17 +154,19 @@ class Pack
     // ---------- pack.md ----------
 
     const string NotesBlank = "Anything else a role should know before it touches this platform goes here.";
-    static readonly string[] PackLabels = { "PACK", "PLATFORM", "MAINTAINER", "RULES", "BUILD", "DRAFTED BY" };
+    static readonly string[] PackLabels = { "PACK", "PLATFORM", "MAINTAINER", "RULES", "BUILD OUTPUT", "BUILD", "DRAFTED BY" };
 
     static bool IsLabel(string line) => PackLabels.Any(k => line.StartsWith(k + ":", StringComparison.Ordinal));
     static bool IsNote(string line) => line.Trim().Length > 0 && line.Trim() != NotesBlank && !IsLabel(line);
     static bool Filled(string? value) => (value ?? "").Trim() is { Length: > 0 } v && !v.StartsWith('<');
+    /// <summary>The lines of pack.md a cataloger may draft where a person has not written them.</summary>
+    static readonly string[] DraftLabels = { "RULES", "BUILD", "BUILD OUTPUT" };
 
-    /// <summary>What pack.md does not say yet: RULES, BUILD, the notes. A line a person wrote is never listed.</summary>
+    /// <summary>What pack.md does not say yet: RULES, BUILD, BUILD OUTPUT, the notes. A line a person wrote is never listed.</summary>
     public List<string> Blank()
     {
         var l = T.Read(PackFile);
-        var blank = new[] { "RULES", "BUILD" }.Where(label => !Filled(T.Get(l, label))).ToList();
+        var blank = DraftLabels.Where(label => !Filled(T.Get(l, label))).ToList();
         if (!l.Any(IsNote)) blank.Add("the notes");
         return blank;
     }
@@ -186,7 +188,7 @@ class Pack
             if (i >= 0) mine[i] = $"{label}: {value}";
             else mine.Insert(mine.FindLastIndex(IsLabel) + 1, $"{label}: {value}");
         }
-        foreach (var label in new[] { "RULES", "BUILD" })
+        foreach (var label in DraftLabels)
             if (blank.Contains(label) && Filled(T.Get(draft, label))) { SetLine(label, T.Get(draft, label)!.Trim()); took.Add(label); }
         int first = draft.FindIndex(IsNote);
         if (blank.Contains("the notes") && first >= 0)

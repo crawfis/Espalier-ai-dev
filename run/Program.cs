@@ -12,9 +12,12 @@ static class Program
 
           espalier init --pack <folder> [--platform <folder>] [--code <folder>] [--name <n>] [--owner <n>]
                                                      set this folder up as an application, or point it at Espalier again
-          espalier run [--max <n>] [--only <role,role>] [--under <part>] [--watch]
+          espalier run [--max <n>] [--only <role,role>] [--under <part>] [--watch] [--publish]
                                                      run everything that is ready, until nothing is.
-                                                     --watch keeps going and picks up new answers
+                                                     --watch keeps going and picks up new answers.
+                                                     --publish then assembles the whole application from
+                                                     what is chosen and examines it; without it, once a
+                                                     build has been kept, the systems are mended on their own
           espalier ready [--under <part>]            say what would run now, and write the board
                                                      <part> is 'pack' (reading the platform), a system
                                                      (tree/render), or 'app' for the rest
@@ -124,7 +127,7 @@ static class Program
         for (int i = 0; i < argv.Length; i++)
         {
             if (!argv[i].StartsWith("--")) { pos.Add(argv[i]); continue; }
-            bool flag = argv[i] is "--try" or "--dry" or "--watch" or "--no-open" || i + 1 >= argv.Length;
+            bool flag = argv[i] is "--try" or "--dry" or "--watch" or "--no-open" or "--publish" || i + 1 >= argv.Length;
             opt[argv[i][2..]] = flag ? "yes" : argv[++i];
         }
         if (pos.Count == 0 || pos[0] is "help" or "-h") { Console.WriteLine(Usage); return 0; }
@@ -144,7 +147,7 @@ static class Program
             case "run":
                 return await Scheduler.Run(a, int.TryParse(opt.GetValueOrDefault("max"), out var mx) ? mx : 6,
                     opt.TryGetValue("only", out var o) ? o.Split(',').Select(x => x.Trim()).ToHashSet() : null,
-                    opt.ContainsKey("dry"), Console.Out, opt.GetValueOrDefault("under"), opt.ContainsKey("watch"));
+                    opt.ContainsKey("dry"), Console.Out, opt.GetValueOrDefault("under"), opt.ContainsKey("watch"), publish: opt.ContainsKey("publish"));
 
             case "ready":
                 return await Scheduler.Run(a, 99, null, true, Console.Out, opt.GetValueOrDefault("under"));
@@ -465,7 +468,7 @@ static class Program
                 {
                     $"PACK: {Path.GetFileName(pack)}", $"PLATFORM: {Slash(Path.GetFullPath(platform))}", $"MAINTAINER: {owner}",
                     "RULES: <the file in the platform that says how to work in it, if it has one>",
-                    "BUILD: <how to build it>", "", "Anything else a role should know before it touches this platform goes here.",
+                    "BUILD: <how to build it>", "BUILD OUTPUT: <the folders a build writes inside a version's folder, such as bin, obj>", "", "Anything else a role should know before it touches this platform goes here.",
                 });
                 Console.WriteLine($"Started a pack at {packFile}. The cataloger drafts RULES, BUILD and the notes at the first run. Read them afterward.");
             }

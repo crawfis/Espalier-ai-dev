@@ -23,8 +23,13 @@ sealed class PageRuns
     /// <summary>What the last action recorded from the page said it did, in the words the console prints. Shown once, on the page after it.</summary>
     public volatile string? Told;
 
-    /// <summary>The roles the page's run takes up on its next round: null for every role.</summary>
-    public HashSet<string>? Only() => Every ? null : Answering;
+    /// <summary>A run that goes on after the page is closed is being started, and until when it is to go. Null when none is.</summary>
+    public volatile string? Persisting;
+    /// <summary>Why such a run did not begin, until another is asked for.</summary>
+    public volatile string? NotBegun;
+
+    /// <summary>The roles the page's run takes up on its next round: null for every role, and none while it makes way for another run.</summary>
+    public HashSet<string>? Only() => Persisting != null ? new() : Every ? null : Answering;
 }
 
 static partial class Ask
@@ -95,7 +100,9 @@ static partial class Ask
 
     /// <summary>What the page runs, in a few words, for the top right of every page.</summary>
     static string RunsLine(App a, PageRuns r, int running) =>
-        r.Roles ? $"{(r.Every ? "runs every role" : "runs the roles for answers")} · {(running > 0 ? Count(running, "call") + " running" : "nothing running")}"
+        r.Persisting != null ? "a run that goes on after this page closes is being started"
+        : r.Roles ? $"{(r.Every ? "runs every role" : "runs the roles for answers")} · {(running > 0 ? Count(running, "call") + " running" : "nothing running")}"
+        : Status(a) != null ? "a run is going by itself · this page records"
         : RunGoing(a) ? "a run is going in another console · this page records"
         : "recording only: <code>espalier run</code> takes answers up";
 

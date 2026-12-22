@@ -67,7 +67,7 @@ static partial class Ask
         }
 
         var running = calls.Where(c => c.Result == "running").ToList();
-        sb.Append("<section class=\"card\"><h2>Running</h2>\n" + (running.Count == 0 ? "<p>Nothing is running.</p>\n"
+        sb.Append("<section class=\"card\"><h2>Running</h2>\n" + (Going(a) is { } going ? $"<p>{going}</p>\n" : "") + (running.Count == 0 ? "<p>Nothing is running.</p>\n"
             : "<ul>" + string.Join("", running.Select(c => $"<li><a href=\"/calls/{E(c.Folder)}\">{E(c.Role)} on {E(c.Target)}</a> <span class=\"hint\">{E(c.Model)} · {Since(c.Started)}</span></li>")) + "</ul>\n") +
             $"<p class=\"hint\">{E(RunsLine(a, r, running.Count).Replace("<code>", "").Replace("</code>", ""))}. <a href=\"/running\">What is ready next</a></p>\n</section>\n");
 

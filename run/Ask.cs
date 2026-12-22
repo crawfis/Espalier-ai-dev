@@ -43,7 +43,7 @@ static partial class Ask
                 : r.Roles
                 ? $"While it is open, these run as they become ready: {(r.Every ? "every role" : string.Join(", ", r.Answering))}. The page can switch to every role.\n"
                 : "Nothing is run from here. Answers are recorded, and the next 'espalier run' takes them up.\n");
-            if (r.Roles) work = Task.Run(() => Scheduler.Run(a, 6, r.Only(), false, Console.Out, null, true, cts.Token, heedStop: false, scope: r.Only));
+            if (r.Roles) work = Task.Run(() => OwnRun(a, r));
             started?.Invoke(url);
             if (open)
                 try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
@@ -132,9 +132,9 @@ static partial class Ask
         var typed = new List<string>();
         try
         {
-            if (method == "GET" && path == "/version") return ("200 OK", "text/plain", Version(a), null);
+            if (method == "GET" && path == "/version") return ("200 OK", "text/plain", Version(a) + (r.Persisting != null ? "-persisting" : ""), null);
             // "?done=P0003.replied" says what was just recorded, on the page that comes after it.
-            var done = Regex.Match(target, @"[?&]done=([PFIR]\d+|APP)\.(told|answered|replied|confirmed|decided|said|restored|oversee|stands|again|every|only|started|stop|described|left)\b");
+            var done = Regex.Match(target, @"[?&]done=([PFIR]\d+|APP)\.(told|answered|replied|confirmed|decided|said|restored|oversee|stands|again|every|only|started|stop|persisting|described|left)\b");
             string? said = !done.Success ? null : done.Groups[2].Value switch
             {
                 // What the action said it did, in the words the console prints.
@@ -154,6 +154,7 @@ static partial class Ask
                 "every" => "This page now runs every role. Each call starts as it becomes ready.",
                 "only" => "This page now runs only the roles for answers. Calls already running finish.",
                 "started" => "The call was started. It is under Running now, and what came of it is said here when it ends.",
+                "persisting" => "A run that goes on after this page is closed starts as soon as the calls running here have finished. Keep the page open until then.",
                 "stop" => "Asked the run to stop. It starts no new call, and ends when the calls that are running have finished.",
                 "oversee" => "All the questions will be looked over together, with every answer you have given. It takes a few minutes. What was done with them is read back to you as the first question.",
                 _ => $"{done.Groups[1].Value} was recorded.",
@@ -202,7 +203,7 @@ static partial class Ask
             id = One("id").Trim().ToUpperInvariant();
             typed = form.Where(f => f.Name is "text" or "more" or "whole" && f.Value.Trim().Length > 0).Select(f => f.Value.Trim()).ToList();
             // What the page runs: the switch, one call started now, and a run elsewhere asked to stop.
-            if (path is "/every" or "/single" or "/stop")
+            if (path is "/every" or "/single" or "/stop" or "/persist")
                 try
                 {
                     if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was done. This one is current.");
@@ -314,7 +315,7 @@ static partial class Ask
 
     /// <summary>Changes whenever a call finishes, a call starts, or a person records something. The page asks for it to know when to show new results.</summary>
     static string Version(App a) =>
-        $"{(File.Exists(a.Rel("ledger.md")) ? new FileInfo(a.Rel("ledger.md")).Length : 0)}-{a.Calls().Count(c => c.Result == "running")}";
+        $"{(File.Exists(a.Rel("ledger.md")) ? new FileInfo(a.Rel("ledger.md")).Length : 0)}-{a.Calls().Count(c => c.Result == "running")}-{Status(a)}";
 
     // ---------- what is being worked on ----------
 

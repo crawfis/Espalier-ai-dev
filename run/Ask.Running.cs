@@ -26,18 +26,24 @@ static partial class Ask
         var sb = new StringBuilder("<h1>Running</h1>\n");
 
         // What the page runs, and the one switch that changes it.
-        if (r.Roles)
+        if (r.Persisting != null)
+        {
+            int here = running.Count(RunningHere);
+            sb.Append($"<p class=\"mode\">A run that goes on after this page is closed is being started. {(here > 0 ? $"It begins when {Count(here, "call")} running here {(here == 1 ? "has" : "have")} finished, and no new one is started here. " : "")}Keep the page open until then.</p>\n");
+        }
+        else if (r.Roles)
             sb.Append($"<form method=\"post\" action=\"/every\" class=\"mode\">{hidden}<p>" + (r.Every
                 ? "This page runs <b>every role</b>, as <code>espalier run</code> would, until you switch it back or close the page."
                 : $"This page runs <b>the roles for answers</b>: {E(string.Join(", ", r.Answering.OrderBy(x => x)))}. Every other role waits for you to start it here or from a console.") +
                 $"</p><button name=\"every\" value=\"{(r.Every ? "off" : "on")}\"{(r.Every ? " class=\"quiet\"" : "")}>{(r.Every ? "Only the roles for answers" : "Run every role")}</button>" +
-                "<span class=\"hint\"> It is off each time the page opens. Calls already running finish either way.</span></form>\n");
+                "<span class=\"hint\"> It is off each time the page opens. Calls already running finish either way.</span></form>\n" + PersistForm(token));
         else if (RunGoing(a))
-            sb.Append($"<form method=\"post\" action=\"/stop\" class=\"mode\">{hidden}<p>A run is going in another console. This page records, and that run takes up what you record.</p>" +
+            sb.Append($"<form method=\"post\" action=\"/stop\" class=\"mode\">{hidden}<p>{Going(a) ?? "A run is going in another console."} This page records, and that run takes up what you record.</p>" +
                       "<button class=\"quiet\">Stop that run</button><span class=\"hint\"> It starts no new call, and ends when the calls that are running have finished.</span></form>\n");
         else
-            sb.Append($"<p class=\"mode\">{(r.Beside ? "The run that was going when this page opened has ended. Nothing runs from this page: open it again to have it run roles, or start <code>espalier run</code>."
-                : "This page records only, as it was opened. <code>espalier run</code> takes up what you record.")} A call below can still be started from here.</p>\n");
+            sb.Append($"<p class=\"mode\">{(r.Beside ? "The run that was going has ended. Nothing runs from this page: open it again to have it run roles, or start <code>espalier run</code>."
+                : "This page records only, as it was opened. <code>espalier run</code> takes up what you record.")} A call below can still be started from here.</p>\n" + PersistForm(token));
+        if (r.NotBegun is { } not) sb.Append($"<div class=\"banner problem\"><p>{E(not)}</p></div>\n");
         if (r.Said is { } last) sb.Append($"<p class=\"hint\">The last call started from this page: {E(last)}</p>\n");
 
         if (running.Count > 0)
@@ -95,6 +101,7 @@ static partial class Ask
     {
         switch (path)
         {
+            case "/persist": return AskToPersist(a, r, one("time") is { Length: > 0 } time ? time : one("until"));
             case "/every":
                 if (!r.Roles) throw new EspalierError("This page runs no roles, so there is nothing to switch. Open it again with no run going to have it run roles.");
                 r.Every = one("every") == "on";
@@ -105,6 +112,7 @@ static partial class Ask
                 return "/running?done=APP.stop";
             default:
             {
+                if (r.Persisting != null) throw new EspalierError("A run that goes on after this page is closed is being started, so no call is started here. That run takes up what is ready.");
                 // Only a call that is ready now is started: the page shows what was ready when it was drawn.
                 var job = new Job(one("role"), one("target"), one("model"), one("variant"));
                 List<Job> ready;

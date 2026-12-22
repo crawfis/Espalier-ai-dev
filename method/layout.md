@@ -832,6 +832,18 @@ Append-only, one line per event:
 Owner actions are logged too: when a batch was shown and when it was answered. That
 gives attended time, which the pilot could not measure.
 
+A point decided for the owner that they looked over and left as it is has a line of its
+own, with the rule as it stood. Nothing is written on the point, and it is put on their
+list to check again once its rule changes:
+
+```
+<time> | owner | <person> | P0009 |  | 0 | left as the overseer decided it: One unit.
+```
+
+The role that proposed a detail is named in place of the overseer. On an answer the
+stand-in gave, leaving it as it is confirms it, and the line reads `left as the stand-in
+answered it`.
+
 ### board.md
 
 Generated from the other files and never edited by hand. It leads with the build to

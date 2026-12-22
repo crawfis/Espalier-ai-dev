@@ -33,6 +33,8 @@ static class Program
                                                      reply to what was asked about your answer, or add to it.
                                                      The answer is kept, and is read back again with the reply
           espalier confirm <point>                   the read-back is right
+          espalier leave <point>                     leave what was decided for you as it is. It is put on the
+                                                     list to check again if its rule changes
           espalier say <your words>                  say something about the whole application, or about how the
                                                      questions are going. It goes into the description, the frame
                                                      is written again from it, and questions that no longer
@@ -202,6 +204,10 @@ static class Program
 
             case "confirm":
                 Console.WriteLine(Owner.Confirm(a, FindPoint(a, Arg(1, "a point id")), opt.GetValueOrDefault("by")));
+                return 0;
+
+            case "leave":
+                Console.WriteLine(Owner.Leave(a, FindPoint(a, Arg(1, "a point id")), opt.GetValueOrDefault("by")));
                 return 0;
 
             case "request" when pos.Count > 2 && pos[2].Equals("say", StringComparison.OrdinalIgnoreCase):

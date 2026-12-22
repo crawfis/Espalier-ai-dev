@@ -91,8 +91,11 @@ static class StandInWork
     public static List<(string Id, string Mark, string Text)> Unlooked(App a)
     {
         var l = new List<(string, string, string)>();
+        var left = Owner.LeftAsIs(a);
         foreach (var p in a.Points().Where(p => p.Decided && !p.ReadsBack && !OwnersRule(p)))
         {
+            // The owner looked it over and left it as it is, and its rule has not changed since: that is their word on it.
+            if (left.TryGetValue(p.Id, out var rule) && rule == T.OneLine(p.RuleNow)) continue;
             string mark = Mark(p.RuleNow);
             if ((T.Get(p.L, Looked) ?? "").StartsWith(mark)) continue;
             l.Add((p.Id, mark, $"{p.Id} ({T.Get(p.L, "RAISED BY")}): {p.About}\n    BUILT ON: {p.RuleNow}"));

@@ -781,25 +781,35 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
 138. A system's own breakdown waits while a walk-through traced through it waits for a
      person unanswered. The other systems go on. The owner's words: "System A shouldn't
      block System B in waiting for an answer about System A."
-139. The stand-in decides an issue that waits for the owner where `ask: nothing` is set, or
+139. What was decided without the owner is a list for them to check: a detail decided at
+     what was proposed, what the overseer decided, the stand-in's answers, and the
+     guesses held. Nothing on it waits, a guess included, and it is in order of how much
+     rests on each: the specs and versions that name a point, and the pieces that use
+     the piece a guess was made on. Leaving one as it is is a line in the ledger with the
+     rule as it stood. It decides nothing, and the point is on the list again once its
+     rule changes. On the stand-in's answer it is confirming it (rule 136). In the trial
+     application 220 points had been decided without the owner and 73 guesses were held.
+     Specs rested on 140 of those points, and on 80 nothing did (tenets 3 and 7).
+140. The stand-in decides an issue that waits for the owner where `ask: nothing` is set, or
      once it has waited longer than the `wait` line. An issue that stops work is among what
      is critical, so at `critical` and `shape` it is the owner's. A piece whose comparisons
      ran out is the owner's only at `shape`.
-140. Three things are put to the owner at every setting, `nothing` too: an issue the stand-in
+141. Three things are put to the owner at every setting, `nothing` too: an issue the stand-in
      had fixed once, that is still so, and that it would have fixed again; an issue the owner
      found that it would drop; and a rule the owner gave that it would change. So is a piece
      it had built again once and would build again. Without this, a fault no builder can mend
      would go round for ever with nobody told.
-141. The stand-in looks over what was decided with nobody asked, at every setting: the decided
+142. The stand-in looks over what was decided with nobody asked, at every setting: the decided
      details, and the guesses no point was opened for. It overturns one only where it goes
      against something on the owner's record, and the program checks that its FROM line names
      an entry that is there. Its own judgment overturns nothing. In the trial application's
      overnight run, a session standing in for the owner overturned about 25 details, some on
      its own judgment, and that is a choice for the owner.
-142. A look is given at most 60 at a time, and none is made while nothing is on the owner's
-     record. What was looked over is not looked over again until its rule changes.
-143. A question the comparer raised holds its piece only until someone has answered it, and
+143. A look is given at most 60 at a time, and none is made while nothing is on the owner's
+     record. What was looked over is not looked over again until its rule changes. What the
+     owner looked over and left as it is (rule 139) is theirs, and is not looked over.
+144. A question the comparer raised holds its piece only until someone has answered it, and
      the stand-in's answer counts, since it is built on.
-144. What the owner decides about an issue, a guess or a piece goes into the record the
+145. What the owner decides about an issue, a guess or a piece goes into the record the
      stand-in is given, beside what the stand-in had said.
-     Rules 139 to 144 have been run with scripted replies only, not on a model.
+     Rules 140 to 145 have been run with scripted replies only, not on a model.

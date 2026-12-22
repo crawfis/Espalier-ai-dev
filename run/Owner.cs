@@ -231,6 +231,44 @@ static class Owner
         }
     }
 
+    /// <summary>
+    /// The owner looked over what was decided for them and leaves it as it is. On an answer the stand-in gave, that is
+    /// confirming it. Otherwise it decides nothing: the point stays decided and can be overturned as before. Only the
+    /// ledger says so, with the rule as it stood, so that the point is put on the list again if its rule changes.
+    /// </summary>
+    public static string Leave(App a, Point p, string? by = null)
+    {
+        if (new Point(a, p.Id).Last is { ByStandIn: true, Status: "read back" or "current" }) return Confirm(a, p, by);
+        by = Who(a, p.For, by);
+        using (a.Lock())
+        {
+            p = new Point(a, p.Id);
+            if (Board.Stage(p) != "decided") throw new EspalierError($"{p.Id} was not decided for you, so there is nothing to leave as it is.");
+            a.Ledger("owner", by, p.Id, "", 0, $"left as {DecidedBy(p)} decided it: {T.OneLine(p.RuleNow)}");
+            return $"{p.Id}: left as it is. It is put on the list again if its rule changes. Rule: {p.RuleNow}";
+        }
+    }
+
+    /// <summary>Who decided a point for the owner: the overseer, or the role that raised it with a proposal.</summary>
+    public static string DecidedBy(Point p) => T.Get(p.L, "DECIDED") != null ? "the overseer" : $"the {p.RaisedByRole}";
+
+    /// <summary>
+    /// The points the owner left as they were decided, each with the rule as it stood then, from the ledger. The
+    /// latest line for a point counts.
+    /// </summary>
+    public static Dictionary<string, string> LeftAsIs(App a)
+    {
+        var left = new Dictionary<string, string>();
+        foreach (var l in T.Read(a.Rel("ledger.md")))
+        {
+            var f = l.Split(" | ");
+            if (f.Length < 7 || f[1] != "owner") continue;
+            var m = Regex.Match(string.Join(" | ", f.Skip(6)), @"^left as .+? decided it: (.*)$");
+            if (m.Success) left[f[3]] = m.Groups[1].Value;
+        }
+        return left;
+    }
+
     /// <summary>A held guess is confirmed or overturned; a request to the platform is merged or declined.</summary>
     /// <summary>
     /// What the maintainer says about how a request is to be met: which of the ways open they want,

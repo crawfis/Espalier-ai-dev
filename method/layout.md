@@ -135,7 +135,8 @@ architecture.md the layers, the systems in each, and what each system offers the
 architecture-stale.md only while the architecture waits to be written again: why it must be
 architecture.html written by Espalier from architecture.md, for a person: in short, with a diagram of each shape
 oversee.md      only while the questions wait to be looked over together: who asked
-roles.md        who holds each seat for this application
+roles.md        who holds each seat for this application, and what still reaches a person
+owner.md        written by the owner, where they want: who they are, how they decide, and other applications whose answers count
 survey.md       what the platform already provides for each need
 tree/           the spec tree
 points/         open points, briefs, and answers with their history
@@ -326,6 +327,9 @@ repair: claude-opus
 hold: repair
 tech-lead: Roger
 database-designer: claude-opus
+ask: critical
+wait: 2h
+stand-in: claude-opus
 ```
 
 - Versions of one spec go to the builder seat's models in turn, starting at a different
@@ -344,6 +348,28 @@ database-designer: claude-opus
 - `tech-lead` answers how the application is built: its language, its tools and its
   libraries. Give it a model in place of a person where the owner should not be asked
   such things.
+- `ask` says which points still reach a person in a seat. `shape`, the default: every
+  point of shape. `critical`: a point of shape from the framer or the architect, from
+  the outfitter for the owner, from a collision check or the overseer, and one with
+  `INTERRUPT: yes`. `nothing`: none. A detail never reaches a person. The stand-in
+  answers every point that waits for a person and that the line does not put to them.
+- `wait`, where it is given, is how long a point waits for a person before the stand-in
+  answers it, such as `2h` or `90m`. With no line, it waits as long as it takes.
+- `stand-in` is the model that answers as the owner would. Where it is not listed, the
+  framer seat's first model does. What reads back the owner's own words, or what the
+  overseer did, stays theirs.
+
+### owner.md
+
+Written by the owner, and only read. The stand-in is given it, with the owner's record:
+every answer a person gave in this application, and in each application a `RECORD` line
+names.
+
+```
+WHO: <who the owner is, and how they decide, in their own words>
+RECORD: <another application's folder>        words after two spaces are a note
+STANDING: <a rule they hold to on every point, in their own words>
+```
 
 ### survey.md
 
@@ -493,6 +519,8 @@ REPLACES: <point ids>                         on a wider question the overseer a
 DECIDED: <why> (<model>, <date>)              on a point the overseer decided
 DROPPED: <why> (<date>)                       on a dropped point
 SET ASIDE: <date>                             on a dropped point that was set aside at a change of course
+ASKED: <time>                                 kept by Espalier: when it began to wait for a person
+PUT TO OWNER: <why>                           on a point the stand-in answered that goes to the person all the same
 STATE: open | answered | dropped | closed
 ```
 
@@ -606,6 +634,16 @@ REPLY: codex asked: Which grey, for example the grey of the floor? | (a) The flo
 REPLY: the read-back added: (1) Doors are grey too. (2) ... | Strike (1).
 REPLY: in their own words | Corners are drawn once.
 ```
+
+An answer the stand-in gave says so on its BY line, `BY: stand-in (claude-opus)`, and
+carries `FROM:` (where it came from: a point in the owner's record, the description, a
+tenet, or its own judgment), `SURE:` (high, medium or low) and `WHY:`. It is read back
+and pushed back on as a person's is. An objection to it goes back to the stand-in once,
+and its reply is a `REPLY` line, `<models> objected | <its words>`. Once read back it is
+built on and listed for the owner as decided for them. Where a model still objects after
+its reply, or it said `SURE: low`, the point carries `PUT TO OWNER` and is a question for
+them as well, unless `roles.md` says `ask: nothing`. The owner's own answer replaces it,
+and confirming it leaves it as theirs.
 
 An answer with `DEFERS: yes` left the
 choice open: what was proposed stands, it is `current` at once, and nobody pushes back

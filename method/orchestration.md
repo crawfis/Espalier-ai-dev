@@ -101,6 +101,8 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | An open point with a brief missing | question-writer, once per model in the seat | A brief and its KIND |
 | Every brief in | no call | The route: `settle` if the KINDs agree on defect or settled, or if only models hold the point's seat. Otherwise `ask` |
 | Route `settle` | pushback, by a model that wrote no brief on it | ACCEPT or NOTICE: answered, and listed for its owner. CLARIFY or OBJECT: the route becomes `ask` |
+| A point waiting for a person that the `ask` line in `roles.md` does not put to them, or that has waited longer than its `wait` line | stand-in, on the stand-in seat's first model or else the framer's | An answer as the owner would give it, with where it came from and how sure it is. It goes through the rows below as a person's answer does |
+| The stand-in's answer, sent back | stand-in, once more, with the objections | Its reply. Where a model still objects after it, or the stand-in was unsure, the point is put to the owner as well, unless `ask: nothing`. The answer is built on meanwhile |
 | A person's answer, just typed | answer-writer | The rule as read, what was added, and whether the person left the choice open. What the answer said about more than its point goes into the description |
 | That answer, read back | pushback, by every model in the seat, on the rule as read | A verdict from each, and for an objection, whether it is against the answer or against the read-back |
 | Every verdict in, and an objection to the read-back only | answer-writer, once more | The read-back, written again. The models that objected judge it again |
@@ -180,6 +182,8 @@ Some things do wait, and none of them on an answer:
   a request to the platform waits until the request is decided.
 - A piece named on a request's WAITING line waits for the maintainer to say `merged`
   or `declined`. Its siblings go on.
+- A system is not broken down while a walk-through in the frame that its trace in
+  the architecture passes through waits for a person unanswered. The other systems are.
 - A role on the `hold` line waits for someone to start it. Repair is held by default,
   because it changes the platform.
 
@@ -745,3 +749,32 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      application that left out only `bin`, `obj` and `artifacts` filled the disk: its
      version folders held 9 GB besides those, nearly all of it written by builders
      checking their code, against tens of megabytes of source.
+132. The `ask` line in `roles.md` says what still reaches a person: every point of
+     shape (`shape`, the default), only the critical ones (`critical`), or none
+     (`nothing`). A detail never does. Critical means a point of shape on the frame, the
+     architecture, or the kind of program and its language, one a collision check or the
+     overseer raised, and one with `INTERRUPT: yes`. In the trial application's overnight
+     run, a session stood in for the owner on 58 points: 17 were of shape, and about 14
+     would be critical.
+133. The stand-in answers every point that waits for a person and that the `ask` line
+     does not put to them, as the owner would. It is given `owner.md` and the owner's
+     record: every answer a person gave here and in the applications `owner.md` names,
+     and what they did with its own earlier answers. It says where its answer came from
+     and how sure it is.
+134. The stand-in's answer is read back and pushed back on as a person's is. An objection
+     to it goes back to it once. Where a model still objects after its reply, or it was
+     unsure, the point is put to the owner as well, unless `ask: nothing`. Its answer is
+     built on meanwhile. Tenet 18: disagreement between models is what is worth a person's
+     time.
+135. What the stand-in says about more than its point is not taken into the description.
+     Only the owner's own words are.
+136. The owner's own answer replaces the stand-in's, and the point is no longer put to
+     them. Confirming the stand-in's answer leaves it as theirs. Both go into the record
+     the stand-in is given next time. They cannot reply to its answer, since it is not
+     their own.
+137. A point that waits for a person is stamped `ASKED` when it begins to. With a `wait`
+     line, the stand-in answers it once it has waited that long. Without one, it waits as
+     long as it takes, and is built on meanwhile.
+138. A system's own breakdown waits while a walk-through traced through it waits for a
+     person unanswered. The other systems go on. The owner's words: "System A shouldn't
+     block System B in waiting for an answer about System A."

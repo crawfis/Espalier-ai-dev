@@ -357,8 +357,9 @@ static partial class Ask
         foreach (var p in points)
         {
             string stage = Board.Stage(p);
-            items.Add(new Item(p.Id, p.About, stage is "reading" or "preparing" ? "working" : stage,
-                stage == "reading" ? "your answer is being read back" : stage == "preparing" ? (p.Route == "settle" ? "two models agree, and a third is checking" : "a brief is being written") : ""));
+            items.Add(new Item(p.Id, p.About, stage is "reading" or "preparing" or "standing in" ? "working" : stage,
+                stage == "reading" ? "your answer is being read back" : stage == "preparing" ? (p.Route == "settle" ? "two models agree, and a third is checking" : "a brief is being written")
+                : stage == "standing in" ? (p.Last is { ByStandIn: true } ? "the stand-in's answer is being read back" : "the stand-in is answering it in your place") : ""));
         }
         items.AddRange(held.Select(f => new Item(f.Id, T.Get(f.L, "ASSUMED") ?? "", "guess", "")));
         // What reads back something the owner said about the whole application comes before everything else that waits.
@@ -646,7 +647,10 @@ static partial class Ask
                     : "<p class=\"stage\">A question for you. Your answer is read back to you before it is settled.</p>\n");
                 if (p.Touches.Count > 0)
                     sb.Append($"<p class=\"aside\">This arises between your answers to {string.Join(", ", p.Touches.Select(t => $"<a href=\"/{t}\">{t}</a>"))}. Those stay as they are until you answer this.</p>\n");
-                if (p.Last is { Status: "sent back" } back)
+                if (p.Last is { ByStandIn: true } stood && p.PutToOwner.Length > 0)
+                    sb.Append($"<div class=\"banner\"><p>The stand-in answered “{E(stood.Get("AS TYPED"))}”, read as: {E(stood.Get("RULE AS READ"))}</p>" +
+                              $"<p>It is built on until you answer. It is put to you because {E(p.PutToOwner)}. To leave it as it is: <code>espalier confirm {p.Id}</code></p></div>\n");
+                else if (p.Last is { Status: "sent back" } back)
                     sb.Append($"<div class=\"banner problem\"><p>You answered “{E(back.Get("AS TYPED"))}”. It was read as: {E(back.Get("RULE AS READ"))}</p><p>It was sent back and is not built on.</p></div>\n");
                 sb.Append("<section class=\"focus\">\n" + AnswerForm(p, "Record answer", p.Oversaw
                     ? "What is wrong, in your own words. The questions are looked over again with it in hand."
@@ -707,9 +711,11 @@ static partial class Ask
             {
                 var p = point!;
                 string why = T.Get(p.L, "DECIDED") ?? "";
-                sb.Append($"<p class=\"stage\">{(why.Length > 0 ? "Decided when the questions were looked over together" : "A detail")}. It was decided for you and not asked, and it is built on as below. Overturn it if it is wrong.</p>\n<section class=\"focus\">\n");
+                var stood = p.Last is { ByStandIn: true } s0 ? s0 : null;
+                if (stood != null) why = $"{stood.Get("WHY")} From: {stood.Get("FROM")}. Sure: {stood.Get("SURE")}.".Trim();
+                sb.Append($"<p class=\"stage\">{(stood != null ? "Answered by the stand-in, as you would" : why.Length > 0 ? "Decided when the questions were looked over together" : "A detail")}. It was decided for you and not asked, and it is built on as below. Overturn it if it is wrong{(stood != null ? $", or leave it as it is: <code>espalier confirm {p.Id}</code>" : "")}.</p>\n<section class=\"focus\">\n");
                 sb.Append($"<dl><dt>Built on</dt><dd class=\"rule\">{E(p.RuleNow)}</dd>{(why.Length > 0 ? $"<dt>Why</dt><dd>{E(why)}</dd>" : "")}</dl>\n");
-                if (p.Last is { ByMethod: false } said0) sb.Append("<details><summary>What you had answered</summary>" + Given(said0, true) + "</details>\n");
+                if (p.Last is { ByPerson: true } said0) sb.Append("<details><summary>What you had answered</summary>" + Given(said0, true) + "</details>\n");
                 if (p.Touches.Count > 0) sb.Append($"<p class=\"aside\">It arose between your answers to {string.Join(", ", p.Touches.Select(t => $"<a href=\"/{t}\">{t}</a>"))}.</p>\n");
                 sb.Append(Again(p, "The question and its choices: overturn it with your own answer", "Record answer") + "</section>\n");
                 break;

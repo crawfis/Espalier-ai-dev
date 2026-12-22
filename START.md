@@ -189,6 +189,31 @@ What was done is read back to you as the first question, a few minutes later. Ti
 words. Everything it dropped is under Dropped and everything it decided is under
 Decided for you, so each can be undone on its own.
 
+#### Being asked less
+
+`roles.md` has an `ask:` line, which says what still reaches you. `shape`, the default,
+puts to you every question that changes what the application is. `critical` puts to you
+only the frame, the targets and architecture, the kind of program and its language,
+what a collision check or the look-over raises, and a change to what one system offers
+another. `nothing` puts nothing to you. A detail is never put to you.
+
+The questions not put to you are answered by the stand-in, a model that answers as you
+would. It is given your description, `owner.md` if you wrote one, and your record:
+every answer you gave here, and in the other applications `owner.md` names on its
+`RECORD:` lines. Its answer is read back and pushed back on as yours would be, and is
+built on. A question it was unsure of, or whose answer a model still objects to after
+the stand-in replied, is put to you as well. Every answer it gave is listed under
+Decided for you, with where it came from and how sure it was. To overturn one, answer
+the question yourself. To leave one as it is, confirm it:
+`.espalier\espalier confirm P0012`.
+
+With `wait: 2h` in `roles.md`, a question that waits for you two hours is answered by the
+stand-in as well, and listed the same way. Without it, a question waits as long as it
+takes, and is built on meanwhile.
+
+A system is not broken down while a walk-through in the frame that passes through it
+waits for your answer. The other systems are.
+
 #### While it is working
 
 While the frame is being written again from something you said, or the questions are

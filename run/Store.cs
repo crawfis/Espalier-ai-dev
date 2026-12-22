@@ -235,6 +235,10 @@ class Answer
     public string Status => Get("STATUS").ToLowerInvariant();
     public string By => Regex.Replace(Get("BY"), @"\s+ON:.*$", "").Trim();
     public bool ByMethod => By.StartsWith("method", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Given by the stand-in, a model that answers as the owner would, and not by a person.</summary>
+    public bool ByStandIn => By == Flow.StandInName || By.StartsWith(Flow.StandInName + " ", StringComparison.Ordinal);
+    /// <summary>Given by a person: not the rule taken from the briefs, and not the stand-in's.</summary>
+    public bool ByPerson => !ByMethod && !ByStandIn;
     public List<string> Pushbacks => T.All(L, "PUSHBACK");
     /// <summary>
     /// The objections to this answer, and what each is against: the person's own answer, or the
@@ -355,6 +359,15 @@ class Point
     public bool Interrupt => (T.Get(L, "INTERRUPT") ?? "no").StartsWith("y", StringComparison.OrdinalIgnoreCase);
     public Answer? Last => Answers.LastOrDefault();
 
+    /// <summary>
+    /// Why a point the stand-in answered is put to the person all the same: a model still objects to its
+    /// answer, or the stand-in said it was unsure. Empty when it is not. Its answer is built on meanwhile.
+    /// </summary>
+    public string PutToOwner => T.Get(L, "PUT TO OWNER") ?? "";
+
+    /// <summary>When the point began to wait for a person. A wait line in roles.md counts from here.</summary>
+    public DateTimeOffset? AskedAt => DateTimeOffset.TryParse(T.Get(L, "ASKED") ?? "", out var t) ? t : null;
+
     /// <summary>The role that raised the point, from "RAISED BY: role on piece".</summary>
     public string RaisedByRole => (T.Get(L, "RAISED BY") ?? "").Trim().Split(' ')[0];
 
@@ -370,7 +383,7 @@ class Point
         return text;
     }
 
-    static readonly Regex PointLabel = new(@"^(POINT|RAISED BY|ABOUT|FOR|INTERRUPT|PROPOSED|KIND|ROUTE|RULE NOW|COLLISION|TOUCHES|FOUND BY|ALSO|LEVEL|DROPPED|SET ASIDE|DECIDED|REPLACES|READS BACK|STATE):");
+    static readonly Regex PointLabel = new(@"^(POINT|RAISED BY|ABOUT|FOR|INTERRUPT|PROPOSED|KIND|ROUTE|RULE NOW|COLLISION|TOUCHES|FOUND BY|ALSO|LEVEL|DROPPED|SET ASIDE|DECIDED|REPLACES|READS BACK|ASKED|PUT TO OWNER|STATE):");
 
     /// <summary>For a question the collision check raised: the points whose answers it arises between.</summary>
     public List<string> Touches => Regex.Matches(T.Get(L, "TOUCHES") ?? "", @"P\d+").Select(m => m.Value).ToList();
@@ -412,7 +425,7 @@ class Point
     }
 
     static readonly string[] Order =
-        { "ANSWER", "BY", "AS TYPED", "REPLY", "BEYOND", "RULE AS READ", "ADDED", "DEFERS", "CONSEQUENCE", "WHY IT CHANGED", "REREAD", "EARLIER PUSHBACK", "PUSHBACK", "CONFIRMED", "STATUS" };
+        { "ANSWER", "BY", "AS TYPED", "FROM", "SURE", "WHY", "REPLY", "BEYOND", "RULE AS READ", "ADDED", "DEFERS", "CONSEQUENCE", "WHY IT CHANGED", "REREAD", "EARLIER PUSHBACK", "PUSHBACK", "CONFIRMED", "STATUS" };
 
     public void SaveAnswers()
     {
@@ -616,6 +629,39 @@ class App
     public bool ModelsOnly(string seat) => Seat(seat).Count > 0 && SeatPeople(seat).Count == 0;
 
     public bool Hold(string role) => Seat("hold").Contains(role, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// What still reaches a person, from the ask line of roles.md: nothing, only what is critical, or every point
+    /// of shape. A detail never does: the stand-in answers it. With no line, or a word Espalier does not know,
+    /// every point of shape reaches the person, as before there was a line.
+    /// </summary>
+    public string Asks => (T.Get(Seats, "ask") ?? "").Trim().ToLowerInvariant() is ("nothing" or "critical" or "shape") and var s ? s : "shape";
+
+    /// <summary>
+    /// How long a point waits for a person before the stand-in answers it, from the wait line of roles.md, such as
+    /// "wait: 2h" or "wait: 90m". Null where there is no such line: a point waits as long as it takes.
+    /// </summary>
+    public TimeSpan? Wait
+    {
+        get
+        {
+            var m = Regex.Match(T.Get(Seats, "wait") ?? "", @"^\s*(\d+(?:\.\d+)?)\s*(h|hours?|m|mins?|minutes?)\s*$", RegexOptions.IgnoreCase);
+            if (!m.Success) return null;
+            double n = double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            return m.Groups[2].Value.StartsWith("h", StringComparison.OrdinalIgnoreCase) ? TimeSpan.FromHours(n) : TimeSpan.FromMinutes(n);
+        }
+    }
+
+    /// <summary>
+    /// The other applications whose owner's answers the stand-in is shown, from the RECORD lines of owner.md. A line
+    /// names an application's folder, or its state folder; words after two spaces are a note. A folder that is not
+    /// there is left out. Relative folders are taken from this application's folder.
+    /// </summary>
+    public List<string> RecordFolders() => T.All(T.Read(Rel("owner.md")), "RECORD")
+        .Select(v => Regex.Split(v.Trim(), @"\s{2,}")[0].Trim()).Where(v => v.Length > 0)
+        .Select(v => Path.GetFullPath(Path.Combine(Home, v)))
+        .Select(f => Directory.Exists(Path.Combine(f, StateFolder, "points")) ? Path.Combine(f, StateFolder, "points") : Path.Combine(f, "points"))
+        .Where(Directory.Exists).Distinct().ToList();
     public int SmallPlan => int.TryParse(T.Get(Seats, "small plan"), out var n) ? n : 5;
 
     // ---------- the tree ----------

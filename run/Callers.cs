@@ -340,7 +340,7 @@ static class Callers
 
     // ---------- running a program ----------
 
-    const string DefaultStrip = "ANTHROPIC_API_KEY, GEMINI_API_KEY, GOOGLE_API_KEY, OPENAI_API_KEY";
+    public const string DefaultStrip = "ANTHROPIC_API_KEY, GEMINI_API_KEY, GOOGLE_API_KEY, OPENAI_API_KEY";
 
     static string Unfinished(int limit, string lastText) =>
         $"UNFINISHED: stopped at the {limit / 60}-minute limit. Last text it wrote:\n\n{lastText}";

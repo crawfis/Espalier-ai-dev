@@ -148,6 +148,8 @@ evidence/       comparisons, round trips and runs
 calls/          the record of every role call: task, reply, logs, result, scratch
 ledger.md       one line per role call and per owner action
 board.md        generated: what is waiting on whom
+run.md          while a persistent run goes: what it is doing, and what it waits on
+run.log         what persistent runs printed, each line with its time
 espalier.cmd     the application's way in to Espalier on this machine
 espalier.sh      the same, for a Bash shell
 .gitignore      keeps each call's scratch, the tools' logs and the two files above out of git
@@ -843,6 +845,21 @@ list to check again once its rule changes:
 The role that proposed a detail is named in place of the overseer. On an answer the
 stand-in gave, leaving it as it is confirms it, and the line reads `left as the stand-in
 answered it`.
+
+### run.md and run.log
+
+`run.md` is written by a persistent run, and is there only while it goes. A run that was
+cut off leaves it behind: a reader checks that the process is still there.
+
+```
+RUN: going since <time>, until <a time, a build is kept, or it is stopped>
+PROCESS: <its number>
+STATE: working | resting since <time>
+WHY: <why it rests>
+WAITING ON: <a tool that cannot be called, a call in another console, or the owner's points>
+```
+
+`run.log` is added to by each persistent run.
 
 A version the owner chose by hand, and a piece they had built again, have a line each,
 with the piece in the place of the inputs: `chose walls/v1 by hand`, and `to be built

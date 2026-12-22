@@ -2530,6 +2530,132 @@ static class SelfCheck
         string unusable37 = await Stand37("app", "Nothing goes against it.", StandInWork.Look);
         Check(unusable37.StartsWith("unusable") && StandInWork.Unlooked(D37()).Count == 1, "a look with no OVERTURN line is not taken, and what it was shown is shown again");
 
+        // 38. The persistent run: with nothing to do it rests, says what it waits on, and goes on when something is ready.
+        var now38 = new DateTimeOffset(2026, 12, 22, 23, 30, 0, TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 12, 22, 23, 30, 0)));
+        bool Refused38(string s) { try { Persistent.When(s, now38); return false; } catch (EspalierError) { return true; } }
+        Check(Persistent.When("07:00", now38).DateTime == new DateTime(2026, 12, 23, 7, 0, 0) && Persistent.When("23:45", now38).DateTime == new DateTime(2026, 12, 22, 23, 45, 0)
+              && Persistent.When("2026-12-24 7:00", now38).DateTime == new DateTime(2026, 12, 24, 7, 0, 0) && Refused38("2026-12-20 07:00") && Refused38("tomorrow") && Refused38("25:00")
+              && Persistent.Split("\"C:/a b/toast.exe\" -File x.ps1").SequenceEqual(new[] { "C:/a b/toast.exe", "-File", "x.ps1" })
+              && Persistent.Plain("maze: P0001 waits: \"a\" & del %TEMP% | $(x) `y` ^\nz") == "maze: P0001 waits: a del TEMP x y z" && Persistent.Plain("--x /y") == "x /y" && Persistent.Plain(new string('a', 300)).Length <= 200,
+            "a persistent run goes until a time, the next one to come, or a date with a time; and what a notice puts on a command line holds nothing a shell or a batch file would act on");
+
+        var home38 = Path.Combine(tmp, "seventh");
+        var dir38 = Path.Combine(home38, App.StateFolder);
+        T.Write(Path.Combine(dir38, "app.md"), new[] { "APP: seventh", "PACK: ../pack", "CODE: code" });
+        T.Write(Path.Combine(dir38, "description.md"), new[] { "A tool that draws a maze." });
+        // Written here without the lock that a command would take, so the run may be reading the file: then it is tried again.
+        void Put38(string path, params string[] lines)
+        {
+            for (int i = 0; ; i++)
+                try { T.Write(path, lines); return; } catch (IOException) when (i < 100) { Thread.Sleep(20); }
+        }
+        FileStream Held38(string f)
+        {
+            for (int i = 0; ; i++)
+                try { return new FileStream(Path.Combine(dir38, f), FileMode.Open, FileAccess.ReadWrite, FileShare.None); } catch (IOException) when (i < 100) { Thread.Sleep(20); }
+        }
+        void Seats38(string standIn, params string[] more) => Put38(Path.Combine(dir38, "roles.md"), new[] { "owner: Tester", "framer: s-opus", $"stand-in: {standIn}", "answer-writer: s-small", "pushback: s-small", "hold: cataloger" }.Concat(more).ToArray());
+        void Point38(string id) => Put38(Path.Combine(dir38, "points", id, "point.md"), new[] { $"POINT: {id}", "RAISED BY: framer on app", $"ABOUT: Question {id}?", "FOR: owner", "INTERRUPT: no",
+            $"PROPOSED: As proposed for {id}.", "LEVEL: shape", "ROUTE: ask", $"RULE NOW: As proposed for {id}.", "STATE: open", "", $"Question {id}?", "(a) As proposed.", "(b) Otherwise." });
+        App D38() => new(espalier, home38);
+        string Rel38(string f) => Path.Combine(dir38, f);
+        string Shared38(string f)
+        {
+            try { using var s = new FileStream(Rel38(f), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); using var r = new StreamReader(s); return r.ReadToEnd().Replace("\r\n", "\n"); }
+            catch (IOException) { return ""; }
+        }
+        // Once one thing did not come about, what follows from it is not waited for as long.
+        int tries38 = 400;
+        async Task<bool> Soon38(Func<bool> so)
+        {
+            for (int i = 0; i < tries38; i++) { try { if (so()) return true; } catch (IOException) { } await Task.Delay(25); }
+            tries38 = 20;
+            return false;
+        }
+        bool Resting38() => Shared38("run.md").Contains("STATE: resting since");
+        var roles38 = new HashSet<string> { Flow.StandInName, "answer-writer", "pushback" };
+        var notices38 = new List<string>();
+        string[] Notices38() { lock (notices38) return notices38.ToArray(); }
+        var (every38, gap38, read38) = (Persistent.LookEvery, Persistent.NoticeGap, Persistent.ReadEvery);
+        // The whole state is not read again by the clock at first: what a person says has to wake it by itself.
+        Persistent.ReadEvery = TimeSpan.FromHours(1);
+        Persistent.LookEvery = TimeSpan.FromMilliseconds(50);
+        Persistent.NoticeGap = TimeSpan.Zero;
+        Persistent.Taken = x => { lock (notices38) notices38.Add(x); };
+
+        Seats38("s-opus", "ask: shape");
+        Point38("P0001");
+        var app38 = D38();
+        var run38 = Scheduler.Run(app38, 4, roles38, false, TextWriter.Null, keep: new Persistent(app38));
+        bool rested38 = await Soon38(() => Resting38() && Shared38("board.md").Contains("It is resting since"));
+        string status38 = Persistent.Status(D38()) ?? "";
+        int idleCalls38 = D38().Calls().Count;
+        await Task.Delay(300);
+        bool quiet38 = !run38.IsCompleted && D38().Calls().Count == idleCalls38 && Notices38().Length == 0;
+        Check(rested38 && quiet38 && idleCalls38 == 0 && status38.Contains("until it is stopped") && status38.Contains("Nothing is ready.") && status38.Contains("you: P0001"),
+            "a persistent run with nothing to do rests in place of ending: it makes no call, the board says since when and what it waits on, and what already waited when it began sends no notice");
+
+        Owner.Answer(D38(), new Point(D38(), "P0001"), "(b)", "Tester");
+        bool woke38 = await Soon38(() => new Point(D38(), "P0001").Last is { Status: "read back" } && Resting38());
+        bool slow38 = !Notices38().Any(n => n.Contains("P0002"));
+        Point38("P0002");
+        await Task.Delay(300);
+        slow38 = slow38 && !Notices38().Any(n => n.Contains("P0002"));
+        Persistent.ReadEvery = TimeSpan.Zero;
+        bool told38 = await Soon38(() => Notices38().Any(n => n == "seventh: P0002 waits for you: Question P0002?"));
+        // A look that finds what it has already said says nothing.
+        await Task.Delay(300);
+        Check(woke38 && slow38 && told38 && Notices38().Count(n => n.Contains("P0002")) == 1,
+            "what a person says wakes it at once, and it rests again; the rest of the state is read again now and then; what begins to wait for a person sends one notice, once");
+
+        // A file held by another program, as an editor or a scanner may for a moment.
+        bool troubled38, over38;
+        using (Held38("points/P0002/point.md"))
+            troubled38 = await Soon38(() => Shared38("run.log").Contains("The state could not be read"));
+        over38 = await Soon38(() => Shared38("run.md").Contains("WHY: Nothing is ready."));
+        Put38(Rel38("roles.md"), "");
+        await Task.Delay(200);
+        Check(troubled38 && over38 && !run38.IsCompleted && !Shared38("run.log").Contains("roles.md was changed"),
+            "a state file that another program holds does not end it: it says so and looks again; and a roles.md that is being saved is not read while it is empty");
+
+        // The setting is changed while it rests, to a stand-in on a tool that cannot be called, and then to one that can.
+        Seats38("s-far", "ask: nothing");
+        bool blocked38 = await Soon38(() => Resting38() && Shared38("run.md").Contains("WAITING ON: far, which cannot be called and is tried again at") && Notices38().Contains("seventh: nothing can run, because far cannot be called"));
+        await Task.Delay(300);
+        bool once38 = Notices38().Count(n => n.Contains("cannot be called")) == 1;
+        Seats38("s-opus", "ask: nothing");
+        bool stood38 = await Soon38(() => new Point(D38(), "P0002").Last is { ByStandIn: true, Status: "read back" or "current" } && Resting38());
+        Check(blocked38 && once38 && stood38 && Shared38("run.log").Contains("roles.md was changed, and is read again. ask: nothing"),
+            "a change to roles.md holds from its next look: the ask line hands what waited to the stand-in; where all that is ready needs a tool that cannot be called it rests, names the tool, and says so once");
+
+        string asked38 = Owner.Stop(D38(), "Tester");
+        bool ended38 = await Task.WhenAny(run38, Task.Delay(10000)) == run38;
+        string log38 = Shared38("run.log");
+        Check(asked38.StartsWith("Asked the run to stop") && ended38 && await run38 == 0 && !File.Exists(Rel38("run.md")) && Persistent.Status(D38()) == null && !Shared38("board.md").Contains("persistent run")
+              && log38.Contains("Stopped as asked.") && log38.Contains("  rests   Nothing is ready.") && log38.Split('\n').Where(l => l.Length > 0).All(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d")),
+            "it ends when it is asked to stop, and the board no longer speaks of it; what it printed is in run.log, each line with its time");
+        T.Write(Rel38("run.md"), new[] { "RUN: going since then, until it is stopped", "PROCESS: 999999", "STATE: working" });
+        bool gone38 = Persistent.Status(D38()) == null;
+        File.Delete(Rel38("run.md"));
+
+        // Until a time, and until a build is kept.
+        var app38b = D38();
+        var timed38 = Scheduler.Run(app38b, 4, roles38, false, TextWriter.Null, keep: new Persistent(app38b) { Until = DateTimeOffset.Now.AddSeconds(1) });
+        bool timeUp38 = await Task.WhenAny(timed38, Task.Delay(10000)) == timed38;
+        void Built38(string v, params string[] more) => Put38(Rel38($"tree/versions/{v}/version.md"), new[] { $"VERSION: seventh/{v}", "BUILT BY: s-opus" }.Concat(more).ToArray());
+        T.Write(Rel38("tree/spec.md"), new[] { "PIECE: seventh", "PURPOSE: Be a maze.", "STATE: bound" });
+        Built38("v1", "KEPT: 2026-12-22T01:00:00-05:00 : before this run");
+        var app38c = D38();
+        var untilKept38 = Scheduler.Run(app38c, 4, roles38, false, TextWriter.Null, keep: new Persistent(app38c, "kept"));
+        bool goesOn38 = await Soon38(Resting38);
+        await Task.Delay(300);
+        goesOn38 = goesOn38 && !untilKept38.IsCompleted;
+        Built38("v2", $"KEPT: {T.Now()} : examined, and nothing is left to fix");
+        bool keptEnds38 = await Task.WhenAny(untilKept38, Task.Delay(10000)) == untilKept38;
+        Check(gone38 && timeUp38 && goesOn38 && keptEnds38 && Notices38().Contains("seventh: a build to try was kept, seventh/v2") && Shared38("run.log").Contains("Ending, because a build was kept"),
+            "it ends at the time it was given, or once a build is kept that was not kept before it began, which sends a notice; a run that was cut off is not said to be going");
+        (Persistent.LookEvery, Persistent.NoticeGap, Persistent.ReadEvery, Persistent.Taken) = (every38, gap38, read38, null);
+
         // 39. The rest of the page: the pieces, the history, the search and the evidence, which only read, and what is
         // decided there about issues, the build to try, requests to the platform and pieces. Each button does what the
         // command does, and the page after it says what the command would have printed.

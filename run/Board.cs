@@ -181,6 +181,7 @@ static class Board
         L($"# {a.Name}: board");
         L();
         L($"Written {T.Now()} from the state files. Do not edit; it is written again after every call.");
+        if (Persistent.Status(a) is { } going) L(going);
         L("The commands below are run from this application's folder, as `.espalier\\espalier <command>`.");
 
         var interrupts = points.Where(p => p.Interrupt && p.State == "open").ToList();

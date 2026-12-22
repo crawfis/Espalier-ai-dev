@@ -151,7 +151,7 @@ static class Scheduler
     /// <summary>The self-check puts its own answer here in place of asking the system about a process.</summary>
     public static Func<int, bool>? AliveCheck;
 
-    static bool Alive(int pid)
+    public static bool Alive(int pid)
     {
         if (AliveCheck != null) return AliveCheck(pid);
         try { using var p = System.Diagnostics.Process.GetProcessById(pid); return !p.HasExited && (p.ProcessName.Contains("dotnet", StringComparison.OrdinalIgnoreCase) || p.ProcessName.Contains("espalier", StringComparison.OrdinalIgnoreCase)); }
@@ -208,10 +208,18 @@ static class Scheduler
     /// <param name="heedStop">End when someone has asked this application's run to stop. The answering page's own run does not: it ends when the page is closed.</param>
     /// <param name="scope">Asked on every round for the roles to run, in place of only: the page can be switched from the roles for answers to every role while it runs.</param>
     /// <param name="publish">Once the work in hand is done, assemble the whole application again from what is chosen now, and examine it.</param>
+    /// <param name="keep">A persistent run: with nothing to do it rests in place of ending, and says what it waits on.</param>
     public static async Task<int> Run(App a, int max, HashSet<string>? only, bool dry, TextWriter log, string? under = null,
-        bool watch = false, CancellationToken stop = default, bool heedStop = true, Func<HashSet<string>?>? scope = null, bool publish = false)
+        bool watch = false, CancellationToken stop = default, bool heedStop = true, Func<HashSet<string>?>? scope = null, bool publish = false, Persistent? keep = null)
     {
         using var oneRun = dry ? null : a.Running();
+        using var tee = keep != null ? new Persistent.Tee(log, a.Rel(Persistent.LogFile)) : null;
+        if (keep != null)
+        {
+            watch = true;
+            keep.Log = log = tee!;
+            log.WriteLine($"  note    A persistent run began. With nothing to do it rests, and uses no model. ask: {a.Asks}{(a.Wait is { } w ? $", wait: {w.TotalHours:0.##}h" : "")}. To end it: espalier stop");
+        }
         // A stop that was asked for is for the run that was going then, not for this one.
         if (!dry && heedStop && File.Exists(a.Rel(StopFile))) File.Delete(a.Rel(StopFile));
         if (!dry)
@@ -243,10 +251,14 @@ static class Scheduler
         bool stopping = false;
         string kept = Flow.LatestKept(a)?.Version ?? "";
         int done = 0;
+        string because = "as asked";
+        bool keptOne = false;
         try
         {
-            while (true)
+            // One look at the state, and what follows from it. False when the run is to end.
+            async Task<bool> Round()
             {
+                keep?.Reading();
                 if (scope != null) only = scope();
                 List<Job> ready;
                 var notes = new List<string>();
@@ -257,20 +269,32 @@ static class Scheduler
                     log.WriteLine($"  note    Calls through {via} are tried again.");
                 }
                 var downNow = down.Keys.ToHashSet();
+                List<(string Id, string About)>? onPeople = null;
+                // All that is read of the state is read while it is held: a command that records an answer cannot write a file that is being read.
+                (string Version, string Why)? keptNow;
+                List<Point> interrupts;
                 using (a.Lock())
                 {
+                    if (a.RereadSeats()) log.WriteLine($"  note    roles.md was changed, and is read again. ask: {a.Asks}{(a.Wait is { } wait ? $", wait: {wait.TotalHours:0.##}h" : "")}");
                     Flow.Tidy(a, downNow);
                     ready = Flow.Ready(a, notes, downNow, publish);
                     // While it watches with nothing to do, the board is written only when something changed.
                     string state = string.Join("|", ready.Select(j => j.Key)) + "#" + string.Join("|", notes) + "#" + string.Join("|", running.Values.Select(j => j.Key))
-                                   + "#" + (File.Exists(a.Rel("ledger.md")) ? new FileInfo(a.Rel("ledger.md")).Length : 0);
+                                   + "#" + (File.Exists(a.Rel("ledger.md")) ? new FileInfo(a.Rel("ledger.md")).Length : 0)
+                                   + "#" + (keep != null ? Persistent.Status(a) : "");
                     if (state != shown) Board.Write(a, ready, running.Values, notes);
                     shown = state;
+                    if (keep != null) onPeople = Persistent.OnPeople(a);
+                    keptNow = dry ? null : Flow.LatestKept(a);
+                    interrupts = a.Points().Where(p => p.Interrupt && p.State == "open").ToList();
                 }
+                if (keep != null) { keep.Trouble(""); keep.Look(onPeople!); }
                 // A build that was just kept is said aloud: it is something to try, and the run goes on.
-                if (!dry && Flow.LatestKept(a) is { } latest && latest.Version != kept)
+                if (keptNow is { } latest && latest.Version != kept)
                 {
                     kept = latest.Version;
+                    keptOne = true;
+                    keep?.Send($"a build to try was kept, {latest.Version}");
                     log.WriteLine($"\n  KEPT    {latest.Version}: a build to try. {latest.Why}\n          It is in {a.FindNode("tree")?.CodeOf(latest.Version.Split('/')[^1])}. The run goes on.\n");
                 }
                 if (!dry && heedStop && !stopping && File.Exists(a.Rel(StopFile)))
@@ -278,16 +302,22 @@ static class Scheduler
                     stopping = true;
                     log.WriteLine($"Stopping, as asked: no new calls will start. {(running.Count == 0 ? "Nothing is running." : $"{running.Count} running {(running.Count == 1 ? "call is" : "calls are")} left to finish.")}");
                 }
-                if (stopping && running.Count == 0) break;
+                if (keep != null && !stopping && keep.Ends(keptOne) is { } ends)
+                {
+                    stopping = true;
+                    because = $"because {ends}";
+                    log.WriteLine($"Ending, {because}: no new calls will start. {(running.Count == 0 ? "Nothing is running." : $"{running.Count} running {(running.Count == 1 ? "call is" : "calls are")} left to finish.")}");
+                }
+                if (stopping && running.Count == 0) return false;
                 // The work in hand is done. Only a full run goes on from there to what was kept for later.
                 if (!dry && !stopping && only == null && under == null && running.Count == 0 && !cts.IsCancellationRequested
                     && !ready.Any(j => !down.ContainsKey(a.Machine.Models[j.Model].Via)) && !a.Calls().Any(RunningElsewhere) && Singles.IsEmpty)
                 {
                     string? went;
                     using (a.Lock()) went = Flow.WhenQuiet(a, publish);
-                    if (went != null) { log.WriteLine("  note    " + went); continue; }
+                    if (went != null) { log.WriteLine("  note    " + went); return true; }
                 }
-                foreach (var p in a.Points().Where(p => p.Interrupt && p.State == "open" && told.Add(p.Id)))
+                foreach (var p in interrupts.Where(p => told.Add(p.Id)))
                     log.WriteLine($"\n  INTERRUPT {p.Id}: {p.About}\n  What a system offers must change. Building goes on meanwhile. See {a.Rel("board.md")}\n");
 
                 if (!cts.IsCancellationRequested && !stopping)
@@ -308,6 +338,7 @@ static class Scheduler
                             log.WriteLine("  " + note);
                         }
                         log.WriteLine($"  start   {job}");
+                        keep?.Blocked("");
                         running[Task.Run(() => Start(a, job, cts.Token))] = job;
                     }
 
@@ -318,16 +349,34 @@ static class Scheduler
                     if (now != said) foreach (var n in notes) log.WriteLine("  note    " + n);
                     said = now;
                     leftForDown = ready.Any(j => (only == null || only.Contains(j.Role)) && InScope(j) && down.ContainsKey(a.Machine.Models[j.Model].Via));
-                    if (!watch || dry || cts.IsCancellationRequested) break;
-                    try { await Task.Delay(2000, cts.Token); } catch (OperationCanceledException) { break; }
-                    continue;
+                    if (!watch || dry || cts.IsCancellationRequested) return false;
+                    if (keep != null)
+                    {
+                        // Someone else's call may be running, or one was started from another console: that is waited on as well.
+                        var on = down.Select(d => $"{d.Key}, which cannot be called and is tried again at {(d.Value + TryAgainAfter).ToLocalTime():HH:mm}")
+                            .Concat(a.Calls().Where(RunningElsewhere).Select(c => $"{c.Role} on {c.Target}, running in another console")).ToList();
+                        if (onPeople is { Count: > 0 })
+                            on.Add($"you: {string.Join(", ", onPeople.Take(12).Select(p => p.Id))}{(onPeople.Count > 12 ? $" and {onPeople.Count - 12} more" : "")}");
+                        string why = leftForDown ? "What is ready cannot be run." : "Nothing is ready.";
+                        string? before = Persistent.Status(a);
+                        bool begins = keep.Rests(why, on);
+                        // The board says so now: the state may not be read again for a while.
+                        if (Persistent.Status(a) != before)
+                            using (a.Lock()) Board.Write(a, ready, running.Values, notes);
+                        if (begins)
+                            log.WriteLine($"  rests   {why}{(on.Count > 0 ? $" Waiting on: {string.Join("; ", on)}." : "")}");
+                        if (leftForDown) keep.Blocked(string.Join(", ", down.Keys.OrderBy(x => x)));
+                    }
+                    try { await (keep?.Pause(cts.Token) ?? Task.Delay(Persistent.LookEvery, cts.Token)); } catch (OperationCanceledException) { return false; }
+                    return true;
                 }
 
+                keep?.Working();
                 // A call can run for many minutes. What a person records meanwhile is taken up without waiting for it to end.
                 if (!cts.IsCancellationRequested)
                 {
-                    var tick = Task.Delay(2000);
-                    if (await Task.WhenAny(running.Keys.Cast<Task>().Append(tick)) == tick) continue;
+                    var tick = Task.Delay(Persistent.LookEvery);
+                    if (await Task.WhenAny(running.Keys.Cast<Task>().Append(tick)) == tick) return true;
                 }
                 var finished = await Task.WhenAny(running.Keys);
                 var j = running[finished];
@@ -367,17 +416,50 @@ static class Scheduler
                     using (a.Lock()) WriteCall(a.NewCallDir(j.Role, j.Target, j.Model), j, could, 0, "");
                 }
                 done++;
+                return true;
             }
+
+            while (true)
+            {
+                try { if (!await Round()) break; }
+                catch (Exception e) when (keep != null && e is IOException or UnauthorizedAccessException or EspalierError)
+                {
+                    // A file was held by another program for a moment, or was saved half written. A run that is to go on for
+                    // days does not end for it. Its calls go on, and what they reply is taken at a look that succeeds.
+                    string trouble = $"The state could not be read or brought up to date: {T.OneLine(e.Message)}";
+                    if (keep!.Trouble(trouble)) log.WriteLine($"  note    {trouble} It is tried again at each look.");
+                    if (running.Count == 0)
+                    {
+                        if (cts.IsCancellationRequested) break;
+                        if (heedStop && File.Exists(a.Rel(StopFile))) { stopping = true; break; }
+                        if (keep.Ends(false) is { } ends) { stopping = true; because = $"because {ends}"; break; }
+                        keep.Rests(trouble, new List<string>());
+                    }
+                    await Task.Delay(Persistent.LookEvery);
+                }
+            }
+        }
+        catch (Exception e) when (keep != null)
+        {
+            log.WriteLine($"\nThe run ended on an error: {e}");
+            keep.Send($"the run ended on an error: {T.OneLine(e.Message)}");
+            throw;
         }
         finally
         {
+            keep?.Ended();
             Console.CancelKeyPress -= onCancel;
             if (ollama is { HasExited: false }) { try { ollama.Kill(true); } catch (InvalidOperationException) { } }
         }
         if (stopping)
         {
             try { File.Delete(a.Rel(StopFile)); } catch (IOException) { }
-            log.WriteLine($"\n{done} calls. Stopped as asked. What is left is ready at the next run. What is waiting on whom: {a.Rel("board.md")}");
+            log.WriteLine($"\n{done} calls. Stopped {because}. What is left is ready at the next run. What is waiting on whom: {a.Rel("board.md")}");
+            return 0;
+        }
+        if (keep != null)
+        {
+            log.WriteLine($"\n{done} calls. Stopped from its console. What is left is ready at the next run. What is waiting on whom: {a.Rel("board.md")}");
             return 0;
         }
         if (!dry) log.WriteLine($"\n{done} calls. {(leftForDown ? $"Stopped early: what is left needs {string.Join(", ", down.Keys)}, which could not be called." : "Nothing more is ready.")} What is waiting on whom: {a.Rel("board.md")}");

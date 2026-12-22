@@ -813,6 +813,27 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
 145. What the owner decides about an issue, a guess or a piece goes into the record the
      stand-in is given, beside what the stand-in had said.
      Rules 140 to 145 have been run with scripted replies only, not on a model.
+146. A persistent run (`run --persist`) rests when nothing is ready, in place of ending. A
+     rest makes no call and uses no model. It ends when it is asked to stop, or at the time
+     or the kept build that `--until` names. In the trial application's overnight run, a
+     session had started the run again nine times.
+147. While it rests, a run looks every two seconds at the times of the few files that change
+     when a person says something, and reads the whole state every thirty seconds, or at
+     once when one of them changed. Reading a state the size of the trial application's
+     every two seconds kept nearly half a processor core busy.
+148. Every run reads `roles.md` again when it is saved, so that a change to who holds a
+     role, or to the `ask` or `wait` line, holds from its next look. Before this it held
+     from the next run, and a persistent run may go on for days.
+149. A state file that cannot be read for a moment, because another program holds it, does
+     not end a persistent run. It says so once and looks again.
+150. A persistent run sends a notice, through the command on the `NOTIFY` line of
+     `machine.md`, when something begins to wait for a person, when a build is kept, when
+     nothing can run because a tool cannot be called, and when it ends on an error. Notices
+     of what waits are a minute apart at the least, and what waited when it began sends
+     none. The text is cut to letters, digits and plain marks, since a model wrote part of
+     it and it goes on a command line. With no such line, nothing is sent.
+     Rules 146 to 150 have been run with scripted replies only, not on a model.
+
 151. The page has the pieces, the history and a search beside its other views, and whatever
      a text names that has a page is a link. They only read. A piece says where it stands
      and what holds it back, in words, and nothing there passes or fails it. The trial

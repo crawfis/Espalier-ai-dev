@@ -1,0 +1,284 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Espalier;
+
+/// <summary>
+/// A run that rests when nothing is ready, in place of ending. While it rests it makes no call and uses no model: it
+/// looks at the state files, and goes on when something has become ready. This holds what such a run has beside the
+/// scheduler's own loop: when it ends, what it says it is doing, its log, and the notices it sends.
+/// </summary>
+class Persistent
+{
+    /// <summary>What the run is doing now, for the board and the answering page. It is there only while the run goes.</summary>
+    public const string StatusFile = "run.md";
+    /// <summary>What the run printed, with the time of each line. Each run adds to it.</summary>
+    public const string LogFile = "run.log";
+
+    /// <summary>How often a run looks at the state again while it rests or its calls run.</summary>
+    public static TimeSpan LookEvery = TimeSpan.FromSeconds(2);
+    /// <summary>
+    /// While it rests, the whole state is read again this often. In between only the times of a few files are looked at:
+    /// reading the state of a large application every two seconds kept half a processor busy.
+    /// </summary>
+    public static TimeSpan ReadEvery = TimeSpan.FromSeconds(30);
+    /// <summary>Notices are sent no closer together than this. What comes up in between goes into the next one.</summary>
+    public static TimeSpan NoticeGap = TimeSpan.FromMinutes(1);
+    /// <summary>The self-check takes the notices here, in place of the command.</summary>
+    public static Action<string>? Taken;
+
+    readonly App _app;
+    readonly string _started = T.Now();
+    string _resting = "", _wrote = "", _trouble = "", _blocked = "";
+    HashSet<string>? _known;
+    readonly List<(string Id, string About)> _new = new();
+    DateTime _lastNotice = DateTime.MinValue;
+
+    public DateTimeOffset? Until { get; init; }
+    public bool UntilKept { get; }
+
+    public Persistent(App a, string? until = null)
+    {
+        _app = a;
+        if (string.IsNullOrWhiteSpace(until)) return;
+        UntilKept = until.Trim().Equals("kept", StringComparison.OrdinalIgnoreCase);
+        if (!UntilKept) Until = When(until, DateTimeOffset.Now);
+    }
+
+    /// <summary>A time of day, which is the next one to come, or a date with a time.</summary>
+    public static DateTimeOffset When(string until, DateTimeOffset now)
+    {
+        string s = until.Trim();
+        if (Regex.IsMatch(s, @"^\d{1,2}:\d{2}$") && TimeSpan.TryParseExact(s, @"h\:mm", CultureInfo.InvariantCulture, out var time))
+        {
+            var at = now.Date + time;
+            if (at <= now.DateTime) at = at.AddDays(1);
+            return new DateTimeOffset(at, TimeZoneInfo.Local.GetUtcOffset(at));
+        }
+        if (DateTime.TryParseExact(s.Replace('T', ' '), "yyyy-MM-dd H:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+        {
+            if (day <= now.DateTime) throw new EspalierError($"--until {s} has already passed.");
+            return new DateTimeOffset(day, TimeZoneInfo.Local.GetUtcOffset(day));
+        }
+        throw new EspalierError($"--until takes a time such as 07:00, a date and time such as \"2026-12-24 07:00\", or kept. It was given: {s}");
+    }
+
+    /// <summary>Why the run ends now, or null while it goes on.</summary>
+    public string? Ends(bool keptOne) =>
+        UntilKept && keptOne ? "a build was kept, which this run was to go on until"
+        : Until is { } u && DateTimeOffset.Now >= u ? $"it is {u:HH:mm}, which this run was to go on until" : null;
+
+    // ---------- what it is doing ----------
+
+    string Says => Until is { } u ? $" until {u:yyyy-MM-dd HH:mm}" : UntilKept ? " until a build is kept" : " until it is stopped";
+
+    /// <summary>Calls are running, or have just been started.</summary>
+    public void Working()
+    {
+        _resting = "";
+        Write("working", new List<string>());
+    }
+
+    /// <summary>Nothing can be started and nothing runs. Returns true when the run has only now come to rest.</summary>
+    public bool Rests(string why, List<string> waitingOn)
+    {
+        bool begins = _resting.Length == 0;
+        if (begins) _resting = T.Now();
+        Write($"resting since {_resting}", new List<string> { $"WHY: {why}" }.Concat(waitingOn.Select(w => $"WAITING ON: {w}")).ToList());
+        return begins;
+    }
+
+    /// <summary>The files that change when a person says something, a call ends, or the run is asked to stop.</summary>
+    static readonly string[] Telling = { "ledger.md", "roles.md", "description.md", "owner.md", Scheduler.StopFile };
+
+    string Stamp() => string.Join("|", Telling.Select(f => new FileInfo(_app.Rel(f))).Select(f => f.Exists ? $"{f.LastWriteTimeUtc.Ticks} {f.Length}" : "-"));
+
+    string _stamp = "";
+
+    /// <summary>Taken before the state is read, so that what changes while it is being read is seen as a change.</summary>
+    public void Reading() => _stamp = Stamp();
+
+    /// <summary>Waits until one of those files changes, the run is to end, or it is time to read the whole state again.</summary>
+    public async Task Pause(CancellationToken ct)
+    {
+        var clock = Stopwatch.StartNew();
+        do await Task.Delay(LookEvery, ct);
+        while (clock.Elapsed < ReadEvery && Stamp() == _stamp && Ends(false) == null);
+    }
+
+    void Write(string state, List<string> more)
+    {
+        var lines = new List<string> { $"RUN: going since {_started},{Says}", $"PROCESS: {Environment.ProcessId}", $"STATE: {state}" }.Concat(more).ToList();
+        string text = string.Join("\n", lines);
+        if (text == _wrote) return;
+        // The board or the page may be reading it in this moment. It is written at the next look then.
+        try { T.WriteText(_app.Rel(StatusFile), text); _wrote = text; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>The run is over: its status is taken away, and the board is written once more without it.</summary>
+    public void Ended()
+    {
+        try
+        {
+            File.Delete(_app.Rel(StatusFile));
+            using var one = _app.Lock();
+            var notes = new List<string>();
+            Board.Write(_app, Flow.Ready(_app, notes), Array.Empty<Job>(), notes);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or EspalierError) { }
+    }
+
+    /// <summary>
+    /// What a persistent run going in this application is doing, in one line for the board and the page: null when none
+    /// is going. What a run left behind that was cut off is not taken for one that goes.
+    /// </summary>
+    public static string? Status(App a)
+    {
+        var l = T.Read(a.Rel(StatusFile));
+        if (!int.TryParse(T.Get(l, "PROCESS"), out int pid) || (pid != Environment.ProcessId && !Scheduler.Alive(pid))) return null;
+        string state = T.Get(l, "STATE") ?? "";
+        string line = $"A persistent run is {T.Get(l, "RUN")}. ";
+        if (!state.StartsWith("resting")) return line + "Calls are running.";
+        var on = T.All(l, "WAITING ON");
+        return line + $"It is {state}. {T.Get(l, "WHY")}{(on.Count > 0 ? $" Waiting on: {string.Join("; ", on)}." : "")}";
+    }
+
+    /// <summary>What waits for a person now: points, issues and pieces, each with what it is about. The board lists the same ones.</summary>
+    public static List<(string Id, string About)> OnPeople(App a)
+    {
+        var l = a.Points().Where(p => Board.Stage(p) is "asked" or "confirm" or "question").Select(p => (p.Id, p.About)).ToList();
+        l.AddRange(a.Issues().Where(i => i.State == "asked" && StandInWork.For(a, i) == null).Select(i => (i.Id, i.About)));
+        l.AddRange(a.Nodes().Where(n => StandInWork.RanOut(n) && StandInWork.For(a, n) == null).Select(n => (n.Piece, "no version was good enough")));
+        return l;
+    }
+
+    // ---------- trouble ----------
+
+    /// <summary>
+    /// The state could not be read or brought up to date: a file was held by another program, or was saved half
+    /// written. A run that is to go on for days does not end for it. Returns true when this has not been said yet.
+    /// </summary>
+    public bool Trouble(string message)
+    {
+        bool isNew = message != _trouble;
+        _trouble = message;
+        return isNew;
+    }
+
+    // ---------- notices ----------
+
+    /// <summary>Notes what has begun to wait for a person since the last look, and says so. What waited when the run began is not news.</summary>
+    public void Look(List<(string Id, string About)> waits)
+    {
+        var now = waits.Select(w => w.Id).ToHashSet();
+        if (_known != null) _new.AddRange(waits.Where(w => !_known.Contains(w.Id)));
+        // One that was answered and is put to them again later is news again.
+        _known = now;
+        _new.RemoveAll(w => !now.Contains(w.Id));
+        if (_new.Count == 0 || DateTime.UtcNow - _lastNotice < NoticeGap) return;
+        var ids = _new.DistinctBy(w => w.Id).ToList();
+        string about = T.OneLine(ids[0].About);
+        Send(ids.Count == 1 ? $"{ids[0].Id} waits for you: {about}"
+            : $"{ids.Count} things wait for you: {string.Join(", ", ids.Take(12).Select(w => w.Id))}{(ids.Count > 12 ? $" and {ids.Count - 12} more" : "")}");
+        _lastNotice = DateTime.UtcNow;
+        _new.Clear();
+    }
+
+    /// <summary>Everything that is ready needs a tool that cannot be called. Said once, until something runs again.</summary>
+    public void Blocked(string tools)
+    {
+        if (tools == _blocked) return;
+        _blocked = tools;
+        if (tools.Length > 0) Send($"nothing can run, because {tools} cannot be called");
+    }
+
+    /// <summary>
+    /// Runs the command on the NOTIFY line of machine.md, with one line of text as its last argument. Nothing waits for
+    /// it, and what goes wrong in it is only logged. Espalier itself sends nothing anywhere.
+    /// </summary>
+    public void Send(string text)
+    {
+        string line = Plain($"{_app.Name}: {text}");
+        if (Taken != null) { Taken(line); return; }
+        var command = Split(_app.Machine.Setting("NOTIFY", ""));
+        if (command.Count == 0) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var psi = new ProcessStartInfo(command[0]) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, WorkingDirectory = _app.Home };
+                foreach (string x in command.Skip(1).Append(line)) psi.ArgumentList.Add(x);
+                foreach (string k in _app.Machine.List("STRIP", Callers.DefaultStrip)) psi.Environment.Remove(k);
+                using var p = Process.Start(psi);
+                if (p == null) return;
+                p.StandardInput.Close();
+                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+                try { await p.WaitForExitAsync(limit.Token); }
+                catch (OperationCanceledException) { p.Kill(true); Log?.WriteLine("  note    The NOTIFY command had not ended after a minute, and was ended."); return; }
+                if (p.ExitCode != 0) Log?.WriteLine($"  note    The NOTIFY command ended with exit code {p.ExitCode}.");
+            }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+            {
+                Log?.WriteLine($"  note    The NOTIFY command could not be run: {e.Message}");
+            }
+        });
+    }
+
+    public TextWriter? Log;
+
+    /// <summary>
+    /// The text of a notice, kept to letters, digits and plain marks, and to 200 characters. A model wrote part of it,
+    /// and it is put on a command line: a batch file or a shell would act on a quote, a percent sign or an ampersand.
+    /// </summary>
+    public static string Plain(string text)
+    {
+        string s = Regex.Replace(Regex.Replace(text, @"[^\p{L}\p{Nd} .,:/?_-]", " "), " {2,}", " ").Trim().TrimStart('-', '/');
+        return s.Length > 200 ? s[..197].TrimEnd() + "..." : s;
+    }
+
+    /// <summary>A command line taken apart at its spaces, with what is in double quotes kept whole.</summary>
+    public static List<string> Split(string command) =>
+        Regex.Matches(command, "\"([^\"]*)\"|(\\S+)").Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).Where(x => x.Length > 0).ToList();
+
+    // ---------- the log ----------
+
+    /// <summary>What the run prints, on the console and in run.log. In the log each line begins with its time.</summary>
+    public sealed class Tee : TextWriter
+    {
+        readonly TextWriter _console;
+        readonly StreamWriter _file;
+        readonly object _one = new();
+
+        public Tee(TextWriter console, string file)
+        {
+            _console = console;
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            // Opened so that the page, or an editor, can read it while the run goes.
+            _file = new StreamWriter(new FileStream(file, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete), new UTF8Encoding(false)) { AutoFlush = true };
+        }
+
+        public override Encoding Encoding => Encoding.UTF8;
+        public override void Write(char value) => Write(value.ToString());
+        public override void Write(string? value) { if (value != null) WriteLine(value.TrimEnd('\r', '\n')); }
+
+        public override void WriteLine(string? value)
+        {
+            lock (_one)
+            {
+                _console.WriteLine(value);
+                foreach (string l in (value ?? "").Replace("\r\n", "\n").Split('\n'))
+                    if (l.Trim().Length > 0)
+                        try { _file.WriteLine($"{T.Now()}  {l.TrimEnd()}"); } catch (Exception e) when (e is IOException or ObjectDisposedException) { }
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) lock (_one) _file.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+}

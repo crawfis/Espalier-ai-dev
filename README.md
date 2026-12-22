@@ -160,6 +160,7 @@ cd <the application's folder>
 .espalier\espalier run --only cataloger       read the platform, if its pack has no catalog yet
 .espalier\espalier ask                        say what you want built, and answer its questions
 .espalier\espalier call surveyor app          then go on, one role at a time
+.espalier\espalier run --persist              or leave it to run: it rests when nothing is ready
 ```
 
 `<espalier>` is the folder this repository is in. `START.md` takes each of these steps in

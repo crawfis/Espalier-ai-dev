@@ -295,6 +295,11 @@ chose "owner line": a line in ledger.md, like every other owner action.
     decided. The owner chose, on 2026-12-22, that it does so at every setting and overturns
     only what goes against their record.
 
+74. An application may hold `run.md`, which says what a persistent run is doing and is there
+    only while it goes, and `run.log`, what such runs printed. The first line of the board
+    says the same as `run.md`. `machine.md` may have a `NOTIFY` line. The owner chose, on
+    2026-12-22, that notices go through a command they name.
+
 With the pieces on the page, on 2026-12-22, choosing a version and having a piece built
 again became buttons there, and the history showed neither.
 

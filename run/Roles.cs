@@ -1294,6 +1294,14 @@ static class Roles
                 T.Remove(n.L, "CHOSEN"); T.Remove(n.L, "EVIDENCE"); T.Remove(n.L, "STALE BECAUSE"); T.Remove(n.L, "STATE BEFORE");
                 T.Remove(n.L, "REVISED"); T.Remove(n.L, Flow.StaleFor); T.Remove(n.L, Flow.Tried);
                 if (revised != null) T.Set(n.L, "REVISED", revised);
+                // Its code is still in src, whatever the new spec says: that version is what the next one is chosen in place
+                // of. Without the line the next would pass for a first build, and no piece that calls it would be told.
+                T.Remove(n.L, Node.InSrc); T.Remove(n.L, Node.CompareAgain);
+                if (specWas != null && T.Get(specWas, Node.InSrc) is { Length: > 0 } inSrc)
+                {
+                    T.Set(n.L, Node.InSrc, inSrc);
+                    T.Set(n.L, Node.CompareAgain, "its spec was written again");
+                }
                 foreach (string kept in specWas == null ? new List<string>() : T.All(specWas, Flow.StaleFor)) T.Add(n.L, Flow.StaleFor, kept);
                 // It has been written again, so a guess Espalier held that it still fits as it was is over.
                 foreach (var held in specWas == null ? new() : a.Items("flags", "F").Where(x => T.Get(x.L, "BY") == "Espalier" && T.Get(x.L, "ON") == n.Piece && T.Get(x.L, "STATE") == "held").ToList())

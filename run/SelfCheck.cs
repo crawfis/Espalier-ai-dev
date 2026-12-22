@@ -2215,6 +2215,49 @@ static class SelfCheck
         }
         Check(committed34, "a kept build of the whole application is committed, with the state and each piece's src folder and without what a build writes, and its record names the commit");
 
+        // A piece whose spec is written again keeps the word on what is in src, so its next version is chosen in place of
+        // that one, and the pieces that call it are told, whichever spec in the reply was the one asked for.
+        string? was34 = T.Get(N("tree/well/stone").L, Node.InSrc);
+        N("tree/well").Set("STATE", "stale");
+        var again34 = new Job("decomposer", "tree/well", "s-opus", "revise");
+        string File34(string path, IEnumerable<string> lines) => $"=== FILE: {path} ===\n{string.Join("\n", lines)}\n=== END FILE ===\n";
+        string rewrote34 = Roles.Apply(a, again34,
+            File34("tree/well/stone/spec.md", Leaf("well/stone", "chosen", $"{Node.InSrc}: well/stone/v1")) +
+            File34("tree/well/spec.md", new[] { "PIECE: well", "PURPOSE: Hold water.", "OFFERS: water", "USES: piece well/stone : its wall", "USES: piece well/rope : its rope", "SETS: 1 version : it is assembled from its pieces" }),
+            a.NewCallDir("decomposer", "tree/well", "s-opus"));
+        stone = N("tree/well/stone");
+        Check(rewrote34.StartsWith("ok") && stone.State == "draft" && was34 is { Length: > 0 } && was34 != "well/stone/v1" && T.All(stone.L, Node.InSrc).SequenceEqual(new[] { was34 }) && T.Get(stone.L, Node.CompareAgain) != null
+              && !Flow.InPlace(a, stone) && T.Get(N("tree/well").L, Node.InSrc) == "well/v1",
+            "a spec written again keeps the line that says which version is in its src folder, whatever the role wrote there, and several versions of it are compared again");
+        List<string> Raised34(string version) => a.Issues().Where(i => T.Get(i.L, "FOUND BY") == $"Espalier, when well/stone/{version} was chosen").Select(i => string.Join(",", i.On)).OrderBy(p => p).ToList();
+        void Next34(string version, string sees)
+        {
+            Version("tree/well/stone", version, "s-opus", "RAN: built and ran on one well", $"{Node.CallersSee}: {sees}", $"{Node.RefersTo}: src");
+            Chosen("tree/well/stone", version);
+            Flow.TidySrc(a);
+        }
+        Next34("v5", "Lift takes one hand again");
+        Next34("v6", "NOTHING. What it offers is unchanged; only its example differs");
+        Next34("v7", "NOTHING except that Lift is slower");
+        Check(Raised34("v5").SequenceEqual(new[] { "bucket", "pail" }) && Raised34("v6").Count == 0 && Raised34("v7").SequenceEqual(new[] { "bucket", "pail" }),
+            "the pieces that call a piece built from a spec written again are given an issue as any others are; a builder that says NOTHING and why raises none, and one that names an exception does");
+        Check(new[] { "NOTHING", "nothing", "NONE.", "NOTHING Surface file: surface.md (unchanged)", "Nothing: the same members" }.All(Node.SeesNothing)
+              && !new[] { "", "Nothing else differs, and Lift is gone", "Lift is gone", "NOTHING, but Lift is slower", "Nothings are read" }.Any(Node.SeesNothing),
+            "callers see nothing where the builder's line begins with that word on its own, and not where the word is only part of a sentence");
+        foreach (var i in a.Issues().Where(ByEspalier).Where(i => i.Open)) i.Set("STATE", "dropped");
+        // An issue in two systems is seen to be gone only when the whole application is tried, and the board says so.
+        Chosen("tree/well", "v1");
+        var both34 = a.NewIssue("The wall and the pail do not agree.", "examiner on extra", "", new[] { "well/stone", "pail" }, "", "");
+        var one34 = a.NewIssue("The wall leans.", "examiner on well", "", new[] { "well/stone" }, "", "");
+        foreach (var i in new[] { both34, one34 }) { T.Set(i.L, "WEIGHT", "minor"); T.Set(i.L, "ROUNDS", "1"); i.Set("STATE", "fix"); }
+        string board34 = Board.Write(a, new List<Job>(), new List<Job>(), new List<string>());
+        bool says34 = board34.Contains($"{both34.Id} (built, and looked at again when the application is published, minor)") && board34.Contains($"{one34.Id} (being fixed, minor)");
+        N("tree/pail").Set("STATE", "bound");
+        bool notYet34 = !Flow.WaitsForPublish(a, both34);
+        N("tree/pail").Set("STATE", "chosen");
+        Check(says34 && notYet34, "the board says that an issue fixed in two systems waits for the application to be published, once every piece it names is built, and that any other is being fixed");
+        foreach (var i in new[] { both34, one34 }) i.Set("STATE", "dropped");
+
         // 35. The stand-in. A point the owner's setting does not put to them, or one that has waited longer than the wait
         // line, is answered by a model as the owner would, from their record. Its answer is read back and pushed back on as
         // theirs would be, built on, and listed for them. A system is not split while a walk-through traced through it waits.

@@ -306,3 +306,10 @@ again became buttons there, and the history showed neither.
 75. The ledger carries an owner line for a version chosen by hand, `chose <version> by
     hand`, and for a piece the owner had built again, `to be built again: <their words>`.
     The commands `choose` and `stale` write the same lines.
+
+After the first run on `src` folders, on 2026-12-22.
+
+76. `IN SRC` stays on a spec that is written again, with `COMPARE AGAIN`, whichever role
+    wrote it and whichever spec the call was for. Before this the line was lost with the
+    old text, and came back when the next version was put in `src`. `CALLERS SEE:
+    NOTHING` may be followed by why.

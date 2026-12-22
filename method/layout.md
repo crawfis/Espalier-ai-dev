@@ -463,7 +463,7 @@ NOT USED: <members the spec names that it did not call, and why>
 ASSUMES: <point id>=<answer taken>      one line per guess or per answer built
 FLAGS: <flag ids>
 RAN: <what was built and run, and the result>      or NOT RUN : <what stopped the builder>
-CALLERS SEE: <what a piece that uses it sees differently from the version it replaces>      or NOTHING, or not said
+CALLERS SEE: <what a piece that uses it sees differently from the version it replaces>      or NOTHING, with or without why, or not said
 REFERS TO: src                          kept by Espalier: its code refers to the src folders of the pieces it uses. Without it, to numbered versions
 MADE OF: <version path>                 kept by Espalier, on the application: one line per piece, the version in its src folder when it was built
 COMMIT: <commit>                        kept by Espalier, on the application: the git commit made when this build was kept

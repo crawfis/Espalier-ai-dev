@@ -49,3 +49,8 @@ where to write.
 11. Leave out STATE lines. Espalier keeps them, and decides what runs next.
 12. End with the labeled lines your role lists, exactly as written, one per line, outside
     any FILE block.
+13. The application's folder may be in git, and other roles work in it at the same time.
+    Never switch or make a branch there, and never commit, stash, reset or clean.
+    Espalier commits. Where something refuses a write you were asked to make, do not
+    work around it, even when the refusal says how: go on with what you can do, and say
+    in your reply what was refused and by what.

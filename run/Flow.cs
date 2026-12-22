@@ -592,6 +592,15 @@ static class Flow
         n.Key == "tree" || (i.On.Count > 0 && i.On.All(p => "tree/" + p == n.Key || ("tree/" + p).StartsWith(n.Key + "/", StringComparison.Ordinal)));
 
     /// <summary>
+    /// An issue sent to be fixed in more than one system, whose pieces have all been built since. No system's own trial
+    /// covers it, and the whole application is tried only when it is published, so nothing is being done about it now.
+    /// </summary>
+    public static bool WaitsForPublish(App a, Issue i) =>
+        i.State == "fix" && i.On.Count > 0 && Published(a)
+        && i.On.All(p => a.FindNode(p) is { State: "chosen" })
+        && i.On.Select(p => SystemOf("tree/" + p)).Distinct().Count() > 1;
+
+    /// <summary>
     /// A system is tried on its own the first time it is chosen, again after its own spec is written
     /// again, and again after an issue in it was sent to be fixed. What changes in it for any other
     /// reason is tried with the whole application.
@@ -982,7 +991,7 @@ static class Flow
                 held.Save();
             }
             string? said = T.Get(record, Node.CallersSee) is { } s ? T.OneLine(s).Trim().TrimEnd('.') : null;
-            if (said != null && said.Equals("NOTHING", StringComparison.OrdinalIgnoreCase)) continue;
+            if (said != null && Node.SeesNothing(said)) continue;
             string see = said is { Length: > 0 }
                 ? $"its builder said a piece that calls it sees this: {said}."
                 : "its builder did not say what a piece that calls it sees.";

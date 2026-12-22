@@ -285,7 +285,7 @@ static class Board
         {
             H("Issues");
             foreach (var i in inHand)
-                L($"- {i.Id} ({(i.State == "found" ? "being weighed" : $"being fixed, {i.Weight}")}): {What(i)}{Where(i)}{Seen(i)}");
+                L($"- {i.Id} ({(i.State == "found" ? "being weighed" : Flow.WaitsForPublish(a, i) ? $"built, and looked at again when the application is published, {i.Weight}" : $"being fixed, {i.Weight}")}): {What(i)}{Where(i)}{Seen(i)}");
             if (later.Count > 0)
             {
                 if (inHand.Count > 0) L();

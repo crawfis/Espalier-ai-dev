@@ -2322,6 +2322,37 @@ static class SelfCheck
         bool freed35 = Flow.Ready(new App(espalier, home35b), new List<string>()).Any(j => j is { Role: "decomposer", Target: "tree/walls" });
         Check(holds35 && freed35, "a system is not broken down while a walk-through traced through it waits for the owner unanswered; the other systems are, and it is once the owner answers; a piece under a system already broken down is not held");
 
+        // 36. What was decided without the owner is a list for them to check, most rested on first. Nothing on it waits,
+        // a held guess included. Leave as is says so in the ledger with the rule as it stood, and the point is on the list
+        // again once its rule changes. On an answer the stand-in gave it is confirming it. A point put to the owner after
+        // the stand-in answered it shows that answer as what is built on until they answer.
+        var guess36 = a.Items("flags", "F").First(f => (T.Get(f.L, "STATE") ?? "held") == "held").Id;
+        var mine36 = a.Points().First(p => Board.Stage(p) == "decided" && p.Last is not { ByStandIn: true });
+        string Check36() => Ask.Respond(a, "GET", "/check", "", "tok", true).Content;
+        string list36 = Check36(), page36 = Ask.Page(a, "tok", true, mine36.Id);
+        int waits36 = a.Points().Count(p => Board.Stage(p) is "asked" or "confirm" or "question");
+        int light36 = list36.IndexOf("Nothing rests on these yet");
+        bool ordered36 = list36.IndexOf($">{guess36}<") is var g36 && g36 > 0 && light36 > g36 && list36.IndexOf($">{mine36.Id}<") > light36;
+        var left36 = Ask.Respond(a, "POST", "/leave", $"token=tok&id={mine36.Id}", "tok", true);
+        bool ledger36 = T.Read(a.Rel("ledger.md")).Any(l => l.EndsWith($"| owner | Tester | {mine36.Id} |  | 0 | left as the {mine36.RaisedByRole} decided it: {T.OneLine(mine36.RuleNow)}"));
+        bool off36 = !Check36().Contains($">{mine36.Id}<") && Ask.Page(a, "tok", true, mine36.Id).Contains("You looked it over and left it as it is");
+        new Point(a, mine36.Id).Set("RULE NOW", "A rule that changed after it was looked over.");
+        bool back36 = Check36().Contains($">{mine36.Id}<");
+        Check(ordered36 && page36.Contains("action=\"/leave\"") && page36.Contains($"<title>({waits36}) ") && list36.Contains("The guess is right") && list36.Contains("uses the piece it was made on")
+              && left36.Location == $"/check?done={mine36.Id}.left" && ledger36 && off36 && back36 && new Point(a, mine36.Id).Decided,
+            "what was decided without the owner is a list to check, most rested on first, and a held guess is on it and does not wait; leave as is is a line in the ledger with the rule as it stood, decides nothing, and the point is on the list again once its rule changes");
+        var d36 = D35();
+        var stood36 = d36.Points().First(p => Board.Stage(p) == "decided" && p.Last is { ByStandIn: true });
+        bool listed36 = Ask.Respond(d36, "GET", "/check", "", "tok", true).Content.Contains($">{stood36.Id}<");
+        int confirmed36 = T.Read(d36.Rel("ledger.md")).Count(l => l.EndsWith("left as the stand-in answered it"));
+        Ask.Respond(d36, "POST", "/leave", $"token=tok&id={stood36.Id}&back=check", "tok", true);
+        var put36 = d36.Points().First(p => p.PutToOwner.Length > 0 && p.Last is { ByStandIn: true });
+        string asked36 = Ask.Page(d36, "tok", true, put36.Id);
+        Check(listed36 && new Point(d36, stood36.Id).State == "answered" && T.Read(d36.Rel("ledger.md")).Count(l => l.EndsWith("left as the stand-in answered it")) == confirmed36 + 1
+              && !Ask.Respond(d36, "GET", "/check", "", "tok", true).Content.Contains($">{stood36.Id}<")
+              && asked36.Contains($"Built on until you answer:</b> {put36.RuleNow}") && asked36.Contains("Sure: ") && asked36.Contains("action=\"/leave\""),
+            "the stand-in's answers are on the list to check, and leave as is confirms one; a point put to the owner after the stand-in answered it shows that answer as what is built on until they answer");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");

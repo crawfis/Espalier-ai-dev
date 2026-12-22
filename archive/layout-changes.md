@@ -278,3 +278,11 @@ nothing, just decide" to "only critical or architectural issues" to "all major d
     An answer may be given `BY: stand-in (<model>)`, with `FROM`, `SURE` and `WHY`, and a
     `REPLY` line once it has replied to an objection. The owner's words on waiting: "System A
     shouldn't block System B in waiting for an answer about System A."
+
+With the page's views in use, the list to check what was decided without the owner was
+built as designed on 2026-12-21. Asked what leaving one as it is should record, the owner
+chose "owner line": a line in ledger.md, like every other owner action.
+
+72. The ledger may carry an owner line `left as <who> decided it: <rule>`, for a point
+    the owner looked over and left as it is. Nothing is written on the point, and the
+    rule on the line is how a change to it puts the point back on the list.

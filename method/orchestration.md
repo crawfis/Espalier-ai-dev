@@ -778,3 +778,12 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
 138. A system's own breakdown waits while a walk-through traced through it waits for a
      person unanswered. The other systems go on. The owner's words: "System A shouldn't
      block System B in waiting for an answer about System A."
+139. What was decided without the owner is a list for them to check: a detail decided at
+     what was proposed, what the overseer decided, the stand-in's answers, and the
+     guesses held. Nothing on it waits, a guess included, and it is in order of how much
+     rests on each: the specs and versions that name a point, and the pieces that use
+     the piece a guess was made on. Leaving one as it is is a line in the ledger with the
+     rule as it stood. It decides nothing, and the point is on the list again once its
+     rule changes. On the stand-in's answer it is confirming it (rule 136). In the trial
+     application 220 points had been decided without the owner and 73 guesses were held.
+     Specs rested on 140 of those points, and on 80 nothing did (tenets 3 and 7).

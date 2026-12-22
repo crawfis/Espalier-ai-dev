@@ -194,6 +194,8 @@ static partial class Ask
         .took i { position:absolute; inset:0 auto 0 0; border-radius:4px; background:var(--accent); } .took.long i { background:var(--warn); } .took u { position:absolute; top:-.2rem; bottom:-.2rem; width:2px; background:var(--ink); }
         .mode { display:flex; flex-wrap:wrap; gap:.4rem 1rem; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:.7rem 1rem; margin:0 0 1rem; max-width:none; }
         .mode p { margin:0; flex:1 1 30rem; } .mode button { margin:0; } form.mode { margin:0 0 1rem; }
+        ul.check { list-style:none; padding:0; margin:.4rem 0; } ul.check li { padding:.6rem 0; border-top:1px solid var(--line); } ul.check li p { margin:.25rem 0; }
+        ul.check form { margin:.3rem 0 0; display:flex; gap:1rem; align-items:center; }
         ul.ready li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.3rem 1rem; padding:.35rem 0; border-bottom:1px solid var(--line); } ul.ready form { margin:0; } ul.ready button { margin:0; padding:.25rem .7rem; font-size:.9rem; }
         dl.record { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:.2rem 1rem; } dl.record dt { margin:0; }
         ol.log { list-style:none; padding:0; font-size:.92rem; } ol.log li { padding:.3rem 0; border-top:1px solid var(--line); }

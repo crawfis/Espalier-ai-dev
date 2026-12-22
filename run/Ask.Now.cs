@@ -38,6 +38,16 @@ static partial class Ask
             sb.Append($"<p>{Count(asked.Count, "issue")} {(asked.Count == 1 ? "waits" : "wait")} on you: {E(string.Join(", ", asked.Select(i => i.Id)))}. They are listed in full in <a href=\"/files/board\">the board</a>.</p>\n");
         sb.Append("</section>\n");
 
+        // What was decided without the person. Nothing waits on it, and the most rested on comes first.
+        var toCheck = Items(points, held).Where(i => i.Group == "check").ToList();
+        if (toCheck.Count > 0)
+        {
+            var rest = Resting(a, toCheck.Select(i => i.Id), held);
+            sb.Append($"<section class=\"card\"><h2>To check</h2>\n<p>{Count(toCheck.Count, "thing")} decided without you. Nothing waits on {(toCheck.Count == 1 ? "it" : "them")}. The most rested on:</p>\n<ul>" +
+                      string.Join("", InOrder(toCheck, rest).Take(5).Select(i => $"<li><a href=\"/{i.Id}\"><span class=\"id\">{i.Id}</span>{E(i.Title)}</a><br><span class=\"hint\">{E(Rests(rest[i.Id]))}</span></li>")) +
+                      $"</ul>\n<p><a href=\"/check\">All {toCheck.Count}</a></p></section>\n");
+        }
+
         // The build to try, as the board leads with it.
         var root = a.FindNode("tree");
         if (Flow.LatestKept(a) is { } build && root != null)

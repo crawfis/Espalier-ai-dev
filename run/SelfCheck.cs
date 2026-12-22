@@ -2767,6 +2767,77 @@ static class SelfCheck
               && Get("tree/walls/spec.md", "STATE") == "stale" && Get("tree/walls/spec.md", "STALE BECAUSE") == "Start over." && Last39("to be built again: Start over.") && Get("tree/walls/versions/v1/version.md", "SUPERSEDED").Length > 0,
             "a version of a piece is chosen by hand on its page, an issue is reported in it, and it is sent to be built again, each on the owner's record; what could not be recorded is put back in the box");
 
+        // 40. A run that goes on after the page is closed, started from the page. The page's own run makes way for it.
+        var home40 = Path.Combine(tmp, "ninth");
+        var dir40 = Path.Combine(home40, App.StateFolder);
+        void W40(string file, params string[] lines) => T.Write(Path.Combine(dir40, file.Replace('/', Path.DirectorySeparatorChar)), lines);
+        App D40() => new(espalier, home40);
+        W40("app.md", "APP: ninth", "PACK: ../pack", "CODE: code");
+        W40("description.md", "A tool that draws a maze.");
+        W40("roles.md", "owner: Tester", "framer: s-opus", "answer-writer: s-small", "hold: cataloger");
+        W40("points/P0001/point.md", "POINT: P0001", "RAISED BY: framer on app", "ABOUT: How thick is a wall?", "FOR: owner", "INTERRUPT: no", "PROPOSED: One brick.", "LEVEL: shape", "ROUTE: ask",
+            "RULE NOW: One brick.", "STATE: open", "", "How thick is a wall?", "(a) One brick.", "(b) Two bricks.");
+        void Call40(string result) => W40("calls/0001-framer-app/call.md", "ROLE: framer", "TARGET: app", "MODEL: s-opus", $"STARTED: {T.Now()}", $"NOTE: launched by process {Environment.ProcessId}", $"RESULT: {result}");
+        var look40 = Persistent.LookEvery;
+        Persistent.LookEvery = TimeSpan.FromMilliseconds(50);
+        Persistent.Taken = _ => { };
+        var starts40 = Ask.StartsRun;
+        using var http40 = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        var only40 = new HashSet<string> { "answer-writer" };
+        string? url40 = null, until40 = null;
+        Task<int>? run40 = null;
+        using var close40 = new CancellationTokenSource();
+        var page40 = Ask.Run(D40(), true, only40, 0, false, close40.Token, u => url40 = u.Replace("localhost", "127.0.0.1"), TextWriter.Null);
+        async Task<bool> Soon40(Func<Task<bool>> so)
+        {
+            for (int i = 0; i < 200; i++) { try { if (await so()) return true; } catch (Exception e) when (e is IOException or HttpRequestException) { } await Task.Delay(25); }
+            return false;
+        }
+        await Soon40(() => Task.FromResult(url40 != null && File.Exists(Path.Combine(dir40, ".running"))));
+        Task<string> Get40(string at) => http40.GetStringAsync(url40 + at);
+        string token40 = Regex.Match(await Get40("running"), "name=\"token\" value=\"([0-9a-f]+)\"").Groups[1].Value;
+        async Task<(string To, string Says)> Persist40(string until, string time, string with)
+        {
+            var sent = await http40.PostAsync(url40 + "persist", new FormUrlEncodedContent(new[] { new KeyValuePair<string, string>("token", with), new("until", until), new("time", time) }));
+            return (sent.Headers.Location?.ToString() ?? "", await sent.Content.ReadAsStringAsync());
+        }
+
+        int asked40 = 0;
+        Ask.StartsRun = (_, _) => { asked40++; return () => false; };
+        var stale40 = await Persist40("", "", "old");
+        var never40 = await Persist40("", "25:99", token40);
+        await Task.Delay(200);
+        bool none40 = asked40 == 0 && stale40.Says.Contains("out of date") && never40.Says.Contains("--until takes a time") && never40.Says.Contains("This page runs <b>the roles for answers</b>");
+        var fails40 = await Persist40("", "", token40);
+        bool said40 = await Soon40(async () => await Get40("running") is var p && p.Contains("did not begin") && p.Contains("This page runs <b>the roles for answers</b>") && File.Exists(Path.Combine(dir40, ".running")));
+        Check(none40 && fails40.To == "/running?done=APP.persisting" && said40 && asked40 == 1,
+            "a run that is to outlive the page and does not begin is said not to have, and the page's own run goes on; a page out of date and a time that cannot be read start nothing");
+
+        Ask.StartsRun = (app, until) =>
+        {
+            until40 = until;
+            run40 = Scheduler.Run(D40(), 4, only40, false, TextWriter.Null, keep: new Persistent(app, until));
+            return () => !run40.IsCompleted;
+        };
+        Call40("running");
+        await Persist40("kept", "", token40);
+        await Task.Delay(400);
+        string waits40 = await Get40("running");
+        var single40 = await http40.PostAsync(url40 + "single", new FormUrlEncodedContent(new[] { new KeyValuePair<string, string>("token", token40), new("role", "framer"), new("target", "app"), new("model", "s-opus") }));
+        bool held40 = until40 == null && waits40.Contains("It begins when 1 call running here has finished") && (await single40.Content.ReadAsStringAsync()).Contains("so no call is started here");
+        Call40("ok");
+        bool goes40 = await Soon40(async () => await Get40("now") is var p && p.Contains("A persistent run is going since") && p.Contains("It is resting since") && p.Contains("<a href=\"/P0001\">P0001</a>") && p.Contains("a run is going by itself"));
+        string beside40 = await Get40("running");
+        close40.Cancel();
+        await page40;
+        await Task.Delay(200);
+        bool outlives40 = run40 is { IsCompleted: false } && Persistent.Status(D40()) != null;
+        Owner.Stop(D40());
+        bool ended40 = run40 != null && await Task.WhenAny(run40, Task.Delay(5000)) == run40;
+        Check(held40 && until40 == "kept" && goes40 && beside40.Contains("Stop that run") && !beside40.Contains("action=\"/every\"") && outlives40 && ended40,
+            "a run started from the page waits until the calls running there are done, and no other is started there meanwhile; it takes the place of the page's own, and goes on after the page is closed; Now says since when it rests and what it waits on");
+        (Persistent.LookEvery, Persistent.Taken, Ask.StartsRun) = (look40, null, starts40);
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");

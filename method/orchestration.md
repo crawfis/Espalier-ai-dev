@@ -846,3 +846,9 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      button does what the command does and nothing more, and the page after it says what
      the command would have printed. Before this an issue that waited was only on the
      board, with the command to type.
+153. A persistent run can be started from the page, and goes on after the page is closed.
+     One run goes in an application, so the page's own run makes way: it starts no new
+     call, waits for the ones it has running, and ends. When the other does not begin, the
+     page says so and goes on as before. The page says what a persistent run is doing, in
+     the words the board has. It has been tried on Windows with an application that had
+     nothing ready, not on a model.

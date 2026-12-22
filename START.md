@@ -292,6 +292,8 @@ When the page has nothing left for you, the questions are settled for now. The p
 only the roles that deal with answers, and the outfitter, until you say otherwise. On its
 Running view, **Run every role** has it run whatever becomes ready, as `espalier run`
 would, until you switch it back or close the page. It is off each time the page opens.
+**Leave it running**, below it, starts a run that goes on after you close the page (see
+Leaving it to run).
 **Start now** beside a call that is ready starts that one call, as `espalier call` does.
 The same can be done from the console:
 
@@ -328,7 +330,13 @@ is back from its limit, or anything else becomes ready.
 At a time, or at a kept build, it starts no new call and lets the running ones finish. The
 first lines of `.espalier\board.md` say whether it is working or resting, since when, and
 what it waits on. What it prints is also in `.espalier\run.log`, with times. Open the page
-beside it to answer: the page then records, and the run takes up what you record.
+beside it to answer: the page then records, and the run takes up what you record. **Now**
+says what the run is doing.
+
+On Windows the page can start it: **Leave it running**, in its Running view, with a time or
+a kept build to go on until, if you want one. It waits for the calls the page has running,
+then opens in a console window of its own. The page may be closed after that, and that
+window may not. **Stop that run**, in the same view, ends it cleanly.
 
 Before you leave it, set how much is to wait for you, with the `ask` and `wait` lines of
 `.espalier\roles.md` (see Being asked less). You can change them while it runs. To be told

@@ -394,6 +394,7 @@ static class Program
                 "framer" when a.Has("frame.md") => "revise",
                 "pushback" or "answer-writer" => $"a{FindPoint(a, target).Last?.N ?? 0}",
                 "collision" => Flow.CollisionBatch(a).Key,
+                Flow.StandInName when FindPoint(a, target).Last is { ByStandIn: true, Status: "sent back" } sentBack => $"a{sentBack.N}",
                 "triage" => Flow.IssueBatch(a.Issues().Where(i => i.State == "found").ToList()),
                 _ => "",
             };
@@ -409,6 +410,7 @@ static class Program
             "triage" => Flow.Triage(a)?.Name,
             "architect" => Flow.Architect(a)?.Name,
             "follow-up" => Flow.FollowUp(a)?.Name,
+            Flow.StandInName => Flow.StandIn(a)?.Name,
             _ => a.SeatModels(role).FirstOrDefault()?.Name,
         };
         return new Job(role, target, model ?? throw new EspalierError($"No model holds the {role} seat in roles.md; name one with --model."), variant);
@@ -490,12 +492,16 @@ static class Program
                 $"answer-writer: {Pick("claude-sonnet")}", $"builder: {Pick("claude-sonnet", "codex")}",
                 $"builder small: {Pick("claude-haiku")}", "small plan: 5", $"comparer: {Pick("claude-sonnet")}",
                 $"overseer: {Pick("claude-opus")}", $"outfitter: {Pick("claude-opus")}", $"repair: {Pick("claude-opus")}", "hold: repair", "",
-                $"tech-lead: {owner}", "",
+                $"tech-lead: {owner}", "", "ask: shape", $"stand-in: {Pick("claude-opus")}", "",
                 "A seat holds models from Espalier's machine.md, people, or both. A point marked FOR a seat that holds a",
                 "person waits for that person, and is built on meanwhile. A point for a seat that holds only models is",
                 "settled without anyone. Add seats as the application needs them, for example:   database-designer: claude-opus",
                 "The tech-lead seat answers how the application is built: its language, its tools and its libraries. Give it a",
                 "model in place of a person where the owner should not be asked such things.",
+                "ask: says what still reaches a person. 'shape': every point that changes what the application is. 'critical':",
+                "only the frame, the targets and architecture, the kind of program and its language, and a change to what one",
+                "system offers another. 'nothing': no point. A detail never does. The stand-in answers the rest as the owner",
+                "would, from their record. Add 'wait: 2h' to have it answer, after that long, a point that waits for a person.",
                 "Roles named after 'hold:' are never started by the scheduler; someone starts them by hand.",
                 "The cataloger reads the platform part by part, and the parts are shared out among the models in its seat.",
             });

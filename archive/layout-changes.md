@@ -266,3 +266,15 @@ tenet 23).
     a `.gitignore` written from it. An issue may be found by Espalier, when a version was
     chosen. The owner's word: "We assume this is all merged in Git, so just overwriting
     the source code should be fine."
+
+After a session of Claude stood in for the owner through the trial application's overnight
+run, on 2026-12-21, answering 58 points as the owner would, 17 of them of shape, the
+owner asked for that to be part of the method, with a setting from "ask me
+nothing, just decide" to "only critical or architectural issues" to "all major decisions".
+
+71. `roles.md` may carry `ask:` (`shape`, `critical` or `nothing`), `wait:` (such as `2h`)
+    and a `stand-in` seat. An application may have `owner.md`, with `WHO`, `RECORD` and
+    `STANDING` lines, written by the owner. A point may carry `ASKED` and `PUT TO OWNER`.
+    An answer may be given `BY: stand-in (<model>)`, with `FROM`, `SURE` and `WHY`, and a
+    `REPLY` line once it has replied to an objection. The owner's words on waiting: "System A
+    shouldn't block System B in waiting for an answer about System A."

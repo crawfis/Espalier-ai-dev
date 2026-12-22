@@ -470,6 +470,100 @@ static class Flow
     /// <summary>A system: a piece directly under the application.</summary>
     public static bool IsSystem(Node n) => n.ParentKey == "tree" && !n.IsAlt;
 
+    // ---------- the stand-in ----------
+
+    /// <summary>How an answer by the stand-in begins its BY line, and the name of its role.</summary>
+    public const string StandInName = "stand-in";
+
+    /// <summary>The model that answers as the owner would: the stand-in seat's first, or else the framer's.</summary>
+    public static Model? StandIn(App a) => a.SeatModels(StandInName).FirstOrDefault() ?? a.SeatModels("framer").FirstOrDefault();
+
+    /// <summary>A point of shape: not a detail. A point whose LEVEL line is missing, or says something else, is taken as one, as it has always been asked.</summary>
+    public static bool OfShape(Point p) => !p.Detail;
+
+    /// <summary>
+    /// A point that reaches the person at "ask: critical". It is told by who raised it and where, not by judging it:
+    /// a point of shape from the framer or the architect, from the outfitter for the owner (the kind of program, and
+    /// its language), from a collision check or the overseer, or one that changes what a system offers another.
+    /// </summary>
+    public static bool Critical(Point p) => OfShape(p) && (p.Interrupt || p.RaisedByRole is "framer" or "architect" or "collision" or "overseer"
+                                                           || (p.RaisedByRole == "outfitter" && p.For.Equals("owner", StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>A point that waits for a person and that nobody has answered: not the briefs' rule, not the stand-in.</summary>
+    public static bool WaitsUnanswered(App a, Point p) => p.State == "open" && p.Route == "ask" && !p.ReadsBack && !a.ModelsOnly(p.For)
+                                                          && p.Answers.All(x => x.ByMethod) && Board.StageBefore(p) == "question";
+
+    /// <summary>
+    /// Why the stand-in answers this point now, or null where it does not. It answers a point that waits for a person
+    /// where the ask line of roles.md does not put that point to them, or where it has waited longer than the wait line.
+    /// What reads back the owner's own words, or what the overseer did, stays theirs.
+    /// </summary>
+    public static string? ForStandIn(App a, Point p)
+    {
+        if (!WaitsUnanswered(a, p)) return null;
+        string asks = a.Asks;
+        if (asks == "nothing") return "roles.md says ask: nothing";
+        if (asks == "critical" && !Critical(p)) return "roles.md says ask: critical, and it is not";
+        if (!OfShape(p)) return "it is a detail";
+        if (a.Wait is { } wait && p.AskedAt is { } at && DateTimeOffset.Now - at >= wait)
+            return $"nobody answered it in {(wait.TotalHours >= 1 ? $"{wait.TotalHours:0.#} hours" : $"{wait.TotalMinutes:0} minutes")}";
+        return null;
+    }
+
+    /// <summary>The walk-throughs of a frame, by number, each with the points it is marked with, from the heading Walk-throughs to the next heading.</summary>
+    public static Dictionary<string, List<string>> WalkThroughs(List<string> frame)
+    {
+        var walks = new Dictionary<string, List<string>>();
+        bool inside = false;
+        foreach (var line in frame)
+        {
+            if (line.StartsWith('#')) { inside = Regex.IsMatch(line, @"^#+\s*Walk-throughs", RegexOptions.IgnoreCase); continue; }
+            var m = inside ? Regex.Match(line, @"^\s*(\d+)\.\s+[A-Z][A-Z ,]*\(([^)]*)\)") : Match.Empty;
+            if (m.Success) walks[m.Groups[1].Value] = Regex.Matches(m.Groups[2].Value, @"P\d+").Select(x => x.Value).ToList();
+        }
+        return walks;
+    }
+
+    /// <summary>The words of each walk-through's trace, by its number, from the Traces of an architecture. What is in brackets is left out.</summary>
+    public static Dictionary<string, List<string>> Traces(List<string> architecture)
+    {
+        var traces = new Dictionary<string, List<string>>();
+        bool inside = false;
+        foreach (var line in architecture)
+        {
+            if (line.StartsWith('#')) { inside = Regex.IsMatch(line, @"^#+\s*Traces", RegexOptions.IgnoreCase); continue; }
+            var m = inside ? Regex.Match(line, @"^\s*(\d+)\s*:\s*(.+)$") : Match.Empty;
+            if (m.Success) traces[m.Groups[1].Value] = Regex.Matches(Regex.Replace(m.Groups[2].Value, @"\([^)]*\)", " "), @"[\w][\w.-]*").Select(x => x.Value).ToList();
+        }
+        return traces;
+    }
+
+    /// <summary>
+    /// The systems whose own breakdown waits for a person, by node, each with what it waits for: a walk-through traced
+    /// through the system is marked with a point that waits for a person and that nobody has answered. Waiting on an
+    /// answer about one system holds no other, and the breakdown of the application as a whole waits for none.
+    /// </summary>
+    public static Dictionary<string, string> WalkThroughHolds(App a)
+    {
+        var holds = new Dictionary<string, string>();
+        if (!a.Has("frame.md") || !a.Has("architecture.md")) return holds;
+        var points = a.Points().ToDictionary(p => p.Id);
+        var systems = a.Nodes().Where(IsSystem).ToDictionary(n => n.Piece, n => n.Key);
+        var traces = Traces(T.Read(a.Rel("architecture.md")));
+        var waits = new Dictionary<string, List<string>>();
+        foreach (var (number, ids) in WalkThroughs(T.Read(a.Rel("frame.md"))))
+        {
+            var open = ids.Where(id => points.TryGetValue(id, out var p) && WaitsUnanswered(a, p)).ToList();
+            if (open.Count == 0 || !traces.TryGetValue(number, out var words)) continue;
+            foreach (string key in words.Where(systems.ContainsKey).Select(w => systems[w]).Distinct())
+                (waits.TryGetValue(key, out var l) ? l : waits[key] = new()).Add($"{number} ({string.Join(", ", open)})");
+        }
+        foreach (var (key, walks) in waits)
+            holds[key] = $"{key["tree/".Length..]} is broken down once the walk-throughs traced through it are answered: " +
+                         $"{(walks.Count == 1 ? "walk-through" : "walk-throughs")} {string.Join(", ", walks)}. The other systems go on.";
+        return holds;
+    }
+
     /// <summary>The system a piece belongs to, by its key. Null for the application's own spec.</summary>
     public static string? SystemOf(string key) => key == "tree" || !key.StartsWith("tree/") ? null : string.Join('/', key.Split('/').Take(2));
 
@@ -1217,6 +1311,14 @@ static class Flow
                         T.Set(p.L, "RULE NOW", now);
                         if (last.Deferred) { last.Put("STATUS", "current"); T.Set(p.L, "STATE", "answered"); }
                         else last.Put("STATUS", "read back");
+                        // An answer by the stand-in that a model still objects to after its reply, or that it was unsure
+                        // of, is put to the person all the same, except where they asked to be asked nothing. It is built on meanwhile.
+                        if (last.ByStandIn && a.Asks != "nothing")
+                        {
+                            string why = last.Get("SURE").StartsWith("low", StringComparison.OrdinalIgnoreCase) ? "the stand-in was unsure of its answer"
+                                : last.Replied && last.Objections.Any(o => !o.ReadBack) ? "a model still objects to the stand-in's answer, after its reply" : "";
+                            if (why.Length > 0) T.Set(p.L, "PUT TO OWNER", why);
+                        }
                         if (differs) Spread(a, p.Id, $"answer {last.N}"); else Settled(a, p, $"answer {last.N}");
                     }
                     T.Set(p.L, "ROUTE", "ask");
@@ -1260,6 +1362,10 @@ static class Flow
                 p.Save();
                 changed = true;
             }
+
+            // A point that has begun to wait for a person says since when, so that a wait line can count from it.
+            foreach (var p in a.Points().Where(p => T.Get(p.L, "ASKED") == null && WaitsUnanswered(a, p)))
+                p.Set("ASKED", T.Now());
 
             // Every collision model has read the batch.
             var (key, entries) = CollisionBatch(a);
@@ -1461,6 +1567,7 @@ static class Flow
         var afterOthers = new List<(string Piece, string Uses)>();
         int staleBelow = 0;
         bool noOutfit = false;
+        var holds = WalkThroughHolds(a);
         var waiting = new HashSet<string>();
         foreach (var r in a.Items("requests", "R"))
             if ((T.Get(r.L, "STATE") ?? "open") is "open" or "sent")
@@ -1485,7 +1592,9 @@ static class Flow
             if (n.State == "chosen" && !n.IsAlt && Reports(n).Count > 0) { Add("comparer", n.Key, First("comparer")); continue; }
             if (n.State == "draft")
             {
-                if (n.Plan == 0 && kids.Count == 0) Add("decomposer", n.Key, First("decomposer"));
+                // A system is not split while a walk-through traced through it waits for a person. No other system waits for it.
+                if (n.Plan == 0 && kids.Count == 0 && IsSystem(n) && holds.TryGetValue(n.Key, out var held)) notes.Add(held);
+                else if (n.Plan == 0 && kids.Count == 0) Add("decomposer", n.Key, First("decomposer"));
                 else if (n.UsesPlatform.Count > 0) Add("binder", n.Key, First("binder"));
                 continue;
             }
@@ -1569,6 +1678,10 @@ static class Flow
         {
             if (p.State != "open") continue;
             var last = p.Last;
+            // A point the setting does not put to a person, or that has waited too long for one, is answered by the
+            // stand-in. An answer of its own that a model objected to goes back to it once, as a reply.
+            if (last is { ByStandIn: true, Status: "sent back" }) { Add(StandInName, p.Id, StandIn(a), $"a{last.N}"); continue; }
+            if (ForStandIn(a, p) != null) { Add(StandInName, p.Id, StandIn(a)); continue; }
             if (last != null && last.Status == "new")
             {
                 string v = $"a{last.N}";

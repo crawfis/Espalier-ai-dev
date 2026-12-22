@@ -2215,6 +2215,113 @@ static class SelfCheck
         }
         Check(committed34, "a kept build of the whole application is committed, with the state and each piece's src folder and without what a build writes, and its record names the commit");
 
+        // 35. The stand-in. A point the owner's setting does not put to them, or one that has waited longer than the wait
+        // line, is answered by a model as the owner would, from their record. Its answer is read back and pushed back on as
+        // theirs would be, built on, and listed for them. A system is not split while a walk-through traced through it waits.
+        var home35 = Path.Combine(tmp, "fourth");
+        var dir35 = Path.Combine(home35, App.StateFolder);
+        T.Write(Path.Combine(dir35, "app.md"), new[] { "APP: fourth", "PACK: ../pack", "CODE: code" });
+        T.Write(Path.Combine(dir35, "description.md"), new[] { "A tool that draws a maze, with doors." });
+        T.Write(Path.Combine(dir35, "owner.md"), new[] { "WHO: Tester, who wants mazes drawn plainly.", $"RECORD: {home}  the first application", "RECORD: no-such-folder" });
+        string[] seats35 = { "owner: Tester", "tech-lead: Tester", "framer: s-opus", "stand-in: s-opus", "answer-writer: s-small", "pushback: s-small, s-codex", "decomposer: s-opus", "hold: cataloger" };
+        void Seats35(params string[] more) => T.Write(Path.Combine(dir35, "roles.md"), seats35.Concat(more).ToArray());
+        App D35() => new(espalier, home35);
+        void Point35(string id, string by, string level, string to = "owner", string interrupt = "no") =>
+            T.Write(Path.Combine(dir35, "points", id, "point.md"), new[] { $"POINT: {id}", $"RAISED BY: {by}", $"ABOUT: Question {id}?", $"FOR: {to}", $"INTERRUPT: {interrupt}",
+                $"PROPOSED: As proposed for {id}.", $"LEVEL: {level}", "ROUTE: ask", $"RULE NOW: As proposed for {id}.", "STATE: open", "", $"Question {id}?", "(a) As proposed.", "(b) Otherwise." });
+        Point35("P0001", "framer on app", "shape");                          // on the frame: critical
+        Point35("P0002", "decomposer on doors", "shape");                    // raised on a system: not critical
+        Point35("P0003", "builder on doors/hinge", "detail");                // a detail: never put to a person
+        Point35("P0004", "decomposer on walls", "shape", interrupt: "yes");  // what a system offers another must change: critical
+        Point35("P0005", "outfitter on app", "shape", to: "tech-lead");      // a library: not critical
+        Point35("P0006", "outfitter on app", "shape");                       // the kind of program, for the owner: critical
+        List<string> For35() => Flow.Ready(D35(), new List<string>()).Where(j => j.Role == Flow.StandInName).Select(j => j.Target).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        Seats35("ask: critical"); var critical35 = For35();
+        Seats35("ask: shape"); var shape35 = For35();
+        Seats35("ask: nothing"); var nothing35 = For35();
+        Seats35(); var unset35 = For35();
+        Check(critical35.SequenceEqual(new[] { "P0002", "P0003", "P0005" }) && shape35.SequenceEqual(new[] { "P0003" }) && nothing35.Count == 6 && unset35.SequenceEqual(shape35),
+            "the stand-in answers what the ask line does not put to the owner: at critical all but the frame's, the kind of program's and a change to what a system offers; at shape a detail; at nothing every point; with no line, as at shape");
+        Seats35("ask: shape", "wait: 2h");
+        Flow.Tidy(D35());
+        var first35 = new Point(D35(), "P0001");
+        bool stamped35 = first35.AskedAt is { } at35 && DateTimeOffset.Now - at35 < TimeSpan.FromMinutes(5) && !For35().Contains("P0001");
+        first35.Set("ASKED", DateTimeOffset.Now.AddHours(-3).ToString("yyyy-MM-ddTHH:mm:sszzz"));
+        bool waited35 = For35().Contains("P0001") && (Flow.ForStandIn(D35(), new Point(D35(), "P0001")) ?? "").Contains("2 hours");
+        first35.Set("ASKED", T.Now());
+        Check(stamped35 && waited35, "a point that waits for a person says since when, and with a wait line the stand-in answers it once it has waited that long");
+
+        Seats35("ask: critical");
+        string front35 = Ask.Page(D35(), "tok", true);
+        bool standing35 = Board.Stage(new Point(D35(), "P0002")) == "standing in" && Board.Stage(new Point(D35(), "P0001")) == "question"
+                          && front35.Contains("the stand-in is answering it in your place") && Board.Asking(D35().Points()).Select(p => p.Id).SequenceEqual(new[] { "P0001", "P0004", "P0006" });
+        await Scheduler.Run(D35(), 4, new HashSet<string> { Flow.StandInName, "answer-writer", "pushback" }, false, log);
+        var d35 = D35();
+        Point P35(string id) => new(d35, id);
+        var calls35 = d35.Calls().Where(c => c.Role == Flow.StandInName).ToList();
+        string task35 = calls35.Count > 0 ? T.ReadText(d35.Rel($"calls/{calls35[0].Folder}/task.md")) : "";
+        string record35 = calls35.Count > 0 ? T.ReadText(d35.Rel($"calls/{calls35[0].Folder}/record.md")) : "";
+        var two35 = P35("P0002").Last;
+        Check(standing35 && Ask.Page(d35, "tok", true, "P0002").Contains("Answered by the stand-in, as you would")
+              && two35 is { ByStandIn: true, Status: "read back" } && two35.By == "stand-in (s-opus)" && two35.Get("SURE") == "high" && two35.Get("FROM").Contains("first application")
+              && P35("P0002").RuleNow == "Otherwise, for P0002." && Board.Stage(P35("P0002")) == "decided" && P35("P0002").PutToOwner.Length == 0
+              && new[] { "P0001", "P0004", "P0006" }.All(id => P35(id).Answers.Count == 0)
+              && T.ReadText(d35.Rel("description.md")).Trim() == "A tool that draws a maze, with doors." && two35.Get("BEYOND").Length == 0 && !Board.Asking(d35.Points()).Any(p => p.Id is "P0002" or "P0003" or "P0005"),
+            "what the stand-in is about to answer is shown as being worked on, not as a question; its answer is read back and pushed back on, built on, and listed as decided for the owner; what it says about the whole application is not taken into the description; the owner's own points are left to them");
+        Check(task35.Contains("owner.md") && task35.Contains("record.md") && task35.Contains("WHY YOU ANSWER IT") && record35.Contains("## In another application")
+              && record35.Contains("Tester ANSWERED: blocks") && !record35.Contains("no-such-folder")
+              && d35.Calls().Any(c => c.Role == "pushback" && T.ReadText(d35.Rel($"calls/{c.Folder}/task.md")).Contains("WHO GAVE IT")),
+            "the stand-in is given owner.md and the owner's record, from this application and the ones owner.md names that are there; pushback is told who gave the answer");
+        var three35 = P35("P0003");
+        var five35 = P35("P0005");
+        string board35 = Board.Write(d35, Flow.Ready(d35, new List<string>()), Array.Empty<Job>(), new List<string>());
+        Check(three35.Answers.Count == 2 && three35.Answers[0].Status.StartsWith("superseded") && three35.Answers[1].Replied && three35.Answers[1].Get("REPLY").StartsWith("s-codex objected")
+              && three35.PutToOwner.Contains("still objects") && Board.Stage(three35) == "question"
+              && five35.PutToOwner.Contains("unsure") && five35.Last is { Status: "read back" } && Ask.Page(d35, "tok", true, "P0003").Contains("The stand-in answered “(b)”") && board35.Contains("Answered by the stand-in, and put to you") && board35.Contains("P0005: Question P0005?"),
+            "an objection to the stand-in's answer goes back to it once; where a model still objects, or the stand-in was unsure, the point is put to the owner, with the stand-in's answer built on meanwhile");
+        Owner.Answer(d35, five35, "a");
+        Owner.Confirm(d35, P35("P0002"));
+        string reply35 = "";
+        try { Owner.Reply(d35, P35("P0003"), new[] { ("", "fine") }); } catch (EspalierError e) { reply35 = e.Message; }
+        string after35 = Roles.Record(D35());
+        Check(P35("P0005").PutToOwner.Length == 0 && P35("P0002").Last is { Status: "current" } && T.Read(d35.Rel("ledger.md")).Any(l => l.EndsWith("left as the stand-in answered it"))
+              && reply35.Contains("answered by the stand-in") && Board.Write(D35(), new List<Job>(), Array.Empty<Job>(), new List<string>()).Contains("Settled by the stand-in (s-opus), and left as it was by Tester.") && after35.Contains("THE STAND-IN ANSWERED, AND THE OWNER LEFT IT AS IT WAS") && after35.Contains("THE OWNER ANSWERED INSTEAD: a"),
+            "the owner's own answer takes a point back from the stand-in, confirming leaves its answer as theirs, and both are in the record it is shown next time");
+        Point35("P0007", "decomposer on doors", "detail");
+        Seats35("ask: nothing");
+        await Scheduler.Run(D35(), 4, new HashSet<string> { Flow.StandInName, "answer-writer", "pushback" }, false, log);
+        Check(new Point(D35(), "P0007").Last is { ByStandIn: true, Status: "read back" } && new Point(D35(), "P0007").PutToOwner.Length == 0
+              && new Point(D35(), "P0001").Last is { ByStandIn: true } && new Point(D35(), "P0004").Last is { ByStandIn: true },
+            "at ask: nothing the stand-in answers every point, and nothing it is unsure of is put to the owner");
+
+        // Each system's own breakdown waits only for the walk-throughs traced through it.
+        var home35b = Path.Combine(tmp, "fifth");
+        var dir35b = Path.Combine(home35b, App.StateFolder);
+        T.Write(Path.Combine(dir35b, "app.md"), new[] { "APP: fifth", "PACK: ../pack", "CODE: code" });
+        T.Write(Path.Combine(dir35b, "description.md"), new[] { "A tool that draws a maze, with doors." });
+        T.Write(Path.Combine(dir35b, "roles.md"), new[] { "owner: Tester", "framer: s-opus", "decomposer: s-opus", "answer-writer: s-small", "pushback: s-small", "hold: cataloger", "ask: critical" });
+        T.Write(Path.Combine(dir35b, "frame.md"), new[] { "# Frame", "1. STATED: It draws a maze.", "", "## Walk-throughs", "",
+            "2. PROPOSED (P0001): The player opens a maze and sees its walls.", "3. STATED: The player opens a door.", "", "## Qualities", "4. LEFT OPEN (P0002): how large" });
+        T.Write(Path.Combine(dir35b, "architecture.md"), new[] { "# Architecture", "## Systems", "SYSTEM: walls : LAYER drawing : draws walls", "SYSTEM: doors : LAYER drawing : draws doors",
+            "", "## Traces", "2: player -> walls (drawn) -> player", "3: player -> doors -> walls -> player" });
+        foreach (var (key, piece) in new[] { ("tree", "fifth"), ("tree/walls", "walls"), ("tree/doors", "doors") })
+            T.Write(Path.Combine(dir35b, key.Replace('/', Path.DirectorySeparatorChar), "spec.md"), new[] { $"PIECE: {piece}", "STATE: draft", $"PURPOSE: Be {piece}." });
+        T.Write(Path.Combine(dir35b, "points", "P0001", "point.md"), new[] { "POINT: P0001", "RAISED BY: framer on app", "ABOUT: Does the player see the walls?", "FOR: owner",
+            "INTERRUPT: no", "LEVEL: shape", "ROUTE: ask", "STATE: open", "", "Does the player see the walls?" });
+        var e35 = new App(espalier, home35b);
+        var held35 = new List<string>();
+        var ready35 = Flow.Ready(e35, held35);
+        bool holds35 = ready35.Any(j => j is { Role: "decomposer", Target: "tree/doors" }) && !ready35.Any(j => j is { Role: "decomposer", Target: "tree/walls" })
+                       && held35.Any(n => n.StartsWith("walls is broken down once") && n.Contains("walk-through 2 (P0001)"));
+        T.Write(Path.Combine(dir35b, "tree", "doors", "frame", "spec.md"), new[] { "PIECE: frame", "STATE: draft", "PURPOSE: Hold a door." });
+        holds35 = holds35 && Flow.Ready(new App(espalier, home35b), new List<string>()).Any(j => j is { Role: "decomposer", Target: "tree/doors/frame" });
+        T.Write(Path.Combine(dir35b, "architecture.md"), new[] { "# Architecture", "## Systems", "SYSTEM: walls : LAYER drawing : draws walls", "SYSTEM: doors : LAYER drawing : draws doors",
+            "", "## Traces", "2: player -> walls (drawn) -> doors -> player", "3: player -> doors -> walls -> player" });
+        holds35 = holds35 && Flow.Ready(new App(espalier, home35b), new List<string>()).Any(j => j is { Role: "decomposer", Target: "tree/doors/frame" });
+        Owner.Answer(e35, new Point(e35, "P0001"), "yes");
+        bool freed35 = Flow.Ready(new App(espalier, home35b), new List<string>()).Any(j => j is { Role: "decomposer", Target: "tree/walls" });
+        Check(holds35 && freed35, "a system is not broken down while a walk-through traced through it waits for the owner unanswered; the other systems are, and it is once the owner answers; a piece under a system already broken down is not held");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");
@@ -2434,6 +2541,17 @@ static class SelfCheck
                 string rule = job.Target == "P0001" ? "Walls are drawn as lines." : "A maze with no cells draws nothing.";
                 return $"KIND: {kind}\nFOR THE OWNER\nHow should a wall look?\nA: a thin line\nB: a filled block\nIf you do not answer I will draw lines.\n" +
                        $"RULE: {rule}\nBREAKS: NOTHING\nTOUCHES: NONE\nCHECKS\nEvidence: read the frame\nOutside practice: none found\nAgainst: blocks read better when small\nDOUBTS: none\n";
+
+            // The stand-in, in the fourth application. P0005 and P0007 it is unsure of. One pushback objects to its answer on P0003, before its reply and after.
+            case Flow.StandInName when message.Contains("THE OBJECTIONS TO YOUR ANSWER"):
+                return "It stands.\nREPLY: The owner chose the same on the first application.\n";
+            case Flow.StandInName:
+                bool unsure = job.Target is "P0005" or "P0007";
+                return $"ANSWER: (b)\nFROM: {(unsure ? "my own judgment" : "the first application, P0001")}\nSURE: {(unsure ? "low" : "high")}\nWHY: The owner answered the same there.\n";
+            case "answer-writer" when message.Contains("WHO GAVE IT"):
+                return $"AS TYPED: (b)\nRULE AS READ: Otherwise, for {job.Target}.\nADDED: NONE\nDEFERS: no\nBEYOND: Draw every maze in blue.\nCONSEQUENCE: None worth naming.\nWHY IT CHANGED: FIRST ANSWER\nRESTS: NONE\n";
+            case "pushback" when message.Contains("WHO GAVE IT") && job.Target == "P0003" && job.Model == "s-codex":
+                return "Otherwise is not a choice anyone can build.\nRULE AS READ: Otherwise.\nVERDICT: OBJECT\nOBJECTS TO: ANSWER\nCHANGES: NOTHING\nFOLLOW-UP: NONE\nCHOICES: NONE\nEVIDENCE: NONE\n";
 
             case "pushback" when job.Target == "P0013" && message.Contains("WHAT YOU SAID OF THE FIRST READ-BACK"):
                 return "It still says more than the answer.\nRULE AS READ: Doors are grey.\nVERDICT: OBJECT\nOBJECTS TO: READ-BACK\nCHANGES: NOTHING\nFOLLOW-UP: NONE\nCHOICES: NONE\nEVIDENCE: NONE\n";

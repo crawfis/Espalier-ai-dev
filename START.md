@@ -142,8 +142,13 @@ that it shows one point at a time, with a list of all of them on the left, group
   asked once: after your reply the answer is read back a last time, and then it stands.
 - **Read back to confirm.** Confirm it or correct it. What the models still doubt is
   listed there, and you are not asked about it.
-- **Decided for you.** Details that were not asked, and questions settled when they
-  were looked over together, each built on as listed. Answer one to overturn it.
+- **To check.** What was decided without you: details that were not asked, questions
+  decided when they were looked over together, the stand-in's answers, and guesses a
+  builder made. Each is built on as listed, and nothing waits on it. Its own page lists
+  them by how much rests on each. **Leave as is** takes one off the list, and it comes
+  back if its rule changes; from the console, `.espalier\espalier leave P0009`. To
+  overturn one, answer it. A guess is right, or wrong and its piece is built again.
+- **Looked over and left as is.** What you took off the list to check.
 - **Set aside.** What you answered, or were asked, before you changed course, where
   what you now want does not rest on it. It is kept and is no longer a rule. Any of it
   can be brought back, and it is used to settle the same question if it comes up again.
@@ -187,7 +192,7 @@ answer, a detail is decided, and several narrow questions can become one wider o
 What was done is read back to you as the first question, a few minutes later. Tick
 "That is fine", or say what is wrong and the questions are looked over again with your
 words. Everything it dropped is under Dropped and everything it decided is under
-Decided for you, so each can be undone on its own.
+To check, so each can be undone on its own.
 
 #### Being asked less
 
@@ -202,10 +207,10 @@ would. It is given your description, `owner.md` if you wrote one, and your recor
 every answer you gave here, and in the other applications `owner.md` names on its
 `RECORD:` lines. Its answer is read back and pushed back on as yours would be, and is
 built on. A question it was unsure of, or whose answer a model still objects to after
-the stand-in replied, is put to you as well. Every answer it gave is listed under
-Decided for you, with where it came from and how sure it was. To overturn one, answer
-the question yourself. To leave one as it is, confirm it:
-`.espalier\espalier confirm P0012`.
+the stand-in replied, is put to you as well, with the stand-in's answer shown as what
+is built on until you answer. Every answer it gave is on the list To check, with where
+it came from and how sure it was. To overturn one, answer the question yourself. To
+leave one as it is, press **Leave as is**, or `.espalier\espalier confirm P0012`.
 
 With `wait: 2h` in `roles.md`, a question that waits for you two hours is answered by the
 stand-in as well, and listed the same way. Without it, a question waits as long as it
@@ -411,8 +416,8 @@ where it is, and the work goes on. Try it whenever you like:
 Three kinds of thing can come back to you while pieces are built:
 
 - **A question.** It appears on the page like the others.
-- **A guess.** A builder that could not wait made one and flagged it. The page lists it
-  under "Guesses made while building". From the console:
+- **A guess.** A builder that could not wait made one and flagged it. It is built on,
+  and the page lists it under To check. From the console:
   `.espalier\espalier flag F0001 confirmed` or `overturned`, and the piece is built again.
 - To choose a version yourself, where the comparer chose another or chose none:
   `.espalier\espalier choose grid/cells v2`. What was built on the other is built again.

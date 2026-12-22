@@ -134,12 +134,13 @@ static partial class Ask
         {
             if (method == "GET" && path == "/version") return ("200 OK", "text/plain", Version(a), null);
             // "?done=P0003.replied" says what was just recorded, on the page that comes after it.
-            var done = Regex.Match(target, @"[?&]done=([PF]\d+|APP)\.(answered|replied|confirmed|decided|said|restored|oversee|stands|again|every|only|started|stop|described)\b");
+            var done = Regex.Match(target, @"[?&]done=([PF]\d+|APP)\.(answered|replied|confirmed|decided|said|restored|oversee|stands|again|every|only|started|stop|described|left)\b");
             string? said = !done.Success ? null : done.Groups[2].Value switch
             {
                 "answered" => $"{done.Groups[1].Value}: your answer was recorded. It is read back to you before it is settled.",
                 "replied" => $"{done.Groups[1].Value}: your reply was recorded with your answer. The whole is read back to you once more, and then it stands.",
                 "confirmed" => $"{done.Groups[1].Value} is settled.",
+                "left" => $"{done.Groups[1].Value}: left as it is. It is put on the list again if its rule changes.",
                 "said" => "What you said is in the description. The frame is written again from it, questions that no longer arise are dropped, and what it was taken to mean is read back to you.",
                 "restored" => $"{done.Groups[1].Value} was brought back.",
                 "stands" => $"{done.Groups[1].Value}: that stands.",
@@ -170,6 +171,7 @@ static partial class Ask
                     : ("200 OK", "text/html", path == "/" && hold == null ? NowView(a, r, said) : Page(a, token, runs, said: said), null);
             }
             if (method == "GET" && path == "/now") return ("200 OK", "text/html", NowView(a, r, said), null);
+            if (method == "GET" && path == "/check") return ("200 OK", "text/html", CheckView(a, token, r, said), null);
             if (method == "GET" && path == "/running") return ("200 OK", "text/html", RunningView(a, token, r, said), null);
             if (method == "GET" && Regex.Match(path, @"^/calls/([^/]+)(?:/([^/]+))?$") is { Success: true } call)
                 return ("200 OK", "text/html", call.Groups[2].Success ? CallFileView(a, r, call.Groups[1].Value, call.Groups[2].Value) : CallView(a, r, call.Groups[1].Value), null);
@@ -255,9 +257,12 @@ static partial class Ask
                     break;
                 }
                 case "/confirm": Owner.Confirm(a, Named()); how = "confirmed"; break;
+                case "/leave": Owner.Leave(a, Named()); how = "left"; break;
                 case "/flag": Owner.Decide(a, true, id, One("decided")); how = "decided"; break;
                 default: return ("404 Not Found", "text/plain", "There is nothing here.", null);
             }
+            // What is left as it is, or decided from the list to check, leads back to that list.
+            if (how == "left" || One("back") == "check") return ("303 See Other", "text/plain", "Recorded.", $"/check?done={id}.{how}");
             // On to the next point of the same kind, so that one kind of work is done in one go.
             var waiting = Items(a).Where(i => i.Waits && i.Id != id).ToList();
             var next = waiting.FirstOrDefault(i => i.Group == group && string.CompareOrdinal(i.Id, id) > 0) ?? waiting.FirstOrDefault(i => i.Group == group) ?? waiting.FirstOrDefault();
@@ -333,17 +338,17 @@ static partial class Ask
     static readonly (string Key, string Title)[] Groups =
     {
         ("asked", "Asked about your answers"), ("confirm", "Read back to confirm"), ("question", "Questions for you"),
-        ("guess", "Guesses made while building"), ("working", "Being worked on"), ("decided", "Decided for you"),
+        ("working", "Being worked on"), ("check", "To check: decided without you"), ("looked", "Looked over and left as is"),
         ("settled", "Settled"), ("aside", "Set aside"), ("dropped", "Dropped"),
     };
 
     /// <summary>The groups shown folded: nothing in them waits on the person.</summary>
-    static readonly string[] Folded = { "decided", "settled", "aside", "dropped" };
+    static readonly string[] Folded = { "check", "looked", "settled", "aside", "dropped" };
 
     /// <summary>One line of the list: a point, or a guess a builder made. Waits is true when it needs the person.</summary>
     record Item(string Id, string Title, string Group, string Note)
     {
-        public bool Waits => Group is "asked" or "confirm" or "question" or "guess";
+        public bool Waits => Group is "asked" or "confirm" or "question";
     }
 
     static List<Item> Items(App a)
@@ -354,14 +359,22 @@ static partial class Ask
     static List<Item> Items(List<Point> points, List<(string Id, string File, List<string> L)> held)
     {
         var items = new List<Item>();
+        // What the owner looked over and left as it is, with the rule as it stood. A rule changed since puts it back on the list.
+        var left = points.Count > 0 ? Owner.LeftAsIs(points[0].App) : new Dictionary<string, string>();
         foreach (var p in points)
         {
             string stage = Board.Stage(p);
-            items.Add(new Item(p.Id, p.About, stage is "reading" or "preparing" or "standing in" ? "working" : stage,
+            bool stood = p.Last is { ByStandIn: true };
+            string group = stage is "reading" or "preparing" or "standing in" ? "working"
+                : stage != "decided" ? stage
+                : !stood && left.TryGetValue(p.Id, out var rule) && rule == T.OneLine(p.RuleNow) ? "looked" : "check";
+            items.Add(new Item(p.Id, p.About, group,
                 stage == "reading" ? "your answer is being read back" : stage == "preparing" ? (p.Route == "settle" ? "two models agree, and a third is checking" : "a brief is being written")
-                : stage == "standing in" ? (p.Last is { ByStandIn: true } ? "the stand-in's answer is being read back" : "the stand-in is answering it in your place") : ""));
+                : stage == "standing in" ? (stood ? "the stand-in's answer is being read back" : "the stand-in is answering it in your place")
+                : stage == "question" && stood && p.PutToOwner.Length > 0 ? "the stand-in's answer is built on meanwhile"
+                : group == "check" ? (stood ? "the stand-in answered it" : $"{Owner.DecidedBy(p)} decided it") : ""));
         }
-        items.AddRange(held.Select(f => new Item(f.Id, T.Get(f.L, "ASSUMED") ?? "", "guess", "")));
+        items.AddRange(held.Select(f => new Item(f.Id, T.Get(f.L, "ASSUMED") ?? "", "check", "a guess made while building")));
         // What reads back something the owner said about the whole application comes before everything else that waits.
         var first = points.Where(p => p.ReadsBack).Select(p => p.Id).ToHashSet();
         return items.OrderBy(i => first.Contains(i.Id) && i.Group == "question" ? -1 : Array.FindIndex(Groups, g => g.Key == i.Group)).ThenBy(i => i.Id, StringComparer.Ordinal).ToList();
@@ -468,7 +481,7 @@ static partial class Ask
         int waitsNow = items.Count(i => i.Waits && !onHold.Contains(i.Id));
         sb.Append($"<title>{(waitsNow > 0 ? $"({waitsNow}) " : "")}{E(here != null ? here.Id + ": " : "")}{E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body{(hold != null ? " data-hold=\"1\"" : "")} data-first=\"{firstWaiting}\">\n");
         sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a>\n");
-        sb.Append($"<span class=\"counts\">{N("asked")} asked about · {N("confirm")} to confirm · {Count(N("question"), "question")} · {N("working")} being worked on{(N("decided") > 0 ? $" · {N("decided")} decided for you" : "")} · {N("settled")} settled{(N("aside") > 0 ? $" · {N("aside")} set aside" : "")}{(N("dropped") > 0 ? $" · {N("dropped")} dropped" : "")}</span>\n");
+        sb.Append($"<span class=\"counts\">{N("asked")} asked about · {N("confirm")} to confirm · {Count(N("question"), "question")} · {N("working")} being worked on{(N("check") > 0 ? $" · {N("check")} to check" : "")} · {N("settled")} settled{(N("aside") > 0 ? $" · {N("aside")} set aside" : "")}{(N("dropped") > 0 ? $" · {N("dropped")} dropped" : "")}</span>\n");
         sb.Append($"<span class=\"runs\">{(runs ? (running.Count > 0 ? Count(running.Count, "call") + " running" : "nothing running") : "recording only: <code>espalier run</code> takes answers up")}</span></header>\n");
         sb.Append(Tabs("decisions", waitsNow, running.Count, Unstarted(a)));
         // What is running, where it can be seen. While the questions are rethought it says so in full, with how long it has been at it.
@@ -519,8 +532,10 @@ static partial class Ask
         {
             var group = items.Where(i => i.Group == key).ToList();
             if (group.Count == 0) continue;
+            if (key == "check") group = InOrder(group, Resting(a, group.Select(i => i.Id), held));
             bool folded = Folded.Contains(key);
             sb.Append(folded ? $"<details{(here?.Group == key ? " open" : "")}><summary>{title} <span class=\"n\">{group.Count}</span></summary>\n" : $"<h2>{title} <span class=\"n\">{group.Count}</span></h2>\n");
+            if (key == "check") sb.Append("<p class=\"hint\"><a href=\"/check\">All of them on one page, most rested on first</a></p>\n");
             sb.Append("<ul>\n");
             foreach (var i in group)
                 sb.Append($"<li{(onHold.Contains(i.Id) ? " class=\"onhold\"" : "")}><a href=\"/{i.Id}\"{(i.Id == here?.Id ? " class=\"cur\"" : "")}><span class=\"id\">{i.Id}</span><span class=\"t\">{E(i.Title)}</span>{(i.Note.Length > 0 ? $"<i>{E(i.Note)}</i>" : "")}</a></li>\n");
@@ -614,13 +629,14 @@ static partial class Ask
         string Again(Point p, string summary, string button) =>
             $"<details class=\"again\"><summary>{E(summary)}</summary>\n{AnswerForm(p, button, "Your answer, in full. It replaces the one you gave, and the history is kept.")}</details>\n";
 
-        var point = here == null || here.Group == "guess" ? null : points.First(p => p.Id == here.Id);
+        var point = here == null || here.Id.StartsWith('F') ? null : points.First(p => p.Id == here.Id);
         if (here != null)
             sb.Append($"<h1><span class=\"id\">{here.Id}</span> {E(here.Title)}</h1>\n");
         if (point != null && (point.For != "owner" || a.PeopleFor("owner").Count > 1)) sb.Append($"<p class=\"aside\">For {E(Who(point.For))}</p>\n");
 
         int inView = sb.Length;
-        switch (here?.Group)
+        // A thing to check, or one looked over, is drawn as what it is: a point decided for the owner, or a guess.
+        switch (here?.Group is "check" or "looked" ? (here.Id.StartsWith('F') ? "guess" : "decided") : here?.Group)
         {
             case null when hold != null:
                 sb.Append("<h1>Nothing is needed from you right now</h1>\n<p class=\"stage\">The questions in the list are on hold. Some may be dropped or decided for you. " +
@@ -634,6 +650,7 @@ static partial class Ask
                 if (working.Count > 0)
                     sb.Append($"<p class=\"stage\">{Count(working.Count, "point")} {(working.Count == 1 ? "is" : "are")} being worked on. {(runs ? "This page shows each one when it is ready for you." : "Run <code>espalier run</code> to take them up.")}</p>\n");
                 else if (!items.Any(i => i.Waits)) sb.Append("<p class=\"stage\">Everything asked so far is settled.</p>\n");
+                if (N("check") > 0) sb.Append($"<p><a href=\"/check\">{Count(N("check"), "thing")} decided without you</a> can be checked when you like. Nothing waits on {(N("check") == 1 ? "it" : "them")}.</p>\n");
                 break;
             }
 
@@ -648,8 +665,10 @@ static partial class Ask
                 if (p.Touches.Count > 0)
                     sb.Append($"<p class=\"aside\">This arises between your answers to {string.Join(", ", p.Touches.Select(t => $"<a href=\"/{t}\">{t}</a>"))}. Those stay as they are until you answer this.</p>\n");
                 if (p.Last is { ByStandIn: true } stood && p.PutToOwner.Length > 0)
-                    sb.Append($"<div class=\"banner\"><p>The stand-in answered “{E(stood.Get("AS TYPED"))}”, read as: {E(stood.Get("RULE AS READ"))}</p>" +
-                              $"<p>It is built on until you answer. It is put to you because {E(p.PutToOwner)}. To leave it as it is: <code>espalier confirm {p.Id}</code></p></div>\n");
+                    sb.Append($"<div class=\"banner\"><p><b>Built on until you answer:</b> {E(p.RuleNow)}</p>" +
+                              $"<p>The stand-in answered “{E(stood.Get("AS TYPED"))}”. Why: {E(stood.Get("WHY"))} From: {E(stood.Get("FROM"))}. Sure: {E(stood.Get("SURE"))}.</p>" +
+                              $"<p>It is put to you because {E(p.PutToOwner)}. Answer it below, or leave it as the stand-in answered it.</p>" +
+                              $"<form method=\"post\" action=\"/leave\">{hidden}<input type=\"hidden\" name=\"id\" value=\"{p.Id}\"><button class=\"quiet\">Leave as is</button></form></div>\n");
                 else if (p.Last is { Status: "sent back" } back)
                     sb.Append($"<div class=\"banner problem\"><p>You answered “{E(back.Get("AS TYPED"))}”. It was read as: {E(back.Get("RULE AS READ"))}</p><p>It was sent back and is not built on.</p></div>\n");
                 sb.Append("<section class=\"focus\">\n" + AnswerForm(p, "Record answer", p.Oversaw
@@ -713,11 +732,15 @@ static partial class Ask
                 string why = T.Get(p.L, "DECIDED") ?? "";
                 var stood = p.Last is { ByStandIn: true } s0 ? s0 : null;
                 if (stood != null) why = $"{stood.Get("WHY")} From: {stood.Get("FROM")}. Sure: {stood.Get("SURE")}.".Trim();
-                sb.Append($"<p class=\"stage\">{(stood != null ? "Answered by the stand-in, as you would" : why.Length > 0 ? "Decided when the questions were looked over together" : "A detail")}. It was decided for you and not asked, and it is built on as below. Overturn it if it is wrong{(stood != null ? $", or leave it as it is: <code>espalier confirm {p.Id}</code>" : "")}.</p>\n<section class=\"focus\">\n");
+                sb.Append($"<p class=\"stage\">{(stood != null ? "Answered by the stand-in, as you would" : why.Length > 0 ? "Decided when the questions were looked over together" : "A detail")}. It was decided for you and not asked, and it is built on as below. Leave it as it is, or overturn it if it is wrong.</p>\n<section class=\"focus\">\n");
                 sb.Append($"<dl><dt>Built on</dt><dd class=\"rule\">{E(p.RuleNow)}</dd>{(why.Length > 0 ? $"<dt>Why</dt><dd>{E(why)}</dd>" : "")}</dl>\n");
+                sb.Append(here!.Group == "looked"
+                    ? "<p class=\"aside\">You looked it over and left it as it is. It is put on the list to check again if its rule changes.</p>\n"
+                    : $"<form method=\"post\" action=\"/leave\">{hidden}<input type=\"hidden\" name=\"id\" value=\"{p.Id}\"><button>Leave as is</button></form>\n");
                 if (p.Last is { ByPerson: true } said0) sb.Append("<details><summary>What you had answered</summary>" + Given(said0, true) + "</details>\n");
                 if (p.Touches.Count > 0) sb.Append($"<p class=\"aside\">It arose between your answers to {string.Join(", ", p.Touches.Select(t => $"<a href=\"/{t}\">{t}</a>"))}.</p>\n");
-                sb.Append(Again(p, "The question and its choices: overturn it with your own answer", "Record answer") + "</section>\n");
+                sb.Append(Again(p, "The question and its choices: overturn it with your own answer", "Record answer").Replace("<details class=\"again\">", "<details class=\"again\" id=\"overturn\">") +
+                          "<script>if (location.hash === '#overturn') document.getElementById('overturn').open = true;</script>\n</section>\n");
                 break;
             }
 
@@ -758,7 +781,8 @@ static partial class Ask
             {
                 var p = point!;
                 var ans = p.Answers.LastOrDefault(x => x.Status == "current");
-                string by = ans == null ? "" : ans.ByMethod ? $" without you, by {ans.By}" : ans.Deferred ? $" as proposed, because {ans.By} left the choice open" : $" by {ans.By}";
+                string by = ans == null ? "" : ans.ByMethod ? $" without you, by {ans.By}" : ans.Deferred ? $" as proposed, because {ans.By} left the choice open"
+                    : ans.ByStandIn ? $" by the {ans.By}{(ans.Get("CONFIRMED") is { Length: > 0 } leftBy ? $", and left as it was by {(leftBy.Contains(' ') ? leftBy[..leftBy.LastIndexOf(' ')] : leftBy)}" : "")}" : $" by {ans.By}";
                 sb.Append($"<p class=\"stage\">Settled{E(by)}. Nothing is final: you can overturn it.</p>\n<section class=\"focus\">\n");
                 // The rule is shown by itself unless it is, word for word, how the person's answer was read.
                 if (ans is not { ByMethod: false } || ans.Get("RULE AS READ") != p.RuleNow) sb.Append($"<dl><dt>The rule</dt><dd class=\"rule\">{E(p.RuleNow)}</dd></dl>\n");
@@ -770,7 +794,7 @@ static partial class Ask
 
             case "guess":
             {
-                var f = held.First(x => x.Id == here.Id);
+                var f = held.First(x => x.Id == here!.Id);
                 sb.Append($"<p class=\"stage\">A guess made while building, by {E(T.Get(f.L, "BY"))}. It is built on until you decide.</p>\n<section class=\"focus\">\n");
                 sb.Append($"<form method=\"post\" action=\"/flag\">{hidden}<input type=\"hidden\" name=\"id\" value=\"{f.Id}\"><button name=\"decided\" value=\"confirmed\">The guess is right</button> " +
                           "<button name=\"decided\" value=\"overturned\" class=\"quiet\">It is wrong: build that piece again</button></form>\n</section>\n");

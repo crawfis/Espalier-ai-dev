@@ -2677,6 +2677,24 @@ static class SelfCheck
         Check(asked38.StartsWith("Asked the run to stop") && ended38 && await run38 == 0 && !File.Exists(Rel38("run.md")) && Persistent.Status(D38()) == null && !Shared38("board.md").Contains("persistent run")
               && log38.Contains("Stopped as asked.") && log38.Contains("  rests   Nothing is ready.") && log38.Split('\n').Where(l => l.Length > 0).All(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d")),
             "it ends when it is asked to stop, and the board no longer speaks of it; what it printed is in run.log, each line with its time");
+
+        // A point that can be answered before its question is written: it waits for a person only where it will be put to them.
+        void Early38(string id, string by) => Put38(Path.Combine(dir38, "points", id, "point.md"), new[] { $"POINT: {id}", $"RAISED BY: {by}", $"ABOUT: Question {id}?", "FOR: owner", "INTERRUPT: no",
+            "LEVEL: shape", "STATE: open", "", $"Question {id}?" });
+        bool Waits38(string id) => Persistent.OnPeople(D38()).Any(w => w.Id == id);
+        Early38("P0003", "framer on app");
+        Early38("P0004", "comparer on seventh");
+        bool early38 = Board.Early(D38().Points()).Count(p => p.Id is "P0003" or "P0004") == 2;
+        bool none38 = !Waits38("P0003") && !Waits38("P0004");
+        Seats38("s-opus", "ask: critical");
+        bool some38 = Waits38("P0003") && !Waits38("P0004");
+        Seats38("s-opus", "ask: shape");
+        bool all38 = Waits38("P0003") && Waits38("P0004");
+        Seats38("s-opus", "ask: nothing");
+        Directory.Delete(Path.Combine(dir38, "points", "P0003"), true);
+        Directory.Delete(Path.Combine(dir38, "points", "P0004"), true);
+        Check(early38 && none38 && some38 && all38,
+            "a point that can be answered before its question is written is said to wait for a person only where roles.md puts it to them: the stand-in takes the others once the question is written");
         T.Write(Rel38("run.md"), new[] { "RUN: going since then, until it is stopped", "PROCESS: 999999", "STATE: working" });
         bool gone38 = Persistent.Status(D38()) == null;
         File.Delete(Rel38("run.md"));

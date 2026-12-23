@@ -887,3 +887,9 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      calls for as long as it goes on. The piece that call read was to be written in
      place, which waits for every call that reads it, so the run rested for nearly two
      hours with that fix left to do, until it was stopped and started again.
+160. A point that the stand-in takes once its question is written does not wait for a
+     person while the question is being written, and sends no notice. A person may still
+     answer it then, and the board lists it for that. In the first persistent run on a
+     model, under `ask: critical`, two notices said a point waited for the owner, and the
+     stand-in answered both points within ten minutes. Under `ask: nothing` every such
+     point would have sent one.

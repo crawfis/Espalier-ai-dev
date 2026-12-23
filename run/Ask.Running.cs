@@ -126,6 +126,7 @@ static partial class Ask
                 {
                     try { r.Said = $"{job}: {await Scheduler.Single(a, job, r.Closing)}"; }
                     catch (Exception e) when (e is EspalierError or IOException) { r.Said = $"{job}: not started. {e.Message}"; }
+                    r.SaidAt = DateTime.UtcNow.Ticks;
                 });
                 lock (r.Singles)
                 {

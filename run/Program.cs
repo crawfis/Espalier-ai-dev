@@ -7,6 +7,10 @@ static class Program
     const string Usage = """
         espalier: keeps the state of an application under its .espalier folder, and runs what is ready.
 
+          espalier                                   open the page, where all of this can be done. Outside an application
+                                                     it is the start page: set one up, or open one you have
+          espalier help                              this list
+
         Run these in the application's own folder (or add --app <folder>). After "init", the application
         has its own way in: .espalier\espalier.cmd, and .espalier/espalier.sh for a Bash shell.
 
@@ -29,9 +33,9 @@ static class Program
           espalier board                             print what is waiting on whom
 
           espalier ask [--run <roles>|all|none] [--port <n>] [--no-open]
-                                                     open the answering page in your browser: one question at a
-                                                     time, with its choices, then what was asked about your answer.
-                                                     While it is open, answers are read back and pushed back on
+                                                     open the page in your browser, as espalier alone does: what waits
+                                                     on you, the questions, the build to try, what is running. While
+                                                     it is open, answers are read back and pushed back on
           espalier show <point>                      a point, its briefs and its answers
           espalier answer <point> <your answer>      answer a point; it is read back, not taken as final
           espalier reply <point> <your reply> [--to <model>|added]
@@ -137,15 +141,19 @@ static class Program
             bool flag = argv[i] is "--try" or "--dry" or "--watch" or "--no-open" or "--publish" or "--persist" || i + 1 >= argv.Length;
             opt[argv[i][2..]] = flag ? "yes" : argv[++i];
         }
-        if (pos.Count == 0 || pos[0] is "help" or "-h") { Console.WriteLine(Usage); return 0; }
-        string cmd = pos[0];
+        if (pos.Count > 0 && pos[0] is "help" or "-h" || opt.ContainsKey("help")) { Console.WriteLine(Usage); return 0; }
+        // With no command the page is opened: it is where everything starts.
+        string cmd = pos.Count > 0 ? pos[0] : "ask";
         string root = FindRoot(opt.GetValueOrDefault("root"));
         if (NewerSource(root) is { } newer)
             Console.Error.WriteLine($"  note    This is an older build of Espalier: run/{newer} has changed since it was built, and the roles already use their newer texts.\n" +
                                     $"          Close the answering page if it is open, delete {Path.Combine(root, "run", "out")} and run this again.");
         if (cmd == "selfcheck") return await SelfCheck.Run(root);
         if (cmd == "models") return await Models(root, opt.ContainsKey("try"));
-        if (cmd == "init") return Init(root, Path.GetFullPath(opt.GetValueOrDefault("app") ?? Directory.GetCurrentDirectory()), opt);
+        if (cmd == "init") { Console.WriteLine(Setup.Init(root, Path.GetFullPath(opt.GetValueOrDefault("app") ?? Directory.GetCurrentDirectory()), opt)); return 0; }
+
+        // The page opens with no application as well, and sets one up. An application that is named has to be there.
+        if (cmd == "ask" && opt.GetValueOrDefault("app") is null && InApplication() == null) return await OpenPage(new Site(root) { From = Directory.GetCurrentDirectory(), Usual = 8699 }, opt);
 
         var a = new App(root, FindHome(opt.GetValueOrDefault("app")));
         string Arg(int i, string what) => pos.Count > i ? pos[i] : throw new EspalierError($"'{cmd}' needs {what}.");
@@ -264,14 +272,8 @@ static class Program
                 return 0;
 
             case "ask":
-            {
-                // The answering page. While it is open it also runs the roles that deal with an answer,
-                // unless told otherwise, so a read-back appears on the page soon after the answer. The
-                // outfitter is one of them: its choices are questions, and an answer has it write the outfit again.
-                string runs = opt.GetValueOrDefault("run") ?? "answer-writer,pushback,collision,framer,overseer,outfitter";
-                HashSet<string>? roles = runs == "none" ? null : runs == "all" ? new HashSet<string>() : runs.Split(',').Select(x => x.Trim()).ToHashSet();
-                return await Ask.Run(a, runs != "none", roles, int.TryParse(opt.GetValueOrDefault("port"), out var port) ? port : 0, !opt.ContainsKey("no-open"), CancellationToken.None);
-            }
+                Setup.Remember(a.Home);
+                return await OpenPage(new Site(root) { App = a, Usual = Ask.UsualPort(a.Home) }, opt);
 
             case "stale":
             {
@@ -439,11 +441,30 @@ static class Program
     static string FindHome(string? given)
     {
         if (!string.IsNullOrWhiteSpace(given)) return Path.GetFullPath(given);
+        if (InApplication() is { } home) return home;
+        throw new EspalierError("This folder is not inside an application. Go to the application's folder, or add --app <its folder>.\n" +
+                               "To set a folder up as an application, run in it: espalier init --pack <the pack's folder>");
+    }
+
+    /// <summary>The application the current folder is in, or the one the environment names. Null where there is none.</summary>
+    static string? InApplication()
+    {
         if (Environment.GetEnvironmentVariable("ESPALIER_APP") is { Length: > 0 } env) return Path.GetFullPath(env);
         for (var d = new DirectoryInfo(Directory.GetCurrentDirectory()); d != null; d = d.Parent)
             if (File.Exists(Path.Combine(d.FullName, App.StateFolder, "app.md"))) return d.FullName;
-        throw new EspalierError("This folder is not inside an application. Go to the application's folder, or add --app <its folder>.\n" +
-                               "To set a folder up as an application, run in it: espalier init --pack <the pack's folder>");
+        return null;
+    }
+
+    /// <summary>
+    /// The answering page. While it is open it also runs the roles that deal with an answer, unless told otherwise, so
+    /// a read-back appears on the page soon after the answer. The outfitter is one of them: its choices are questions,
+    /// and an answer has it write the outfit again.
+    /// </summary>
+    static async Task<int> OpenPage(Site site, Dictionary<string, string> opt)
+    {
+        string runs = opt.GetValueOrDefault("run") ?? "answer-writer,pushback,collision,framer,overseer,outfitter";
+        HashSet<string>? roles = runs == "none" ? null : runs == "all" ? new HashSet<string>() : runs.Split(',').Select(x => x.Trim()).ToHashSet();
+        return await Ask.Run(site, runs != "none", roles, int.TryParse(opt.GetValueOrDefault("port"), out var port) ? port : 0, !opt.ContainsKey("no-open"), CancellationToken.None);
     }
 
     static string FindRoot(string? given)
@@ -453,141 +474,6 @@ static class Program
             for (var d = new DirectoryInfo(start!); d != null; d = d.Parent)
                 if (File.Exists(Path.Combine(d.FullName, "method", "layout.md"))) return d.FullName;
         throw new EspalierError("Cannot find Espalier's folder (the one holding method/layout.md). Run from inside it, or set ESPALIER_ROOT.");
-    }
-
-    /// <summary>
-    /// Sets a folder up as an application, or points one that already is at this espalier again.
-    /// Everything it writes goes into the application's folder. Nothing is written to Espalier.
-    /// </summary>
-    static int Init(string root, string home, Dictionary<string, string> opt)
-    {
-        if ((home + Path.DirectorySeparatorChar).StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new EspalierError("An application lives in its own folder, outside Espalier. Go to that folder and run init there.");
-        var dir = Path.Combine(home, App.StateFolder);
-        string name = opt.GetValueOrDefault("name") ?? Path.GetFileName(home);
-        string owner = opt.GetValueOrDefault("owner") ?? Environment.UserName;
-        static string Slash(string p) => p.Replace('\\', '/');
-
-        if (!File.Exists(Path.Combine(dir, "app.md")))
-        {
-            string pack = Path.GetFullPath(opt.GetValueOrDefault("pack") ?? throw new EspalierError(
-                "'init' needs --pack <folder>: the pack that describes the platform this application is built on.\n" +
-                "For a platform with no pack yet, add --platform <its folder> and the pack is started for you."));
-            if ((pack + Path.DirectorySeparatorChar).StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                throw new EspalierError("A pack is written to as the platform is surveyed, so it cannot live inside Espalier's folder.");
-            var packFile = Path.Combine(pack, "pack.md");
-            if (!File.Exists(packFile))
-            {
-                string platform = opt.GetValueOrDefault("platform") ?? throw new EspalierError($"There is no pack at {pack}. Add --platform <the platform's folder> to start one there.");
-                T.Write(packFile, new[]
-                {
-                    $"PACK: {Path.GetFileName(pack)}", $"PLATFORM: {Slash(Path.GetFullPath(platform))}", $"MAINTAINER: {owner}",
-                    "RULES: <the file in the platform that says how to work in it, if it has one>",
-                    "BUILD: <how to build it>", "BUILD OUTPUT: <the folders a build writes inside a version's folder, such as bin, obj>", "", "Anything else a role should know before it touches this platform goes here.",
-                });
-                Console.WriteLine($"Started a pack at {packFile}. The cataloger drafts RULES, BUILD and the notes at the first run. Read them afterward.");
-            }
-            T.Write(Path.Combine(dir, "app.md"), new[] { $"APP: {name}", $"PACK: {Slash(pack)}", $"CODE: {opt.GetValueOrDefault("code") ?? "code"}" });
-            T.Write(Path.Combine(dir, "description.md"), new[]
-            {
-                "> Write what you want built, in your own words, below these lines. What it is for and who will use",
-                "> it matter most. Leave out how to build it. Lines that start with > are ignored.", "",
-            });
-            var m = new Machine(root).Models;
-            string Pick(params string[] wanted) => string.Join(", ", wanted.Where(m.ContainsKey).DefaultIfEmpty(m.Keys.FirstOrDefault() ?? "<a model from machine.md>"));
-            T.Write(Path.Combine(dir, "roles.md"), new[]
-            {
-                $"owner: {owner}", $"platform-maintainer: {owner}", "",
-                $"cataloger: {Pick("claude-sonnet", "codex")}",
-                $"framer: {Pick("claude-opus")}", $"surveyor: {Pick("claude-opus")}", $"decomposer: {Pick("claude-opus")}",
-                $"binder: {Pick("claude-sonnet")}", $"question-writer: {Pick("claude-opus", "codex")}",
-                $"pushback: {Pick("claude-sonnet", "codex")}", $"collision: {Pick("claude-sonnet", "codex")}",
-                $"answer-writer: {Pick("claude-sonnet")}", $"builder: {Pick("claude-sonnet", "codex")}",
-                $"builder small: {Pick("claude-haiku")}", "small plan: 5", $"comparer: {Pick("claude-sonnet")}",
-                $"overseer: {Pick("claude-opus")}", $"outfitter: {Pick("claude-opus")}", $"repair: {Pick("claude-opus")}", "hold: repair", "",
-                $"tech-lead: {owner}", "", "ask: shape", $"stand-in: {Pick("claude-opus")}", "",
-                "A seat holds models from Espalier's machine.md, people, or both. A point marked FOR a seat that holds a",
-                "person waits for that person, and is built on meanwhile. A point for a seat that holds only models is",
-                "settled without anyone. Add seats as the application needs them, for example:   database-designer: claude-opus",
-                "The tech-lead seat answers how the application is built: its language, its tools and its libraries. Give it a",
-                "model in place of a person where the owner should not be asked such things.",
-                "ask: says what still reaches a person. 'shape': every point that changes what the application is. 'critical':",
-                "only the frame, the targets and architecture, the kind of program and its language, and a change to what one",
-                "system offers another. 'nothing': no point. A detail never does. The stand-in answers the rest as the owner",
-                "would, from their record. Add 'wait: 2h' to have it answer, after that long, a point that waits for a person.",
-                "Roles named after 'hold:' are never started by the scheduler; someone starts them by hand.",
-                "The cataloger reads the platform part by part, and the parts are shared out among the models in its seat.",
-            });
-            foreach (var d in new[] { "tree", "points", "flags", "requests", "evidence", "issues", "calls" }) Directory.CreateDirectory(Path.Combine(dir, d));
-            T.Write(Path.Combine(dir, ".gitignore"), new[]
-            {
-                "# Written by \"espalier init\". The record of each call is kept. Its scratch, the tools' own logs,",
-                "# and the two files that say where Espalier is on this machine are not.",
-                ".lock", ".running", ".stop", "espalier.cmd", "espalier.sh", "calls/scratch/", "calls/ollama-serve.log",
-                "calls/*/work/", "calls/*/log.jsonl", "calls/*/stdout.txt", "calls/*/stderr.txt", "calls/*/settings.json",
-            });
-        }
-
-        // The application's own way in. These two files are the pointer to Espalier on this machine.
-        var a = new App(root, home);
-        File.WriteAllText(a.Rel("espalier.cmd"),
-            "@echo off\r\nrem Points this application at Espalier on this machine. Written by \"espalier init\"; not kept in git.\r\n" +
-            $"call \"{Path.Combine(root, "espalier.cmd")}\" --app \"%~dp0..\" %*\r\n");
-        File.WriteAllText(a.Rel("espalier.sh"),
-            "#!/usr/bin/env bash\n# Points this application at Espalier on this machine. Written by \"espalier init\"; not kept in git.\n" +
-            $"exec \"{Slash(Path.Combine(root, "espalier.sh"))}\" --app \"$(cd \"$(dirname \"$0\")/..\" && (pwd -W 2>/dev/null || pwd))\" \"$@\"\n");
-
-        // A Claude Code session started in the application's folder can read the platform, the pack and the method.
-        AlsoReach(Path.Combine(home, ".claude", "settings.local.json"), a.Platform, a.PackDir, root);
-        var claudeMd = Path.Combine(home, "CLAUDE.md");
-        var had = T.ReadText(claudeMd);
-        if (!had.Contains("<!-- espalier -->"))
-            T.WriteText(claudeMd, (had.Trim().Length > 0 ? had.TrimEnd() + "\n\n" : $"# {a.Name}\n\n") + string.Join("\n", new[]
-            {
-                "<!-- espalier -->",
-                "## Built with Espalier",
-                "",
-                "**If your task names a ROLE and a WORKING FOLDER, you are a role call.** Your role text and your task",
-                "govern, and the rest of this section is not for you.",
-                "",
-                "This application is built by a fixed method. What to build and why is in `.espalier/`: the frame, the spec",
-                $"tree, the points and their answers. The code is in `{Slash(Path.GetRelativePath(home, a.Code))}/`, one folder per piece and one per version inside it.",
-                "",
-                "- Read anything. Change `.espalier/` only through Espalier: `.espalier\\espalier.cmd <command>` in",
-                "  PowerShell, `./.espalier/espalier.sh <command>` in a Bash shell. `help` lists the commands. Never edit a",
-                "  spec, a point, an answer, a version or the board by hand.",
-                "- To do a role's work, run `begin <role> <target>` and follow the steps it prints.",
-                "- Record an owner's answer word for word with `answer`. Never reword it, and never treat it as final:",
-                "  it is read back and pushed back on.",
-                "- A version is not edited after it is built. A change means a new version, asked for through Espalier.",
-                $"- The platform is at `{Slash(a.Platform)}`. Use it. Do not copy from it or write beside it. If it is",
-                "  wrong, say so. Never change it from here.",
-                "<!-- /espalier -->",
-            }));
-
-        Console.WriteLine($"{a.Name} is set up in {home}\n  state: {dir}\n  code:  {a.Code}\n  pack:  {a.PackDir}\n" +
-                          $"Next: check {a.Rel("roles.md")}, then say what you want built on the answering page: .espalier\\espalier ask\n" +
-                          $"  Or write it in {a.Rel("description.md")} and run here: .espalier\\espalier run");
-        return 0;
-    }
-
-    /// <summary>Adds folders to permissions.additionalDirectories in a Claude Code settings file, keeping what is there.</summary>
-    static void AlsoReach(string settingsFile, params string[] folders)
-    {
-        var json = File.Exists(settingsFile) ? System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(settingsFile)) as System.Text.Json.Nodes.JsonObject : null;
-        json ??= new System.Text.Json.Nodes.JsonObject();
-        var perms = json["permissions"] as System.Text.Json.Nodes.JsonObject ?? new System.Text.Json.Nodes.JsonObject();
-        json["permissions"] = perms;
-        var dirs = perms["additionalDirectories"] as System.Text.Json.Nodes.JsonArray ?? new System.Text.Json.Nodes.JsonArray();
-        perms["additionalDirectories"] = dirs;
-        foreach (var f in folders.Where(Directory.Exists).Select(Path.GetFullPath))
-            if (!dirs.Any(d => string.Equals(d?.ToString(), f, StringComparison.OrdinalIgnoreCase))) dirs.Add(f);
-        Directory.CreateDirectory(Path.GetDirectoryName(settingsFile)!);
-        var indented = new System.Text.Json.JsonSerializerOptions
-        {
-            WriteIndented = true, TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver(),
-        };
-        File.WriteAllText(settingsFile, json.ToJsonString(indented) + "\n");
     }
 
     static async Task<int> Models(string root, bool tryThem)

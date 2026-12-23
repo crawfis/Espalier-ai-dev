@@ -21,7 +21,7 @@ static partial class Ask
     /// One of the application's files, drawn for reading, with the others listed beside it. A file that
     /// waits to be written again says why, and says so while it is being written.
     /// </summary>
-    static string FilesView(App a, PageRuns r, string key)
+    static string FilesView(App a, PageRuns r, string key, string token = "", string? said = null, string? problem = null, string? typed = null)
     {
         var have = Kept.Where(k => a.Has(k.File)).ToList();
         if (key.Length == 0) key = have.Any(k => k.Key == "frame") ? "frame" : have.FirstOrDefault().Key ?? "description";
@@ -55,11 +55,53 @@ static partial class Ask
             else if (key == "description")
                 sb.Append("<p class=\"hint\">To add to it, say something about the whole application on <a href=\"/decisions\">Decisions</a>. Your words are added here as you give them.</p>\n");
             string text = ReadShared(a.Rel(shown.File));
+            if (key == "roles")
+            {
+                // Each seat on a row of its own. The notes under them are drawn as any other text.
+                var rows = text.Replace("\r\n", "\n").Split('\n').Select(l => (Line: l, Row: SeatLine.Match(l))).ToList();
+                sb.Append(RolesForm(a, token, text, typed) + Record(rows.Where(x => x.Row.Success).Select(x => (E(x.Row.Groups[1].Value), (string?)E(x.Row.Groups[2].Value)))));
+                text = string.Join("\n", rows.Where(x => !x.Row.Success).Select(x => x.Line));
+            }
             const int most = 400_000;
             sb.Append(Md(a, text.Length > most ? text[..most] : text));
             if (text.Length > most) sb.Append($"<p class=\"hint\">Only its first {most / 1000} KB is shown. The whole is in <code>{E(a.Rel(shown.File))}</code>.</p>\n");
         }
         sb.Append("</article>\n</div>\n");
-        return Shell(a, r, "files", shown.Title ?? "Files", sb.ToString());
+        return Shell(a, r, "files", shown.Title ?? "Files", sb.ToString(), said, problem);
     }
+
+    /// <summary>What a file held when it was shown, so that a change made since is not written over.</summary>
+    static string Print(string text) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text.Replace("\r\n", "\n").Trim())))[..16];
+
+    static string RolesForm(App a, string token, string text, string? typed)
+    {
+        var here = Setup.Here(a.Machine);
+        return $"<details class=\"again\"{(typed != null ? " open" : "")}><summary>Change who holds each seat</summary>\n<form method=\"post\" action=\"/roles\">{Hidden(token, ("was", Print(text)))}\n" +
+               $"<p class=\"hint\">Models on this machine: {(here.Count > 0 ? E(string.Join(", ", here)) : "none was found")}. A name that is not a model in <code>machine.md</code> is taken to be a person.</p>\n" +
+               $"<textarea name=\"text\" rows=\"30\" class=\"code\" spellcheck=\"false\">{E(typed ?? text)}</textarea>\n<button>Save it</button> <span class=\"hint\">A run that is going takes it up at its next look.</span></form></details>\n";
+    }
+
+    /// <summary>Writes roles.md over, unless it was changed since it was shown. Returns how the seats were read, so that a name typed wrong is seen.</summary>
+    static string SetRoles(App a, string text, string was)
+    {
+        text = text.Replace("\r\n", "\n").Trim();
+        string file = a.Rel("roles.md"), who = a.PeopleFor("owner").FirstOrDefault() ?? Environment.UserName;
+        if (T.Get(text.Split('\n').ToList(), "owner") is not { Length: > 0 }) throw new EspalierError("It has to keep a line that says who the owner is, such as: owner: Ada. Nothing was changed.");
+        using (a.Lock())
+        {
+            if (Print(ReadShared(file)) != was) throw new EspalierError("roles.md was changed by something else since this page was drawn, so nothing was written. What you wrote is still below: check it against the file as it is now, then save again.");
+            T.WriteText(file, text);
+            a.RereadSeats();
+            a.Ledger("owner", who, "app", "roles.md", 0, "changed who holds the seats");
+        }
+        var people = Holders(a).Where(h => !a.Machine.Models.ContainsKey(h.Holder)).GroupBy(h => h.Holder).Select(g => $"{g.Key} ({string.Join(", ", g.Select(x => x.Seat))})").ToList();
+        return $"Saved. Read as people: {(people.Count > 0 ? string.Join("; ", people) : "nobody")}. Every other holder is a model.";
+    }
+
+    static readonly System.Text.RegularExpressions.Regex SeatLine = new(@"^([a-z][a-z-]*(?: small| plan)?):\s*(\S.*)$");
+
+    /// <summary>Every seat that is held, with each of its holders. The settings among the lines, and the notes under them, are left out.</summary>
+    static List<(string Seat, string Holder)> Holders(App a) =>
+        a.Seats.Select(l => SeatLine.Match(l)).Where(m => m.Success && m.Groups[1].Value is not ("ask" or "wait" or "hold" or "small plan"))
+            .SelectMany(m => m.Groups[2].Value.Split(',').Select(h => (m.Groups[1].Value, h.Trim()))).Where(x => x.Item2.Length > 0).ToList();
 }

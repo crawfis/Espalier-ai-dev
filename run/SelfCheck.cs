@@ -34,6 +34,8 @@ static class SelfCheck
             "BUILD: <how to build it>", "BUILD OUTPUT: <the folders a build writes inside a version's folder, such as bin, obj>", "",
             "Anything else a role should know before it touches this platform goes here.",
         });
+        // The applications opened on this machine are the person's own list. The check keeps one of its own.
+        Setup.ListFile = Path.Combine(tmp, "applications.txt");
         // The platform is not under git here. These stand in for its commit and for what changed between two.
         string commit = "c1";
         var changedFiles = new List<string>();
@@ -546,7 +548,7 @@ static class SelfCheck
         string heldPage = Ask.Page(a, "tok", true, "P0011");
         Check(waitingPage.Location == null && waitingPage.Content.Contains("The questions are being rethought. You do not need to answer anything now.")
               && waitingPage.Content.Contains("Nothing is needed from you right now") && waitingPage.Content.Contains("It is about to start.") && waitingPage.Content.Contains("<body data-hold=\"1\"")
-              && heldPage.Contains("<nav class=\"held\">") && heldPage.Contains("<li class=\"onhold\"><a href=\"/P0011\"") && heldPage.Contains("<details class=\"onhold\"><summary>Show it anyway</summary>")
+              && heldPage.Contains("<nav class=\"held\" id=\"points\">") && heldPage.Contains("<li class=\"onhold\"><a href=\"/P0011\"") && heldPage.Contains("<details class=\"onhold\"><summary>Show it anyway</summary>")
               && heldPage.IndexOf("<details class=\"onhold\">") < heldPage.IndexOf("<form method=\"post\" action=\"/confirm\""),
             "while the questions are rethought the front address leads to no question, and a question that waits is dimmed in the list and folded away on its page");
         string earlier = a.NewCallDir("framer", "app", "s-opus");
@@ -2239,14 +2241,18 @@ static class SelfCheck
             a.GitIn(home, "config", "user.email", "selfcheck@example.invalid");
             a.GitIn(home, "config", "user.name", "Espalier self-check");
             a.GitIn(home, "config", "core.hooksPath", "no-hooks");
+            // Work of the person's own, staged and not committed yet, as in a project they had already.
+            T.WriteText(Path.Combine(home, "mine.txt"), "mine");
+            a.GitIn(home, "add", "mine.txt");
             Flow.TidyCommit(a);
+            bool apart34 = (a.GitIn(home, "status", "--porcelain", "--", "mine.txt") ?? "").StartsWith("A ");
             string? sha34 = Flow.LatestKept(a) is { } kept34 ? T.Get(T.Read(N("tree").VersionFile(kept34.Version.Split('/')[^1])), Node.Commit) : null;
             string tracked = a.GitIn(home, "ls-files") ?? "";
             var trackedCode = tracked.Split('\n').Where(f => f.StartsWith("code/")).ToList();
-            committed34 = sha34 is { Length: > 0 } && trackedCode.Contains("code/well/stone/src/src/Stone.cs") && trackedCode.All(f => !f.Contains("/bin/") && !f.Contains("/v1/"))
+            committed34 = apart34 && sha34 is { Length: > 0 } && trackedCode.Contains("code/well/stone/src/src/Stone.cs") && trackedCode.All(f => !f.Contains("/bin/") && !f.Contains("/v1/"))
                           && tracked.Contains($"{App.StateFolder}/") && T.Read(Path.Combine(a.Code, ".gitignore")).Skip(1).Where(l => l.Length > 0).SequenceEqual(new[] { "bin/", "obj/", "examine/", "compare/" });
         }
-        Check(committed34, "a kept build of the whole application is committed, with the state and each piece's src folder and without what a build writes, and its record names the commit");
+        Check(committed34, "a kept build of the whole application is committed, with the state and each piece's src folder and without what a build writes, and its record names the commit; what the person had staged of their own is not in it");
 
         // A piece whose spec is written again keeps the word on what is in src, so its next version is chosen in place of
         // that one, and the pieces that call it are told, whichever spec in the reply was the one asked for.
@@ -3222,6 +3228,90 @@ static class SelfCheck
               && Flow.AimsDue(a, N("tree/yard")).Count == 0,
             "aims are measured on the whole application the first time and then once in five versions, and on a system only once a miss was sent to be fixed there; the whole application still goes through every promise");
         App.CommitOf = commit45;
+
+        // 46. The page is where everything starts. With no application it sets one up, and it becomes that one's page. What
+        // is asked is kept apart by seat, and a build is started, gone through and reported on from it.
+        var windows46 = new List<string>();
+        var (opens46, opener46) = (Ask.OpensPage, Tryout.Opener);
+        Ask.OpensPage = (_, at) => { windows46.Add(at); return true; };
+        Tryout.Opener = (work, script) => { windows46.Add(Path.Combine(work, script)); return () => true; };
+        static string Sent46(params (string Name, string Value)[] all) => string.Join("&", all.Select(x => $"{x.Name}={Uri.EscapeDataString(x.Value)}"));
+        var site46 = new Site(espalier) { From = Path.Combine(tmp, "twelfth") };
+        var runs46 = new PageRuns();
+        (string Status, string Type, string Content, string? Location) Get46(string path) => Ask.Respond(site46, "GET", path, "", "tok", runs46);
+        (string Status, string Type, string Content, string? Location) Post46(string path, params (string, string)[] all) => Ask.Respond(site46, "POST", path, Sent46(all), "tok", runs46);
+        string home46 = Path.Combine(tmp, "twelfth"), other46 = Path.Combine(tmp, "engine");
+        T.WriteText(Path.Combine(home46, "code", "mine.txt"), "mine");
+        T.WriteText(Path.Combine(home46, "CLAUDE.md"), "# Mine");
+        T.WriteText(Path.Combine(other46, "Engine.cs"), "// another platform");
+        Setup.Remember(home);
+        string start46 = Get46("/").Content;
+        string part46 = Post46("/setup", ("token", "tok"), ("folder", home46), ("pack", ""), ("platform", "engine"), ("owner", "Ada")).Content;
+        string old46 = Post46("/setup", ("token", "old"), ("folder", home46), ("pack", ""), ("platform", other46)).Content;
+        bool nothing46 = site46.App == null && !Directory.Exists(Path.Combine(home46, App.StateFolder));
+        var made46 = Post46("/setup", ("token", "tok"), ("folder", home46), ("pack", ""), ("platform", other46), ("owner", "Ada"));
+        var app46 = site46.App;
+        Check(start46.Contains("<h1>Start with Espalier</h1>") && start46.Contains($"value=\"{home}\"") && part46.Contains("is only a part of one") && part46.Contains("value=\"Ada\"") && old46.Contains("out of date") && nothing46
+              && made46.Location == "/start?done=APP.told" && app46 is { Name: "twelfth" } && app46.PeopleFor("owner").SequenceEqual(new[] { "Ada" }) && Path.GetFileName(app46.Code) == "espalier-code"
+              && T.ReadText(Path.Combine(home46, "code", "mine.txt")).Trim() == "mine" && T.ReadText(Path.Combine(home46, "CLAUDE.md")).StartsWith("# Mine") && !File.Exists(Path.Combine(other46, "pack.md"))
+              && app46.PackDir == Path.Combine(tmp, "engine-pack") && Path.GetFullPath(app46.Platform) == other46 && Setup.Applications(espalier).Take(2).SequenceEqual(new[] { home46, home })
+              && Get46("/start").Content.Contains("<h1>Start</h1>") && Get46("/version").Content != "no application",
+            "with no application the page sets one up, in a folder that holds a project as well, whose own files stay as they were; it then is that application's page");
+        string others46 = Get46("/applications").Content;
+        var opened46 = Post46("/open", ("token", "tok"), ("folder", home));
+        string seats46 = T.ReadText(app46!.Rel("roles.md")), print46 = Regex.Match(Get46("/files/roles").Content, "name=\"was\" value=\"([0-9A-F]+)\"").Groups[1].Value;
+        var given46 = Post46("/roles", ("token", "tok"), ("was", print46), ("text", seats46.Replace("tech-lead: Ada", "tech-lead: Bea")));
+        string twice46 = Post46("/roles", ("token", "tok"), ("was", print46), ("text", "owner: Eve")).Content;
+        Check(others46.Contains($"value=\"{home}\"") && !others46.Contains($"value=\"{home46}\"") && opened46.Location == "/applications?done=APP.told" && windows46.SequenceEqual(new[] { home }) && site46.App == app46
+              && given46.Location == "/files/roles?done=APP.told" && app46.PeopleFor("tech-lead").SequenceEqual(new[] { "Bea" }) && twice46.Contains("changed by something else") && twice46.Contains("owner: Eve</textarea>") && app46.PeopleFor("owner").SequenceEqual(new[] { "Ada" }),
+            "another application opens in a window of its own; who holds each seat is changed from the page, and a change made meanwhile is not written over");
+
+        // What the page tells of, and to whom.
+        var items46 = Ask.Respond(a, "GET", "/decisions", "", "tok", runs46);
+        string list46 = Ask.Respond(a, "GET", items46.Location ?? "/decisions", "", "tok", runs46).Content, version46 = Ask.Respond(a, "GET", "/version", "", "tok", runs46).Content;
+        string failed46 = Ask.Respond(a, "POST", "/answer", "token=old&id=P0003&text=no", "tok", runs46).Content;
+        Check(list46.Contains("<div data-for=\"tech-lead\"><h3>For the tech lead: Tester") && list46.Contains("<div data-for=\"owner\"><h3>For the owner: Tester") && list46.Contains("<button type=\"button\" value=\"tech-lead\"")
+              && list46.Contains($"data-version=\"{version46}\"") && list46.Contains($"data-at=\"{items46.Location}\"") && failed46.Contains("data-at=\"/P0003\"")
+              && Regex.IsMatch(list46, "<a data-key=\"P\\d{4} question \\d+\" href=\"/P\\d{4}\">P\\d{4}, a question for the tech lead: ") && Regex.IsMatch(list46, "<a data-key=\"build maze/v\\d+\" href=\"/try\">"),
+            "the questions are listed by the seat they are for; every page says where it can be asked for again and as of when, and carries what is new with a link to each");
+
+        // A build is tried from a copy of what was committed, so that work on the pieces does not reach it.
+        string frame46 = T.ReadText(a.Rel("frame.md")), kept46 = Flow.LatestKept(a)!.Value.Version.Split('/')[^1];
+        T.WriteText(a.Rel("frame.md"), frame46 + "\n### Walk-throughs\n\n71. PROPOSED: You start it and see a maze.\n    - Consequence: none.\n72. PROPOSED: You ask for none, and see nothing.\n\n### After\n\n73. STATED: It is quiet.\n");
+        string bare46 = Ask.Respond(a, "GET", "/try", "", "tok", runs46).Content;
+        string away46 = Ask.Respond(a, "POST", "/commands", Sent46(("token", "tok"), ("version", kept46), ("tostart", "run it"), ("opens", "http://elsewhere.example/")), "tok", runs46).Content;
+        Ask.Respond(a, "POST", "/commands", Sent46(("token", "tok"), ("version", kept46), ("tobuild", "make it"), ("tostart", "run it 9 9 7"), ("opens", "http://localhost:5000")), "tok", runs46);
+        string ready46 = Ask.Respond(a, "GET", "/try", "", "tok", runs46).Content;
+        windows46.Clear();
+        var going46 = Ask.Respond(a, "POST", "/build", Sent46(("token", "tok"), ("version", kept46), ("what", "start")), "tok", runs46);
+        string script46 = windows46.Count == 1 ? T.ReadText(windows46[0]) : "", copy46 = Path.Combine(home, $"code-try-{kept46}");
+        string open46 = Ask.Respond(a, "GET", "/try", "", "tok", runs46).Content, again46 = Ask.Respond(a, "POST", "/build", Sent46(("token", "tok"), ("version", kept46), ("what", "start")), "tok", runs46).Content;
+        Check(bare46.Contains("Nothing says how to start it yet") && away46.Contains("has to be on this machine") && ready46.Contains("<code>run it 9 9 7</code>") && ready46.Contains("as you gave them")
+              && going46.Location == $"/try?build={kept46}&done=APP.told" && windows46.Count == 1 && windows46[0].StartsWith(Path.Combine(copy46, "_app", Node.SrcFolder)) && script46.Contains("set \"NoDefaultCurrentDirectoryInExePath=\"") && script46.IndexOf("call make it", StringComparison.Ordinal) is > 0 and var first46
+              && script46.IndexOf("call run it 9 9 7", StringComparison.Ordinal) > first46 && T.ReadText(Path.Combine(copy46, ".gitignore")).Trim() == "*" && open46.Contains("href=\"http://localhost:5000\"") && again46.Contains("Close that window first")
+              && (a.GitIn(home, "status", "--porcelain") ?? "").Split('\n').All(l => !l.Contains("code-try-")),
+            "a build is started from the page, in a window of its own and from a copy of the code it was kept with; an address elsewhere is refused, and so is a second start while the first is open");
+        int issues46 = a.Issues().Count;
+        string silent46 = Ask.Respond(a, "POST", "/tried", Sent46(("token", "tok"), ("version", kept46), ("n", "72"), ("how", "not")), "tok", runs46).Content;
+        Ask.Respond(a, "POST", "/tried", Sent46(("token", "tok"), ("version", kept46), ("n", "72"), ("how", "not"), ("words", "One wall | was drawn.")), "tok", runs46);
+        Ask.Respond(a, "POST", "/tried", Sent46(("token", "tok"), ("version", kept46), ("n", "71"), ("how", "not"), ("words", "Nothing came.")), "tok", runs46);
+        var tried46 = Ask.Respond(a, "POST", "/tried", Sent46(("token", "tok"), ("version", kept46), ("n", "71"), ("how", "works")), "tok", runs46);
+        var said46 = Tryout.Said(T.Read(N("tree").VersionFile(kept46)));
+        string through46 = Ask.Respond(a, "GET", "/try", "", "tok", runs46).Content;
+        Check(Tryout.Walks(a).Select(w => w.Number).SequenceEqual(new[] { 71, 72 }) && silent46.Contains("Say what happened instead") && a.Issues().Count == issues46 + 2 && a.Issues()[^2].About.Contains("One wall | was drawn.")
+              && tried46.Location == $"/try?build={kept46}&done=APP.told#walk-71" && said46.Count == 2 && said46[71].Works && !said46[72].Works && said46[72].Said.Contains(a.Issues()[^2].Id) && through46.Contains("1 of 2 works, and 1 does not"),
+            "the frame's walk-throughs are gone through on the page; one that did not go as it says is an issue in the person's words, and what was said last of each is kept on the build");
+        T.WriteText(a.Rel("frame.md"), frame46);
+
+        // The builder of the whole application says how it is started. What a person gave stands before it.
+        T.WriteText(Path.Combine(N("tree").CodeDir("v46"), "App.cs"), "// the application");
+        string built46 = Roles.Apply(a, new Job("builder", "tree", "s-opus", "v46"), "VERSION: maze/v46\nUSED: NONE\nNOT USED: NONE\nASSUMES: NONE\nFLAGS: NONE\nRAN: built and ran\nCALLERS SEE: NOTHING\nTO BUILD: `make all`\nTO START: run all\nTO TEST: NONE\nOPENS: http://evil.example\n",
+            a.NewCallDir("builder", "tree", "s-opus"));
+        var own46 = Tryout.CommandsFor(a, "v46");
+        Tryout.SetCommands(a, "", "", "", "", "Tester");
+        Check(built46.StartsWith("ok") && own46.Start == "run it 9 9 7" && Tryout.CommandsFor(a, "v46") == new Commands("make all", "run all", "", "", "its builder") && !a.Has(Tryout.OwnFile),
+            "the builder of the whole application says how it is built, started and checked, and an address that is not on this machine is left out");
+        (Ask.OpensPage, Tryout.Opener) = (opens46, opener46);
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

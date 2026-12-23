@@ -20,6 +20,12 @@ sealed class PageRuns
     public readonly List<Task> Singles = new();
     /// <summary>What became of the last call started from the page.</summary>
     public volatile string? Said;
+    /// <summary>When it was said, so that the same words said twice are two things to tell of.</summary>
+    public long SaidAt;
+    /// <summary>The build this page started last, for a person to try: which version, when, and whether its window is still there.</summary>
+    public volatile Started? Trying;
+    /// <summary>What a form on the page has to send back to be taken.</summary>
+    public volatile string Token = "";
     /// <summary>What the last action recorded from the page said it did, in the words the console prints. Shown once, on the page after it.</summary>
     public volatile string? Told;
 
@@ -36,7 +42,7 @@ static partial class Ask
 {
     /// <summary>The views across the top of every page, in order. A view is one address.</summary>
     static readonly (string Key, string Path, string Title)[] Views =
-        { ("now", "/now", "Now"), ("decisions", "/decisions", "Decisions"), ("running", "/running", "Running"), ("files", "/files/", "Files"),
+        { ("now", "/now", "Now"), ("decisions", "/decisions", "Decisions"), ("try", "/try", "Try it"), ("running", "/running", "Running"), ("files", "/files/", "Files"),
           ("pieces", "/pieces/", "Pieces"), ("history", "/history", "History") };
 
     /// <summary>Whether nothing is written yet of what the application is to be. Start is a view only until it is.</summary>
@@ -46,13 +52,6 @@ static partial class Ask
         "<nav class=\"views\" aria-label=\"Views\">" + string.Join("", (start ? Views.Prepend((Key: "start", Path: "/start", Title: "Start")) : Views).Select(v =>
             $"<a href=\"{v.Path}\"{(v.Key == view ? " aria-current=\"page\"" : "")}>{v.Title}" +
             (v.Key == "decisions" && waiting > 0 ? $"<b>{waiting}</b>" : v.Key == "running" && running > 0 ? $"<b>{running}</b>" : "") + "</a>")) + SearchBox() + "</nav>\n";
-
-    /// <summary>How many things wait on the person now. A question on hold while the questions are rethought is not counted.</summary>
-    static int Waiting(List<Point> points, List<(string Id, string File, List<string> L)> held, List<Issue> issues, (string Role, string Lead, string What)? hold)
-    {
-        var onHold = OnHold(points, hold);
-        return Items(points, held, issues).Count(i => i.Waits && !onHold.Contains(i.Id));
-    }
 
     /// <summary>Whether a run is going in this application in another process. Only asked when the page runs nothing itself.</summary>
     static bool RunGoing(App a)
@@ -78,12 +77,14 @@ static partial class Ask
             issues = a.Issues();
             held = a.Items("flags", "F").Where(f => (T.Get(f.L, "STATE") ?? "held") == "held").ToList();
         }
-        int waiting = Waiting(points, held, issues, Holding(a));
+        var hold = OnHold(points, Holding(a));
+        var waits = Items(points, held, issues).Where(i => i.Waits && !hold.Contains(i.Id)).ToList();
+        int waiting = waits.Count;
         var running = calls.Where(c => c.Result == "running").ToList();
         var sb = new StringBuilder();
         sb.Append("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
-        sb.Append($"<title>{(waiting > 0 ? $"({waiting}) " : "")}{E(title)}: {E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body data-waits=\"{waiting}\">\n");
-        sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a>\n<span class=\"counts\">{(waiting > 0 ? $"{waiting} waiting on you" : Unstarted(a) ? "nothing is written yet of what is to be built" : "nothing waits on you")}</span>\n");
+        sb.Append($"<title>{(waiting > 0 ? $"({waiting}) " : "")}{E(title)}: {E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body data-waits=\"{waiting}\" data-app=\"{E(a.Name)}\" data-token=\"{r.Token}\">\n");
+        sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a> <a class=\"others\" href=\"/applications\">other applications</a>\n<span class=\"counts\">{(waiting > 0 ? $"{waiting} waiting on you" : Unstarted(a) ? "nothing is written yet of what is to be built" : "nothing waits on you")}</span>\n");
         sb.Append($"<span class=\"runs\">{RunsLine(a, r, running.Count)}</span></header>\n");
         sb.Append(Tabs(view, waiting, running.Count, Unstarted(a)));
         if (running.Count > 0)
@@ -91,10 +92,9 @@ static partial class Ask
         if (Program.NewerSource(a.Root) is { } newer)
             sb.Append($"<div class=\"banner problem\"><p><b>This page is running an older build of Espalier.</b> run/{E(newer)} has changed since it was built. " +
                       $"Close this page with Ctrl+C in its console, delete <code>{E(Path.Combine(a.Root, "run", "out"))}</code>, and start it again.</p></div>\n");
-        sb.Append("<p id=\"stale\" class=\"banner\" hidden>There are new results. <a href=\"\">Show them</a> (what you have typed here is not kept).</p>\n");
         if (said != null) sb.Append($"<p class=\"banner done\">{E(said)}</p>\n");
         if (problem != null) sb.Append($"<div class=\"banner problem\"><p>{E(problem)}</p></div>\n");
-        sb.Append($"<main class=\"view\">\n{body}</main>\n<script>{Script}</script></body></html>\n");
+        sb.Append($"<main class=\"view\">\n{body}</main>\n{NewsList(a, waits, r)}<script id=\"run\">{Script}</script></body></html>\n");
         return sb.ToString();
     }
 
@@ -189,6 +189,11 @@ static partial class Ask
     /// <summary>What the views other than the decisions add to the page's look.</summary>
     const string ViewCss = """
         nav.views, nav.list { border-right:0; border-top:0; min-height:0; }
+        .others { font-size:.82rem; } .go { display:inline-block; padding:.35rem 1rem; border-radius:6px; background:var(--accent); color:var(--card); text-decoration:none; }
+        .view > .focus { margin:0 0 1rem; } .view > .focus > h2:first-child { margin-top:.2rem; } .card h3 { font-size:.95rem; margin:.9rem 0 .2rem; } .card h3 + .hint { margin:0 0 .3rem; }
+        .setup label { display:block; } .setup input:not([type=checkbox]), .setup select { width:100%; max-width:44rem; display:block; font:inherit; padding:.4rem .5rem; margin:.2rem 0; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); }
+        .setup .hint { display:block; max-width:44rem; } ul.known { list-style:none; padding:0; } ul.known li { margin:.4rem 0; } textarea.code { font-family:ui-monospace, Consolas, monospace; font-size:.86rem; }
+        ol.walks { list-style:none; padding:0; } ol.walks li { padding:.6rem 0 .6rem .8rem; border-left:3px solid var(--line); margin:.7rem 0; } ol.walks li.works { border-color:#2e8b57; } ol.walks li.not { border-color:#c0392b; }
         nav.views { display:flex; gap:.15rem; padding:0 1rem; background:var(--card); border-bottom:1px solid var(--line); overflow-x:auto; }
         nav.views a { padding:.55rem .75rem .45rem; color:var(--soft); text-decoration:none; border-bottom:3px solid transparent; white-space:nowrap; font-size:.95rem; }
         nav.views a[aria-current=page] { color:var(--ink); border-bottom-color:var(--accent); font-weight:600; }

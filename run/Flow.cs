@@ -1153,7 +1153,7 @@ static class Flow
     }
 
     /// <summary>The folder or one above it holds a git repository. Looked at before git is asked, which is slower.</summary>
-    static bool InGit(string folder)
+    public static bool InGit(string folder)
     {
         for (var d = new DirectoryInfo(folder); d != null; d = d.Parent)
             if (Directory.Exists(Path.Combine(d.FullName, ".git")) || File.Exists(Path.Combine(d.FullName, ".git"))) return true;
@@ -1240,8 +1240,9 @@ static class Flow
         var paths = new List<string> { a.Rel(""), ignore };
         paths.AddRange(a.Nodes().Where(x => !x.IsAlt && Directory.Exists(x.SrcDir)).Select(x => x.SrcDir));
         if (a.GitIn(top, new[] { "add", "-A", "--" }.Concat(paths).ToArray()) == null || a.GitIn(top, "add", "-u", "--", a.Code) == null) return;
-        // Where nothing changed since the last commit, the build is in that one.
-        if (a.GitIn(top, "diff", "--cached", "--quiet") == null && a.GitIn(top, "commit", "-q", "-m", $"{kept.Version}: {T.OneLine(kept.Why)}") == null) return;
+        // Where nothing changed since the last commit, the build is in that one. Only what is Espalier's goes in: in a
+        // project the person had already, they may have staged work of their own.
+        if (a.GitIn(top, "diff", "--cached", "--quiet", "--", a.Rel(""), a.Code) == null && a.GitIn(top, "commit", "-q", "-m", $"{kept.Version}: {T.OneLine(kept.Why)}", "--", a.Rel(""), a.Code) == null) return;
         if (a.GitIn(top, "rev-parse", "HEAD")?.Trim() is not { Length: > 0 } sha) return;
         record = T.Read(root.VersionFile(name));
         T.Set(record, Node.Commit, sha);

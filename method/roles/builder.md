@@ -78,7 +78,13 @@ Building one version of one spec: a mini-spec, or the assembly of pieces already
    cannot open your code is given this in its place, so a name that is wrong here
    becomes a fault there. For a piece nothing else calls, such as a screen, say so in
    one line.
-6. Stay inside your working folder.
+6. Where the piece is the whole application, say how a person starts it: the command
+   that builds it, the one that starts it and the one that runs its checks, each on a
+   line of its own. Each is one command line that works in the Windows command prompt
+   and in a Bash shell, run in your working folder, with paths from there and none from
+   the start of the disk. Where it has to be given something to work on, give an
+   example that shows it at its best. Run each one yourself before you write it down.
+7. Stay inside your working folder.
 
 Without tools, reply with each code file as a FILE block whose path starts with `code/`.
 What follows `code/` is the file's place inside this version's folder, so do not repeat
@@ -105,4 +111,8 @@ FLAGS: <flag ids, or NONE>
 FAULT IN: <a piece this one uses or holds> : <what is wrong with its chosen code, and where>     one line each, only where you found one
 RAN: <what you built and ran, on what, and the result; or NOT RUN : <what stopped you>>
 CALLERS SEE: <what a piece that uses this one would see differently from the version this one replaces; or NOTHING>
+TO BUILD: <the command that builds it; or NONE>              these four only for the whole application
+TO START: <the command that starts it, with an example where it needs one>
+TO TEST: <the command that runs its checks; or NONE>
+OPENS: <the address it is used at in a browser, such as http://localhost:5000; or NONE>
 ```

@@ -332,3 +332,19 @@ After measuring where the time of a call goes, on 2026-12-23.
     what the trial could reach, so that the next trial of the same system can be told what
     changed since. Evidence from before this has none, and the next trial then goes
     through everything. The `NOTE` of a call through Claude Code has `model_seconds`.
+
+After making the page the start of everything, on 2026-12-23.
+
+80. The record of a version of the whole application has `TO BUILD`, `TO START`, `TO TEST`
+    and `OPENS` lines, which its builder gives, so that a person can start the build from
+    the page. A record from before this has none, and the page then asks for them.
+    `start.md` holds the ones a person gave, for every build. It stands before them.
+
+81. `OWNER TRIED` lines on the same record say how each walk-through of the frame went when
+    a person tried the build: one line for each, the last thing said of it. A walk-through
+    that does not work is an issue as well, in the person's words.
+
+82. A build that is tried is copied to a folder beside the code folder, `code-try-v3` for
+    version 3. It has a `.gitignore` of its own that leaves all of it out, and a file
+    `espalier-try.txt` that says what it was copied from. Only a folder with that file
+    is removed, when another build is tried.

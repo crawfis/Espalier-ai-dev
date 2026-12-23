@@ -136,6 +136,7 @@ architecture-stale.md only while the architecture waits to be written again: why
 architecture.html written by Espalier from architecture.md, for a person: in short, with a diagram of each shape
 oversee.md      only while the questions wait to be looked over together: who asked
 roles.md        who holds each seat for this application, and what still reaches a person
+start.md        only where a person gave them: how the application is built, started and checked, in place of what its builder said
 owner.md        written by the owner, where they want: who they are, how they decide, and other applications whose answers count
 survey.md       what the platform already provides for each need
 tree/           the spec tree
@@ -471,6 +472,11 @@ CALLERS SEE: <what a piece that uses it sees differently from the version it rep
 REFERS TO: src                          kept by Espalier: its code refers to the src folders of the pieces it uses. Without it, to numbered versions
 MADE OF: <version path>                 kept by Espalier, on the application and on a piece that gathers others: one line per piece whose code went into it, with the version
 COMMIT: <commit>                        kept by Espalier, on the application: the git commit made when this build was kept
+TO BUILD: <command>                     on the application, from its builder: how a person builds it, in the folder of its code
+TO START: <command>                     the same, to start it
+TO TEST: <command>                      the same, to run its checks
+OPENS: <address>                        the same: where it is used in a browser, on this machine
+OWNER TRIED: <frame statement> | works or does not | <time> by <who>     kept by Espalier: how a walk-through went when a person tried it. One that does not work names its issue
 SUPERSEDED: <why>                       once its spec has been written again, or a fault was found in it
 WAS CHOSEN: yes                         kept by Espalier: it was the chosen version when it was set aside
 BUILT AT: <time>                        kept by Espalier: when the version was built. Where it is missing, the time of this file stands in

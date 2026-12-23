@@ -978,12 +978,42 @@ are on one platform and one application, and nothing in the method depends on ei
   - **Times are not to be compared between builds.** Folding the largest maze took 93, 149
     and 129 seconds. The examiner of v21 found unchanged code several times slower than
     in the trial before, on a machine that was nearly idle, and did not find all of why.
-- **Not run:** rules 164 to 168 on a model; rules 161 to 163 on a model; rules 154 to 156 and 158 on a model; rules 132 to 138 on a model: the stand-in's
-  reply to an objection, `wait`, the hold on a system's
+- **The same description with nobody asked (`ask: nothing`):** 2026-12-23, on this
+  machine, in a second new folder, `C:\Repos\Github\maze-report-2`, with the description
+  of the run before and `owner.md` naming that run's folder as the owner's record.
+  Gemini was added to the builders. From 09:51 until it rested at 16:08: 290 calls and
+  about 640 minutes of calls, 217 of them the examiner's. The owner stopped it once, at
+  15:00, taking it to be done, and started it again.
+  - **A build was kept and committed with nobody asked**, 2 hours 40 minutes after the
+    start, against 2 hours 26 minutes when the owner answered. 13 pieces. One notice was
+    sent, for the kept build.
+  - **The stand-in answered seven of eight points from the record**, each naming the
+    point of the earlier run it took the answer from, and sure of it. Its looks
+    overturned five details that had been decided against that record. The eighth point
+    had no answer of the owner's behind it: the stand-in had answered it in the earlier
+    run, and the owner had not yet marked that answer. It was less sure there, and said
+    why.
+  - **Two of its answers were objected to, and it replied once and kept each** (rule
+    134). No model objected after the reply.
+  - **Half of the call time came after the kept build**, on issues none of which was
+    serious: 114 calls and about 315 minutes. Of 15 issues, 6 were fixed and seen to be
+    gone, 6 dropped and 2 merged.
+  - **The two programs differ where nothing was decided.** They give the same maze, the
+    same four numbers and the same rating for the one size, seed and way that was tried
+    in both. The names of the ways, the form of the line that starts the program and the
+    labels of the report are different.
+  - **Gemini built twice in seven calls**, and neither build is in use. The other five
+    failed within seconds, with its quota used up.
+  - **The platform moved twice**, once before the start and once while the run rested: 30
+    cataloger calls, a tenth of all. The second move ended the rest, and the run looked
+    at the open requests again and rested.
+  - **Not run in it:** an end at the time `--until` names while calls are going; a point
+    still objected to after the stand-in's reply.
+- **Not run:** rules 164 to 168 on a model; rules 161 to 163 on a model; rules 154 to 156 and 158 on a model; rules 132 to 138 on a model: a
+  point still objected to after the stand-in's reply, `wait`, the hold on a system's
   breakdown; of rules 146 to 150 on a model: a rest ended by what a person said,
   `roles.md` changed under a run, a state file held by another program, the notices for
-  a tool that cannot be called and for an error; rule 153 on a model; `ask: nothing` on
-  a new application; rule 126 on a model: an issue waiting on a request to the
+  a tool that cannot be called and for an error; rule 153 on a model; rule 126 on a model: an issue waiting on a request to the
   platform; rule 122 on a model; rule 123 giving a builder without tools what a piece it
   uses has to be called; a piece mended for a real change; rules 115 to 119 on a
   model: a framer leaving a degree open, an examiner

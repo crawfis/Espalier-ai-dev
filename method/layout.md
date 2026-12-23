@@ -476,7 +476,7 @@ WAS CHOSEN: yes                         kept by Espalier: it was the chosen vers
 BUILT AT: <time>                        kept by Espalier: when the version was built. Where it is missing, the time of this file stands in
 KEPT: <time> : <why>                    kept by Espalier, on an assembled version: it was examined and nothing was left to fix
 ACCEPTED: <time> : by <who> : <words>   on an assembled version the owner accepted
-MEASURED: <frame statement> | met | missed | <what was measured> | <evidence id>     kept by Espalier, on a version that was tried: one line per aim
+MEASURED: <frame statement> | met, missed or measured in part | <what was measured> | <evidence id>     kept by Espalier, on a version that was tried: one line per aim
 SAW: <frame statement> | <what was seen> | <evidence id>                             the same, where a degree is left open
 ```
 
@@ -748,7 +748,9 @@ PUT TO OWNER: <why>                      the stand-in left it to the owner
   `ask` line does not put it to the owner, the stand-in decides it.
 - An issue with an `AIM` line is an aim that was missed. There is one for each aim,
   however often it is measured: a later measure is an `ALSO SEEN` line. It never keeps
-  a build from being kept. It is `gone` when the aim is measured again and met.
+  a build from being kept. It is `gone` when the aim is measured again and met. A trial
+  that measured only part of what the aim speaks of adds an `ALSO SEEN` line and leaves
+  the issue as it is.
 - `gone`: it was sent to be fixed, and the next trial that covered it did not say it
   was still so. Or a trial said that one kept for later is gone.
 - `merged`: an open issue already covered it. `dropped`: it was no issue, the rule was

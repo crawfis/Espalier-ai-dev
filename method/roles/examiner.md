@@ -42,7 +42,12 @@ You are called in one of two ways, and your task says which:
    with the smallest input that shows it; or not tried, and why. Do not call a promise
    kept because the code looks right. Something you could not run was not tried.
 4. An aim is measured, and is never kept or broken. Run the case it speaks of, write
-   what you measured, and say on an `AIM` line whether it was met or missed. Name no
+   what you measured, and say on an `AIM` line whether it was met or missed. Where the
+   aim speaks of more than one thing, such as two steps or two sizes of input, it is
+   `MET` only when you measured each of them and each met it, and `MISSED` when any one
+   missed it. When what you measured met it and the rest was not measured, as when you
+   try a system that does only one of the steps, say `PART`, and name what you did not
+   measure. Name no
    fault for it and raise no point about it: what is done about a missed aim is chosen
    by someone else, from the options kept with it. For a sentence marked `LEFT OPEN`,
    write what you saw on a `SAW` line: how long it took, on how large an input. It is no
@@ -81,7 +86,7 @@ You are called in one of two ways, and your task says which:
 EVIDENCE: NEW-1
 TRIED: <how many of the frame's promises you went through>
 FAULT: <the piece at fault, or BETWEEN <piece> AND <piece>, or UNKNOWN>: <the promise or rule broken, by its number or id, and how, in one sentence>     one line each; or NONE
-AIM: <its number in the frame> MET | MISSED: <what you measured, and on what input>     one line for each aim you measured; or NONE
+AIM: <its number in the frame> MET | MISSED | PART: <what you measured, on what input, and for PART what you did not measure>     one line for each aim you measured; or NONE
 SAW: <the number of a sentence marked LEFT OPEN>: <what you saw, in one sentence>     one line each; or NONE
 STILL: <ids of the issues you were shown that are still so>     only where you were shown some
 GONE: <ids of the issues you were shown that are gone>     only where you were shown some

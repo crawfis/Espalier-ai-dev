@@ -1679,9 +1679,10 @@ static class Roles
                         // The role read what changed and found that nothing in the spec depends on it.
                         if (n.State == "stale" && One("STANDS") is { Length: > 0 } why)
                         {
-                            LeaveStanding(a, n);
+                            string stands = Flow.PutBack(a, n) ? $" {a.FindNode("tree")!.Chosen} stands too: nothing it is made of has changed." : "";
+                            if (stands.Length == 0) LeaveStanding(a, n);
                             ReadAgain();
-                            return $"ok (left standing: {why}{carried}{more})" + extra;
+                            return $"ok (left standing: {why}{stands}{carried}{more})" + extra;
                         }
                         return "unusable: the stale spec was neither written again nor left standing" + extra;
                     }
@@ -2167,18 +2168,29 @@ static class Roles
                 // An aim is measured and is never a fault. What was measured is kept on the record of the version that
                 // was tried. An aim that was missed is one issue however often it is measured, and it is weighed with the
                 // options kept for it. What was seen where a degree is left open is kept too, and is no issue at all.
-                int met = 0, missed = 0;
+                int met = 0, missed = 0, inPart = 0;
                 string triedName = tried.Length > 0 ? tried.Split('/')[^1] : "";
                 var record = triedName.Length > 0 ? T.Read(n.VersionFile(triedName)) : new List<string>();
                 int before = record.Count;
                 foreach (string line in T.LabelAll(rest, "AIM").SelectMany(x => x.Split('\n')).Select(T.OneLine))
                 {
-                    var m = Regex.Match(line, @"^\W*(\d+)\W+(MET|MISSED)\b\W*(.*)$", RegexOptions.IgnoreCase);
+                    var m = Regex.Match(line, @"^\W*(\d+)\W+(MET|MISSED|PART)\b\W*(.*)$", RegexOptions.IgnoreCase);
                     if (!m.Success) continue;
                     string number = m.Groups[1].Value, what = m.Groups[3].Value.Trim();
                     bool miss = m.Groups[2].Value.Equals("MISSED", StringComparison.OrdinalIgnoreCase);
-                    T.Add(record, Flow.Measured, $"{number} | {(miss ? "missed" : "met")} | {what} | {evidence}");
+                    bool part = m.Groups[2].Value.Equals("PART", StringComparison.OrdinalIgnoreCase);
+                    T.Add(record, Flow.Measured, $"{number} | {(miss ? "missed" : part ? "measured in part" : "met")} | {what} | {evidence}");
                     var open = a.Issues().FirstOrDefault(i => i.Aim == number && i.Open);
+                    // Some of what the aim speaks of was measured and met, and the rest was not measured. That says
+                    // nothing of whether the aim is met, so an issue of it stays as it is.
+                    if (part)
+                    {
+                        inPart++;
+                        if (open == null) continue;
+                        T.Add(open.L, "ALSO SEEN", $"{tried} {evidence} : in part: {what}");
+                        open.Save();
+                        continue;
+                    }
                     if (!miss)
                     {
                         met++;
@@ -2208,6 +2220,7 @@ static class Roles
                 if (before > 0 && record.Count > before) n.WriteVersion(triedName, record);
                 return $"ok ({faults.Count} {(faults.Count == 1 ? "fault" : "faults")}"
                      + (met + missed > 0 ? $", {met + missed} {(met + missed == 1 ? "aim" : "aims")} measured and {missed} missed" : "")
+                     + (inPart > 0 ? $", {inPart} {(inPart == 1 ? "aim" : "aims")} measured in part" : "")
                      + (raisedIssues.Count > 0 ? $", to be weighed: {string.Join(", ", raisedIssues)}" : "")
                      + (seenGone.Count > 0 ? $"; gone: {string.Join(", ", seenGone)}" : "")
                      + (back.Count > 0 ? $"; still so after a fix: {string.Join(", ", back)}" : "") + ")" + extra;

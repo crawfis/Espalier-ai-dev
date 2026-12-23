@@ -1308,6 +1308,36 @@ static class Flow
         return NotIn(nodes, root, name, nodes.Where(x => !x.IsAlt && x.Key != "tree" && x.Chosen != null));
     }
 
+    /// <summary>
+    /// The application's spec was read again for a rule and stands. Where nothing it is made of has changed since its last
+    /// build, building it again would give the same thing, and trying it whole is the longest call there is: that build is
+    /// chosen again, with what was found of it. Not where the spec rests on the rule, or the examiner raised the point on
+    /// the build: then its own code may have to change. And not where anything but a rule had it read again.
+    /// </summary>
+    public static bool PutBack(App a, Node n)
+    {
+        if (n.Key != "tree" || T.Get(n.L, "STATE BEFORE") != "chosen") return false;
+        var why = (T.Get(n.L, "STALE BECAUSE") ?? "").Split("; ").Select(x => Regex.Match(x, @"^P\d{4}(?= )").Value).ToList();
+        if (why.Any(id => id.Length == 0 || new Point(a, id) is var p && (p.L.Count == 0 || p.RaisedByRole == "examiner" || n.RestsOn.Any(r => r == id || p.Touches.Contains(r))))) return false;
+        if (n.Versions().LastOrDefault() is not { L: { } record } last || T.Get(record, Node.WasChosen) == null) return false;
+        string name = $"{n.Piece}/{last.Name}";
+        var nodes = a.Nodes();
+        var pieces = nodes.Where(x => !x.IsAlt && x.Key != "tree").ToList();
+        if (T.Get(n.L, Node.InSrc) != name || pieces.Any(x => x is not { State: "chosen", Chosen: not null }) || NotIn(nodes, n, last.Name, pieces).Count > 0) return false;
+        T.Remove(record, "SUPERSEDED"); T.Remove(record, Node.WasChosen);
+        n.WriteVersion(last.Name, record);
+        // Its guesses were set aside with it, and are held again.
+        foreach (var f in a.Items("flags", "F").Where(f => T.Get(f.L, "BY") == name && T.Get(f.L, "STATE") == "superseded"))
+        {
+            T.Set(f.L, "STATE", "held");
+            T.Write(f.File, f.L);
+        }
+        T.Remove(n.L, "STATE BEFORE"); T.Remove(n.L, "STALE BECAUSE");
+        T.Set(n.L, "CHOSEN", name);
+        n.Set("STATE", "chosen");
+        return true;
+    }
+
     /// <summary>The spec that a piece's chosen version was built from, which may be a different spec for the same piece.</summary>
     static Node Holder(List<Node> nodes, Node x) =>
         nodes.FirstOrDefault(h => h.IsAlt && h.ParentKey == x.Key && x.Chosen!.StartsWith(h.Piece + "/", StringComparison.Ordinal)) ?? x;

@@ -817,7 +817,9 @@ fit, a line under the item says which it was taken to be, or that it is not clea
 One folder per comparison, round trip or run. `evidence.md` says what was run, on which
 versions and inputs, and lists the differences sorted three ways: a bug, a measured
 trade-off, or a point for someone to settle. Raw output sits beside it. Specs and
-points cite evidence by id.
+points cite evidence by id. Beside the evidence of a trial, Espalier keeps
+`tried-with.txt`: the platform's commit, the sentences of the frame, and the version of
+each piece the trial could reach.
 
 ### calls/
 

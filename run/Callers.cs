@@ -126,7 +126,9 @@ static class Callers
                 {
                     reply = ev.TryGetProperty("result", out var r) ? r.GetString() ?? "" : "";
                     note = $"turns={(ev.TryGetProperty("num_turns", out var n) ? n.ToString() : "?")}" +
-                           $" is_error={(ev.TryGetProperty("is_error", out var e) ? e.ToString() : "?")}";
+                           $" is_error={(ev.TryGetProperty("is_error", out var e) ? e.ToString() : "?")}" +
+                           // How much of the call was the model. The rest is what its commands took.
+                           (ev.TryGetProperty("duration_api_ms", out var api) && api.TryGetDouble(out double ms) ? $" model_seconds={ms / 1000:0}" : "");
                 }
             }
             catch (JsonException) { }

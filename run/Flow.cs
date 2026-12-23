@@ -619,6 +619,62 @@ static class Flow
     public static bool NeedsTrial(Node system, List<Issue> issues) =>
         T.Get(system.L, Tried) == null || issues.Any(i => i.State == "fix" && Covers(system, i));
 
+    /// <summary>The file beside the evidence of a trial that says what was tried: each piece it could reach, and the version of it.</summary>
+    public const string TriedWith = "tried-with.txt";
+
+    /// <summary>What a trial of this piece reaches: the platform, the spec it is tried against, the frame, and each piece and its chosen version.</summary>
+    public static List<string> TrialOf(App a, Node n)
+    {
+        var nodes = a.Nodes();
+        var reach = Reached(nodes, new[] { n.Key });
+        return new[] { $"TRIED: {n.Key}", $"PLATFORM: {a.PlatformAt()}", $"SPEC: {T.Get(n.L, Roles.WrittenIn)}" }
+            .Concat(a.FrameSentences().Select(s => $"SENTENCE: {s.Number} | {s.Marks.Trim()} | {s.Text}"))
+            .Concat(nodes.Where(x => !x.IsAlt && x.Chosen != null && reach.Contains(x.Key)).Select(x => $"PIECE: {x.Piece} | {x.Chosen}")).ToList();
+    }
+
+    /// <summary>
+    /// What has changed since this piece was last tried: the evidence of that trial, the pieces with other code now, and
+    /// the frame's sentences that say something else. Null where that is not known, or where the platform or the spec it
+    /// is tried against is another one: then everything is tried.
+    /// </summary>
+    public static (string Evidence, List<string> Pieces, List<string> Sentences)? SinceTried(App a, Node n)
+    {
+        string dir = a.Rel("evidence");
+        if (!Directory.Exists(dir)) return null;
+        foreach (string e in Directory.GetDirectories(dir, "E*").OrderByDescending(d => d, StringComparer.Ordinal))
+        {
+            var was = T.Read(Path.Combine(e, TriedWith));
+            if (T.Get(was, "TRIED") != n.Key) continue;
+            var now = TrialOf(a, n);
+            if (T.Get(was, "PLATFORM") is not { Length: > 0 } at || at != T.Get(now, "PLATFORM") || T.Get(was, "SPEC") != T.Get(now, "SPEC")) return null;
+            List<string> Differ(string label) => T.All(was, label).Except(T.All(now, label)).Concat(T.All(now, label).Except(T.All(was, label)))
+                .Select(x => x.Split('|')[0].Trim()).Distinct().ToList();
+            return (Path.GetFileName(e), Differ("PIECE"), Differ("SENTENCE"));
+        }
+        return null;
+    }
+
+    /// <summary>True where one of the pieces an issue names, or a piece below it, is among those that changed. True where it names none.</summary>
+    public static bool Touched(List<Node> nodes, Issue i, List<string> changed) =>
+        i.On.Count == 0 || Reached(nodes, i.On.Select(p => "tree/" + p)).Overlaps(changed.Select(p => p == "tree" ? p : "tree/" + p));
+
+    /// <summary>An aim is measured on the whole application the first time, and then once in this many assembled versions.</summary>
+    public const int MeasureEvery = 5;
+
+    /// <summary>
+    /// The aims a trial measures. On any trial, those whose miss was sent to be fixed. On the whole application, those
+    /// never measured on it to the end, and those last measured so MeasureEvery versions ago or more. Measuring is slow
+    /// and says little when nothing was done about speed, so it is kept apart from trying what was promised.
+    /// </summary>
+    public static List<int> AimsDue(App a, Node n)
+    {
+        var sentToFix = a.Issues().Where(i => i.State == "fix" && i.Aim.Length > 0 && Covers(n, i)).Select(i => i.Aim).ToHashSet();
+        int at = n.Chosen is { } c ? Node.VersionNumber(c.Split('/')[^1]) : 0;
+        int Last(int number) => n.Versions().Where(v => T.All(v.L, Measured).Any(m => m.Split('|') is { Length: > 1 } p && p[0].Trim() == $"{number}" && p[1].Trim() is "met" or "missed"))
+            .Select(v => Node.VersionNumber(v.Name)).DefaultIfEmpty(int.MinValue / 2).Max();
+        return a.FrameSentences().Where(s => s.Aim && (sentToFix.Contains($"{s.Number}") || (n.Key == "tree" && at - Last(s.Number) >= MeasureEvery))).Select(s => s.Number).ToList();
+    }
+
     /// <summary>A name for a batch of issues to weigh, which changes when one of them comes back after a fix.</summary>
     public static string IssueBatch(List<Issue> found)
     {
@@ -710,11 +766,14 @@ static class Flow
         a.Ledger("espalier", "-", chosen, "", 0, $"kept: nothing was left to fix, {later} for later");
     }
 
+    /// <summary>How many issues kept for later are sent to be fixed together. The first system's are all sent, however many.</summary>
+    public const int FixesAtOnce = 10;
+
     /// <summary>
     /// Called when the work in hand is done: nothing is ready and nothing is running. First the
     /// changes that waited on pieces already built are taken, all together. When there are none, the
-    /// issues kept for later are gone through, most serious first, a system at a time: every issue
-    /// kept for later in the system that holds the most serious one is sent to be fixed together.
+    /// issues kept for later are gone through, most serious first: every one in the system that holds the
+    /// most serious one is sent to be fixed, and with them those of the next systems, up to FixesAtOnce issues.
     /// Only once the application has been assembled and examined, so that a whole build comes first.
     /// Returns what was done, or null where there was nothing to do.
     /// </summary>
@@ -743,10 +802,21 @@ static class Flow
             .OrderBy(i => i.Level).ThenBy(i => i.Rank).ThenBy(i => i.Id, StringComparer.Ordinal).ToList();
         if (later.Count == 0) return publish ? Publish(a) : null;
         // The most serious one is taken whatever it names. With it go the others whose pieces all lie in the systems
-        // it names, so that each of those systems is read and built again once for all of them.
-        var systems = later[0].On.Where(Exists).Select(p => SystemOf("tree/" + p)).Distinct().ToList();
+        // it names, so that each of those systems is read and built again once for all of them. The next systems are
+        // taken the same way, each whole, while there is room: work in one seldom waits for work in another.
+        var systems = new List<string?>();
+        var take = new List<Issue>();
+        foreach (var i in later)
+        {
+            if (take.Contains(i)) continue;
+            var with = systems.Concat(i.On.Where(Exists).Select(p => SystemOf("tree/" + p))).Distinct().ToList();
+            var all = later.Where(x => x.On.Where(Exists).All(p => with.Contains(SystemOf("tree/" + p)))).ToList();
+            if (take.Count > 0 && all.Count > FixesAtOnce) continue;
+            systems = with;
+            take = all;
+        }
         var said = new List<string>();
-        foreach (var i in later.Where(i => i.On.Where(Exists).All(p => systems.Contains(SystemOf("tree/" + p)))))
+        foreach (var i in take)
             if (new Issue(a, i.Id) is { State: "later" } now) said.Add(Fix(a, now));
         string where = string.Join(", ", systems.Select(s => s is { Length: > 5 } ? s["tree/".Length..] : "the application"));
         return said.Count == 0 ? (publish ? Publish(a) : null)

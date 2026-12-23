@@ -154,7 +154,7 @@ static class Program
             case "run":
                 if (opt.ContainsKey("until") && !opt.ContainsKey("persist")) throw new EspalierError("--until says when a persistent run ends: espalier run --persist --until 07:00");
                 if (opt.ContainsKey("persist") && opt.ContainsKey("dry")) throw new EspalierError("--dry starts nothing, so it does not go with --persist.");
-                return await Scheduler.Run(a, int.TryParse(opt.GetValueOrDefault("max"), out var mx) ? mx : 6,
+                return await Scheduler.Run(a, int.TryParse(opt.GetValueOrDefault("max"), out var mx) ? mx : 10,
                     opt.TryGetValue("only", out var o) ? o.Split(',').Select(x => x.Trim()).ToHashSet() : null,
                     opt.ContainsKey("dry"), Console.Out, opt.GetValueOrDefault("under"), opt.ContainsKey("watch"), publish: opt.ContainsKey("publish"),
                     keep: opt.ContainsKey("persist") ? new Persistent(a, opt.GetValueOrDefault("until")) : null);

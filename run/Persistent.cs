@@ -146,10 +146,13 @@ class Persistent
         return line + $"It is {state}. {T.Get(l, "WHY")}{(on.Count > 0 ? $" Waiting on: {string.Join("; ", on)}." : "")}";
     }
 
-    /// <summary>What waits for a person now: points, issues and pieces, each with what it is about. The board lists the same ones.</summary>
+    /// <summary>
+    /// What waits for a person now: points, issues and pieces, each with what it is about. The board lists the same
+    /// ones, and also the points a person may answer while a question is still being written for the stand-in.
+    /// </summary>
     public static List<(string Id, string About)> OnPeople(App a)
     {
-        var l = a.Points().Where(p => Board.Stage(p) is "asked" or "confirm" or "question").Select(p => (p.Id, p.About)).ToList();
+        var l = a.Points().Where(p => Board.Stage(p) is "asked" or "confirm" or "question" && !Flow.TakenOnceWritten(a, p)).Select(p => (p.Id, p.About)).ToList();
         l.AddRange(a.Issues().Where(i => i.State == "asked" && StandInWork.For(a, i) == null).Select(i => (i.Id, i.About)));
         l.AddRange(a.Nodes().Where(n => StandInWork.RanOut(n) && StandInWork.For(a, n) == null).Select(n => (n.Piece, "no version was good enough")));
         return l;

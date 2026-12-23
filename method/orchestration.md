@@ -54,7 +54,7 @@ A call ends one of six ways:
 | Result | Means | What happens |
 |---|---|---|
 | ok | The state the role should produce is there | The next thing becomes ready |
-| unusable | The reply lacked what the role must produce | Tried once more. After two, it stops and the board says how to try again |
+| unusable | The reply lacked what the role must produce, or the call broke off after it was started, such as on a file it left that could not be read | Tried once more. After two, it stops and the board says how to try again |
 | unfinished | The time limit ran out | The same |
 | did not fit | The message is longer than a local model's context | Not tried again on that model. A build goes to the next model in the seat. Any other call is dropped, and the board says so |
 | failed | The tool could not run at all: signed out, over its limit, not found | Not counted against the call. The scheduler stops using that tool for the rest of the run and says why |
@@ -879,3 +879,17 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
 158. An issue that waits for the whole application's trial (rule 155) does not hold back
      publishing, or the issues kept for later. Before this it did both: it counted as
      being fixed, so the trial that could close it never came.
+159. A call that breaks off after it was started says so on its own record, as
+     `unusable`, and is tried again. A file a role left that another program still holds
+     is waited for, ten seconds at the most, before reading it is given up. In the first
+     persistent run on a model, a file an examiner left was held for a moment when it was
+     taken up. The call's record stayed as running, and a run counts its own running
+     calls for as long as it goes on. The piece that call read was to be written in
+     place, which waits for every call that reads it, so the run rested for nearly two
+     hours with that fix left to do, until it was stopped and started again.
+160. A point that the stand-in takes once its question is written does not wait for a
+     person while the question is being written, and sends no notice. A person may still
+     answer it then, and the board lists it for that. In the first persistent run on a
+     model, under `ask: critical`, two notices said a point waited for the owner, and the
+     stand-in answered both points within ten minutes. Under `ask: nothing` every such
+     point would have sent one.

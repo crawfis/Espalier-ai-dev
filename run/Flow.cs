@@ -517,13 +517,23 @@ static class Flow
     public static string? ForStandIn(App a, Point p)
     {
         if (!WaitsUnanswered(a, p)) return null;
-        string asks = a.Asks;
-        if (asks == "nothing") return "roles.md says ask: nothing";
-        if (asks == "critical" && !Critical(p)) return "roles.md says ask: critical, and it is not";
-        if (!OfShape(p)) return "it is a detail";
+        if (NotAsked(a, p) is { } why) return why;
         if (a.Wait is { } wait && p.AskedAt is { } at && DateTimeOffset.Now - at >= wait) return Nobody(wait);
         return null;
     }
+
+    /// <summary>Why roles.md does not put this point to a person, however long it waits, or null where it does.</summary>
+    static string? NotAsked(App a, Point p) =>
+        a.Asks == "nothing" ? "roles.md says ask: nothing"
+        : a.Asks == "critical" && !Critical(p) ? "roles.md says ask: critical, and it is not"
+        : !OfShape(p) ? "it is a detail" : null;
+
+    /// <summary>
+    /// A point that can be answered before its question is written, and that the stand-in takes as soon as it is
+    /// written. A person may still answer it meanwhile, but it does not wait for them.
+    /// </summary>
+    public static bool TakenOnceWritten(App a, Point p) => p.State == "open" && p.Route == "" && p.Last == null && !p.ReadsBack && !a.ModelsOnly(p.For)
+                                                           && NotAsked(a, p) != null;
 
     /// <summary>Why the stand-in takes what waited for a person longer than the wait line.</summary>
     public static string Nobody(TimeSpan wait) => $"nobody answered it in {(wait.TotalHours >= 1 ? $"{wait.TotalHours:0.#} hours" : $"{wait.TotalMinutes:0} minutes")}";

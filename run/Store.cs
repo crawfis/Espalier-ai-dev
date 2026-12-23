@@ -1018,3 +1018,6 @@ class EspalierError(string message) : Exception(message);
 
 /// <summary>The call asked for is one another process already has running. Nothing was started.</summary>
 class AlreadyRunning(string message) : EspalierError(message);
+
+/// <summary>A call that broke off after it was put on record as running. Its record already says so.</summary>
+class CallBroke(string message) : EspalierError(message);

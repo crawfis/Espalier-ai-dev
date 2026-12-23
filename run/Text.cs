@@ -20,6 +20,20 @@ static class T
     public static string ReadText(string path) =>
         File.Exists(path) ? File.ReadAllText(path, Utf8).Replace("\r\n", "\n") : "";
 
+    /// <summary>How long a file that another program holds is waited for. The self-check shortens it.</summary>
+    public static TimeSpan HeldFor = TimeSpan.FromSeconds(10);
+
+    /// <summary>Reads a file that another program may hold for a moment: a read that is refused is tried again for a while.</summary>
+    public static string ReadTextWhenFree(string path)
+    {
+        var until = DateTime.UtcNow + HeldFor;
+        while (true)
+        {
+            try { return ReadText(path); }
+            catch (IOException) when (DateTime.UtcNow < until) { Thread.Sleep(250); }
+        }
+    }
+
     public static void Write(string path, IEnumerable<string> lines) => WriteText(path, string.Join("\n", lines));
 
     public static void WriteText(string path, string text)

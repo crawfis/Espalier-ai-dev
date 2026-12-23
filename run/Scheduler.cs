@@ -38,10 +38,33 @@ static class Scheduler
             if (job.Role == "builder" && a.FindNode(job.Target) is { State: "bound" } n) n.Set("STATE", "building");
             WriteCall(callDir, job, "running", 0, launched ? $"{Launched} {Environment.ProcessId}" : "", prep.Cwd, platformAt);
         }
-        Directory.CreateDirectory(prep.Cwd);
-        T.WriteText(Path.Combine(callDir, "role.md"), roleText);
-        T.WriteText(Path.Combine(callDir, "task.md"), prep.Message);
+        try
+        {
+            Directory.CreateDirectory(prep.Cwd);
+            T.WriteText(Path.Combine(callDir, "role.md"), roleText);
+            T.WriteText(Path.Combine(callDir, "task.md"), prep.Message);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw Broke(a, job, callDir, 0, e, false); }
         return (callDir, prep);
+    }
+
+    /// <summary>
+    /// Records that a call broke off after it was put on record as running, on that same record, and returns what to
+    /// throw. Left as running, the record holds for as long as the process that opened it lives, which for a
+    /// persistent run is until it is stopped, and whatever waits for the call to end waits as long. It counts as a
+    /// try, unless the run was being closed.
+    /// </summary>
+    static CallBroke Broke(App a, Job job, string callDir, double seconds, Exception e, bool closed)
+    {
+        string could = closed ? "stopped: the run was closed before it finished" : "unusable: it broke off after it was started: " + e.Message;
+        using (a.Lock())
+        {
+            WriteCall(callDir, job, could, seconds, "");
+            if (!closed)
+                a.Ledger(job.Role, job.Model, job.Target + (job.Variant.Length > 0 ? " " + job.Variant : ""),
+                    Path.GetRelativePath(a.Dir, callDir).Replace('\\', '/'), seconds, could);
+        }
+        return new CallBroke(e.Message);
     }
 
     /// <summary>Runs one call from start to recorded result.</summary>
@@ -51,18 +74,25 @@ static class Scheduler
             throw new EspalierError($"machine.md has no model named '{job.Model}'");
         // The record says that a tool was launched for this call, and by which process. A call opened for someone else to do says neither.
         var (callDir, prep) = Open(a, job, launched: true);
-        var result = await Callers.Run(a, job, m, prep, Path.Combine(callDir, "role.md"), callDir, ct);
-
-        // A role with file tools may leave state files under _out/ in its working folder instead of
-        // putting them in its reply. They are taken up as if they had been in the reply.
-        var outDir = Path.Combine(prep.Cwd, "_out");
-        if (prep.Tools && !prep.OwnRules && Directory.Exists(outDir))
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        try
         {
-            var blocks = TakeOut(outDir, callDir);
-            if (result.ExitCode != null) result = result with { Reply = blocks + result.Reply };   // not from a run that was cut off
+            var result = await Callers.Run(a, job, m, prep, Path.Combine(callDir, "role.md"), callDir, ct);
+
+            // A role with file tools may leave state files under _out/ in its working folder instead of
+            // putting them in its reply. They are taken up as if they had been in the reply.
+            var outDir = Path.Combine(prep.Cwd, "_out");
+            if (prep.Tools && !prep.OwnRules && Directory.Exists(outDir))
+            {
+                var blocks = TakeOut(outDir, callDir);
+                if (result.ExitCode != null) result = result with { Reply = blocks + result.Reply };   // not from a run that was cut off
+            }
+            T.WriteText(Path.Combine(callDir, "reply.md"), result.Reply.Length > 0 ? result.Reply : "(no reply)");
+            return (callDir, result);
         }
-        T.WriteText(Path.Combine(callDir, "reply.md"), result.Reply.Length > 0 ? result.Reply : "(no reply)");
-        return (callDir, result);
+        // In the first persistent run on a model, a file an examiner left was held by another program when it was taken
+        // up. The record stayed as running, and the piece it read was not written in place for the rest of the run.
+        catch (Exception e) when (e is not CallBroke) { throw Broke(a, job, callDir, clock.Elapsed.TotalSeconds, e, ct.IsCancellationRequested); }
     }
 
     /// <summary>Takes the files a role left under _out/ and returns them as FILE blocks. The folder is emptied into the call folder.</summary>
@@ -72,10 +102,12 @@ static class Scheduler
         foreach (var f in Directory.GetFiles(outDir, "*", SearchOption.AllDirectories).OrderBy(f => f))
         {
             var rel = Path.GetRelativePath(outDir, f).Replace('\\', '/');
-            sb.Append($"=== FILE: {rel} ===\n{T.ReadText(f).TrimEnd()}\n=== END FILE ===\n");
-            T.WriteText(Path.Combine(callDir, "out", rel.Replace('/', Path.DirectorySeparatorChar)), T.ReadText(f));
+            // A program the tool started may still hold a file for a moment after the tool has ended.
+            string text = T.ReadTextWhenFree(f);
+            sb.Append($"=== FILE: {rel} ===\n{text.TrimEnd()}\n=== END FILE ===\n");
+            T.WriteText(Path.Combine(callDir, "out", rel.Replace('/', Path.DirectorySeparatorChar)), text);
         }
-        try { Directory.Delete(outDir, true); } catch (IOException) { }
+        try { Directory.Delete(outDir, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         return sb.ToString();
     }
 
@@ -404,6 +436,11 @@ static class Scheduler
                 {
                     // Another console opened the same call between this run's look and its start. Nothing was started here.
                     log.WriteLine($"  left    {j}  {e.Message}");
+                }
+                catch (CallBroke e)
+                {
+                    // It was started, and broke off before its reply was taken up. Its own record says so, and it is ready again.
+                    log.WriteLine($"  failed  {j}  {e.Message}");
                 }
                 catch (Exception e)
                 {

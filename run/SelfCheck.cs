@@ -2980,6 +2980,39 @@ static class SelfCheck
               && noLoop41 && N41("house").State == "stale" && N41("crate").State == "chosen",
             "what gathers a piece that is behind is behind too; two pieces built on each other do not keep each other behind; a change in what a piece offers does not have a piece that only gathers it specified again");
 
+        // A call that breaks off after it was started says so on its own record. Left as running, the record would hold
+        // whatever waits for the call for as long as the run that started it goes on.
+        var scripted42 = Callers.Script;
+        var breaks42 = new Job("outfitter", "app", "s-opus", "");
+        int folders42 = Directory.GetDirectories(a.Rel("calls")).Length;
+        Callers.Script = (_, _) => throw new IOException("The process cannot access the file because it is being used by another process.");
+        bool broke42 = false;
+        try { await Scheduler.Start(a, breaks42, CancellationToken.None); } catch (CallBroke) { broke42 = true; }
+        Callers.Script = scripted42;
+        var record42 = a.Calls().Last(c => c.Key == breaks42.Key);
+        Check(broke42 && record42.Result.StartsWith("unusable: it broke off after it was started: The process cannot access the file")
+              && Directory.GetDirectories(a.Rel("calls")).Length == folders42 + 1 && !a.Calls().Any(c => c.Key == breaks42.Key && c.Result == "running")
+              && T.Read(a.Rel("ledger.md")).Last(l => l.Trim().Length > 0).Contains("unusable: it broke off after it was started"),
+            "a call that breaks off after it was started says so on its own record and in the ledger, and is not left as running");
+
+        // A file a tool left that another program still holds is read once it is let go, and given up only after a while.
+        string held42 = Path.Combine(tmp, "held42.txt");
+        T.WriteText(held42, "kept");
+        var holder42 = new FileStream(held42, FileMode.Open, FileAccess.Read, FileShare.None);
+        var reading42 = Task.Run(() => T.ReadTextWhenFree(held42));
+        await Task.Delay(400);
+        holder42.Dispose();
+        string read42 = await reading42;
+        T.HeldFor = TimeSpan.Zero;
+        holder42 = new FileStream(held42, FileMode.Open, FileAccess.Read, FileShare.None);
+        bool gaveUp42 = false;
+        try { T.ReadTextWhenFree(held42); } catch (IOException) { gaveUp42 = true; }
+        holder42.Dispose();
+        T.HeldFor = TimeSpan.FromSeconds(10);
+        // Only Windows is sure to refuse a second reader, so only there is giving up seen.
+        Check(read42.Trim() == "kept" && (gaveUp42 || !OperatingSystem.IsWindows()),
+            "a file that another program holds for a moment is read once it is let go, and reading it is given up after a while");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");

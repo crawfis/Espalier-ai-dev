@@ -958,8 +958,9 @@ are on one platform and one application, and nothing in the method depends on ei
     left for the maintainer.
   - **Not run in it:** `wait`, since nothing waited an hour; a reply to an objection
     (rule 134); the hold of rule 138; a rest ended by what a person said; a start from the
-    page (rule 153). The owner has not yet tried the kept build or marked the stand-in's
-    answers.
+    page (rule 153).
+  - **The owner tried the kept build the next morning and accepted it:** "Does what it is
+    supposed to do". The stand-in's two answers were not marked.
 - **The trial application was published with `run --publish`, on 2026-12-22 and 23.**
   About 350 calls in 9 hours of running, with a night between, for three builds: v19, v20
   and v21. Each was examined, kept and committed.

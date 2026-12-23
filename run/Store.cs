@@ -923,7 +923,7 @@ class App
     public IDisposable Running()
     {
         try { return new FileStream(Rel(".running"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             throw new EspalierError("A run is already going in this application: another 'espalier run', or the answering page, which runs the answer roles itself.\n" +
                                    "Stop that one first, or open the page with: espalier ask --run none");
@@ -936,13 +936,17 @@ class App
     /// </summary>
     public IDisposable PackLock() => LockFile(Path.Combine(PackDir, ".lock"));
 
+    /// <summary>
+    /// The file is deleted as its holder lets go of it, and Windows says of a file that is just being deleted that access
+    /// is denied, not that it is in use. Both are waited for.
+    /// </summary>
     static IDisposable LockFile(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         for (int i = 0; ; i++)
         {
             try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
-            catch (IOException) when (i < 600) { Thread.Sleep(100); }
+            catch (Exception e) when (i < 600 && e is IOException or UnauthorizedAccessException) { Thread.Sleep(100); }
         }
     }
 

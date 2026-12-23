@@ -934,3 +934,10 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
 167. A role with tools is told to start commands that do not need each other together, not
      to wait on one while there is other work, and to build only what has changed. A
      call through Claude Code records how much of its time was the model.
+168. A repair tests what its change can break. Where only documents or comments changed
+     it shows that from the diff, builds once if a source file was touched, and runs only
+     tests that read documents. Where code changed it runs what the platform asks for,
+     once. It names a slow or unrelated failing test and does not look into it. Two
+     repairs of comments and documents, in another application, had each run the
+     platform's whole suite, and the slow part of it again in pieces, and were still
+     testing half an hour after they started, with the change itself long committed.

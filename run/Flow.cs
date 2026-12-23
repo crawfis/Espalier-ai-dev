@@ -1255,7 +1255,7 @@ static class Flow
     /// reach that piece, and no call that can reach it starts while it is being written. A half-written piece is then
     /// never what another call builds on or tries.
     /// </summary>
-    static List<Job> NotWhileWritten(App a, List<Node> nodes, List<CallRecord> calls, List<Job> jobs, List<string> notes)
+    public static List<Job> NotWhileWritten(App a, List<Node> nodes, List<CallRecord> calls, List<Job> jobs, List<string> notes)
     {
         bool Writes(string role, string target) => role == "builder" && nodes.FirstOrDefault(x => x.Key == target) is { } n && InPlace(a, n);
         var running = calls.Where(Scheduler.RunningNow).ToList();
@@ -1269,7 +1269,9 @@ static class Flow
             var reach = Reached(nodes, new[] { j.Target });
             if (Writes(j.Role, j.Target))
             {
-                if (reading.Contains(j.Target) || writing.Contains(j.Target)) { held.Add(j.Target); continue; }
+                // A piece whose own build is running waits on nothing, so no note is made of it.
+                if (writing.Contains(j.Target)) continue;
+                if (reading.Contains(j.Target)) { held.Add(j.Target); continue; }
                 writing.Add(j.Target);
             }
             else if (reach.Overlaps(writing)) continue;
@@ -1277,7 +1279,7 @@ static class Flow
             kept.Add(j);
         }
         if (held.Count > 0)
-            notes.Add($"{string.Join(", ", held.Distinct().Select(k => k["tree/".Length..]))} {(held.Distinct().Count() == 1 ? "is" : "are")} written in place once the calls that read {(held.Distinct().Count() == 1 ? "it" : "them")} are done.");
+            notes.Add($"{string.Join(", ", held.Distinct().Select(k => k == "tree" ? "the application" : k["tree/".Length..]))} {(held.Distinct().Count() == 1 ? "is" : "are")} written in place once the calls that read {(held.Distinct().Count() == 1 ? "it" : "them")} are done.");
         return kept;
     }
 

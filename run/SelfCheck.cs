@@ -2194,6 +2194,31 @@ static class SelfCheck
         Check(heldTrial && trialAfter && waited34 && T.Get(N("tree/well/stone").L, Node.InSrc) == "well/stone/v3" && T.ReadText(Path.Combine(stone.SrcDir, "src", "Stone.cs")).Contains("stone three")
               && !Directory.Exists(stone.CodeDir("v3")) && (T.Get(T.Read(stone.VersionFile("v2")), "SUPERSEDED") ?? "").Length > 0,
             "while a piece is written in place, no call that reads it starts; a version built beside src is put there only once no running call can reach the piece, and then its folder is removed");
+        // The application itself is written in place as a piece is, and its key has no piece name in it.
+        var root34 = N("tree");
+        string? rootWas34 = T.Get(root34.L, Node.InSrc);
+        bool madeSrc34 = !Directory.Exists(root34.SrcDir);
+        Directory.CreateDirectory(root34.SrcDir);
+        root34.Set(Node.InSrc, $"{root34.Piece}/v1");
+        Scheduler.AliveCheck = pid => pid == 4242;
+        (int Kept, List<string> Notes) Root34(string role)
+        {
+            string dir = Running34(role, "tree");
+            var said = new List<string>();
+            int kept = Flow.NotWhileWritten(a, a.Nodes(), a.Calls(), new List<Job> { new("builder", "tree", "s-opus", "v9") }, said).Count;
+            Directory.Delete(dir, true);
+            return (kept, said);
+        }
+        bool rootInPlace34 = Flow.InPlace(a, N("tree"));
+        var (keptOwn34, saidOwn34) = Root34("builder");
+        var (keptRead34, saidRead34) = Root34("examiner");
+        Scheduler.AliveCheck = null;
+        if (madeSrc34) Directory.Delete(root34.SrcDir, true);
+        root34 = N("tree");
+        if (rootWas34 != null) root34.Set(Node.InSrc, rootWas34);
+        else { T.Remove(root34.L, Node.InSrc); root34.Save(); }
+        Check(rootInPlace34 && keptOwn34 == 0 && saidOwn34.Count == 0 && keptRead34 == 0 && saidRead34.Count == 1 && saidRead34[0].StartsWith("the application is written in place once", StringComparison.Ordinal),
+            "the application, written in place, is not started again while its own build runs and nothing is said of it; while a trial of it runs, a note says that it waits");
         Version("tree/well/stone", "v4", "s-opus", "RAN: built and ran on one well", $"{Node.CallersSee}: NOTHING", $"{Node.RefersTo}: src");
         string picked34 = Flow.ChooseByHand(a, "well/stone", "v4", "Tester");
         Check(picked34 == "well/stone/v4 is now the chosen version of well/stone." && new[] { "tree/well/rope", "tree/well", "tree/bucket", "tree/pail" }.All(k => N(k).Live().Count == 1 && N(k).State == "chosen"),

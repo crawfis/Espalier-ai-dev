@@ -895,3 +895,21 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      model, under `ask: critical`, two notices said a point waited for the owner, and the
      stand-in answered both points within ten minutes. Under `ask: nothing` every such
      point would have sent one.
+161. A repair running in another console does not hold up a run. It works in the
+     platform's folder and changes nothing in the application. Before this, any call
+     running elsewhere kept the run from the changes that waited and the issues kept for
+     later, and a plain run then ended without a word: in the trial application, with two
+     changes and ten issues waiting, beside a repair that took an hour. Another call
+     still does, and a run that ends because of one now says so.
+162. When the application's spec is read again for a rule and stands, and nothing it is
+     made of has changed since its last build, that build is chosen again and is not
+     tried again. In the trial application a change to one sentence of the architecture
+     had it built and tried again, 45 minutes, for a build with no line of code changed.
+     It is built again as before where the spec rests on the rule, where the examiner
+     raised the point on the build, where a piece has changed, and where a person marked
+     it. A piece below the application is still built again.
+163. An aim that speaks of more than one thing is met only when each was measured. A trial
+     that measured some of them, and saw those met, says `PART`, and an issue of that aim
+     stays open. In the trial application one aim covers both simplifying a maze and
+     growing a level. Trials of a system that only grows closed the issue about
+     simplifying three times, and each later trial raised it again.

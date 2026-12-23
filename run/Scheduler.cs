@@ -176,6 +176,12 @@ static class Scheduler
     public static bool RunningElsewhere(CallRecord c) =>
         c.Result == "running" && LaunchedBy(c.Note) is { } pid && pid != Environment.ProcessId && Alive(pid);
 
+    /// <summary>
+    /// A call running elsewhere that the work in hand waits for. A repair is not one: it works in the platform's folder
+    /// and changes nothing in the application, and it can take an hour.
+    /// </summary>
+    public static bool HoldsUp(CallRecord c) => c.Role != "repair" && RunningElsewhere(c);
+
     /// <summary>A call that is running now, in this process or in another.</summary>
     public static bool RunningNow(CallRecord c) =>
         c.Result == "running" && LaunchedBy(c.Note) is { } pid && (pid == Environment.ProcessId || Alive(pid));
@@ -343,7 +349,7 @@ static class Scheduler
                 if (stopping && running.Count == 0) return false;
                 // The work in hand is done. Only a full run goes on from there to what was kept for later.
                 if (!dry && !stopping && only == null && under == null && running.Count == 0 && !cts.IsCancellationRequested
-                    && !ready.Any(j => !down.ContainsKey(a.Machine.Models[j.Model].Via)) && !a.Calls().Any(RunningElsewhere) && Singles.IsEmpty)
+                    && !ready.Any(j => !down.ContainsKey(a.Machine.Models[j.Model].Via)) && !a.Calls().Any(HoldsUp) && Singles.IsEmpty)
                 {
                     string? went;
                     using (a.Lock()) went = Flow.WhenQuiet(a, publish);
@@ -381,6 +387,9 @@ static class Scheduler
                     if (now != said) foreach (var n in notes) log.WriteLine("  note    " + n);
                     said = now;
                     leftForDown = ready.Any(j => (only == null || only.Contains(j.Role)) && InScope(j) && down.ContainsKey(a.Machine.Models[j.Model].Via));
+                    if (!watch && !dry && !stopping && only == null && under == null && !cts.IsCancellationRequested && a.Calls().Where(HoldsUp).ToList() is { Count: > 0 } others)
+                        log.WriteLine($"  note    The run ends while {string.Join(", ", others.Select(c => $"{c.Role} on {c.Target}"))} runs in another console. " +
+                                      "Changes that wait and issues kept for later are not taken up while it does. Run again once it is done.");
                     if (!watch || dry || cts.IsCancellationRequested) return false;
                     if (keep != null)
                     {

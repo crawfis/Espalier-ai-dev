@@ -319,3 +319,9 @@ After the first run on `src` folders, on 2026-12-22.
     lines, as the application's has. A spec written before this keeps its `USES` lines and
     works as it did until it is written again. A version with no `MADE OF` lines is
     measured by when it and the pieces it gathers were built.
+
+After the first publishing of the trial application, on 2026-12-23.
+
+78. A `MEASURED` line may say `measured in part`, from an examiner's `AIM: <number> PART`
+    line, where only some of what the aim speaks of was measured. An older record says
+    only `met` or `missed`.

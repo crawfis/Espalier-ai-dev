@@ -1961,6 +1961,13 @@ static class SelfCheck
         Check(second31 == $"ok (0 faults, 2 aims measured and 1 missed; gone: {slowFill.Id}; still so after a fix: {twoGoes.Id})"
               && Now31(slowFill).State == "gone" && Now31(twoGoes) is { State: "found", Rounds: 1 } && T.All(Now31(twoGoes).L, "ALSO SEEN").Count == 1 && a.Issues().Count(i => i.Aim == "92") == 1,
             "an aim that is measured again and met closes its issue, and one still missed after an option was taken is weighed again and stays one issue; neither is closed by going unmentioned");
+        // An aim that speaks of two things, of which this trial could measure one.
+        Now31(twoGoes).Set("STATE", "later");
+        string third31 = Try31("AIM: 92 PART: a pond six paces wide was drawn at once; one ten paces wide was not tried");
+        Check(third31 == "ok (0 faults, 1 aim measured in part)" && Now31(twoGoes).State == "later" && T.All(Now31(twoGoes).L, "ALSO SEEN") is { Count: 2 } seen31 && seen31[1].Contains(" : in part: a pond six paces wide")
+              && T.All(T.Read(N("tree/pond").VersionFile("v2")), Flow.Measured).Last().StartsWith("92 | measured in part | a pond six paces wide"),
+            "an aim that was measured only in part closes no issue and raises none: what was measured is written on the record and on the issue");
+        Now31(twoGoes).Set("STATE", "found");
         Flow.Tidy(a);
         var boatIssue = a.Issues().FirstOrDefault(i => i.On.SequenceEqual(new[] { "boat" }) && (T.Get(i.L, "FOUND BY") ?? "") == "Espalier, when pond/v2 was chosen");
         Check(N("tree/boat").State == "chosen" && N("tree/boat").Live().Count == 1 && T.Get(N("tree/pond").L, Node.InSrc) == "pond/v2"
@@ -3055,6 +3062,79 @@ static class SelfCheck
         // Only Windows is sure to refuse a second reader, so only there is giving up seen.
         Check(read42.Trim() == "kept" && (gaveUp42 || !OperatingSystem.IsWindows()),
             "a file that another program holds for a moment is read once it is let go, and reading it is given up after a while");
+
+        // 43. What a run does at its end. A repair in another console does not keep it from what waits, and any other call
+        // does and is named. The application's build stands when its spec does and nothing it is made of has changed.
+        var home43 = Path.Combine(tmp, "eleventh");
+        void W43(string file, params string[] lines) => T.Write(Path.Combine(home43, App.StateFolder, file.Replace('/', Path.DirectorySeparatorChar)), lines);
+        W43("app.md", "APP: eleventh", "PACK: ../pack", "CODE: code");
+        W43("description.md", "A tool that draws a maze.");
+        W43("roles.md", "owner: Tester", "framer: s-opus", "decomposer: s-opus", "builder: s-opus", "comparer: s-opus", "examiner: s-codex", "triage: s-opus", "answer-writer: s-small", "hold: cataloger");
+        var a43 = new App(espalier, home43);
+        Node N43(string piece) => new(a43, piece == "tree" ? "tree" : "tree/" + piece);
+        foreach (string f in new[] { "frame.md", "survey.md", "architecture.md" }) W43(f, "Written by hand.");
+        W43("outfit.md", "OUTFIT: eleventh", "AFTER SURVEY: yes");
+        int hour43 = 0;
+        void Build43(string piece, string version)
+        {
+            var x = N43(piece);
+            x.WriteVersion(version, new[] { $"VERSION: {x.Piece}/{version}", "BUILT BY: s-opus", "RAN: built and ran on one maze", $"{Node.RefersTo}: src", $"BUILT AT: {day41.AddHours(++hour43):o}" }.ToList());
+            T.WriteText(Path.Combine(x.CodeDir(version), "Piece.cs"), $"// {piece} {version}\n");
+            T.Set(x.L, "CHOSEN", $"{x.Piece}/{version}");
+            x.Set("STATE", "chosen");
+            Flow.TidySrc(a43);
+            x = N43(piece);
+            x.Set(piece == "tree" ? "EXAMINED" : Flow.Tried, $"{x.Chosen} E0001 faults 0");
+        }
+        void Spec43(string piece, params string[] more) =>
+            T.Write(N43(piece).SpecPath, new[] { $"PIECE: {(piece == "tree" ? "eleventh" : piece)}", "STATE: bound", $"PURPOSE: Be {piece}.", $"OFFERS: what {piece} gives" }.Concat(more).Append("SETS: 1 version : by hand"));
+        void Point43(string id, string by) => W43($"points/{id}/point.md", $"POINT: {id}", $"RAISED BY: {by}", "ABOUT: Should the floor say that it is flat?", "RULE NOW: It says so.", "ROUTE: decided", "STATE: answered");
+        Point43("P0001", "decomposer on floor"); Point43("P0002", "decomposer on floor"); Point43("P0003", "examiner on eleventh");
+        Spec43("tree", "USES: piece floor : all", "RESTS ON: P0002 : it is flat");
+        Spec43("floor");
+        Build43("floor", "v1");
+        Build43("tree", "v1");
+        Flow.TidyKept(a43);
+        W43("flags/F0001.md", "FLAG: F0001", "BY: eleventh/v1", "STATE: held", "ASSUMED: A maze has one floor.");
+        var stands43 = Callers.Script;
+        var asked43 = new List<string>();
+        Callers.Script = (job, _) => { asked43.Add($"{job.Role} {job.Target}"); return "STANDS: it says nothing of how flat the floor is.\nNODES: NONE\nLEAVES: NONE\nPOINTS: NONE\n"; };
+        async Task<string> Run43(string elsewhere)
+        {
+            string dir = a43.NewCallDir(elsewhere, elsewhere == "repair" ? "R0001" : "tree/floor", "s-opus");
+            T.Write(Path.Combine(dir, "call.md"), new[] { $"ROLE: {elsewhere}", $"TARGET: {(elsewhere == "repair" ? "R0001" : "tree/floor")}", "MODEL: s-opus", "VARIANT: ", $"STARTED: {T.Now()}", "RESULT: running", "NOTE: launched by process 4242" });
+            Scheduler.AliveCheck = pid => pid == 4242;
+            var said = new StringWriter();
+            await Scheduler.Run(a43, 4, null, false, said, publish: true);
+            Scheduler.AliveCheck = null;
+            Directory.Delete(dir, true);
+            return said.ToString();
+        }
+        Flow.Change(N43("tree"), "P0001 was settled", "P0001 answer 1: floor raised it because what a piece beside it offers must change");
+        string held43 = await Run43("examiner");
+        bool waits43 = asked43.Count == 0 && T.All(N43("tree").L, Flow.Waiting).Count == 1 && held43.Contains("The run ends while examiner on tree/floor runs in another console.");
+        string free43 = await Run43("repair");
+        Check(waits43 && asked43.Contains("decomposer tree") && T.All(N43("tree").L, Flow.Waiting).Count == 0 && !free43.Contains("The run ends while"),
+            "a repair running in another console does not keep a run from the changes that wait; another call does, and the run says so when it ends");
+        var back43 = N43("tree");
+        Check(asked43.SequenceEqual(new[] { "decomposer tree" }) && back43 is { State: "chosen", Chosen: "eleventh/v1" } && back43.Versions().Count == 1 && back43.Live().Count == 1 && T.Get(back43.L, "STALE BECAUSE") == null
+              && T.Get(back43.Versions()[0].L, Node.WasChosen) == null && T.Get(T.Read(a43.Rel("flags/F0001.md")), "STATE") == "held" && Flow.Published(a43)
+              && a43.Calls().Last(c => c.Role == "decomposer").Result.Contains("eleventh/v1 stands too: nothing it is made of has changed."),
+            "the application's spec was read again for a rule and stands: with nothing it is made of changed, its build is chosen again with its guesses, and is neither built nor tried again");
+        // Each of these has it built again, as before.
+        string Again43(string because, Action? meanwhile = null)
+        {
+            Flow.MarkStale(N43("tree"), "", because);
+            meanwhile?.Invoke();
+            Roles.Apply(a43, new Job("decomposer", "tree", "s-opus", "revise"), "STANDS: it still holds.\nNODES: NONE\nLEAVES: NONE\nPOINTS: NONE\n", a43.NewCallDir("decomposer", "tree", "s-opus"));
+            string state = N43("tree").State;
+            Build43("tree", $"v{N43("tree").Versions().Count + 1}");
+            return state;
+        }
+        string[] built43 = { Again43("P0002 answer 1"), Again43("P0003 answer 1: the examiner raised it"), Again43("marked by hand: try it again"), Again43("P0001 answer 1; what floor offers changed"), Again43("P0001 answer 1", () => Build43("floor", "v2")) };
+        Callers.Script = stands43;
+        Check(built43.All(s => s == "bound") && Again43("P0001 answer 1") == "chosen",
+            "it is built again where its spec rests on the rule, the examiner raised the point, a person marked it, an offer changed, or a piece was built since");
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

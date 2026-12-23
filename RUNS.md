@@ -960,13 +960,31 @@ are on one platform and one application, and nothing in the method depends on ei
     (rule 134); the hold of rule 138; a rest ended by what a person said; a start from the
     page (rule 153). The owner has not yet tried the kept build or marked the stand-in's
     answers.
-- **Not run:** rules 154 to 158 on a model; rules 132 to 138 on a model: the stand-in's
+- **The trial application was published with `run --publish`, on 2026-12-22 and 23.**
+  About 350 calls in 9 hours of running, with a night between, for three builds: v19, v20
+  and v21. Each was examined, kept and committed.
+  - **Rule 157 worked.** The package that holds copies of other pieces' code was behind 35
+    pieces, and was gathered once for all of them.
+  - **The first look by the stand-in overturned 15 answers and 3 guesses**, and most of
+    the calls came after that. 55 pieces were built, 70 builds in all, none more than three times.
+  - **Trials took 44% of the call time**, and comparisons 17%.
+  - **Fault: the run crashed when the application was first built in its `src` folder**,
+    and nothing ran for the night. No work was lost. Mended the next morning.
+  - **Fault: v21 was v20 again.** One sentence of the architecture had changed. Rule 162.
+  - **Fault: the run ended with two changes and ten issues waiting**, because a repair was
+    running in another console, and did not say so. Rule 161.
+  - **Fault: the issue about a missed aim was closed by trials that measured the other half
+    of the aim.** Rule 163.
+  - **Times are not to be compared between builds.** Folding the largest maze took 93, 149
+    and 129 seconds. The examiner of v21 found unchanged code several times slower than
+    in the trial before, on a machine that was nearly idle, and did not find all of why.
+- **Not run:** rules 161 to 163 on a model; rules 154 to 156 and 158 on a model; rules 132 to 138 on a model: the stand-in's
   reply to an objection, `wait`, the hold on a system's
   breakdown; of rules 146 to 150 on a model: a rest ended by what a person said,
   `roles.md` changed under a run, a state file held by another program, the notices for
   a tool that cannot be called and for an error; rule 153 on a model; `ask: nothing` on
   a new application; rule 126 on a model: an issue waiting on a request to the
-  platform; `run --publish` (rule 130); rule 122 on a model; rule 123 giving a builder without tools what a piece it
+  platform; rule 122 on a model; rule 123 giving a builder without tools what a piece it
   uses has to be called; a piece mended for a real change; rules 115 to 119 on a
   model: a framer leaving a degree open, an examiner
   measuring an aim, triage taking a kept option, an architect saying which options its

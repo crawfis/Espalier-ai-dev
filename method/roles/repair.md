@@ -26,7 +26,17 @@ Making one requested change in the platform, at its source.
    rules say, and generate again whatever the platform generates. Where the source is
    what is wrong, leave it alone and name the place on the SOURCE WRONG line. A change
    to code needs a request of its own.
-6. Open the change for review. The maintainer merges it. You never do. Where the
+6. Test what the change can break, and no more.
+   - Only documents or comments changed: show from the diff that no line of code did.
+     Generate again what the platform generates from them, build once where a source file
+     was touched, and run only tests that read the documents. The platform's rules for
+     testing a change to code are not about this one.
+   - Code changed: run the tests the platform's rules or `pack.md` ask for on such a
+     change, once. Where they ask for none, run those the change can reach.
+   - A test that is slow, or that fails for a reason the change cannot have caused: name
+     it in your reply and go on. Do not look into it, split it up, or run it on another
+     copy to compare.
+7. Open the change for review. The maintainer merges it. You never do. Where the
    platform's rules do not let you push or open a review without being asked, commit on
    your branch and stop there, and say on the CHANGE line where the commit is and what
    the maintainer has to do to put it up for review.

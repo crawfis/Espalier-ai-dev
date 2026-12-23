@@ -3136,6 +3136,17 @@ static class SelfCheck
         Check(built43.All(s => s == "bound") && Again43("P0001 answer 1") == "chosen",
             "it is built again where its spec rests on the rule, the examiner raised the point, a person marked it, an offer changed, or a piece was built since");
 
+        // 44. The lock is waited for when access to it is denied, as Windows says of one that is just being let go of.
+        string lock44 = a43.Rel(".lock");
+        File.WriteAllText(lock44, "");
+        File.SetAttributes(lock44, FileAttributes.ReadOnly);
+        var freed44 = Task.Run(async () => { await Task.Delay(300); File.SetAttributes(lock44, FileAttributes.Normal); });
+        bool held44 = false;
+        try { using (a43.Lock()) held44 = freed44.Wait(5000); }
+        catch (UnauthorizedAccessException) { }
+        await freed44;
+        Check(held44 && !File.Exists(lock44), "a lock that access is denied to for a moment is waited for, and does not end the run");
+
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),
             "code and state are both inside the application's folder");

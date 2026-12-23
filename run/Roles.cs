@@ -109,7 +109,9 @@ static class Roles
                 add.Add(a.Platform); protect.Add(a.Platform);
                 head.Add($"PLATFORM (read only): {Slash(a.Platform)}. The platform is what its own version control tracks there. " +
                          "A folder it ignores, such as a second checkout kept inside it, is not the platform: read nothing in one, and build nothing inside the platform's folder.");
-                if (files) head.Add("COMMANDS: nothing is typed to a command you run, so one that waits for input never ends. Give each command its input as an argument or a file, and a time limit where it could run on.");
+                if (files) head.Add("COMMANDS: nothing is typed to a command you run, so one that waits for input never ends. Give each command its input as an argument or a file, and a time limit where it could run on. " +
+                                    "Start the ones that do not need each other's results together, up to ten at once, and fewer where each takes much memory. Do not sit waiting on a long one while there is other work. " +
+                                    "What is built is run again as it is: build it again only when its source, or something it is built from, has changed.");
             }
             if (code && a.Code.Length > 0) { add.Add(a.Code); head.Add($"APPLICATION CODE: {Slash(a.Code)}"); }
         }
@@ -712,6 +714,11 @@ static class Roles
                 if (!whole)
                     head.Add($"ONE SYSTEM: you are trying {tried.Piece} on its own, apart from what is built on it. Use it through its code, from a program of your own that prints what it did. " +
                              "Go through the promises of the frame this system has a part in, and say NOT TRIED for the rest: they are tried with the whole application.");
+                T.Write(Path.Combine(callDir, Flow.TriedWith), Flow.TrialOf(a, tried));
+                var since = Flow.SinceTried(a, tried);
+                var due = Flow.AimsDue(a, tried);
+                head.Add(due.Count > 0 ? $"SPEED: measure {(due.Count == 1 ? "this aim" : "these aims")} of the frame, and no other: {string.Join(", ", due)}. Do it last, with nothing else of yours running."
+                    : "SPEED: measure no aim in this trial, and time nothing.");
                 Give("description.md", "what the owner asked for, in their own words");
                 Give("frame.md", Frame + ". Each numbered sentence is something the application promises, unless it is marked AIM, a degree to strive for, " +
                                  "or LEFT OPEN, a degree nobody has asked for yet. Neither of those can be broken: an aim is measured, and what is left open is only looked at");
@@ -725,6 +732,14 @@ static class Roles
                                                  && (whole ? x.Key == "tree" || x.ParentKey == "tree" : x.Key == tried.Key || x.ParentKey == tried.Key || tried.UsesPieces.Contains(x.Piece)))
                     .Select(x => $"{(x.Key == "tree" ? "the application" : x.Piece)}: {CodeOf(x)}").ToList();
                 Body(whole ? "the chosen code of the application and of each system" : "the chosen code of the system, of its parts and of the pieces it uses", string.Join("\n", built));
+                // One system is tried again where something in it changed. The whole application, which is tried when it is
+                // published, goes through every promise, so that what a short trial could miss is found there.
+                if (!whole && since is { } last)
+                    Body("what changed since it was last tried", $"It was last tried in evidence/{last.Evidence}.\n" +
+                        $"Pieces with other code since: {(last.Pieces.Count > 0 ? string.Join(", ", last.Pieces) : "none")}\n" +
+                        $"Sentences of the frame that were changed, added or taken out since: {(last.Sentences.Count > 0 ? string.Join(", ", last.Sentences) : "none")}\n" +
+                        "Try the promises these can reach, directly or through a piece that uses them, and go once through what the system does from end to end. " +
+                        "Do not try the rest again: say in the evidence which promises those are, and which trial each stands from. Where you cannot tell whether a promise is reached, try it.");
                 int held = a.Items("flags", "F").Count(f => T.Get(f.L, "STATE") == "held");
                 Body("what nobody has checked", $"{held} guesses the builders made are held in flags/ under the application state, one file each.\n" +
                     "Where what you find turns on one of them, name it.");
@@ -733,7 +748,14 @@ static class Roles
                 if (known.Count > 0)
                     Body("issues already known",
                         string.Join("\n", known.Select(i => $"{i.Id} ({(i.State == "fix" ? "sent to be fixed: look whether it is" : i.State == "later" ? "kept for later" : "waiting for the owner")}){(i.On.Count > 0 ? " in " + string.Join(", ", i.On) : "")}: {i.About}")) + "\n" +
-                        "Do not name one of these as a FAULT. Try each one you can, and say on a STILL or a GONE line whether it is still so.");
+                        "Do not name one of these as a FAULT. Try each one you can, and say on a STILL or a GONE line whether it is still so." + NotAgain(known));
+                // One whose code is as it was when it was seen is still so, and an aim is measured only when it is due.
+                string NotAgain(List<Issue> all)
+                {
+                    var nodes = a.Nodes();
+                    var leave = all.Where(i => i.State != "fix" && (i.Aim.Length > 0 ? !due.Any(d => $"{d}" == i.Aim) : since is { } s && !Flow.Touched(nodes, i, s.Pieces))).Select(i => i.Id).ToList();
+                    return leave.Count == 0 ? "" : $"\nBut leave these alone, and say nothing of them on either line, since no code under them has changed or they are about speed: {string.Join(", ", leave)}.";
+                }
                 break;
             }
 
@@ -2114,6 +2136,8 @@ static class Roles
                 // application's on EXAMINED, a system's on TRIED.
                 string tried = T.Get(n.L, "CHOSEN") ?? "";
                 n.Set(whole ? "EXAMINED" : Flow.Tried, $"{tried} {evidence} faults {faults.Count}");
+                // What it was given to try is kept beside its evidence, so that the next trial can be told what changed since.
+                if (File.Exists(Path.Combine(callDir, Flow.TriedWith))) File.Copy(Path.Combine(callDir, Flow.TriedWith), a.Rel($"evidence/{evidence}/{Flow.TriedWith}"), true);
 
                 // The issues it was shown. One that was sent to be fixed, and that this trial covers, is gone unless it
                 // says the issue is still so. One kept for later is gone only if it says so.

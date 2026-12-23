@@ -96,7 +96,7 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | The application `chosen` and examined, and no issue `found`, `fix` or `asked` | no call | That assembled version is kept. The run says so and goes on |
 | A `chosen` piece whose chosen code is not in its `src` folder, no running call that can reach it, and a `BUILD OUTPUT` line in `pack.md` | no call | The code is copied in, and its references to numbered versions are pointed at `src` folders. The versions not chosen are set aside, and the folders the piece's versions were built in are removed. Where another version was there: the system that holds the piece is to be tried again, and each piece in another system that uses it, or uses a piece it is part of, has an issue, `found`, unless its builder said a piece that uses it sees `NOTHING` |
 | A kept build of the application with no `COMMIT` line, in a folder in git, and a `BUILD OUTPUT` line | no call | `code/.gitignore` is written where there is none: the folders `BUILD OUTPUT` names, `examine/` and `compare/`. The state, each `src` folder and `code/.gitignore` are committed, and the commit is written on the build's record |
-| Nothing ready and nothing running, in a full run | no call | The changes that waited on built pieces are taken, all together. Where there are none, every issue kept for later in the system that holds the most serious one is sent to be fixed, but for one that waits on an open request to the platform. Where there are none either, in a run with `--publish`, and something was chosen since the published build: that build is set aside, and the application is assembled again, in place |
+| Nothing ready and nothing running, in a full run | no call | The changes that waited on built pieces are taken, all together. Where there are none, every issue kept for later in the system that holds the most serious one is sent to be fixed, and with them those of the next systems, each whole, up to 10 issues in all, but for one that waits on an open request to the platform. Where there are none either, in a run with `--publish`, and something was chosen since the published build: that build is set aside, and the application is assembled again, in place |
 | An open request that names a file the platform has changed since | follow-up, on the follow-up seat's first model or else the cataloger's | The items the platform now meets are taken off the request, which is closed when none is left |
 | An open point with a brief missing | question-writer, once per model in the seat | A brief and its KIND |
 | Every brief in | no call | The route: `settle` if the KINDs agree on defect or settled, or if only models hold the point's seat. Otherwise `ask` |
@@ -913,3 +913,24 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      stays open. In the trial application one aim covers both simplifying a maze and
      growing a level. Trials of a system that only grows closed the issue about
      simplifying three times, and each later trial raised it again.
+164. A run takes up issues kept for later in several systems at once, up to 10 issues,
+     and has up to 10 calls going. This replaces the single system of 108. In the trial
+     application one call ran alone for 13 of 19 hours, since a run sent one system's
+     issues and waited for all of them before the next. A system's issues are still sent
+     together, and a piece still waits for the systems below it to be tried.
+165. A system tried before is tried again only for what changed. The examiner is told
+     which pieces have other code and which sentences of the frame are different, tries
+     what those can reach, and says what stands from an earlier trial. Everything is
+     tried where the platform or the system's own spec has changed. The whole
+     application, tried when it is published, still goes through every promise, which is
+     where a fault that a short trial missed is found. An issue whose code is as it was is not
+     tried again. Before this each trial went through everything, 14 minutes on average.
+166. Speed is measured apart from what was promised, and seldom: an aim on the whole
+     application the first time, then once in 5 assembled versions, and on any trial once
+     a miss was sent to be fixed. The cost: a build that became slower may not be noticed
+     for four more. A comparer times versions only where cost is what is in question. In
+     the trial application runs on large inputs and timings took 3.5 of the 11.5 hours
+     that examiners' and comparers' commands ran.
+167. A role with tools is told to start commands that do not need each other together, not
+     to wait on one while there is other work, and to build only what has changed. A
+     call through Claude Code records how much of its time was the model.

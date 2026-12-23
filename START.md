@@ -453,7 +453,7 @@ built again:
 
 A blocking or serious issue with no good fix waits for you, and the rest of the work
 goes on. When nothing more pressing is left, the run goes through the issues kept for
-later, most serious first, a system at a time.
+later, most serious first, about ten at a time.
 
 **A degree is not a promise.** How fast, how big and how many are degrees. You are not
 asked how fast something must be, and no role sets a time or a size. You are asked what

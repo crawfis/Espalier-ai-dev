@@ -11,7 +11,7 @@ AGY: agy
 OLLAMA: ollama
 GIT: git
 STRIP: ANTHROPIC_API_KEY, GEMINI_API_KEY, GOOGLE_API_KEY, OPENAI_API_KEY
-PARALLEL: claude 5, codex 2, agy 2, ollama 1
+PARALLEL: claude 10, codex 2, agy 2, ollama 1
 TOOL LIMIT: 3600
 CLAUDE TOOLS: Read, Glob, Grep, Edit, Write, Bash, PowerShell, WebSearch, WebFetch, Skill
 CLAUDE SAFE MODE: no
@@ -65,7 +65,8 @@ NOTIFY: pwsh -NoProfile -File C:/Tools/espalier-notify.ps1
   notice, with the time it came, to `notices.log` in the application's folder, and tells
   you nothing by itself. Without the line, Espalier tells you only on the board and the
   page.
-- **PARALLEL** is how many calls may run at once through each tool.
+- **PARALLEL** is how many calls may run at once through each tool. A run has no more than
+  10 at once over all of them, unless `--max` says otherwise.
 - **CLAUDE SAFE MODE: no** lets a Claude Code role call load what any session of yours
   loads: your own `CLAUDE.md`, skills, hooks, plugins and MCP servers. A call that is
   given the platform's folder also loads the platform's skills and its `CLAUDE.md`.

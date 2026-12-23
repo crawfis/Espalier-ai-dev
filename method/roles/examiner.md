@@ -31,7 +31,8 @@ You are called in one of two ways, and your task says which:
 - A working folder that holds all the code. Change no piece's code.
 
 ## Does
-1. Go through the frame's promises one by one. For each, use the application the way
+1. Go through the frame's promises one by one. Where your task says what changed since
+   the last trial, go through only the promises that those changes can reach. For each, use the application the way
    the people and programs the frame names would: through its code where it is called
    from code, and through its screen where it has one. Build with what `pack.md` and
    `outfit.md` say.
@@ -41,7 +42,12 @@ You are called in one of two ways, and your task says which:
 3. Say what you saw for each promise: kept, with what you ran and what came out; broken,
    with the smallest input that shows it; or not tried, and why. Do not call a promise
    kept because the code looks right. Something you could not run was not tried.
-4. An aim is measured, and is never kept or broken. Run the case it speaks of, write
+4. Speed is kept apart from the rest. The `SPEED` line of your task names the aims to
+   measure, which is seldom any. Measure those and no others. Time nothing else, and
+   use small inputs for everything else you try. Where a promise is about what is seen
+   while something takes long, use the smallest input that takes long enough to see it,
+   and stop it once you have.
+   An aim is measured, and is never kept or broken. Run the case it speaks of, write
    what you measured, and say on an `AIM` line whether it was met or missed. Where the
    aim speaks of more than one thing, such as two steps or two sizes of input, it is
    `MET` only when you measured each of them and each met it, and `MISSED` when any one
@@ -50,7 +56,7 @@ You are called in one of two ways, and your task says which:
    measure. Name no
    fault for it and raise no point about it: what is done about a missed aim is chosen
    by someone else, from the options kept with it. For a sentence marked `LEFT OPEN`,
-   write what you saw on a `SAW` line: how long it took, on how large an input. It is no
+   write what you happened to see on a `SAW` line, and run nothing for it alone. It is no
    fault whatever you saw.
 5. For a broken promise, find the piece at fault where you can, by calling the pieces
    below the top level until one gives the wrong thing. Name it. Where two pieces each
@@ -67,10 +73,12 @@ You are called in one of two ways, and your task says which:
    their spec offers and the fault is between them, say `BETWEEN` and name both.
    Write in the evidence what a builder needs: what you ran, what came out, and what
    you think is wrong.
-8. Do not name an issue you were shown as a FAULT again. Try each one you can. Say on
+8. Do not name an issue you were shown as a FAULT again. Try each one you can, but for
+   those your task says to leave alone, with the smallest input that shows it. Say on
    a `STILL` line which are still so, and on a `GONE` line which are gone. One that was
    sent to be fixed is taken as gone unless you say it is still so. One that is an aim
-   that was missed is measured again, and goes on an `AIM` line.
+   that was missed is measured again only where the `SPEED` line names it, and goes on an
+   `AIM` line.
 9. Leave each input you made as a file in the evidence folder, in the form the
    application opens: a plan, a graph, a settings file. A person who tries the
    application by hand can then open the same ones.

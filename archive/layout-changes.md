@@ -325,3 +325,10 @@ After the first publishing of the trial application, on 2026-12-23.
 78. A `MEASURED` line may say `measured in part`, from an examiner's `AIM: <number> PART`
     line, where only some of what the aim speaks of was measured. An older record says
     only `met` or `missed`.
+
+After measuring where the time of a call goes, on 2026-12-23.
+
+79. The evidence of a trial has `tried-with.txt` beside it, which Espalier writes. It says
+    what the trial could reach, so that the next trial of the same system can be told what
+    changed since. Evidence from before this has none, and the next trial then goes
+    through everything. The `NOTE` of a call through Claude Code has `model_seconds`.

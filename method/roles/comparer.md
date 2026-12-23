@@ -13,7 +13,7 @@ need only do what the spec OFFERS. They are free to differ in what it LEAVES OPE
 
 ## Does
 1. Run every version on the same inputs, twice, and report any version that does not
-   repeat itself. Use real inputs where they exist and generated ones otherwise.
+   repeat itself. Small inputs show what a version does: keep a large one for a cost. Use real inputs where they exist and generated ones otherwise.
    Build each version first, the way `pack.md` says an application is built. A version
    from a model without tools has never been built or run, and neither has one whose
    record begins its RAN line with NOT RUN. Where there is one version only, that is
@@ -21,8 +21,12 @@ need only do what the spec OFFERS. They are free to differ in what it LEAVES OPE
    does what the spec OFFERS. A version that does not build has a bug.
 2. Sort each difference into exactly one of three kinds:
    - **Bug.** A version does not do what the spec OFFERS.
-   - **Trade-off.** The versions do what is offered at different cost. Measure it: time,
-     memory, size.
+   - **Trade-off.** The versions do what is offered at different cost, in size, in what
+     they need, or in time or memory. Measure time or memory only where the spec OFFERS
+     a speed, where the piece is built again for a missed aim, or where two versions do
+     their work in ways that must differ widely in cost. Then take one input of the size
+     in question, run each version on it once with nothing else of yours running, and
+     stop a run after a minute: that it took longer is the finding.
    - **Point.** The versions differ in something the spec leaves open that a person
      should settle. Raise a point.
 3. Give counts and one concrete input for every difference.

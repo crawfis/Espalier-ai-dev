@@ -978,7 +978,7 @@ are on one platform and one application, and nothing in the method depends on ei
   - **Times are not to be compared between builds.** Folding the largest maze took 93, 149
     and 129 seconds. The examiner of v21 found unchanged code several times slower than
     in the trial before, on a machine that was nearly idle, and did not find all of why.
-- **Not run:** rules 161 to 163 on a model; rules 154 to 156 and 158 on a model; rules 132 to 138 on a model: the stand-in's
+- **Not run:** rules 164 to 167 on a model; rules 161 to 163 on a model; rules 154 to 156 and 158 on a model; rules 132 to 138 on a model: the stand-in's
   reply to an objection, `wait`, the hold on a system's
   breakdown; of rules 146 to 150 on a model: a rest ended by what a person said,
   `roles.md` changed under a run, a state file held by another program, the notices for

@@ -289,7 +289,7 @@ static class Board
             if (later.Count > 0)
             {
                 if (inHand.Count > 0) L();
-                L("Kept for later, most serious first. Nothing is built on these. When nothing more pressing is left, a run takes them up a system at a time.");
+                L("Kept for later, most serious first. Nothing is built on these. When nothing more pressing is left, a run takes them up, about ten at a time.");
                 L("To have one fixed now: `espalier issue <issue> fix`. To drop one: `espalier issue <issue> drop`");
                 L();
                 foreach (var i in later)

@@ -1673,11 +1673,12 @@ static class SelfCheck
         string? taken29 = Flow.WhenQuiet(a);
         string? second29 = Flow.WhenQuiet(a);
         Check(early29 == null && unexamined29 == null && second29 == null
-              && taken29 == $"Nothing more pressing is left, so the issues kept for later in park are taken up, most serious first: {weeds.Id} is being fixed in park/path, and with it {mud.Id}, kept for later on the same piece; {rust.Id} is being fixed in park/gate."
-              && Now29(weeds).State == "fix" && Now29(mud).State == "fix" && Now29(rust).State == "fix" && Now29(bench).State == "later"
-              && N("tree/park/path").Live().Count == 0 && N("tree/park/gate").Live().Count == 0 && N("tree/yard").Live().Count == 1,
-            "when nothing more pressing is left, every issue kept for later in the system that holds the most serious one is sent to be fixed together, and the other systems wait their turn; nothing is taken while an issue is unweighed or the application is unexamined");
+              && taken29 == $"Nothing more pressing is left, so the issues kept for later in park, yard are taken up, most serious first: {weeds.Id} is being fixed in park/path, and with it {mud.Id}, kept for later on the same piece; {bench.Id} is being fixed in yard; {rust.Id} is being fixed in park/gate."
+              && Now29(weeds).State == "fix" && Now29(mud).State == "fix" && Now29(rust).State == "fix" && Now29(bench).State == "fix"
+              && N("tree/park/path").Live().Count == 0 && N("tree/park/gate").Live().Count == 0 && N("tree/yard").Live().Count == 0,
+            "when nothing more pressing is left, every issue kept for later in the system that holds the most serious one is sent to be fixed, and with them those of the next system; nothing is taken while an issue is unweighed or the application is unexamined");
         foreach (var open in a.Issues().Where(i => i.State == "fix")) open.Set("STATE", "gone");
+        Now29(bench).Set("STATE", "later");
         Now29(bench).Set("ROUNDS", "2");
         string? spent29 = Flow.WhenQuiet(a);
         Now29(bench).Set("ROUNDS", "1");
@@ -2000,9 +2001,9 @@ static class SelfCheck
         Weigh29(Said29(sinks, "MINOR", "pond, boat", "Raise the boat's sides, and stop the pond a hand below its bank."), Said29(oars, "NICE TO HAVE", "boat", "Add two oars."),
             Said29(lamp, "MINOR", "yard", "Hang a lamp."), $"LATER ORDER: {sinks.Id}, {lamp.Id}, {oars.Id}");
         string? across31 = Flow.WhenQuiet(a);
-        Check(across31 != null && across31.Contains("the issues kept for later in pond, boat are taken up") && Now29(sinks).State == "fix" && Now29(oars).State == "fix" && Now29(lamp).State == "later"
+        Check(across31 != null && across31.Contains("the issues kept for later in pond, boat, yard are taken up") && Now29(sinks).State == "fix" && Now29(oars).State == "fix" && Now29(lamp).State == "fix"
               && N("tree/pond").Live().Count == 0 && N("tree/boat").Live().Count == 0,
-            "the most serious issue kept for later is taken up though it names pieces in more than one system, and with it the others that lie in those systems");
+            "the most serious issue kept for later is taken up though it names pieces in more than one system, and with it the others that lie in those systems, and then the next system's");
 
         // 32. A model that is given text and opens no files. Its builds did not fit: 21 of the 22 offered in the
         // application built so far. It is given the part of the architecture its piece needs, and what a piece it uses
@@ -3146,6 +3147,81 @@ static class SelfCheck
         catch (UnauthorizedAccessException) { }
         await freed44;
         Check(held44 && !File.Exists(lock44), "a lock that access is denied to for a moment is waited for, and does not end the run");
+
+        // 45. What a trial goes through. In the trial application each went through everything, and one call ran alone for
+        // most of the time, since one system's issues were sent and waited for before the next system's.
+        foreach (var open in a.Issues().Where(i => i.Open)) open.Set("STATE", "dropped");
+        foreach (string key in new[] { "tree/park/path", "tree/park/gate", "tree/yard", "tree/boat", "tree/pond" }) { Version(key, "v20", "s-opus", "RAN: built and ran"); Chosen(key, "v20"); }
+        Version("tree/park", "v20", "s-opus", "RAN: built and ran"); Chosen("tree/park", "v20");
+        Version("tree", "v20", "s-opus"); Chosen("tree", "v20");
+        N("tree").Set("EXAMINED", "maze/v20 E0001 faults 0");
+        var many45 = new List<Issue>();
+        foreach (var (piece, count) in new[] { ("park/path", 4), ("yard", 7), ("boat", 5) })
+            for (int k = 0; k < count; k++)
+            {
+                var one = Found29($"{piece} squeaks in {k} places", piece);
+                one.Set("WEIGHT", "minor"); one.Set("RANK", $"{many45.Count + 1}"); one.Set("STATE", "later");
+                many45.Add(one);
+            }
+        Flow.WhenQuiet(a);
+        var sent45 = many45.Where(i => Now29(i).State == "fix").Select(i => i.On[0]).ToList();
+        Check(sent45.Count == 9 && sent45.Count(p => p == "park/path") == 4 && sent45.Count(p => p == "boat") == 5,
+            "issues kept for later are taken up in several systems at once, 10 at the most; a system whose issues do not fit is left whole for the next time");
+        foreach (var i in many45) Now29(i).Set("STATE", "dropped");
+        foreach (string key in new[] { "tree/park/path", "tree/boat" }) { Version(key, "v21", "s-opus", "RAN: built and ran"); Chosen(key, "v21"); }
+
+        var commit45 = App.CommitOf;
+        string at45 = "abc123";
+        App.CommitOf = _ => at45;
+        (string Task, string Result) Trial45(string on, string reply)
+        {
+            var job = new Job("examiner", on, "s-opus");
+            string dir = a.NewCallDir("examiner", on, "s-opus");
+            string task = Roles.Prepare(a, job, dir).Message;
+            return (task, Roles.Apply(a, job, File_("evidence/NEW-1/evidence.md", "Ran it.") + $"EVIDENCE: NEW-1\nTRIED: 3\nFAULT: NONE\n{reply}NOT TRIED: NONE\nPOINTS: NONE\n", dir));
+        }
+        const string Since45 = "--- what changed since it was last tried ---";
+        var first45 = Trial45("tree/park", "");
+        string e45 = (T.Get(N("tree/park").L, Flow.Tried) ?? "").Split(' ').ElementAtOrDefault(1) ?? "";
+        var hinge45 = Found29("the gate squeaks", "park/gate"); hinge45.Set("STATE", "later");
+        var stone45 = Found29("a stone lies on the path", "park/path"); stone45.Set("STATE", "later");
+        Version("tree/park/path", "v22", "s-opus", "RAN: built and ran"); Chosen("tree/park/path", "v22");
+        // As putting the new version in its src folder does.
+        var held45 = N("tree/park"); T.Remove(held45.L, Flow.Tried); held45.Save();
+        string next45 = Roles.Prepare(a, new Job("examiner", "tree/park", "s-opus"), a.NewCallDir("examiner", "tree/park", "s-opus")).Message;
+        Check(first45.Result.StartsWith("ok") && !first45.Task.Contains(Since45) && File.Exists(a.Rel($"evidence/{e45}/{Flow.TriedWith}"))
+              && next45.Contains($"{Since45}\nIt was last tried in evidence/{e45}.\nPieces with other code since: park/path\n") && next45.Contains("taken out since: none\n")
+              && next45.Contains($"or they are about speed: {hinge45.Id}."),
+            "a system tried before is tried again only for what changed: the examiner is told which pieces have other code, and to leave alone an issue whose code is as it was");
+        File.AppendAllText(a.Rel("frame.md"), "\n95. STATED: The gate is green.\n");
+        string frame45 = Roles.Prepare(a, new Job("examiner", "tree/park", "s-opus"), a.NewCallDir("examiner", "tree/park", "s-opus")).Message;
+        at45 = "def456";
+        string moved45 = Roles.Prepare(a, new Job("examiner", "tree/park", "s-opus"), a.NewCallDir("examiner", "tree/park", "s-opus")).Message;
+        at45 = "abc123";
+        var specWas45 = T.Get(N("tree/park").L, Roles.WrittenIn);
+        N("tree/park").Set(Roles.WrittenIn, "9999-decomposer");
+        string spec45 = Roles.Prepare(a, new Job("examiner", "tree/park", "s-opus"), a.NewCallDir("examiner", "tree/park", "s-opus")).Message;
+        if (specWas45 != null) N("tree/park").Set(Roles.WrittenIn, specWas45); else { var p45 = N("tree/park"); T.Remove(p45.L, Roles.WrittenIn); p45.Save(); }
+        Check(frame45.Contains("taken out since: 95\n") && !moved45.Contains(Since45) && !spec45.Contains(Since45) && !spec45.Contains("leave these alone"),
+            "a sentence of the frame that is new is named as changed; where the platform or the system's own spec is another one, everything is tried again");
+
+        // Speed is measured apart: on the whole application the first time, then seldom, and after a fix for a miss.
+        var aims45 = a.FrameSentences().Where(s => s.Aim).Select(s => s.Number).ToList();
+        Version("tree", "v30", "s-opus"); Chosen("tree", "v30");
+        var whole45 = Trial45("tree", string.Concat(aims45.Select(n => $"AIM: {n} MET: it was quick\n")));
+        Version("tree", "v31", "s-opus"); Chosen("tree", "v31");
+        var soon45 = Flow.AimsDue(a, N("tree"));
+        string quiet45 = Trial45("tree", "").Task;
+        Version("tree", "v35", "s-opus"); Chosen("tree", "v35");
+        var later45 = Flow.AimsDue(a, N("tree"));
+        Chosen("tree", "v31");
+        var slow45 = Found29("Aim missed", "park/path"); slow45.Set("AIM", $"{aims45[0]}"); slow45.Set("STATE", "fix");
+        Check(aims45.Count > 1 && whole45.Task.Contains($"SPEED: measure these aims of the frame, and no other: {string.Join(", ", aims45)}.") && soon45.Count == 0
+              && quiet45.Contains("SPEED: measure no aim in this trial, and time nothing.") && !quiet45.Contains(Since45) && later45.SequenceEqual(aims45)
+              && first45.Task.Contains("SPEED: measure no aim") && Flow.AimsDue(a, N("tree/park")).SequenceEqual(new[] { aims45[0] }) && Flow.AimsDue(a, N("tree")).SequenceEqual(new[] { aims45[0] })
+              && Flow.AimsDue(a, N("tree/yard")).Count == 0,
+            "aims are measured on the whole application the first time and then once in five versions, and on a system only once a miss was sent to be fixed there; the whole application still goes through every promise");
+        App.CommitOf = commit45;
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

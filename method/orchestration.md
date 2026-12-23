@@ -833,7 +833,9 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      of what waits are a minute apart at the least, and what waited when it began sends
      none. The text is cut to letters, digits and plain marks, since a model wrote part of
      it and it goes on a command line. With no such line, nothing is sent.
-     Rules 146 to 150 have been run with scripted replies only, not on a model.
+     Rules 146 and 150 have been run on a model: a rest, an end at a time, and the notices
+     of what waits and of a kept build. The rest of rules 146 to 150 has been run with
+     scripted replies only.
 
 151. The page has the pieces, the history and a search beside its other views, and whatever
      a text names that has a page is a link. They only read. A piece says where it stands

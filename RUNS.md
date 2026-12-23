@@ -929,11 +929,44 @@ are on one platform and one application, and nothing in the method depends on ei
     build still been chosen. Found by reading the program afterwards. Rule 158.
   - **A rename broke an example.** The fix for a naming rule renamed a type, which left
     the example of the system above it not building: one more trial, comparison and build.
-- **Not run:** rules 154 to 158 on a model; rules 132 to 138 on a model beyond the
-  stand-in's own answers: their
-  read-back and pushback, its reply to an objection, `wait`, the hold on a system's
-  breakdown; rule 126 on a model: an issue waiting on a request to the
-  platform; `run --publish` and its commit (rule 130); rule 122 on a model; rule 123 giving a builder without tools what a piece it
+- **The first persistent run on a model (rules 146 and 150):** 2026-12-22 to 23, on this
+  machine, on a new application: a console program that makes a maze and rates how hard
+  it is, in `C:\Repos\Github\maze-report`, on the same platform. `ask: critical`,
+  `wait: 1h`, `--until 07:00`. From the first call at 14:15 until nothing was left at
+  19:55: 204 calls and about 400 minutes of calls, 127 of them the examiner's. Opus 5.6,
+  Sonnet, Codex and Haiku; Gemini was left out, with its week's quota used. No call hit
+  a limit, and two were unusable.
+  - **A build was kept and committed after two and a half hours** (rule 130): 19 pieces
+    from 34 builds, assembled and examined with no fault. The run then took up the issues
+    kept for later. Of 25 issues, 6 were fixed and seen to be gone, 13 merged and 4
+    dropped; two were left, neither serious, one of them waiting on a repair to the
+    platform.
+  - **The owner answered the 8 critical points and the stand-in 2.** 41 were decided as
+    details. The stand-in's two answers were read back and pushed back on, and no model
+    objected. Its seven looks over what was decided overturned nothing.
+  - **It rested for eleven hours and ended by itself at 07:00**, with no call in that
+    time. The notices went to a file: fourteen for what waited and one for the kept build.
+  - **Fault: a call that broke off kept its record as running**, and the run rested for
+    nearly two hours with a fix left to do, until it was stopped and started again.
+    Rule 159.
+  - **Fault: two notices said a point waited for the owner** while its question was still
+    being written. The stand-in answered both within ten minutes. Rule 160.
+  - **The framer's questions were written before the survey was**, though `layout.md`
+    says the survey comes first. Not looked into.
+  - **One repair was started by hand**, for a request about documents: 25 minutes, and 17
+    places changed on a local branch of the platform. Three requests for defects were
+    left for the maintainer.
+  - **Not run in it:** `wait`, since nothing waited an hour; a reply to an objection
+    (rule 134); the hold of rule 138; a rest ended by what a person said; a start from the
+    page (rule 153). The owner has not yet tried the kept build or marked the stand-in's
+    answers.
+- **Not run:** rules 154 to 158 on a model; rules 132 to 138 on a model: the stand-in's
+  reply to an objection, `wait`, the hold on a system's
+  breakdown; of rules 146 to 150 on a model: a rest ended by what a person said,
+  `roles.md` changed under a run, a state file held by another program, the notices for
+  a tool that cannot be called and for an error; rule 153 on a model; `ask: nothing` on
+  a new application; rule 126 on a model: an issue waiting on a request to the
+  platform; `run --publish` (rule 130); rule 122 on a model; rule 123 giving a builder without tools what a piece it
   uses has to be called; a piece mended for a real change; rules 115 to 119 on a
   model: a framer leaving a degree open, an examiner
   measuring an aim, triage taking a kept option, an architect saying which options its

@@ -439,7 +439,7 @@ static class Owner
         catch (EspalierError)
         {
             T.WriteText(a.Rel(Scheduler.StopFile), $"{by ?? Environment.UserName} {T.Now()}\n");
-            return "Asked the run to stop. It starts no new call, and ends when the calls that are running have finished. The answering page, if it is the one running, is closed with Ctrl+C in its own window.";
+            return "Asked the run to stop. It starts no new call, and ends when the calls that are running have finished. The answering page, if it is the one running, goes on with your answers only. Ctrl+C in its own window closes it.";
         }
     }
 

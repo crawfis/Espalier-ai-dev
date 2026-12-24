@@ -967,6 +967,10 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
 175. The commit of a kept build holds only the application's state and code. In a project
      that was there before, whatever its owner had staged used to go into it too. Found
      by reading the program, not in a run.
-176. A persistent run is started and stopped from Now as well as from Running, and is
-     called that wherever the page names it. The button was only on Running, under other
-     words, and the owner asked for one to be added.
+176. Whether an application is being built is one switch, at the same place on every page:
+     Start building, and Pause. It belongs to the application and not to the page, so
+     opening or closing a page changes nothing. While nothing builds, the page works on
+     the person's questions and answers, and it takes them up again by itself after a
+     pause. Before this a person chose between the roles for answers, every role until the
+     page is closed, and a run that outlives the page, each with a rule of its own (125,
+     153), and the owner found that line confusing.

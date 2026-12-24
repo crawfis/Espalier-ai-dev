@@ -2074,10 +2074,18 @@ static class SelfCheck
             "an application with nothing written opens on a box for it; what is written there is the description, as if written in the file, and the framer starts from it");
         var now33 = Get33("/");
         string running33 = Get33("/running").Content;
-        var switched33 = Ask.Respond(c33, "POST", "/every", "token=tok&every=on", "tok", runs33);
-        bool every33 = switched33.Location == "/running?done=APP.every" && runs33.Only() == null && Get33("/running").Content.Contains("Only the roles for answers");
-        bool kept33 = Ask.Respond(c33, "POST", "/every", "token=old&every=off", "tok", runs33).Content.Contains("out of date") && runs33.Every;
-        Ask.Respond(c33, "POST", "/every", "token=tok&every=off", "tok", runs33);
+        // One switch, the same on every page, which leads back to the page it was pressed on.
+        bool off33 = new[] { "/now", "/running", "/files/description", "/history", "/try" }.All(at => Get33(at).Content is var p && p.Contains("Not building") && p.Contains(">Start building</button>")
+                     && p.Contains($"name=\"at\" value=\"{at}\"") && Regex.Matches(p, "action=\"/work\"").Count == (at == "/running" && OperatingSystem.IsWindows() ? 3 : 1));
+        runs33.Every = true;
+        string built33 = Get33("/now").Content;
+        bool every33 = off33 && runs33.Only() == null && built33.Contains("<span role=\"status\">Building</span>") && built33.Contains(">Pause</button>") && !built33.Contains("Start building</button>")
+                       && Get33("/running").Content is var by33 && by33.Contains("framer on app") && by33.Contains("starts by itself while it is being built") && !by33.Contains("action=\"/single\"");
+        bool kept33 = Ask.Respond(c33, "POST", "/work", "token=old&do=pause", "tok", runs33).Content.Contains("out of date") && runs33.Every;
+        var paused33 = Ask.Respond(c33, "POST", "/work", "token=tok&do=pause&at=%2Fnow", "tok", runs33);
+        var away33 = Ask.Respond(c33, "POST", "/work", "token=tok&do=pause&at=%2F%2Felsewhere.example", "tok", new PageRuns { Roles = true, Every = true });
+        kept33 = kept33 && paused33.Location == "/now?done=APP.pause" && away33.Location == "/running?done=APP.pause"
+                 && Ask.Respond(c33, "POST", "/work", "token=tok&do=pause", "tok", runs33).Content.Contains("nothing to pause");
         var job33 = Flow.Ready(c33, new List<string>()).First(j => j.Role == "framer");
         string start33 = $"token=tok&role=framer&target=app&model={job33.Model}&variant={job33.Variant}";
         var started33 = Ask.Respond(c33, "POST", "/single", start33, "tok", runs33);
@@ -2087,10 +2095,10 @@ static class SelfCheck
         var call33 = c33.Calls().FirstOrDefault(c => c.Role == "framer");
         var again33 = Ask.Respond(c33, "POST", "/single", start33, "tok", runs33);
         Check(now33.Location == null && now33.Content.Contains("<h1>Now</h1>") && now33.Content.Contains("aria-current=\"page\">Now")
-              && running33.Contains("framer on app") && running33.Contains("action=\"/single\"") && running33.Contains("Run every role") && every33 && kept33 && runs33.Only()!.SetEquals(runs33.Answering)
+              && running33.Contains("framer on app") && running33.Contains("action=\"/single\"") && every33 && kept33 && runs33.Only()!.SetEquals(runs33.Answering)
               && started33.Location == "/running?done=APP.started" && call33 != null && call33.Result.StartsWith("ok") && c33.Has("frame.md") && (runs33.Said ?? "").Contains("ok")
               && again33.Content.Contains("is not ready now") && c33.Calls().Count == 1,
-            "with nothing waiting the page opens on what is going on; it can be switched to run every role and back; it starts one ready call when asked, and not again once it is done");
+            "with nothing waiting the page opens on what is going on; every page has the one switch that starts and pauses building, and it leads back to that page; one ready call is started when asked, and not again once it is done");
         int ledger33 = T.Read(c33.Rel("ledger.md")).Count;
         T.WriteText(c33.Rel($"calls/{call33?.Folder}/log.jsonl"), "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Reading the description.\"},"
             + "{\"type\":\"tool_use\",\"name\":\"Read\",\"input\":{\"file_path\":\"description.md\"}}]}}\n{\"type\":\"item.completed\",\"item\":{\"type\":\"command_execution\",\"command\":\"dotnet build\"}}\nnot a line of json\n");
@@ -2898,21 +2906,20 @@ static class SelfCheck
         string token40 = Regex.Match(await Get40("running"), "name=\"token\" value=\"([0-9a-f]+)\"").Groups[1].Value;
         async Task<(string To, string Says)> Persist40(string until, string time, string with)
         {
-            var sent = await http40.PostAsync(url40 + "persist", new FormUrlEncodedContent(new[] { new KeyValuePair<string, string>("token", with), new("until", until), new("time", time) }));
+            var sent = await http40.PostAsync(url40 + "work", new FormUrlEncodedContent(new[] { new KeyValuePair<string, string>("token", with), new("do", "start"), new("at", "/now"), new("until", until), new("time", time) }));
             return (sent.Headers.Location?.ToString() ?? "", await sent.Content.ReadAsStringAsync());
         }
 
         int asked40 = 0;
-        bool offered40 = (await Get40("now")).Contains("Start a persistent run") && (await Get40("running")).Contains("Start a persistent run");
         Ask.StartsRun = (_, _) => { asked40++; return () => false; };
         var stale40 = await Persist40("", "", "old");
-        var never40 = await Persist40("", "25:99", token40);
+        var never40 = await Persist40("time", "25:99", token40);
         await Task.Delay(200);
-        bool none40 = asked40 == 0 && stale40.Says.Contains("out of date") && never40.Says.Contains("--until takes a time") && never40.Says.Contains("This page runs <b>the roles for answers</b>");
+        bool none40 = asked40 == 0 && stale40.Says.Contains("out of date") && never40.Says.Contains("--until takes a time") && never40.Says.Contains("Not building");
         var fails40 = await Persist40("", "", token40);
-        bool said40 = await Soon40(async () => await Get40("running") is var p && p.Contains("did not begin") && p.Contains("This page runs <b>the roles for answers</b>") && File.Exists(Path.Combine(dir40, ".running")));
-        Check(none40 && fails40.To == "/running?done=APP.persisting" && said40 && asked40 == 1,
-            "a run that is to outlive the page and does not begin is said not to have, and the page's own run goes on; a page out of date and a time that cannot be read start nothing");
+        bool said40 = await Soon40(async () => await Get40("now") is var p && p.Contains("Building did not start") && p.Contains("Not building") && File.Exists(Path.Combine(dir40, ".running")));
+        Check(none40 && fails40.To == "/now?done=APP.build" && said40 && asked40 == 1,
+            "building that does not start is said not to have, on the page it was started from, and the page's own run goes on; a page out of date and a time that cannot be read start nothing");
 
         Ask.StartsRun = (app, until) =>
         {
@@ -2925,18 +2932,26 @@ static class SelfCheck
         await Task.Delay(400);
         string waits40 = await Get40("running");
         var single40 = await http40.PostAsync(url40 + "single", new FormUrlEncodedContent(new[] { new KeyValuePair<string, string>("token", token40), new("role", "framer"), new("target", "app"), new("model", "s-opus") }));
-        bool held40 = until40 == null && waits40.Contains("It begins when 1 call running here has finished") && (await single40.Content.ReadAsStringAsync()).Contains("so no call is started here");
+        bool held40 = until40 == null && waits40.Contains("Building starts when 1 call running here has finished") && waits40.Contains("Building is about to start") && (await single40.Content.ReadAsStringAsync()).Contains("so no call is started here");
         Call40("ok");
-        bool goes40 = await Soon40(async () => await Get40("now") is var p && p.Contains("A persistent run is going since") && p.Contains("It is resting since") && p.Contains("<a href=\"/P0001\">P0001</a>") && p.Contains("a persistent run is going") && p.Contains("Stop that run") && !p.Contains("action=\"/persist\""));
+        bool goes40 = await Soon40(async () => await Get40("now") is var p && p.Contains("<b>Building</b> since") && p.Contains("until a build is kept") && p.Contains("Nothing has run since") && p.Contains("<a href=\"/P0001\">P0001</a>") && p.Contains("Building waits for your answers") && p.Contains(">Pause</button>"));
         string beside40 = await Get40("running");
+        // Paused from the page, it takes the answers up again by itself, and can be started once more.
+        await http40.PostAsync(url40 + "work", new FormUrlEncodedContent(new[] { new KeyValuePair<string, string>("token", token40), new("do", "pause"), new("at", "/now") }));
+        bool paused40 = run40 != null && await Task.WhenAny(run40, Task.Delay(5000)) == run40;
+        bool back40 = await Soon40(async () => await Get40("running") is var p && p.Contains("Not building") && p.Contains("Your questions and answers are worked on") && File.Exists(Path.Combine(dir40, ".running")));
+        await Persist40("", "", token40);
+        bool more40 = await Soon40(async () => await Get40("now") is var p && p.Contains("until you pause it") && p.Contains("Building waits for your answers"));
         close40.Cancel();
         await page40;
         await Task.Delay(200);
         bool outlives40 = run40 is { IsCompleted: false } && Persistent.Status(D40()) != null;
         Owner.Stop(D40());
         bool ended40 = run40 != null && await Task.WhenAny(run40, Task.Delay(5000)) == run40;
-        Check(offered40 && held40 && until40 == "kept" && goes40 && beside40.Contains("Stop that run") && !beside40.Contains("action=\"/every\"") && outlives40 && ended40,
-            "a persistent run is offered on Now and on Running; one started from the page waits until the calls running there are done, and no other is started there meanwhile; it takes the place of the page's own, and goes on after the page is closed; Now says since when it rests and what it waits on, and can stop it");
+        Check(held40 && goes40 && beside40.Contains("This page can be closed, and that window cannot") && !beside40.Contains("Start building</button>") && more40 && outlives40 && ended40,
+            "building started from the page waits until the calls running there are done, and no other is started there meanwhile; it goes on after the page is closed; the page says since when nothing has run and what is waited on");
+        Check(until40 == "" && paused40 && back40,
+            "building paused from the page ends, the page takes the questions and answers up again by itself, and building can be started once more");
         (Persistent.LookEvery, Persistent.Taken, Ask.StartsRun) = (look40, null, starts40);
 
         // 41. A piece that holds copies of other pieces' code. A change in one of them raises no issue on it and does not

@@ -131,20 +131,30 @@ class Persistent
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or EspalierError) { }
     }
 
+    /// <summary>What a persistent run is doing: since when it goes, until what, and, while it rests, since when, why, and what it waits on.</summary>
+    public sealed record Doing(string Since, string Until, string State, string Why, List<string> On)
+    {
+        public bool Resting => State.StartsWith("resting");
+        public string RestsSince => Resting ? State["resting since".Length..].Trim() : "";
+        /// <summary>In one line, for the board.</summary>
+        public override string ToString() => $"A persistent run is going since {Since}, {Until}. " +
+            (Resting ? $"It is {State}. {Why}{(On.Count > 0 ? $" Waiting on: {string.Join("; ", On)}." : "")}" : "Calls are running.");
+    }
+
     /// <summary>
-    /// What a persistent run going in this application is doing, in one line for the board and the page: null when none
-    /// is going. What a run left behind that was cut off is not taken for one that goes.
+    /// What a persistent run going in this application is doing: null when none is going. What a run left behind that was
+    /// cut off is not taken for one that goes.
     /// </summary>
-    public static string? Status(App a)
+    public static Doing? Now(App a)
     {
         var l = T.Read(a.Rel(StatusFile));
         if (!int.TryParse(T.Get(l, "PROCESS"), out int pid) || (pid != Environment.ProcessId && !Scheduler.Alive(pid))) return null;
-        string state = T.Get(l, "STATE") ?? "";
-        string line = $"A persistent run is {T.Get(l, "RUN")}. ";
-        if (!state.StartsWith("resting")) return line + "Calls are running.";
-        var on = T.All(l, "WAITING ON");
-        return line + $"It is {state}. {T.Get(l, "WHY")}{(on.Count > 0 ? $" Waiting on: {string.Join("; ", on)}." : "")}";
+        var run = Regex.Match(T.Get(l, "RUN") ?? "", @"^going since (\S+), (.*)$");
+        return new Doing(run.Groups[1].Value, run.Groups[2].Value, T.Get(l, "STATE") ?? "", T.Get(l, "WHY") ?? "", T.All(l, "WAITING ON").ToList());
     }
+
+    /// <summary>The same in one line, for the board.</summary>
+    public static string? Status(App a) => Now(a)?.ToString();
 
     /// <summary>
     /// What waits for a person now: points, issues and pieces, each with what it is about. The board lists the same

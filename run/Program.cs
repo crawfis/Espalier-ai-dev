@@ -162,6 +162,9 @@ static class Program
             case "run":
                 if (opt.ContainsKey("until") && !opt.ContainsKey("persist")) throw new EspalierError("--until says when a persistent run ends: espalier run --persist --until 07:00");
                 if (opt.ContainsKey("persist") && opt.ContainsKey("dry")) throw new EspalierError("--dry starts nothing, so it does not go with --persist.");
+                // Its window opens out of the way when the page starts it, so it says whose it is.
+                if (opt.ContainsKey("persist") && OperatingSystem.IsWindows())
+                    try { Console.Title = $"Espalier: building {a.Name}"; } catch (IOException) { }
                 return await Scheduler.Run(a, int.TryParse(opt.GetValueOrDefault("max"), out var mx) ? mx : 10,
                     opt.TryGetValue("only", out var o) ? o.Split(',').Select(x => x.Trim()).ToHashSet() : null,
                     opt.ContainsKey("dry"), Console.Out, opt.GetValueOrDefault("under"), opt.ContainsKey("watch"), publish: opt.ContainsKey("publish"),

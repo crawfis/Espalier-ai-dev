@@ -52,9 +52,9 @@ static partial class Ask
             says.WriteLine(r.Beside
                 ? "A run is already going in this application, from another console. This page records and shows, and that run takes up what you record.\n"
                 : r.Roles
-                ? $"While it is open, these run as they become ready: {(r.Every ? "every role" : string.Join(", ", r.Answering))}. The page can switch to every role.\n"
+                ? $"While it is open, these run as they become ready: {(r.Every ? "every role" : string.Join(", ", r.Answering))}. Building is started and paused at the top of the page.\n"
                 : "Nothing is run from here. Answers are recorded, and the next 'espalier run' takes them up.\n");
-            if (r.Roles) work = Task.Run(() => OwnRun(a, r));
+            work = Task.Run(() => OwnRun(a, r));
         }
         site.Open = a => { Beside(a); Begin(a); site.App = a; };
         try
@@ -151,7 +151,9 @@ static partial class Ask
         if (reply.Type != "text/html") return reply;
         // Where the page can be asked for again: a page that answers a form has the form's address, which only takes a form.
         int mark = reply.Content.IndexOf(" data-app=", StringComparison.Ordinal);
-        return mark < 0 ? reply : (reply.Status, reply.Type, reply.Content.Insert(mark, $" data-at=\"{E(At(a, method, target.Split('?')[0], body))}\" data-version=\"{E(version)}\""), reply.Location);
+        if (mark < 0) return reply;
+        string at = E(At(a, method, target.Split('?')[0], body));
+        return (reply.Status, reply.Type, reply.Content.Insert(mark, $" data-at=\"{at}\" data-version=\"{E(version)}\"").Replace(ComesBack, ComesBack.Replace("value=\"\"", $"value=\"{at}\"")), reply.Location);
     }
 
     /// <summary>The address of the page that a request was answered with.</summary>
@@ -161,7 +163,7 @@ static partial class Ask
         string Sent(string name) => Regex.Match(body, $@"(?:^|&){name}=([^&]*)") is { Success: true } m ? Uri.UnescapeDataString(m.Groups[1].Value.Replace('+', ' ')).Trim() : "";
         return path switch
         {
-            "/every" or "/single" or "/stop" or "/persist" => "/running",
+            "/work" or "/single" => "/running",
             "/start" => "/start",
             "/roles" => "/files/roles",
             "/accept" when Sent("back") != "try" => "/now",
@@ -180,7 +182,7 @@ static partial class Ask
         {
             if (method == "GET" && path == "/version") return ("200 OK", "text/plain", VersionNow(a, r), null);
             // "?done=P0003.replied" says what was just recorded, on the page that comes after it.
-            var done = Regex.Match(target, @"[?&]done=([PFIR]\d+|APP)\.(told|answered|replied|confirmed|decided|said|restored|oversee|stands|again|every|only|started|stop|persisting|described|left)\b");
+            var done = Regex.Match(target, @"[?&]done=([PFIR]\d+|APP)\.(told|answered|replied|confirmed|decided|said|restored|oversee|stands|again|build|pause|started|described|left)\b");
             string? said = !done.Success ? null : done.Groups[2].Value switch
             {
                 // What the action said it did, in the words the console prints.
@@ -197,11 +199,9 @@ static partial class Ask
                     ? "The framer writes the frame from it, which takes several minutes, and its questions then appear here."
                     : r.Beside ? "The run going in another console writes the frame from it."
                     : "This page runs nothing as it was opened: start the framer under Running, or with espalier run."),
-                "every" => "This page now runs every role. Each call starts as it becomes ready.",
-                "only" => "This page now runs only the roles for answers. Calls already running finish.",
+                "build" => CanPersist ? "Building starts as soon as the calls running here have finished. Once the top of the page says Building, this page can be closed and it goes on." : "Building goes on until you pause it or close this page.",
+                "pause" => "Building is being paused. No new call starts, and the ones that are running finish. Your answers are still taken up.",
                 "started" => "The call was started. It is under Running now, and what came of it is said here when it ends.",
-                "persisting" => "A run that goes on after this page is closed starts as soon as the calls running here have finished. Keep the page open until then.",
-                "stop" => "Asked the run to stop. It starts no new call, and ends when the calls that are running have finished.",
                 "oversee" => "All the questions will be looked over together, with every answer you have given. It takes a few minutes. What was done with them is read back to you as the first question.",
                 _ => $"{done.Groups[1].Value} was recorded.",
             };
@@ -244,8 +244,8 @@ static partial class Ask
             string One(string name) => form.Where(f => f.Name == name).Select(f => f.Value).FirstOrDefault() ?? "";
             id = One("id").Trim().ToUpperInvariant();
             typed = form.Where(f => f.Name is "text" or "more" or "whole" && f.Value.Trim().Length > 0).Select(f => f.Value.Trim()).ToList();
-            // What the page runs: the switch, one call started now, and a run elsewhere asked to stop.
-            if (path is "/every" or "/single" or "/stop" or "/persist")
+            // Building started or paused, and one call started now.
+            if (path is "/work" or "/single")
                 try
                 {
                     if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was done. This one is current.");
@@ -382,7 +382,7 @@ static partial class Ask
 
     /// <summary>The same, with what only this page knows: a run being started, a call it started that has ended, and a build it started.</summary>
     static string VersionNow(App a, PageRuns r) =>
-        $"{Version(a)}{(r.Persisting != null ? "-persisting" : "")}-{r.SaidAt}-{r.Trying?.Version}{(r.Trying is { } t && t.There() ? "+" : "")}";
+        $"{Version(a)}-{Building(a, r).Words}{(r.NotBegun != null ? "-not" : "")}-{r.SaidAt}-{r.Trying?.Version}{(r.Trying is { } t && t.There() ? "+" : "")}";
 
     // ---------- what is being worked on ----------
 
@@ -572,6 +572,7 @@ static partial class Ask
         List<(string Id, string File, List<string> L)> held;
         List<Issue> issues;
         List<Requests.Request> requests;
+        r ??= new PageRuns { Roles = runs };
         using (a.Lock())
         {
             points = a.Points();
@@ -600,7 +601,7 @@ static partial class Ask
         sb.Append($"<title>{(waitsNow > 0 ? $"({waitsNow}) " : "")}{E(here != null ? here.Id + ": " : "")}{E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body{(hold != null ? " data-hold=\"1\"" : "")} data-waits=\"{waitsNow}\" data-first=\"{firstWaiting}\" data-app=\"{E(a.Name)}\" data-token=\"{token}\">\n");
         sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a> <a class=\"others\" href=\"/applications\">other applications</a>\n");
         sb.Append($"<span class=\"counts\">{N("asked")} asked about · {N("confirm")} to confirm · {Count(N("question"), "question")}{(N("issue") > 0 ? $" · {Count(N("issue"), "issue")} to decide" : "")} · {N("working")} being worked on{(N("check") > 0 ? $" · {N("check")} to check" : "")} · {N("settled")} settled{(N("aside") > 0 ? $" · {N("aside")} set aside" : "")}{(N("dropped") > 0 ? $" · {N("dropped")} dropped" : "")}</span>\n");
-        sb.Append($"<span class=\"runs\">{(runs ? (running.Count > 0 ? Count(running.Count, "call") + " running" : "nothing running") : "recording only: <code>espalier run</code> takes answers up")}</span></header>\n");
+        sb.Append(BuildSwitch(a, r, token));
         sb.Append(Tabs("decisions", waitsNow, running.Count, Unstarted(a)));
         // What is running, where it can be seen. While the questions are rethought it says so in full, with how long it has been at it.
         if (hold is { } h)
@@ -609,6 +610,7 @@ static partial class Ask
             var last = calls.LastOrDefault(c => c.Role == h.Role && c.Seconds > 0 && c.Result.StartsWith("ok"));
             string usual = last == null ? "" : $" The last time it took {About(last.Seconds)}.";
             string status = mine != null ? $"It has been running for {Since(mine.Started)}.{usual} This page shows the result when it is ready."
+                : r.Beside ? $"The run that is going takes it up.{usual}"
                 : !runs ? "Nothing runs from this page as it was started. <code>espalier run</code> takes it up."
                 : running.Count > 0 ? $"It starts when this has finished: {E(string.Join("; ", running.Select(Doing)))}.{usual}"
                 : $"It is about to start.{usual}";
@@ -974,7 +976,9 @@ static partial class Ask
         body { margin:0; background:var(--page); color:var(--ink); font:16px/1.5 system-ui, "Segoe UI", sans-serif; }
         a { color:var(--accent); }
         .top { display:flex; flex-wrap:wrap; gap:.4rem 1.25rem; align-items:baseline; padding:.7rem 1.25rem; border-bottom:1px solid var(--line); background:var(--card); }
-        .top .app { font-weight:700; font-size:1.1rem; color:var(--ink); text-decoration:none; } .top .counts, .top .runs { color:var(--soft); font-size:.92rem; } .top .runs { margin-left:auto; }
+        .top .app { font-weight:700; font-size:1.1rem; color:var(--ink); text-decoration:none; } .top .counts { color:var(--soft); font-size:.92rem; }
+        .work { display:flex; gap:.5rem; align-items:center; margin:0 0 0 auto; max-width:none; font-size:.95rem; } .work button { margin:0; padding:.3rem .9rem; font-size:.95rem; }
+        .work i { flex:none; width:.7rem; height:.7rem; border-radius:50%; border:2px solid var(--soft); } .work.on i { background:#2e8b57; border-color:#2e8b57; } .work.waits i, .work.turning i { background:#d98a00; border-color:#d98a00; } .work.on span { font-weight:600; }
         .banner { margin:.75rem 1.25rem 0; padding:.6rem .8rem; border-radius:8px; background:var(--warnbg); color:var(--warn); } .banner p { margin:.2rem 0; }
         .hold { display:flex; gap:1rem; align-items:flex-start; margin:.9rem 1.25rem 0; padding:1rem 1.2rem; border-radius:10px; background:var(--note); border:2px solid var(--accent); }
         .hold p { margin:.2rem 0; max-width:64rem; } .hold .lead { font-size:1.15rem; font-weight:700; margin-top:0; } .hold .status { color:var(--soft); }

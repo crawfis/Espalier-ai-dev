@@ -6,11 +6,11 @@ namespace Espalier;
 /// <summary>What the page itself runs. A person can change it while the page is open.</summary>
 sealed class PageRuns
 {
-    /// <summary>The page runs roles. False when it was opened to record only, or beside a run in another console.</summary>
+    /// <summary>The page runs roles. False when it was opened to record only, and while another run goes.</summary>
     public bool Roles;
-    /// <summary>A run was going in another console when the page opened, so the page records only.</summary>
+    /// <summary>Another run goes, so the page records only. Once that one has ended, the page takes the answers up again.</summary>
     public bool Beside;
-    /// <summary>Every role, not only the roles that deal with answers. Off each time the page opens, unless it was opened with --run all.</summary>
+    /// <summary>The page itself builds: every role, not only the roles that deal with answers. Only when it was opened with --run all, or where it can start no run of its own.</summary>
     public volatile bool Every;
     /// <summary>The roles the page runs while Every is off.</summary>
     public HashSet<string> Answering = new();
@@ -29,9 +29,11 @@ sealed class PageRuns
     /// <summary>What the last action recorded from the page said it did, in the words the console prints. Shown once, on the page after it.</summary>
     public volatile string? Told;
 
-    /// <summary>A run that goes on after the page is closed is being started, and until when it is to go. Null when none is.</summary>
+    /// <summary>Building is being started, and until when it is to go on. Null when it is not.</summary>
     public volatile string? Persisting;
-    /// <summary>Why such a run did not begin, until another is asked for.</summary>
+    /// <summary>The page is about to run roles again, after another run has ended. No call is started from it meanwhile.</summary>
+    public volatile bool Taking;
+    /// <summary>Why building did not start, until it is started again.</summary>
     public volatile string? NotBegun;
 
     /// <summary>The roles the page's run takes up on its next round: null for every role, and none while it makes way for another run.</summary>
@@ -85,7 +87,7 @@ static partial class Ask
         sb.Append("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
         sb.Append($"<title>{(waiting > 0 ? $"({waiting}) " : "")}{E(title)}: {E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body data-waits=\"{waiting}\" data-app=\"{E(a.Name)}\" data-token=\"{r.Token}\">\n");
         sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a> <a class=\"others\" href=\"/applications\">other applications</a>\n<span class=\"counts\">{(waiting > 0 ? $"{waiting} waiting on you" : Unstarted(a) ? "nothing is written yet of what is to be built" : "nothing waits on you")}</span>\n");
-        sb.Append($"<span class=\"runs\">{RunsLine(a, r, running.Count)}</span></header>\n");
+        sb.Append(BuildSwitch(a, r, r.Token));
         sb.Append(Tabs(view, waiting, running.Count, Unstarted(a)));
         if (running.Count > 0)
             sb.Append($"<div class=\"working\" role=\"status\"><span class=\"spin\" aria-hidden=\"true\"></span><span><b>Working now:</b> {string.Join(" · ", running.Select(c => $"{E(Doing(c))}, {Since(c.Started)}"))}</span></div>\n");
@@ -97,14 +99,6 @@ static partial class Ask
         sb.Append($"<main class=\"view\">\n{body}</main>\n{NewsList(a, waits, r)}<script id=\"run\">{Script}</script></body></html>\n");
         return sb.ToString();
     }
-
-    /// <summary>What the page runs, in a few words, for the top right of every page.</summary>
-    static string RunsLine(App a, PageRuns r, int running) =>
-        r.Persisting != null ? "a run that goes on after this page closes is being started"
-        : r.Roles ? $"{(r.Every ? "runs every role" : "runs the roles for answers")} · {(running > 0 ? Count(running, "call") + " running" : "nothing running")}"
-        : Status(a) != null ? "a persistent run is going · this page records"
-        : RunGoing(a) ? "a run is going in another console · this page records"
-        : "recording only: <code>espalier run</code> takes answers up";
 
     /// <summary>
     /// A state file as HTML: headings, paragraphs, lists, tables, code, and labeled lines as rows.
@@ -209,7 +203,7 @@ static partial class Ask
         .took i { position:absolute; inset:0 auto 0 0; border-radius:4px; background:var(--accent); } .took.long i { background:var(--warn); } .took u { position:absolute; top:-.2rem; bottom:-.2rem; width:2px; background:var(--ink); }
         .mode { display:flex; flex-wrap:wrap; gap:.4rem 1rem; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:.7rem 1rem; margin:0 0 1rem; max-width:none; }
         .mode p { margin:0; flex:1 1 30rem; } .mode button { margin:0; } form.mode { margin:0 0 1rem; }
-        form.persist { border-top:1px solid var(--line); margin-top:.8rem; padding-top:.7rem; } .persist label { display:block; margin:.3rem 0; } .persist button { margin-top:.4rem; }
+        .state { margin:0 0 1rem; } .state p { margin:0; } .state details { margin-top:.6rem; } .state form { margin:.5rem 0 0; } .state form button { margin:0; } .state input[type=time] { font:inherit; color:inherit; background:var(--page); border:1px solid var(--line); border-radius:8px; padding:.3rem .5rem; }
         ul.check { list-style:none; padding:0; margin:.4rem 0; } ul.check li { padding:.6rem 0; border-top:1px solid var(--line); } ul.check li p { margin:.25rem 0; }
         ul.check form { margin:.3rem 0 0; display:flex; gap:1rem; align-items:center; }
         ul.ready li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.3rem 1rem; padding:.35rem 0; border-bottom:1px solid var(--line); } ul.ready form { margin:0; } ul.ready button { margin:0; padding:.25rem .7rem; font-size:.9rem; }

@@ -27,7 +27,7 @@ static partial class Ask
     /// Opens another application's page: its own program, in a console window of its own, which opens the browser.
     /// False where a window cannot be opened from here. The self-check puts its own here, so that no program is started.
     /// </summary>
-    public static Func<string, string, bool> OpensPage = (root, home) => OperatingSystem.IsWindows() && InAWindow(home, "ask", "--root", root, "--app", home) != null;
+    public static Func<string, string, bool> OpensPage = (root, home) => OperatingSystem.IsWindows() && InAWindow(home, false, "ask", "--root", root, "--app", home) != null;
 
     /// <summary>
     /// The port an application's page tries first: worked out from its folder, so that it is the same each time. What

@@ -38,9 +38,9 @@ No call uses a paid API. The variables named on the STRIP line of `machine.md`, 
 4. **Say what you want built,** in your own words. What it is for and who will use it
    matter most.
 5. **Answer what it asks you.** The first questions come after several minutes. While you
-   answer, press **Run every role** on **Now** to have it read the platform and go on to
-   the building. To have it go on after you close the page, press **Start a persistent
-   run** there.
+   answer, press **Start building**, at the top right of every page. It then reads the
+   platform and goes on to the building, whether or not the page is open. **Pause**, in
+   the same place, ends that.
 6. **Try the build** under **Try it**, when the page tells you that one is ready.
 
 After that, start the page in the same way from anywhere. It lists the applications you
@@ -287,8 +287,8 @@ The Running view has the whole of it.
 
 After each one the page moves to the next of the same kind. While the page is open, an
 answer is read back within about a minute, and the page shows what each model asks as
-it comes in. Leave the console window open. Ctrl+C closes it. `ask --run all` runs
-every role while the page is open, and `ask --run none` only records.
+it comes in. Leave the console window open. Ctrl+C closes it. `ask --run none` opens a
+page that only records.
 
 ### Stopping
 
@@ -304,13 +304,25 @@ top of the page shows what is running.
 
 ## Going on to the building
 
-Nothing here waits for the last question to be answered. The page runs
-only the roles that deal with answers, and the outfitter, until you say otherwise. On its
-Running view, **Run every role** has it run whatever becomes ready, as `espalier run`
-would, until you switch it back or close the page. It is off each time the page opens.
-**Start a persistent run**, below it, starts a run that goes on after you close the page
-(see Leaving it to run). **Now** has both buttons too.
-**Start now** beside a call that is ready starts that one call, as `espalier call` does.
+Nothing here waits for the last question to be answered. The top right of every page says
+whether the application is being built, with one button:
+
+| It says | What goes on | The button |
+|---|---|---|
+| Not building | Your questions and answers are worked on while the page is open, and nothing else | **Start building** |
+| Building | Everything that is ready: reading the platform, planning, building, trying | **Pause** |
+| Building waits for your answers | Nothing, and no model is used, until you answer | **Pause** |
+
+Building does not depend on the page. On Windows it goes on in a console window of its
+own, which opens minimized: close the page whenever you like, and leave that window. The
+next page you open shows how it stands. **Pause** starts nothing new and lets the running
+calls finish, and your answers are taken up again after that. On other systems building
+goes on until you pause it or close the page.
+
+**Running** says more: since when, what it waits on, and what is ready. There you can also
+have it pause by itself, at a time or once there is a build to try. While it is not
+building, **Start now** beside a call that is ready starts that one call and nothing else.
+
 The same can be done from the console:
 
 ```
@@ -324,9 +336,8 @@ The same can be done from the console:
 `run` reads what is ready from the state, starts those role calls side by side, turns each
 reply into state, and goes round again. It prints one line when a call starts and one
 when it ends, and stops when nothing is ready. It never stops to wait for you. One run
-at a time works on an application, and the open page counts as one. A page opened while
-a run is going records only, and says so. That run takes up what you record, and the
-page's Running view can ask it to stop.
+at a time works on an application, and the open page counts as one. While a run goes, the
+page records what you say and that run takes it up. **Pause** on the page stops it.
 
 A single `call` is not a run, so it can go beside one, and several can go at once from
 separate consoles. Whatever one console has running, no other starts again: a run leaves
@@ -334,7 +345,8 @@ it to finish there, and a second `call` for it says so and starts nothing.
 
 **Leaving it to run.** With `--persist` the run does not end when nothing is ready. It
 rests: it makes no call and uses no model, and goes on when you answer something, a tool
-is back from its limit, or anything else becomes ready.
+is back from its limit, or anything else becomes ready. This is what **Start building**
+starts.
 
 ```
 .espalier\espalier run --persist                  until it is stopped
@@ -345,14 +357,7 @@ is back from its limit, or anything else becomes ready.
 
 At a time, or at a kept build, it starts no new call and lets the running ones finish. The
 first lines of `.espalier\board.md` say whether it is working or resting, since when, and
-what it waits on. What it prints is also in `.espalier\run.log`, with times. Open the page
-beside it to answer: the page then records, and the run takes up what you record. **Now**
-says what the run is doing.
-
-On Windows the page can start it: **Start a persistent run**, on **Now** and on
-**Running**, with a time or a kept build to go on until, if you want one. It waits for the calls the page has running,
-then opens in a console window of its own. The page may be closed after that, and that
-window may not. **Stop that run**, in the same places, ends it cleanly.
+what it waits on. What it prints is also in `.espalier\run.log`, with times.
 
 Before you leave it, set how much is to wait for you, with the `ask` and `wait` lines of
 `.espalier\roles.md` (see Being asked less). You can change them while it runs. To be told
@@ -554,7 +559,7 @@ What is known of a platform is kept in its pack. When you set up an application 
 platform that has none, one is started beside the packs you have, or in a folder `packs`
 beside Espalier's. It cannot be inside Espalier's folder.
 
-The first run fills it in, once **Run every role** is on, or with
+It is filled in first, once you press **Start building**, or with
 `.espalier\espalier run --only cataloger`. One call lists the platform's parts, and then
 one call reads each part, several at a time. It needs no description, so it can go on
 while you write one. On a platform of 43 parts it took 24 minutes. The catalog is made

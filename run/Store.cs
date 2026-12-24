@@ -926,7 +926,7 @@ class App
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             throw new EspalierError("A run is already going in this application: another 'espalier run', or the answering page, which runs the answer roles itself.\n" +
-                                   "Stop that one first, or open the page with: espalier ask --run none");
+                                   "Stop that one first. With the page open, press Start building at the top of it in place of this command.");
         }
     }
 

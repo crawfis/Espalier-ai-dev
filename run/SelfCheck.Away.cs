@@ -141,6 +141,17 @@ static partial class SelfCheck
         Check(again.Location == "/now?done=APP.told" && done && !after.Contains("Building is stuck") && !after.Contains("Try it again") && T.Read(stuck.Rel("ledger.md")).Any(l => l.Contains("asked for 1 piece of work that gave up to be tried again")),
             "work that gave up is tried again when the person asks for it, by the run that is going, and the page no longer says that it is stuck");
 
+        // Tried again, a call that comes to nothing at once is started twice more and not over and over.
+        var twice = Made("tried-again");
+        GaveUp(twice);
+        var replies = Callers.Script;
+        Callers.Script = (_, _) => "";
+        Owner.TryAgain(twice);
+        using (var enough = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+            await Scheduler.Run(new App(espalier, twice.Home), 2, only, false, TextWriter.Null, stop: enough.Token);
+        Callers.Script = replies;
+        Check(twice.Calls().Count == 4 && Given(twice).Count == 1, "what is tried again gets two tries, also where each comes to nothing within the same second");
+
         // 49. Who decides while the person is away: asked when building is started, and changed while it goes.
         bool waits = front.Contains("every question that changes what the application is comes to you");
         var told = Post("do=who&who=nothing");

@@ -864,6 +864,10 @@ The role that proposed a detail is named in place of the overseer. On an answer 
 stand-in gave, leaving it as it is confirms it, and the line reads `left as the stand-in
 answered it`.
 
+A version the owner chose by hand, and a piece they had built again, have a line each,
+with the piece in the place of the inputs: `chose walls/v1 by hand`, and `to be built
+again: <their words>`.
+
 ### run.md and run.log
 
 `run.md` is written by a persistent run, and is there only while it goes. A run that was
@@ -883,14 +887,10 @@ GAVE UP: <role> <target> [<model>] | <why its last try came to nothing>
 
 ### tries.md
 
-`COUNTED FROM: <time>` and `BECAUSE: <why>`. A call that came to nothing twice is not
-started again by itself. Tries from before that time are not counted. It is written when a
-person asks for everything that gave up to be tried again, and when the work goes to a
-branch of its own.
-
-A version the owner chose by hand, and a piece they had built again, have a line each,
-with the piece in the place of the inputs: `chose walls/v1 by hand`, and `to be built
-again: <their words>`.
+`COUNTED FROM: <time>`, `AFTER CALL: <number>` and `BECAUSE: <why>`. A call that came to
+nothing twice is not started again by itself. Tries up to the call of that number are not
+counted. It is written when a person asks for everything that gave up to be tried again,
+and when the work goes to a branch of its own.
 
 ### board.md
 

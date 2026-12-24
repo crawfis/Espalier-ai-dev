@@ -1044,7 +1044,13 @@ are on one platform and one application, and nothing in the method depends on ei
     tenth of a second for each new file. Mended with rule 181: the state's 1,179 files were
     added in under a second. The folders they are in are still written one by one, which
     took a minute there.
-  - The self-check: 333 of 333.
+  - **Fault: what was tried again was not held to two tries.** Tries were counted from a time
+    in whole seconds, and an empty reply takes none, so one call was started 19 times in
+    one second. Found by merging the scratch application's branch and starting again.
+    Mended: they are counted from a call's number.
+  - **After a merge** the branch keeps its name and goes on from `main`. After a squashed
+    merge the work goes on in `espalier-2`, since git cannot tell that the first one is in.
+  - The self-check: 334 of 334.
 - **Not run:** rules 177 to 181 on a model; rules 169 to 175 on a model: a builder giving the commands that start the application, and a
   whole application taken from the start page to a tried build; rules 164 to 168 on a model; rules 161 to 163 on a model; rules 154 to 156 and 158 on a model; rules 132 to 138 on a model: a
   point still objected to after the stand-in's reply, `wait`, the hold on a system's

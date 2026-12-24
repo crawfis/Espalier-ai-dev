@@ -721,6 +721,8 @@ nothing else. So start in the folder whose own rules must hold.
   branch in the same folder, so no file moves. On any other branch it stays where it is.
   - To take the work into `main`: `git switch main`, `git merge espalier`. Go back with
     `git switch espalier`, or leave it: Espalier goes back by itself when it next starts.
+    The branch keeps its name, and goes on from `main`. After a squashed merge the work
+    goes on in a new one, `espalier-2`, and the old one can be deleted.
     Pause the building first, because switching changes the files that calls are reading.
   - In a new repository with no commit yet there is no `main` to merge into. Once a build
     has been kept, `git branch main` makes one from the work so far.

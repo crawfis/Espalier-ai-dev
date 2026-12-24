@@ -873,7 +873,7 @@ class App
                 {
                     Started = T.Get(x.L, "STARTED") ?? "", Seconds = int.TryParse(T.Get(x.L, "SECONDS"), out var s) ? s : 0,
                     Note = T.Get(x.L, "NOTE") ?? "", Folder = x.Folder, Refused = T.Get(x.L, "REFUSED") ?? "",
-                    Before = since is { } from && DateTimeOffset.TryParse(T.Get(x.L, "STARTED"), out var began) && began <= from,
+                    Before = since is { } from && Tries.Number(x.Folder) <= from.Call && DateTimeOffset.TryParse(T.Get(x.L, "STARTED"), out var began) && began <= from.At,
                 }).ToList();
     }
 

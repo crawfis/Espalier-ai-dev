@@ -145,12 +145,23 @@ static class Branch
 static class Tries
 {
     public const string File = "tries.md";
-    const string From = "COUNTED FROM";
+    const string From = "COUNTED FROM", After = "AFTER CALL";
 
-    /// <summary>Tries that began at this time or before are not counted. Null where all are.</summary>
-    public static DateTimeOffset? Since(App a) => DateTimeOffset.TryParse(T.Get(T.Read(a.Rel(File)), From), out var t) ? t : null;
+    /// <summary>The number a call's folder begins with, or 0.</summary>
+    public static int Number(string folder) => int.TryParse(folder.Split('-')[0], out int n) ? n : 0;
+
+    /// <summary>
+    /// Calls up to this one, begun by this time, are not counted. Null where all are. The time by itself is not enough:
+    /// it is in whole seconds, and a call that comes to nothing at once was not counted in the same second, so it was
+    /// started over and over until the second was past.
+    /// </summary>
+    public static (int Call, DateTimeOffset At)? Since(App a)
+    {
+        var l = T.Read(a.Rel(File));
+        return int.TryParse(T.Get(l, After), out int call) && DateTimeOffset.TryParse(T.Get(l, From), out var at) ? (call, at) : null;
+    }
 
     /// <summary>The caller holds the lock.</summary>
     public static void StartOver(App a, string because) =>
-        T.Write(a.Rel(File), new[] { $"{From}: {T.Now()}", $"BECAUSE: {T.OneLine(because)}", "", "Written by Espalier. A call that came to nothing twice is not started again by itself. Tries from before this time are not counted." });
+        T.Write(a.Rel(File), new[] { $"{From}: {T.Now()}", $"{After}: {a.Calls().Select(c => Number(c.Folder)).DefaultIfEmpty(0).Max():0000}", $"BECAUSE: {T.OneLine(because)}", "", "Written by Espalier. A call that came to nothing twice is not started again by itself. Tries up to the call named here are not counted." });
 }

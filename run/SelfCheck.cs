@@ -7,7 +7,7 @@ namespace Espalier;
 /// models. It checks the orchestration: what becomes ready when, how replies become state,
 /// and how an answer spreads. It says nothing about how well any model plays a role.
 /// </summary>
-static class SelfCheck
+static partial class SelfCheck
 {
     public static async Task<int> Run(string root)
     {
@@ -2076,7 +2076,7 @@ static class SelfCheck
         string running33 = Get33("/running").Content;
         // One switch, the same on every page, which leads back to the page it was pressed on.
         bool off33 = new[] { "/now", "/running", "/files/description", "/history", "/try" }.All(at => Get33(at).Content is var p && p.Contains("Not building") && p.Contains(">Start building</button>")
-                     && p.Contains($"name=\"at\" value=\"{at}\"") && Regex.Matches(p, "action=\"/work\"").Count == (at == "/running" && OperatingSystem.IsWindows() ? 3 : 1));
+                     && p.Contains($"name=\"at\" value=\"{at}\"") && Regex.Matches(p, "action=\"/work\"").Count == 1 && p.Contains("name=\"who\" value=\"nothing\" checked"));
         runs33.Every = true;
         string built33 = Get33("/now").Content;
         bool every33 = off33 && runs33.Only() == null && built33.Contains("<span role=\"status\">Building</span>") && built33.Contains(">Pause</button>") && !built33.Contains("Start building</button>")
@@ -2298,11 +2298,11 @@ static class SelfCheck
         var one34 = a.NewIssue("The wall leans.", "examiner on well", "", new[] { "well/stone" }, "", "");
         foreach (var i in new[] { both34, one34 }) { T.Set(i.L, "WEIGHT", "minor"); T.Set(i.L, "ROUNDS", "1"); i.Set("STATE", "fix"); }
         string board34 = Board.Write(a, new List<Job>(), new List<Job>(), new List<string>());
-        bool says34 = board34.Contains($"{both34.Id} (built, and looked at again when the application is published, minor)") && board34.Contains($"{one34.Id} (being fixed, minor)");
+        bool says34 = board34.Contains($"{both34.Id} (built, and looked at again when the application is published, minor)") && board34.Contains($"{one34.Id} (to be fixed, minor)");
         N("tree/pail").Set("STATE", "bound");
         bool notYet34 = !Flow.WaitsForPublish(a, both34);
         N("tree/pail").Set("STATE", "chosen");
-        Check(says34 && notYet34, "the board says that an issue fixed in two systems waits for the application to be published, once every piece it names is built, and that any other is being fixed");
+        Check(says34 && notYet34, "the board says that an issue fixed in two systems waits for the application to be published, once every piece it names is built, and that any other is to be fixed");
         foreach (var i in new[] { both34, one34 }) i.Set("STATE", "dropped");
 
         // 35. The stand-in. A point the owner's setting does not put to them, or one that has waited longer than the wait
@@ -2344,7 +2344,7 @@ static class SelfCheck
         Seats35("ask: critical");
         string front35 = Ask.Page(D35(), "tok", true);
         bool standing35 = Board.Stage(new Point(D35(), "P0002")) == "standing in" && Board.Stage(new Point(D35(), "P0001")) == "question"
-                          && front35.Contains("the stand-in is answering it in your place") && Board.Asking(D35().Points()).Select(p => p.Id).SequenceEqual(new[] { "P0001", "P0004", "P0006" });
+                          && front35.Contains("the stand-in answers it in your place") && front35.Contains("<h2>Not started yet ") && !front35.Contains("<h2>Being worked on now ") && Board.Asking(D35().Points()).Select(p => p.Id).SequenceEqual(new[] { "P0001", "P0004", "P0006" });
         await Scheduler.Run(D35(), 4, new HashSet<string> { Flow.StandInName, "answer-writer", "pushback" }, false, log);
         var d35 = D35();
         Point P35(string id) => new(d35, id);
@@ -2357,7 +2357,7 @@ static class SelfCheck
               && P35("P0002").RuleNow == "Otherwise, for P0002." && Board.Stage(P35("P0002")) == "decided" && P35("P0002").PutToOwner.Length == 0
               && new[] { "P0001", "P0004", "P0006" }.All(id => P35(id).Answers.Count == 0)
               && T.ReadText(d35.Rel("description.md")).Trim() == "A tool that draws a maze, with doors." && two35.Get("BEYOND").Length == 0 && !Board.Asking(d35.Points()).Any(p => p.Id is "P0002" or "P0003" or "P0005"),
-            "what the stand-in is about to answer is shown as being worked on, not as a question; its answer is read back and pushed back on, built on, and listed as decided for the owner; what it says about the whole application is not taken into the description; the owner's own points are left to them");
+            "what the stand-in is about to answer is shown as not started yet, not as a question; its answer is read back and pushed back on, built on, and listed as decided for the owner; what it says about the whole application is not taken into the description; the owner's own points are left to them");
         Check(task35.Contains("owner.md") && task35.Contains("record.md") && task35.Contains("WHY YOU ANSWER IT") && record35.Contains("## In another application")
               && record35.Contains("Tester ANSWERED: blocks") && !record35.Contains("no-such-folder")
               && d35.Calls().Any(c => c.Role == "pushback" && T.ReadText(d35.Rel($"calls/{c.Folder}/task.md")).Contains("WHO GAVE IT")),
@@ -2682,8 +2682,8 @@ static class SelfCheck
         int idleCalls38 = D38().Calls().Count;
         await Task.Delay(300);
         bool quiet38 = !run38.IsCompleted && D38().Calls().Count == idleCalls38 && Notices38().Length == 0;
-        Check(rested38 && quiet38 && idleCalls38 == 0 && status38.Contains("until it is stopped") && status38.Contains("Nothing is ready.") && status38.Contains("you: P0001"),
-            "a persistent run with nothing to do rests in place of ending: it makes no call, the board says since when and what it waits on, and what already waited when it began sends no notice");
+        Check(rested38 && quiet38 && idleCalls38 == 0 && status38.Contains("until it is stopped") && status38.Contains("Nothing is ready.") && status38.Contains("Not answered yet, with nothing held up by it: P0001.") && !status38.Contains("Waiting on"),
+            "a persistent run with nothing to do rests in place of ending: it makes no call, the board says since when, and that a question holds nothing up where what was proposed is built on, and what already waited when it began sends no notice");
 
         Owner.Answer(D38(), new Point(D38(), "P0001"), "(b)", "Tester");
         bool woke38 = await Soon38(() => new Point(D38(), "P0001").Last is { Status: "read back" } && Resting38());
@@ -2934,14 +2934,14 @@ static class SelfCheck
         var single40 = await http40.PostAsync(url40 + "single", new FormUrlEncodedContent(new[] { new KeyValuePair<string, string>("token", token40), new("role", "framer"), new("target", "app"), new("model", "s-opus") }));
         bool held40 = until40 == null && waits40.Contains("Building starts when 1 call running here has finished") && waits40.Contains("Building is about to start") && (await single40.Content.ReadAsStringAsync()).Contains("so no call is started here");
         Call40("ok");
-        bool goes40 = await Soon40(async () => await Get40("now") is var p && p.Contains("<b>Building</b> since") && p.Contains("until a build is kept") && p.Contains("Nothing has run since") && p.Contains("<a href=\"/P0001\">P0001</a>") && p.Contains("Building waits for your answers") && p.Contains(">Pause</button>"));
+        bool goes40 = await Soon40(async () => await Get40("now") is var p && p.Contains("<b>Building</b> since") && p.Contains("until a build is kept") && p.Contains("Nothing has run since") && p.Contains("nothing held up by it: <a href=\"/P0001\">P0001</a>") && p.Contains("Building, with nothing ready now") && p.Contains(">Pause</button>"));
         string beside40 = await Get40("running");
         // Paused from the page, it takes the answers up again by itself, and can be started once more.
         await http40.PostAsync(url40 + "work", new FormUrlEncodedContent(new[] { new KeyValuePair<string, string>("token", token40), new("do", "pause"), new("at", "/now") }));
         bool paused40 = run40 != null && await Task.WhenAny(run40, Task.Delay(5000)) == run40;
         bool back40 = await Soon40(async () => await Get40("running") is var p && p.Contains("Not building") && p.Contains("Your questions and answers are worked on") && File.Exists(Path.Combine(dir40, ".running")));
         await Persist40("", "", token40);
-        bool more40 = await Soon40(async () => await Get40("now") is var p && p.Contains("until you pause it") && p.Contains("Building waits for your answers"));
+        bool more40 = await Soon40(async () => await Get40("now") is var p && p.Contains("until you pause it") && p.Contains("Building, with nothing ready now"));
         close40.Cancel();
         await page40;
         await Task.Delay(200);
@@ -2949,7 +2949,7 @@ static class SelfCheck
         Owner.Stop(D40());
         bool ended40 = run40 != null && await Task.WhenAny(run40, Task.Delay(5000)) == run40;
         Check(held40 && goes40 && beside40.Contains("This page can be closed, and that window cannot") && !beside40.Contains("Start building</button>") && more40 && outlives40 && ended40,
-            "building started from the page waits until the calls running there are done, and no other is started there meanwhile; it goes on after the page is closed; the page says since when nothing has run and what is waited on");
+            "building started from the page waits until the calls running there are done, and no other is started there meanwhile; it goes on after the page is closed; the page says since when nothing has run, and what is not answered yet");
         Check(until40 == "" && paused40 && back40,
             "building paused from the page ends, the page takes the questions and answers up again by itself, and building can be started once more");
         (Persistent.LookEvery, Persistent.Taken, Ask.StartsRun) = (look40, null, starts40);
@@ -3328,6 +3328,9 @@ static class SelfCheck
         Check(built46.StartsWith("ok") && own46.Start == "run it 9 9 7" && Tryout.CommandsFor(a, "v46") == new Commands("make all", "run all", "", "", "its builder") && !a.Has(Tryout.OwnFile),
             "the builder of the whole application says how it is built, started and checked, and an address that is not on this machine is left out");
         (Ask.OpensPage, Tryout.Opener) = (opens46, opener46);
+
+        // 47 to 50 are in SelfCheck.Away.cs.
+        await Away(tmp, espalier, Check);
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

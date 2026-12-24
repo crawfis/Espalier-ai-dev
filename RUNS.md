@@ -1024,7 +1024,28 @@ are on one platform and one application, and nothing in the method depends on ei
   - **Fault: a build's copy was seen by git as new files,** since the commit's own
     `.gitignore` had replaced the copy's. Found by the self-check. Mended.
   - The self-check: 322 of 322.
-- **Not run:** rules 169 to 175 on a model: a builder giving the commands that start the application, and a
+- **An application on `main`, with a rule on the machine that refuses writes there:**
+  2026-12-24, read from the records of an application that was being built, with nothing
+  changed in it.
+  - **223 of its 564 calls had writes refused, and 92 produced nothing,** about 199 minutes
+    of calls. A role with a shell mostly found another way to write its files. The binder
+    and the comparer did not: 18 pieces of work gave up after two tries, and 29 pieces
+    waited on those.
+  - **The page said that it waited for nine answers.** They were the owner's own, read back
+    and built on already. Nothing named the refusals.
+  - What came of it: rules 177 to 181.
+- **The branch, work that gave up, and who decides (rules 177 to 180), without a model:**
+  2026-12-24, on this machine, in a browser with no window, on a copy of the self-check's
+  application in a new repository on `main`, with replies that were all empty.
+  - Opening the page put the work on the branch `espalier`. Starting to build asked who
+    decides, and `roles.md` said so after. Work gave up while the rest went on, the page said how
+    much and why, and one button had it tried again. Who decides was changed while it ran.
+  - **Fault: the commit of a kept build took a minute and a half in the self-check,** at a
+    tenth of a second for each new file. Mended with rule 181: the state's 1,179 files were
+    added in under a second. The folders they are in are still written one by one, which
+    took a minute there.
+  - The self-check: 333 of 333.
+- **Not run:** rules 177 to 181 on a model; rules 169 to 175 on a model: a builder giving the commands that start the application, and a
   whole application taken from the start page to a tried build; rules 164 to 168 on a model; rules 161 to 163 on a model; rules 154 to 156 and 158 on a model; rules 132 to 138 on a model: a
   point still objected to after the stand-in's reply, `wait`, the hold on a system's
   breakdown; of rules 146 to 150 on a model: a rest ended by what a person said,

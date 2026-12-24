@@ -869,6 +869,7 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      reset. Several roles work in one checkout, and Espalier commits a kept build on the
      branch it finds. In the same run a hook on the machine refused edits on the main
      branch and said to make one, and a builder did, and switched back when it was done.
+     The branch is Espalier's to see to (rule 177).
 157. A piece whose output holds copies of other pieces' code, such as a package or an
      installer, names them on `GATHERS: piece` lines in place of `USES`. A change in one
      of them raises no issue on it, since what to do is always the same: take the code
@@ -974,3 +975,28 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      pause. Before this a person chose between the roles for answers, every role until the
      page is closed, and a run that outlives the page, each with a rule of its own (125,
      153), and the owner found that line confusing.
+177. An application's work is never on the default branch of its repository, and the person
+     has nothing to do for that. Before a call is started, a run or the page that finds the
+     default branch checked out makes a branch, `espalier`, and goes on there. A branch a
+     person chose is left. In one application a rule on the machine refused writes on
+     `main`: 223 of 564 calls had writes refused, 92 of them produced nothing, 18 pieces of
+     work gave up, and 29 more waited on those, while nothing said why. It is a branch in
+     the same folder and not a worktree: most of the state is not committed until a build is
+     kept, so a new worktree would be without it, and folders are recorded with their whole
+     paths.
+178. Work that gave up says so where the person looks, with why, and one button tries all of
+     it again. That a tool did not allow a call to write is on the call's record and is
+     given as the reason, since the reply seldom names it. When a run has nothing left but
+     such work it says that it is stuck, and sends one notice.
+179. Starting to build asks who decides while the person is away, and it can be changed while
+     it goes. Letting it build by itself had been taken to mean that it also decides, and it
+     did not: the setting was a line in `roles.md` that nothing on the page named.
+180. A thing is said to be worked on only while a call is running on it, and to wait for a
+     person only where something is held up until they answer. What is next in line is said
+     to be not started. Before this the page listed seven issues as being fixed while
+     nothing ran, and said that it waited for nine answers that were built on already.
+181. The first commit of an application takes in the record of every call as one pack. git
+     writes each new file by itself otherwise, which took a tenth of a second for each on
+     one machine: 6,800 files there, against a limit of two minutes, after which the
+     repository would have been left locked. The commit now has half an hour. The folders
+     are still written one by one, so a first commit can take some minutes.

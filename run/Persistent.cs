@@ -74,19 +74,24 @@ class Persistent
 
     string Says => Until is { } u ? $" until {u:yyyy-MM-dd HH:mm}" : UntilKept ? " until a build is kept" : " until it is stopped";
 
+    /// <summary>What gave up after two tries, as the last look found it: each call, and why its last try came to nothing.</summary>
+    public List<string> GaveUp = new();
+
     /// <summary>Calls are running, or have just been started.</summary>
     public void Working()
     {
         _resting = "";
+        if (GaveUp.Count == 0) _stuck = false;
         Write("working", new List<string>());
     }
 
     /// <summary>Nothing can be started and nothing runs. Returns true when the run has only now come to rest.</summary>
-    public bool Rests(string why, List<string> waitingOn)
+    /// <param name="besides">What is the person's to look at and holds nothing up.</param>
+    public bool Rests(string why, List<string> waitingOn, List<string>? besides = null)
     {
         bool begins = _resting.Length == 0;
         if (begins) _resting = T.Now();
-        Write($"resting since {_resting}", new List<string> { $"WHY: {why}" }.Concat(waitingOn.Select(w => $"WAITING ON: {w}")).ToList());
+        Write($"resting since {_resting}", new List<string> { $"WHY: {why}" }.Concat(waitingOn.Select(w => $"WAITING ON: {w}")).Concat((besides ?? new()).Select(b => $"BESIDES: {b}")).ToList());
         return begins;
     }
 
@@ -110,7 +115,7 @@ class Persistent
 
     void Write(string state, List<string> more)
     {
-        var lines = new List<string> { $"RUN: going since {_started},{Says}", $"PROCESS: {Environment.ProcessId}", $"STATE: {state}" }.Concat(more).ToList();
+        var lines = new List<string> { $"RUN: going since {_started},{Says}", $"PROCESS: {Environment.ProcessId}", $"STATE: {state}" }.Concat(more).Concat(GaveUp.Select(g => $"GAVE UP: {g}")).ToList();
         string text = string.Join("\n", lines);
         if (text == _wrote) return;
         // The board or the page may be reading it in this moment. It is written at the next look then.
@@ -131,14 +136,18 @@ class Persistent
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or EspalierError) { }
     }
 
-    /// <summary>What a persistent run is doing: since when it goes, until what, and, while it rests, since when, why, and what it waits on.</summary>
-    public sealed record Doing(string Since, string Until, string State, string Why, List<string> On)
+    /// <summary>
+    /// What a persistent run is doing: since when it goes, until what, and, while it rests, since when, why, and what it
+    /// waits on. Besides is what is the person's to look at and holds nothing up, and GaveUp each call that gave up, with why.
+    /// </summary>
+    public sealed record Doing(string Since, string Until, string State, string Why, List<string> On, List<string> Besides, List<(string Job, string Why)> GaveUp)
     {
         public bool Resting => State.StartsWith("resting");
         public string RestsSince => Resting ? State["resting since".Length..].Trim() : "";
         /// <summary>In one line, for the board.</summary>
         public override string ToString() => $"A persistent run is going since {Since}, {Until}. " +
-            (Resting ? $"It is {State}. {Why}{(On.Count > 0 ? $" Waiting on: {string.Join("; ", On)}." : "")}" : "Calls are running.");
+            (Resting ? $"It is {State}. {Why}{(On.Count > 0 ? $" Waiting on: {string.Join("; ", On)}." : "")}{string.Concat(Besides.Select(b => " " + b))}" : "Calls are running.") +
+            (GaveUp.Count > 0 ? $" {Gave(GaveUp.Count)} up after two tries each. To try all of it again: espalier retry" : "");
     }
 
     /// <summary>
@@ -150,22 +159,52 @@ class Persistent
         var l = T.Read(a.Rel(StatusFile));
         if (!int.TryParse(T.Get(l, "PROCESS"), out int pid) || (pid != Environment.ProcessId && !Scheduler.Alive(pid))) return null;
         var run = Regex.Match(T.Get(l, "RUN") ?? "", @"^going since (\S+), (.*)$");
-        return new Doing(run.Groups[1].Value, run.Groups[2].Value, T.Get(l, "STATE") ?? "", T.Get(l, "WHY") ?? "", T.All(l, "WAITING ON").ToList());
+        return new Doing(run.Groups[1].Value, run.Groups[2].Value, T.Get(l, "STATE") ?? "", T.Get(l, "WHY") ?? "", T.All(l, "WAITING ON").ToList(), T.All(l, "BESIDES").ToList(),
+            // Asked for a moment ago to be tried again, it is not said to have given up any more.
+            File.GetLastWriteTimeUtc(a.Rel(Tries.File)) > File.GetLastWriteTimeUtc(a.Rel(StatusFile)) ? new()
+                : T.All(l, "GAVE UP").Select(g => g.Split(" | ", 2)).Select(g => (g[0], g.Length > 1 ? g[1] : "")).ToList());
     }
+
+    /// <summary>"1 piece of work gave", "18 pieces of work gave".</summary>
+    public static string Gave(int n) => $"{(n == 1 ? "1 piece" : $"{n} pieces")} of work gave";
 
     /// <summary>The same in one line, for the board.</summary>
     public static string? Status(App a) => Now(a)?.ToString();
 
     /// <summary>
-    /// What waits for a person now: points, issues and pieces, each with what it is about. The board lists the same
-    /// ones, and also the points a person may answer while a question is still being written for the stand-in.
+    /// Something that is a person's to look at. Holds is true where something waits for it. Answered is true for a
+    /// person's own answer that was read back: it is built on already, and only wants a yes.
     /// </summary>
-    public static List<(string Id, string About)> OnPeople(App a)
+    public sealed record Yours(string Id, string About, bool Holds, bool Answered = false);
+
+    /// <summary>
+    /// What is a person's to look at now: points, issues and pieces, each with what it is about. The board lists the same
+    /// ones, and also the points a person may answer while a question is still being written for the stand-in. A question
+    /// holds something up only where a system is not broken down before it is answered: everything else is built on what
+    /// was proposed. An issue that was put to them, and a piece no version of which went forward, wait for them.
+    /// </summary>
+    public static List<Yours> OnPeople(App a)
     {
-        var l = a.Points().Where(p => Board.Stage(p) is "asked" or "confirm" or "question" && !Flow.TakenOnceWritten(a, p)).Select(p => (p.Id, p.About)).ToList();
-        l.AddRange(a.Issues().Where(i => i.State == "asked" && StandInWork.For(a, i) == null).Select(i => (i.Id, i.About)));
-        l.AddRange(a.Nodes().Where(n => StandInWork.RanOut(n) && StandInWork.For(a, n) == null).Select(n => (n.Piece, "no version was good enough")));
+        var holding = new HashSet<string>();
+        Flow.WalkThroughHolds(a, holding);
+        var l = a.Points().Where(p => Board.Stage(p) is "asked" or "confirm" or "question" && !Flow.TakenOnceWritten(a, p))
+            .Select(p => new Yours(p.Id, p.About, holding.Contains(p.Id), Board.Stage(p) != "question")).ToList();
+        l.AddRange(a.Issues().Where(i => i.State == "asked" && StandInWork.For(a, i) == null).Select(i => new Yours(i.Id, i.About, true)));
+        l.AddRange(a.Nodes().Where(n => StandInWork.RanOut(n) && StandInWork.For(a, n) == null).Select(n => new Yours(n.Piece, "no version was good enough", true)));
         return l;
+    }
+
+    public static string Ids(List<Yours> l) => string.Join(", ", l.Take(12).Select(p => p.Id)) + (l.Count > 12 ? $" and {l.Count - 12} more" : "");
+
+    /// <summary>What is theirs to look at while nothing waits for it, in a sentence for each kind.</summary>
+    public static List<string> Besides(List<Yours> yours)
+    {
+        var open = yours.Where(y => !y.Holds && !y.Answered).ToList();
+        var toConfirm = yours.Where(y => !y.Holds && y.Answered).ToList();
+        var said = new List<string>();
+        if (open.Count > 0) said.Add($"Not answered yet, with nothing held up by it: {Ids(open)}.");
+        if (toConfirm.Count > 0) said.Add($"Your own answers, read back for you to confirm, with nothing held up by it: {Ids(toConfirm)}.");
+        return said;
     }
 
     // ---------- trouble ----------
@@ -183,9 +222,13 @@ class Persistent
 
     // ---------- notices ----------
 
-    /// <summary>Notes what has begun to wait for a person since the last look, and says so. What waited when the run began is not news.</summary>
-    public void Look(List<(string Id, string About)> waits)
+    /// <summary>
+    /// Notes what has begun to wait for a person since the last look, and says so. What waited when the run began is not
+    /// news, and neither is an answer of their own that only wants a yes.
+    /// </summary>
+    public void Look(List<Yours> yours)
     {
+        var waits = yours.Where(y => !y.Answered).Select(y => (y.Id, y.About)).ToList();
         var now = waits.Select(w => w.Id).ToHashSet();
         if (_known != null) _new.AddRange(waits.Where(w => !_known.Contains(w.Id)));
         // One that was answered and is put to them again later is news again.
@@ -206,6 +249,15 @@ class Persistent
         if (tools == _blocked) return;
         _blocked = tools;
         if (tools.Length > 0) Send($"nothing can run, because {tools} cannot be called");
+    }
+
+    bool _stuck;
+
+    /// <summary>The run rests, and work gave up. Said once, until nothing has given up any more.</summary>
+    public void Stuck()
+    {
+        if (GaveUp.Count > 0 && !_stuck) Send($"building is stuck, {Gave(GaveUp.Count)} up");
+        _stuck = GaveUp.Count > 0;
     }
 
     /// <summary>

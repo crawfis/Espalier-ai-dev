@@ -227,12 +227,14 @@ static class Board
             L($"Built as `{chosen}`, in `{root.CodeOf(chosen.Split('/')[^1])}`. Held guesses to look at with it: {held.Count}.");
             if (kept?.Version != chosen)
                 L(issues.Any(i => i.State == "asked" && StandInWork.For(a, i) == null) ? "It is not kept: a serious issue below waits for you."
-                    : issues.Any(i => i.State is "found" or "fix" or "asked") ? "It is not kept yet: what was found in it is being weighed or fixed."
+                    : issues.Any(i => i.State is "found" or "fix" or "asked") ? "It is not kept yet: what was found in it is to be weighed or fixed first."
                     : (T.Get(root.L, "EXAMINED") ?? "").StartsWith(chosen + " ") ? "It has been examined." : "It has not been examined yet.");
         }
 
         // ---- issues: what was found, weighed, and what is done with each ----
         string What(Issue i) => i.About.TrimEnd().TrimEnd('.') + ".";
+        // What a call is running on now. Without one, a thing is only waiting for its turn, and it is not said to be worked on.
+        var busy = running.Select(j => (j.Role, j.Target)).ToList();
         string Where(Issue i) => i.On.Count > 0 ? $" In {string.Join(", ", i.On)}." : "";
         string Seen(Issue i) => i.Evidence.Length > 0 ? $" Evidence: `evidence/{i.Evidence}/evidence.md`." : "";
         var waiting = issues.Where(i => i.State == "asked" && StandInWork.For(a, i) == null).OrderBy(i => i.Level).ThenBy(i => i.Id).ToList();
@@ -285,7 +287,7 @@ static class Board
         {
             H("Issues");
             foreach (var i in inHand)
-                L($"- {i.Id} ({(i.State == "found" ? "being weighed" : Flow.WaitsForPublish(a, i) ? $"built, and looked at again when the application is published, {i.Weight}" : $"being fixed, {i.Weight}")}): {What(i)}{Where(i)}{Seen(i)}");
+                L($"- {i.Id} ({(i.State == "found" ? Flow.WorkedOn(i, busy) ? "being weighed" : "to be weighed" : Flow.WaitsForPublish(a, i) ? $"built, and looked at again when the application is published, {i.Weight}" : $"{(Flow.WorkedOn(i, busy) ? "being fixed" : "to be fixed")}, {i.Weight}")}): {What(i)}{Where(i)}{Seen(i)}");
             if (later.Count > 0)
             {
                 if (inHand.Count > 0) L();
@@ -393,10 +395,11 @@ static class Board
         if (pending.Count + standing.Count > 0)
         {
             H("Points being prepared");
+            string Being(Point p) => running.Any(j => j.Target == p.Id) ? "being" : "to be";
             foreach (var p in pending)
-                L($"- {p.Id}: {p.About} ({(p.Last?.Status == "new" ? "your answer is being read back" : p.Route == "settle" ? "the briefs agree; a third model is pushing back" : "briefs are being written")})");
+                L($"- {p.Id}: {p.About} ({(p.Last?.Status == "new" ? $"your answer is {Being(p)} read back" : p.Route == "settle" ? $"the briefs agree; a third model {(Being(p) == "being" ? "is pushing back" : "is to push back")}" : $"briefs are {Being(p)} written")})");
             foreach (var p in standing)
-                L($"- {p.Id}: {p.About} ({(Flow.ForStandIn(a, p) is { } why ? $"the stand-in answers it: {why}" : p.Last!.Status == "sent back" ? "the stand-in replies to an objection to its answer" : "the stand-in's answer is being read back")})");
+                L($"- {p.Id}: {p.About} ({(Flow.ForStandIn(a, p) is { } why ? $"the stand-in answers it: {why}" : p.Last!.Status == "sent back" ? "the stand-in replies to an objection to its answer" : $"the stand-in's answer is {Being(p)} read back")})");
         }
 
         var decided = points.Where(p => Stage(p) == "decided").ToList();

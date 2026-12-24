@@ -16,16 +16,18 @@ static partial class Ask
         List<CallRecord> calls;
         List<Job> ready;
         var notes = new List<string>();
+        var gaveUp = new List<Job>();
         using (a.Lock())
         {
             calls = a.Calls();
-            ready = Flow.Ready(a, notes);
+            ready = Flow.Ready(a, notes, gaveUp: gaveUp);
         }
+        notes.RemoveAll(n => n.StartsWith(Flow.StoppedAfter, StringComparison.Ordinal));
         var running = calls.Where(c => c.Result == "running").ToList();
         string hidden = $"<input type=\"hidden\" name=\"token\" value=\"{token}\">";
         var sb = new StringBuilder("<h1>Running</h1>\n");
 
-        sb.Append(BuildingInFull(a, r, token, running.Count(RunningHere)));
+        sb.Append(BuildingInFull(a, r, token, running.Count(RunningHere), gaveUp.Count));
         if (r.Said is { } last) sb.Append($"<p class=\"hint\">The last call started from this page: {E(last)}</p>\n");
 
         if (running.Count > 0)
@@ -49,7 +51,7 @@ static partial class Ask
         if (next.Count == 0) sb.Append("<p>Nothing is ready.</p>\n");
         else
         {
-            sb.Append((state is "on" or "waits" ? "<p class=\"hint\">Each of these starts by itself while it is being built.</p>\n" : "") + "<ul class=\"ready\">\n");
+            sb.Append((state is "on" or "waits" or "stuck" ? "<p class=\"hint\">Each of these starts by itself while it is being built.</p>\n" : "") + "<ul class=\"ready\">\n");
             foreach (var j in next)
             {
                 bool taken = r.Roles && !r.Every && r.Answering.Contains(j.Role), byHand = state is "off" or "";
@@ -60,6 +62,10 @@ static partial class Ask
             }
             sb.Append("</ul>\n");
         }
+        if (gaveUp.Count > 0)
+            sb.Append($"<h2 id=\"gave-up\">Gave up after two tries</h2>\n<p class=\"hint\">{(state == "off" ? "Tried again when building is started." : "Not started again by itself. The button at the top tries all of it again.")}</p>\n<ul>" +
+                string.Join("", gaveUp.Select(j => (J: j, Last: calls.LastOrDefault(c => c.Key == j.Key))).Select(x =>
+                    $"<li>{(x.Last is { } l ? $"<a href=\"/calls/{E(l.Folder)}\">{E(x.J.Role)} on {E(x.J.Target)}</a>" : E($"{x.J.Role} on {x.J.Target}"))} <span class=\"hint\">({E(x.J.Model)})</span><br><span class=\"hint\">{E(Flow.WhyGaveUp(calls, x.J))}</span></li>")) + "</ul>\n");
         if (notes.Count > 0)
             sb.Append("<h2>Why the rest waits</h2>\n<ul>" + string.Join("", notes.Select(n => $"<li>{Linked(a, E(n))}</li>")) + "</ul>\n");
 

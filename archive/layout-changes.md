@@ -348,3 +348,16 @@ After making the page the start of everything, on 2026-12-23.
     version 3. It has a `.gitignore` of its own that leaves all of it out, and a file
     `espalier-try.txt` that says what it was copied from. Only a folder with that file
     is removed, when another build is tried.
+
+After an application on `main` was kept from being written to by a rule on the machine, on
+2026-12-24.
+
+83. `app.md` has a `BRANCH` line, the branch the work is on. An application from before this
+    has none. It gets one the next time a call is to be started with the default branch
+    checked out, and not before.
+
+84. `tries.md` says from when tries are counted. Without it all are, as before.
+
+85. `call.md` has a `REFUSED` line where the tool did not allow edits. `run.md` has
+    `BESIDES` and `GAVE UP` lines, and `WAITING ON: you` now names only what is held up
+    until the owner answers. Before this it named everything that was theirs to look at.

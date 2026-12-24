@@ -66,6 +66,13 @@ static partial class Ask
     /// A page for any view but the decisions: the same header as the decisions, the views, what is
     /// running, then the view's own content.
     /// </summary>
+    /// <summary>What is the person's to look at, by kind. Whether anything is held up by it is said where building is.</summary>
+    static string InWords(List<Item> waits) => string.Join(" · ", new[]
+    {
+        (N: waits.Count(i => i.Group == "question"), What: "question", After: " for you"), (N: waits.Count(i => i.Group == "issue"), What: "issue", After: " waiting on you"),
+        (N: waits.Count(i => i.Group is "asked" or "confirm"), What: "answer", After: " to confirm"),
+    }.Where(x => x.N > 0).Select(x => Count(x.N, x.What) + x.After));
+
     static string Shell(App a, PageRuns r, string view, string title, string body, string? said = null, string? problem = null)
     {
         List<Point> points;
@@ -80,13 +87,13 @@ static partial class Ask
             held = a.Items("flags", "F").Where(f => (T.Get(f.L, "STATE") ?? "held") == "held").ToList();
         }
         var hold = OnHold(points, Holding(a));
-        var waits = Items(points, held, issues).Where(i => i.Waits && !hold.Contains(i.Id)).ToList();
+        var waits = Items(points, held, issues, calls).Where(i => i.Waits && !hold.Contains(i.Id)).ToList();
         int waiting = waits.Count;
         var running = calls.Where(c => c.Result == "running").ToList();
         var sb = new StringBuilder();
         sb.Append("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
         sb.Append($"<title>{(waiting > 0 ? $"({waiting}) " : "")}{E(title)}: {E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body data-waits=\"{waiting}\" data-app=\"{E(a.Name)}\" data-token=\"{r.Token}\">\n");
-        sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a> <a class=\"others\" href=\"/applications\">other applications</a>\n<span class=\"counts\">{(waiting > 0 ? $"{waiting} waiting on you" : Unstarted(a) ? "nothing is written yet of what is to be built" : "nothing waits on you")}</span>\n");
+        sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a> <a class=\"others\" href=\"/applications\">other applications</a>\n<span class=\"counts\">{(waiting > 0 ? InWords(waits) : Unstarted(a) ? "nothing is written yet of what is to be built" : "nothing waits on you")}</span>\n");
         sb.Append(BuildSwitch(a, r, r.Token));
         sb.Append(Tabs(view, waiting, running.Count, Unstarted(a)));
         if (running.Count > 0)

@@ -64,6 +64,7 @@ static class Program
                                                      fix it now, keep it for later, or drop it
           espalier stop                              ask the run that is going to stop: it starts no new call and
                                                      ends when its running calls have finished
+          espalier retry                             try everything again that gave up after two tries
           espalier onward                            when nothing is ready or running: take the changes that waited
                                                      on built pieces, or else the issues kept for later. A run does
                                                      this by itself; a Project's desk asks for it
@@ -151,6 +152,9 @@ static class Program
         if (cmd == "selfcheck") return await SelfCheck.Run(root);
         if (cmd == "models") return await Models(root, opt.ContainsKey("try"));
         if (cmd == "init") { Console.WriteLine(Setup.Init(root, Path.GetFullPath(opt.GetValueOrDefault("app") ?? Directory.GetCurrentDirectory()), opt)); return 0; }
+
+        // The person may have gone to the default branch, where the application's files are not.
+        if (Branch.GoBack(root, Path.GetFullPath(opt.GetValueOrDefault("app") ?? Directory.GetCurrentDirectory())) is { } back) Console.Error.WriteLine("  note    " + back);
 
         // The page opens with no application as well, and sets one up. An application that is named has to be there.
         if (cmd == "ask" && opt.GetValueOrDefault("app") is null && InApplication() == null) return await OpenPage(new Site(root) { From = Directory.GetCurrentDirectory(), Usual = 8699 }, opt);
@@ -264,6 +268,10 @@ static class Program
 
             case "stop":
                 Console.WriteLine(Owner.Stop(a, opt.GetValueOrDefault("by")));
+                return 0;
+
+            case "retry":
+                Console.WriteLine(Owner.TryAgain(a, opt.GetValueOrDefault("by")));
                 return 0;
 
             case "onward":

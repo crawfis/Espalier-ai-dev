@@ -27,7 +27,7 @@ static class Flow
     public static int Failures(List<CallRecord> calls, string key)
     {
         int n = 0;
-        foreach (var c in calls.Where(c => c.Key == key))
+        foreach (var c in calls.Where(c => c.Key == key && !c.Before))
             n = c.Result.StartsWith("ok") ? 0
                 : c.Result == "running" || c.Result.StartsWith("failed") || c.Result.StartsWith("stopped") ? n
                 : c.Result.StartsWith("did not fit") ? n + 2          // trying again cannot help
@@ -36,6 +36,20 @@ static class Flow
     }
 
     static bool Stuck(List<CallRecord> calls, Job job) => Failures(calls, job.Key) >= 2;
+
+    /// <summary>How the note on a call that is not started again begins.</summary>
+    public const string StoppedAfter = "Stopped after two tries: ";
+
+    /// <summary>Why a call that gave up came to nothing, as its last try has it: what kept it from writing, or what was wrong with its reply.</summary>
+    public static string WhyGaveUp(List<CallRecord> calls, Job job)
+    {
+        var last = calls.LastOrDefault(c => c.Key == job.Key && !c.Before && c.Result != "running" && !c.Result.StartsWith("stopped"));
+        if (last == null) return "no reason was recorded";
+        int at = last.Refused.IndexOf(": ", StringComparison.Ordinal);
+        string why = last.Refused.Length > 0 ? "it was not allowed to write its files: " + last.Refused[(at + 2)..] : T.OneLine(last.Result);
+        if (why.StartsWith("unusable: ")) why = why["unusable: ".Length..];
+        return why.Length > 320 ? why[..320].TrimEnd() + "..." : why;
+    }
 
     /// <summary>
     /// The call another process has running that does this job's work, if there is one. It is the
@@ -571,12 +585,15 @@ static class Flow
     /// through the system is marked with a point that waits for a person and that nobody has answered. Waiting on an
     /// answer about one system holds no other, and the breakdown of the application as a whole waits for none.
     /// </summary>
-    public static Dictionary<string, string> WalkThroughHolds(App a)
+    /// <param name="by">Filled with the points that hold back a system which would be broken down now.</param>
+    public static Dictionary<string, string> WalkThroughHolds(App a, HashSet<string>? by = null)
     {
         var holds = new Dictionary<string, string>();
         if (!a.Has("frame.md") || !a.Has("architecture.md")) return holds;
         var points = a.Points().ToDictionary(p => p.Id);
-        var systems = a.Nodes().Where(IsSystem).ToDictionary(n => n.Piece, n => n.Key);
+        var nodes = a.Nodes().Where(IsSystem).ToList();
+        var systems = nodes.ToDictionary(n => n.Piece, n => n.Key);
+        var whole = nodes.Where(n => n.State == "draft" && n.Plan == 0).Select(n => n.Key).ToHashSet();
         var traces = Traces(T.Read(a.Rel("architecture.md")));
         var waits = new Dictionary<string, List<string>>();
         foreach (var (number, ids) in WalkThroughs(T.Read(a.Rel("frame.md"))))
@@ -584,7 +601,10 @@ static class Flow
             var open = ids.Where(id => points.TryGetValue(id, out var p) && WaitsUnanswered(a, p)).ToList();
             if (open.Count == 0 || !traces.TryGetValue(number, out var words)) continue;
             foreach (string key in words.Where(systems.ContainsKey).Select(w => systems[w]).Distinct())
+            {
+                if (whole.Contains(key)) by?.UnionWith(open);
                 (waits.TryGetValue(key, out var l) ? l : waits[key] = new()).Add($"{number} ({string.Join(", ", open)})");
+            }
         }
         foreach (var (key, walks) in waits)
             holds[key] = $"{key["tree/".Length..]} is broken down once the walk-throughs traced through it are answered: " +
@@ -610,6 +630,14 @@ static class Flow
         i.State == "fix" && i.On.Count > 0 && Published(a)
         && i.On.All(p => a.FindNode(p) is { State: "chosen" })
         && i.On.Select(p => SystemOf("tree/" + p)).Distinct().Count() > 1;
+
+    /// <summary>
+    /// A call is running on this issue now: one that weighs what was found, or one on a piece that it is to be fixed in.
+    /// Without one, the issue is only waiting for its turn.
+    /// </summary>
+    public static bool WorkedOn(Issue i, IEnumerable<(string Role, string Target)> running) => running.Any(c =>
+        i.State == "found" ? c.Role == "triage"
+        : i.On.Select(p => i.App.FindNode(p)?.Key ?? "tree/" + p).Any(key => c.Target == key || key != "tree" && c.Target.StartsWith(key + "/", StringComparison.Ordinal)));
 
     /// <summary>
     /// A system is tried on its own the first time it is chosen, again after its own spec is written
@@ -1239,10 +1267,16 @@ static class Flow
                 .Concat(leave.Select(x => x + "/")).Concat(new[] { "examine/", "compare/" }));
         var paths = new List<string> { a.Rel(""), ignore };
         paths.AddRange(a.Nodes().Where(x => !x.IsAlt && Directory.Exists(x.SrcDir)).Select(x => x.SrcDir));
-        if (a.GitIn(top, new[] { "add", "-A", "--" }.Concat(paths).ToArray()) == null || a.GitIn(top, "add", "-u", "--", a.Code) == null) return;
+        string? Git(params string[] args) => App.Git(a.Machine, top, TimeSpan.FromMinutes(30), args);
+        // The first commit holds the record of every call so far, which can be thousands of files. git writes each new file
+        // by itself, and that took a tenth of a second each on the machine it was tried on. Taken in as they are, they are
+        // written as one pack, in a second or two. Files git has already are left to the usual way, line endings and all.
+        if ((Git("ls-files", "-o", "--exclude-standard", "--", a.Rel("")) ?? "").Split('\n').Length > 200)
+            Git("-c", "core.bigFileThreshold=1", "-c", "core.autocrlf=false", "add", "--", a.Rel(""));
+        if (Git(new[] { "add", "-A", "--" }.Concat(paths).ToArray()) == null || Git("add", "-u", "--", a.Code) == null) return;
         // Where nothing changed since the last commit, the build is in that one. Only what is Espalier's goes in: in a
         // project the person had already, they may have staged work of their own.
-        if (a.GitIn(top, "diff", "--cached", "--quiet", "--", a.Rel(""), a.Code) == null && a.GitIn(top, "commit", "-q", "-m", $"{kept.Version}: {T.OneLine(kept.Why)}", "--", a.Rel(""), a.Code) == null) return;
+        if (a.GitIn(top, "diff", "--cached", "--quiet", "--", a.Rel(""), a.Code) == null && Git("commit", "-q", "-m", $"{kept.Version}: {T.OneLine(kept.Why)}", "--", a.Rel(""), a.Code) == null) return;
         if (a.GitIn(top, "rev-parse", "HEAD")?.Trim() is not { Length: > 0 } sha) return;
         record = T.Read(root.VersionFile(name));
         T.Set(record, Node.Commit, sha);
@@ -1599,7 +1633,8 @@ static class Flow
     /// <summary>The role calls that are ready now. Notes say what is not running and why.</summary>
     /// <param name="down">The tools that cannot run just now. Nothing waits for a call that only they could make.</param>
     /// <param name="publish">The run was asked to publish: the whole application may be assembled again and examined.</param>
-    public static List<Job> Ready(App a, List<string> notes, ISet<string>? down = null, bool publish = false)
+    /// <param name="gaveUp">Filled with the calls that would be ready, and are not started again because two tries of each came to nothing.</param>
+    public static List<Job> Ready(App a, List<string> notes, ISet<string>? down = null, bool publish = false, List<Job>? gaveUp = null)
     {
         var jobs = new List<Job>();
         var calls = a.Calls();
@@ -1629,7 +1664,11 @@ static class Flow
                 notes.Add($"{role} on {target} is already running, started from another console or by the answering page ({other.Folder}). It is left to finish there.");
                 return;
             }
-            if (Stuck(calls, job)) notes.Add($"Stopped after two tries: {job}. To try again: espalier call {role} {target}{v} --model {m.Name}");
+            if (Stuck(calls, job))
+            {
+                gaveUp?.Add(job);
+                notes.Add($"{StoppedAfter}{job}. To try again: espalier call {role} {target}{v} --model {m.Name}. To try all such calls again: espalier retry");
+            }
             else jobs.Add(job);
         }
         Model? First(string role) => a.SeatModels(role).FirstOrDefault();

@@ -135,6 +135,17 @@ static partial class Ask
     static string Switch(App a, PageRuns r, Func<string, string> one)
     {
         string back = Regex.IsMatch(one("at"), @"^/(?!/)[\w./%-]*\z") ? one("at") : "/running";
+        if (one("do") == "who")
+        {
+            Owner.WhoDecides(a, one("who"));
+            r.Told = $"From now on, while you are away, {Deciding(a)}.";
+            return $"{back}?done=APP.told";
+        }
+        if (one("do") == "again")
+        {
+            r.Told = Owner.TryAgain(a);
+            return $"{back}?done=APP.told";
+        }
         if (r.Persisting != null) throw new EspalierError("Building is just being started. It can be paused once it has begun.");
         if (one("do") == "pause")
         {
@@ -147,10 +158,13 @@ static partial class Ask
         // What it cannot read as a time is refused here, where the person sees it.
         string until = one("until") == "time" ? one("time") is { Length: > 0 } t ? t : throw new EspalierError("Say at what time it is to pause.") : one("until");
         _ = new Persistent(a, until);
+        if (!CanPersist && !r.Roles) throw new EspalierError("This page was opened to record only. Start it from a console: espalier run --persist");
+        if (one("who").Length > 0) Owner.WhoDecides(a, one("who"));
+        // Whoever starts it wants all of it done, so what gave up before is tried again.
+        Owner.TryAgain(a);
         r.NotBegun = null;
         if (CanPersist) r.Persisting = until;
-        else if (r.Roles) r.Every = true;
-        else throw new EspalierError("This page was opened to record only. Start it from a console: espalier run --persist");
+        else r.Every = true;
         return $"{back}?done=APP.build";
     }
 
@@ -170,25 +184,75 @@ static partial class Ask
             return StopAsked(a) ? ("turning", "Pausing, once the running calls have finished", "")
                 : now is not { } n ? ("on", "Building, from another console", "pause")
                 : !n.Resting ? ("on", "Building", "pause")
-                : n.On.Any(x => x.StartsWith("you:")) ? ("waits", "Building waits for your answers", "pause")
+                : n.GaveUp.Count > 0 ? ("stuck", $"Building is stuck: {Persistent.Gave(n.GaveUp.Count)} up", "pause")
+                : n.On.Any(x => x.StartsWith("you:")) ? ("waits", "Building waits for you", "pause")
                 : ("waits", "Building, with nothing ready now", "pause");
         return Unstarted(a) ? ("", "", "") : ("off", "Not building", "start");
     }
 
-    /// <summary>The switch, at the top right of every page, and below it what kept building from starting.</summary>
+    /// <summary>
+    /// The switch, at the top right of every page, and below it what kept building from starting, or what gave up. To
+    /// start it opens on what only the person can say: who decides while they are away, and when it is to pause.
+    /// </summary>
     static string BuildSwitch(App a, PageRuns r, string token)
     {
         var (kind, words, act) = Building(a, r);
-        return (kind.Length == 0 ? "" : $"<form method=\"post\" action=\"/work\" class=\"work {kind}\">{Hidden(token)}{ComesBack}<i aria-hidden=\"true\"></i><span role=\"status\">{words}</span>" +
-                   (act == "start" ? "<button name=\"do\" value=\"start\">Start building</button>" : act == "pause" ? "<button name=\"do\" value=\"pause\" class=\"quiet\">Pause</button>" : "") + "</form>") +
-               "</header>\n" + (r.NotBegun is { } not ? $"<div class=\"banner problem\"><p>{E(not)}</p></div>\n" : "");
+        string dot = $"<i aria-hidden=\"true\"></i><span role=\"status\">{words}</span>";
+        string says = kind.Length == 0 ? ""
+            : act == "start" ? $"<div class=\"work {kind}\">{dot}{StartPanel(a, token)}</div>"
+            : $"<form method=\"post\" action=\"/work\" class=\"work {kind}\">{Hidden(token)}{ComesBack}{dot}{(act == "pause" ? "<button name=\"do\" value=\"pause\" class=\"quiet\">Pause</button>" : "")}</form>";
+        var gaveUp = act == "pause" && !r.Roles && Now(a) is { } n ? n.GaveUp : new();
+        return says + "</header>\n" + (r.NotBegun is { } not ? $"<div class=\"banner problem\"><p>{E(not)}</p></div>\n" : "") +
+               (gaveUp.Count == 0 ? "" : $"<div class=\"banner problem\" role=\"status\"><p><b>{(kind == "stuck" ? "Building is stuck. " : "")}{Persistent.Gave(gaveUp.Count)} up,</b> after two tries{(gaveUp.Count > 1 ? " each" : "")}.{(kind == "stuck" ? "" : " The rest goes on.")} " +
+                   $"<a href=\"/running#gave-up\">See which</a></p>\n{Reasons(gaveUp)}<form method=\"post\" action=\"/work\">{Hidden(token, ("do", "again"))}{ComesBack}<button>Try {(gaveUp.Count > 1 ? "it all" : "it")} again</button></form></div>\n");
     }
+
+    /// <summary>Why work gave up: each reason once, with how much of it that was, the most common first.</summary>
+    static string Reasons(List<(string Job, string Why)> gaveUp)
+    {
+        var why = gaveUp.GroupBy(g => g.Why).OrderByDescending(g => g.Count()).ToList();
+        return why.Count == 1 ? $"<p>Why: {E(why[0].Key)}</p>\n"
+            : $"<ul>{string.Join("", why.Take(3).Select(g => $"<li>{g.Count()}: {E(g.Key)}</li>"))}</ul>\n" + (why.Count > 3 ? $"<p>And {Count(why.Count - 3, "other reason")}.</p>\n" : "");
+    }
+
+    // ---------- who decides while the person is away ----------
+
+    static readonly (string Ask, string Title, string Says, string Now)[] Deciders =
+    {
+        ("nothing", "Decide for me", "A model answers in your place, from what you have said so far, and nothing waits for you. What it decided is listed under To check, and you can change any of it.",
+            "what comes up is decided for you"),
+        ("critical", "Ask me only about the big things", "Those are what the application is, how it is laid out, and a change to what one part offers another. The rest is decided for you, and listed under To check.",
+            "you are asked only about the big things, and the rest is decided for you"),
+        ("shape", "Wait for me", "Every question that changes what the application is comes to you. Building goes on with what was proposed, but some parts wait for your answer. Small details are decided for you.",
+            "every question that changes what the application is comes to you"),
+    };
+
+    /// <summary>What roles.md says of it now, in words that follow "While you are away,".</summary>
+    static string Deciding(App a) => Deciders.First(d => d.Ask == a.Asks).Now + (a.Asks != "nothing" && a.Wait is { } w ? $", and what you have not answered in {Hours(w)} is decided for you" : "");
+
+    static string Hours(TimeSpan w) => w.TotalHours >= 1 ? $"{w.TotalHours:0.#} {(w.TotalHours == 1 ? "hour" : "hours")}" : $"{w.TotalMinutes:0} minutes";
+
+    /// <summary>The three choices. Until the person has chosen, the one that keeps nothing waiting is ticked: it is why most start it and leave.</summary>
+    static string WhoChoices(App a)
+    {
+        string now = Owner.Chosen(a) ? a.Asks : "nothing";
+        return "<fieldset><legend>When something has to be decided while you are away</legend>\n" + string.Join("", Deciders.Select(d =>
+                   $"<label><input type=\"radio\" name=\"who\" value=\"{d.Ask}\"{(d.Ask == now ? " checked" : "")}> <span><b>{d.Title}</b> {d.Says}</span></label>\n")) +
+               (a.Wait is { } w ? $"<p class=\"hint\">With either of the last two, what you have not answered in {Hours(w)} is decided for you, as the wait line of roles.md says.</p>\n" : "") + "</fieldset>\n";
+    }
+
+    static string StartPanel(App a, string token) =>
+        $"<details class=\"begin\" id=\"begin\"><summary>Start building</summary>\n<form method=\"post\" action=\"/work\">{Hidden(token, ("do", "start"))}{ComesBack}\n{WhoChoices(a)}" +
+        (!CanPersist ? "" : "<fieldset><legend>Go on</legend>\n<label><input type=\"radio\" name=\"until\" value=\"\" checked> <span>until I pause it</span></label>\n" +
+            "<label><input type=\"radio\" name=\"until\" value=\"kept\"> <span>until there is a build to try</span></label>\n" +
+            "<label><input type=\"radio\" name=\"until\" value=\"time\"> <span>until <input type=\"time\" name=\"time\" aria-label=\"The time to pause at\"></span></label></fieldset>\n") +
+        "<button>Start building</button></form></details>";
 
     /// <summary>Where the switch leads back to. The address of the page is put in once the page is drawn.</summary>
     const string ComesBack = "<input type=\"hidden\" name=\"at\" value=\"\">";
 
     /// <summary>The same in full, for the top of Running: what goes on, for how long, and what ends it.</summary>
-    static string BuildingInFull(App a, PageRuns r, string token, int here)
+    static string BuildingInFull(App a, PageRuns r, string token, int here, int gaveUp)
     {
         var (kind, _, act) = Building(a, r);
         string says = kind switch
@@ -196,17 +260,21 @@ static partial class Ask
             "" => "Nothing is written yet of what is to be built. <a href=\"/start\">Write it</a> first.",
             "off" => (r.Roles || r.Beside ? "<b>Not building.</b> Your questions and answers are worked on while this page is open. " : "<b>Not building.</b> This page was opened to record only, and runs nothing itself. ") +
                      "<b>Start building</b>, at the top, has everything else go on as well: reading the platform, planning, building, and trying what was built. " +
-                     (CanPersist ? "It goes on with this page closed, and uses no model while nothing is ready." : "It goes on until you pause it or close this page."),
+                     (CanPersist ? "It goes on with this page closed, and uses no model while nothing is ready." : "It goes on until you pause it or close this page.") +
+                     (gaveUp > 0 ? $" {Persistent.Gave(gaveUp)} up earlier. {(gaveUp == 1 ? "It is" : "They are")} tried again then." : ""),
             "turning" when r.Persisting != null => (here > 0 ? $"Building starts when {Count(here, "call")} running here {(here == 1 ? "has" : "have")} finished, and no new one is started here meanwhile. " : "Building is about to start. ") + "Keep this page open until then.",
             "turning" => "<b>Pausing.</b> No new call starts, and it pauses when the ones that are running have finished. Your answers are taken up again after that.",
             _ when Going(a) is { } going => going + " It goes on in a console window of its own. This page can be closed, and that window cannot.",
             _ when r.Roles => "<b>Building,</b> until you pause it or close this page.",
             _ => "<b>Building,</b> from another console. It takes up what you record here.",
         };
-        string Ends(string until, string what) => $"<form method=\"post\" action=\"/work\">{Hidden(token, ("do", "start"), ("until", until))}{what}</form>\n";
-        return $"<div class=\"card state\"><p>{says}</p>\n" + (act != "start" || !CanPersist ? "" :
-            "<details class=\"again\"><summary>Start it, and have it pause by itself</summary>\n" + Ends("kept", "<button class=\"quiet\">Build until there is a build to try</button>") +
-            Ends("time", "<button class=\"quiet\">Build until</button> <input type=\"time\" name=\"time\" aria-label=\"The time to pause at\" required>") + "</details>\n") + "</div>\n";
+        // Before it is started, the switch asks who decides. While it goes, that is changed here.
+        string who = act != "pause" ? "" : $"<p>While you are away, {E(Deciding(a))}.</p>\n<details class=\"again\" id=\"who\"><summary>Change who decides</summary>\n" +
+            $"<form method=\"post\" action=\"/work\">{Hidden(token, ("do", "who"))}\n{WhoChoices(a)}<button>Change it</button></form></details>\n";
+        string on = Branch.Current(a.Home) is not { } b ? "" : kind.Length > 0 && Branch.IsDefault(a.Home, b) && Branch.Named(a) != b
+            ? $"<p class=\"hint\">Its repository is on <code>{E(b)}</code>. The work goes on a branch of its own before anything is written.</p>\n"
+            : $"<p class=\"hint\">The work is on the branch <code>{E(b)}</code>. Taking it into another branch is yours to do.</p>\n";
+        return $"<div class=\"card state\"><p>{says}</p>\n{who}{on}</div>\n";
     }
 
     // ---------- what a run says of itself ----------
@@ -228,5 +296,5 @@ static partial class Ask
     /// <summary>The same in the page's own words, with its times as the page writes them.</summary>
     static string? Going(App a) => Now(a) is not { } n ? null
         : $"<b>Building</b> since {E(When(n.Since))}, {E(n.Until == "until it is stopped" ? "until you pause it" : n.Until)}." +
-          (!n.Resting ? "" : Linked(a, E($" Nothing has run since {When(n.RestsSince)}. {n.Why}{(n.On.Count > 0 ? $" Waiting on {string.Join("; ", n.On)}." : "")}")));
+          (!n.Resting ? "" : Linked(a, E($" Nothing has run since {When(n.RestsSince)}. {n.Why}{(n.On.Count > 0 ? $" Waiting on {string.Join("; ", n.On)}." : "")}{string.Concat(n.Besides.Select(b => " " + b))}")));
 }

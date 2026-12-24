@@ -33,6 +33,8 @@ static class Scheduler
             if (launched && Flow.InHand(a.Calls().Where(RunningElsewhere).ToList(), job) is { } other)
                 throw new AlreadyRunning($"{job.Role} on {job.Target} is already running, started from another console or by the answering page " +
                                          $"({other.Folder}, since {other.Started}). Nothing was started.");
+            // Nothing is written on the default branch, whoever starts the call and wherever from.
+            Branch.Ensure(a);
             callDir = a.NewCallDir(job.Role, job.Target, job.Model);
             prep = Roles.Prepare(a, job, callDir);
             if (job.Role == "builder" && a.FindNode(job.Target) is { State: "bound" } n) n.Set("STATE", "building");
@@ -119,7 +121,7 @@ static class Scheduler
             r.Note == "did not fit" ? "did not fit: the message is longer than this model's context"
             : r.ExitCode is not (0 or null) && r.Reply.Trim().Length == 0 ? $"failed: exit code {r.ExitCode}. {r.Note}"
             : Roles.Apply(a, job, r.Reply, callDir);
-        WriteCall(callDir, job, outcome, r.Seconds, r.Note);
+        WriteCall(callDir, job, outcome, r.Seconds, r.Note, refused: r.Refused);
         a.Ledger(job.Role, job.Model, job.Target + (job.Variant.Length > 0 ? " " + job.Variant : ""),
             Path.GetRelativePath(a.Dir, callDir).Replace('\\', '/'), r.Seconds, outcome);
         Flow.Tidy(a);
@@ -196,7 +198,7 @@ static class Scheduler
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
     }
 
-    static void WriteCall(string callDir, Job job, string result, double seconds, string note, string? work = null, string? platformAt = null)
+    static void WriteCall(string callDir, Job job, string result, double seconds, string note, string? work = null, string? platformAt = null, string refused = "")
     {
         var file = Path.Combine(callDir, "call.md");
         var was = T.Read(file);
@@ -207,6 +209,7 @@ static class Scheduler
             $"RESULT: {T.OneLine(result)}", $"SECONDS: {seconds:0}", $"NOTE: {T.OneLine(note)}", $"WRITTEN: {T.Now()}",
         };
         if ((platformAt ?? T.Get(was, "PLATFORM AT")) is { Length: > 0 } at) lines.Add($"PLATFORM AT: {at}");
+        if (refused.Length > 0) lines.Add($"REFUSED: {T.OneLine(refused)}");
         T.Write(file, lines);
     }
 
@@ -307,15 +310,24 @@ static class Scheduler
                     log.WriteLine($"  note    Calls through {via} are tried again.");
                 }
                 var downNow = down.Keys.ToHashSet();
-                List<(string Id, string About)>? onPeople = null;
+                List<Persistent.Yours>? onPeople = null;
+                var gaveUp = new List<Job>();
                 // All that is read of the state is read while it is held: a command that records an answer cannot write a file that is being read.
                 (string Version, string Why)? keptNow;
                 List<Point> interrupts;
                 using (a.Lock())
                 {
                     if (a.RereadSeats()) log.WriteLine($"  note    roles.md was changed, and is read again. ask: {a.Asks}{(a.Wait is { } wait ? $", wait: {wait.TotalHours:0.##}h" : "")}");
+                    // What builds the application has it on a branch of its own first, also where nothing is ready: calls that
+                    // gave up because the default branch may not be written to are ready again after it.
+                    if (!dry && only == null && Branch.Ensure(a) is { } moved) log.WriteLine("  note    " + moved);
                     Flow.Tidy(a, downNow);
-                    ready = Flow.Ready(a, notes, downNow, publish);
+                    ready = Flow.Ready(a, notes, downNow, publish, gaveUp);
+                    if (keep != null)
+                    {
+                        var calls = a.Calls();
+                        keep.GaveUp = gaveUp.Where(j => (only == null || only.Contains(j.Role)) && InScope(j)).Select(j => $"{j} | {Flow.WhyGaveUp(calls, j)}").ToList();
+                    }
                     // While it watches with nothing to do, the board is written only when something changed.
                     string state = string.Join("|", ready.Select(j => j.Key)) + "#" + string.Join("|", notes) + "#" + string.Join("|", running.Values.Select(j => j.Key))
                                    + "#" + (File.Exists(a.Rel("ledger.md")) ? new FileInfo(a.Rel("ledger.md")).Length : 0)
@@ -396,17 +408,18 @@ static class Scheduler
                         // Someone else's call may be running, or one was started from another console: that is waited on as well.
                         var on = down.Select(d => $"{d.Key}, which cannot be called and is tried again at {(d.Value + TryAgainAfter).ToLocalTime():HH:mm}")
                             .Concat(a.Calls().Where(RunningElsewhere).Select(c => $"{c.Role} on {c.Target}, running in another console")).ToList();
-                        if (onPeople is { Count: > 0 })
-                            on.Add($"you: {string.Join(", ", onPeople.Take(12).Select(p => p.Id))}{(onPeople.Count > 12 ? $" and {onPeople.Count - 12} more" : "")}");
+                        // Only what holds something up is waited on. What else is theirs is said beside it.
+                        if (onPeople!.Where(p => p.Holds).ToList() is { Count: > 0 } held) on.Add($"you: {Persistent.Ids(held)}");
                         string why = leftForDown ? "What is ready cannot be run." : "Nothing is ready.";
                         string? before = Persistent.Status(a);
-                        bool begins = keep.Rests(why, on);
+                        bool begins = keep.Rests(why, on, Persistent.Besides(onPeople!));
                         // The board says so now: the state may not be read again for a while.
                         if (Persistent.Status(a) != before)
                             using (a.Lock()) Board.Write(a, ready, running.Values, notes);
                         if (begins)
                             log.WriteLine($"  rests   {why}{(on.Count > 0 ? $" Waiting on: {string.Join("; ", on)}." : "")}");
                         if (leftForDown) keep.Blocked(string.Join(", ", down.Keys.OrderBy(x => x)));
+                        keep.Stuck();
                     }
                     try { await (keep?.Pause(cts.Token) ?? Task.Delay(Persistent.LookEvery, cts.Token)); } catch (OperationCanceledException) { return false; }
                     return true;

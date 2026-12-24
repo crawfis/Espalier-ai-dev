@@ -444,8 +444,8 @@ static partial class Ask
     static readonly (string Key, string Title)[] Groups =
     {
         ("asked", "Asked about your answers"), ("confirm", "Read back to confirm"), ("question", "Questions for you"),
-        ("issue", "Issues waiting on you"), ("working", "Being worked on"), ("check", "To check: decided without you"), ("looked", "Looked over and left as is"),
-        ("inhand", "Issues being dealt with"), ("later", "Issues kept for later"), ("request", "Requests to the platform"),
+        ("issue", "Issues waiting on you"), ("working", "Being worked on now"), ("queued", "Not started yet"), ("check", "To check: decided without you"), ("looked", "Looked over and left as is"),
+        ("inhand", "Issues to be dealt with"), ("later", "Issues kept for later"), ("request", "Requests to the platform"),
         ("settled", "Settled"), ("aside", "Set aside"), ("dropped", "Dropped"),
     };
 
@@ -463,26 +463,28 @@ static partial class Ask
         using (a.Lock()) return Items(a.Points(), a.Items("flags", "F").Where(f => (T.Get(f.L, "STATE") ?? "held") == "held").ToList(), a.Issues());
     }
 
-    static List<Item> Items(List<Point> points, List<(string Id, string File, List<string> L)> held, List<Issue> issues)
+    /// <param name="calls">The calls there are, where it matters whether one is running on a point or an issue now. Without them, nothing is said to be worked on.</param>
+    static List<Item> Items(List<Point> points, List<(string Id, string File, List<string> L)> held, List<Issue> issues, List<CallRecord>? calls = null)
     {
         var items = new List<Item>();
+        var running = RunningOf(calls);
         // What the owner looked over and left as it is, with the rule as it stood. A rule changed since puts it back on the list.
         var left = points.Count > 0 ? Owner.LeftAsIs(points[0].App) : new Dictionary<string, string>();
         foreach (var p in points)
         {
             string stage = Board.Stage(p);
-            bool stood = p.Last is { ByStandIn: true };
-            string group = stage is "reading" or "preparing" or "standing in" ? "working"
+            bool stood = p.Last is { ByStandIn: true }, now = running.Any(c => c.Target == p.Id);
+            string group = stage is "reading" or "preparing" or "standing in" ? now ? "working" : "queued"
                 : stage != "decided" ? stage
                 : !stood && left.TryGetValue(p.Id, out var rule) && rule == T.OneLine(p.RuleNow) ? "looked" : "check";
             items.Add(new Item(p.Id, p.About, group,
-                stage == "reading" ? "your answer is being read back" : stage == "preparing" ? (p.Route == "settle" ? "two models agree, and a third is checking" : "a brief is being written")
-                : stage == "standing in" ? (stood ? "the stand-in's answer is being read back" : "the stand-in is answering it in your place")
+                stage == "reading" ? $"your answer is {(now ? "being" : "to be")} read back" : stage == "preparing" ? (p.Route == "settle" ? $"two models agree, and a third {(now ? "is checking" : "is to check")}" : $"a brief is {(now ? "being" : "to be")} written")
+                : stage == "standing in" ? (stood ? $"the stand-in's answer is {(now ? "being" : "to be")} read back" : $"the stand-in {(now ? "is answering" : "answers")} it in your place")
                 : stage == "question" && stood && p.PutToOwner.Length > 0 ? "the stand-in's answer is built on meanwhile"
                 : group == "check" ? (stood ? "the stand-in answered it" : $"{Owner.DecidedBy(p)} decided it") : "", p.For, p.Answers.Count));
         }
         items.AddRange(held.Select(f => new Item(f.Id, T.Get(f.L, "ASSUMED") ?? "", "check", "a guess made while building")));
-        items.AddRange(IssueItems(issues));
+        items.AddRange(IssueItems(issues, running));
         // What reads back something the owner said about the whole application comes before everything else that waits.
         var first = points.Where(p => p.ReadsBack).Select(p => p.Id).ToHashSet();
         return items.OrderBy(i => first.Contains(i.Id) && i.Group == "question" ? -1 : Array.FindIndex(Groups, g => g.Key == i.Group))
@@ -581,7 +583,7 @@ static partial class Ask
             issues = a.Issues();
             requests = Requests.All(a).Where(q => q.Open).ToList();
         }
-        var items = Items(points, held, issues);
+        var items = Items(points, held, issues, calls);
         items.AddRange(requests.Select(q => new Item(q.Id, q.Get("WHAT"), "request",
             (q.State == "sent" ? "a change waits to be merged or declined" : ForMaintainer(a, q) ? "for the maintainer to start" : "open") + (q.Waited ? ", and a piece waits on it" : ""), "platform-maintainer")));
         var running = calls.Where(c => c.Result == "running").ToList();
@@ -600,7 +602,7 @@ static partial class Ask
         int waitsNow = items.Count(i => i.Waits && !onHold.Contains(i.Id));
         sb.Append($"<title>{(waitsNow > 0 ? $"({waitsNow}) " : "")}{E(here != null ? here.Id + ": " : "")}{E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body{(hold != null ? " data-hold=\"1\"" : "")} data-waits=\"{waitsNow}\" data-first=\"{firstWaiting}\" data-app=\"{E(a.Name)}\" data-token=\"{token}\">\n");
         sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a> <a class=\"others\" href=\"/applications\">other applications</a>\n");
-        sb.Append($"<span class=\"counts\">{N("asked")} asked about · {N("confirm")} to confirm · {Count(N("question"), "question")}{(N("issue") > 0 ? $" · {Count(N("issue"), "issue")} to decide" : "")} · {N("working")} being worked on{(N("check") > 0 ? $" · {N("check")} to check" : "")} · {N("settled")} settled{(N("aside") > 0 ? $" · {N("aside")} set aside" : "")}{(N("dropped") > 0 ? $" · {N("dropped")} dropped" : "")}</span>\n");
+        sb.Append($"<span class=\"counts\">{N("asked")} asked about · {N("confirm")} to confirm · {Count(N("question"), "question")}{(N("issue") > 0 ? $" · {Count(N("issue"), "issue")} to decide" : "")}{(N("working") > 0 ? $" · {N("working")} being worked on" : "")}{(N("queued") > 0 ? $" · {N("queued")} not started yet" : "")}{(N("check") > 0 ? $" · {N("check")} to check" : "")} · {N("settled")} settled{(N("aside") > 0 ? $" · {N("aside")} set aside" : "")}{(N("dropped") > 0 ? $" · {N("dropped")} dropped" : "")}</span>\n");
         sb.Append(BuildSwitch(a, r, token));
         sb.Append(Tabs("decisions", waitsNow, running.Count, Unstarted(a)));
         // What is running, where it can be seen. While the questions are rethought it says so in full, with how long it has been at it.
@@ -779,10 +781,11 @@ static partial class Ask
 
             case null:
             {
-                var working = items.Where(i => i.Group == "working").ToList();
+                int working = N("working"), queued = N("queued");
                 sb.Append(items.Any(i => i.Waits) ? "<h1>Pick a point from the list</h1>\n" : "<h1>Nothing is waiting on you</h1>\n");
-                if (working.Count > 0)
-                    sb.Append($"<p class=\"stage\">{Count(working.Count, "point")} {(working.Count == 1 ? "is" : "are")} being worked on. {(runs ? "This page shows each one when it is ready for you." : "Run <code>espalier run</code> to take them up.")}</p>\n");
+                if (working + queued > 0)
+                    sb.Append("<p class=\"stage\">" + (working > 0 ? $"{Count(working, "point")} {(working == 1 ? "is" : "are")} being worked on now. " : "") + (queued > 0 ? $"{Count(queued, "point")} {(queued == 1 ? "has" : "have")} not been started yet. " : "") +
+                              (runs || r.Beside ? "This page shows each one when it is ready for you." : "Run <code>espalier run</code> to take them up.") + "</p>\n");
                 else if (!items.Any(i => i.Waits)) sb.Append("<p class=\"stage\">Everything asked so far is settled.</p>\n");
                 if (N("check") > 0) sb.Append($"<p><a href=\"/check\">{Count(N("check"), "thing")} decided without you</a> can be checked when you like. Nothing waits on {(N("check") == 1 ? "it" : "them")}.</p>\n");
                 break;
@@ -894,18 +897,20 @@ static partial class Ask
             }
 
             case "working":
+            case "queued":
             {
                 var p = point!;
+                bool now = here!.Group == "working";
                 if (p.Last is { Status: "new" } ans)
                 {
                     var toCome = a.SeatModels("pushback").Where(m => !ans.PushedBy(m.Name)).Select(m => m.Name).ToList();
-                    sb.Append("<p class=\"stage\">Your answer is being read back. Nothing is needed from you yet.</p>\n<section class=\"focus\">\n" + Given(ans, true));
+                    sb.Append($"<p class=\"stage\">Your answer is {(now ? "being" : "to be")} read back.{(now ? "" : " That has not started yet.")} Nothing is needed from you yet.</p>\n<section class=\"focus\">\n" + Given(ans, true));
                     if (ans.Get("RULE AS READ").Length > 0 && toCome.Count > 0) sb.Append($"<p class=\"hint\">Still reading it: {E(string.Join(", ", toCome))}.</p>\n");
                     sb.Append(Before(p, ans, true) + Again(p, "Give a different answer instead", "Record a new answer") + "</section>\n");
                 }
                 else
                 {
-                    sb.Append($"<p class=\"stage\">{(p.Route == "settle" ? "Two models agree on this, and a third is checking. It comes to you only if they differ." : "A brief is being written for this. It comes to you when there is a question to put.")}</p>\n");
+                    sb.Append($"<p class=\"stage\">{(p.Route == "settle" ? $"Two models agree on this, and a third {(now ? "is checking" : "is to check it")}. It comes to you only if they differ." : $"A brief is {(now ? "being" : "to be")} written for this.{(now ? "" : " That has not started yet.")} It comes to you when there is a question to put.")}</p>\n");
                     if (p.RuleNow.Length > 0) sb.Append($"<p class=\"meanwhile\"><b>Built on meanwhile:</b> {E(p.RuleNow)}</p>\n");
                 }
                 break;
@@ -979,6 +984,10 @@ static partial class Ask
         .top .app { font-weight:700; font-size:1.1rem; color:var(--ink); text-decoration:none; } .top .counts { color:var(--soft); font-size:.92rem; }
         .work { display:flex; gap:.5rem; align-items:center; margin:0 0 0 auto; max-width:none; font-size:.95rem; } .work button { margin:0; padding:.3rem .9rem; font-size:.95rem; }
         .work i { flex:none; width:.7rem; height:.7rem; border-radius:50%; border:2px solid var(--soft); } .work.on i { background:#2e8b57; border-color:#2e8b57; } .work.waits i, .work.turning i { background:#d98a00; border-color:#d98a00; } .work.on span { font-weight:600; }
+        .work.stuck i { background:#c0392b; border-color:#c0392b; } .work.stuck span { font-weight:600; } .banner ul { margin:.2rem 0; padding-left:1.2rem; } .banner form { margin:.4rem 0 .2rem; } .banner form button { margin:0; }
+        .begin { position:relative; } .begin > summary { list-style:none; cursor:pointer; background:var(--accent); color:#fff; border-radius:8px; padding:.3rem .9rem; } .begin > summary::-webkit-details-marker { display:none; }
+        .begin > form { position:absolute; right:0; top:calc(100% + .5rem); z-index:5; width:min(32rem, 88vw); box-sizing:border-box; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem; box-shadow:0 8px 24px rgba(0,0,0,.18); }
+        fieldset { border:0; margin:0 0 .8rem; padding:0; } legend { font-weight:600; padding:0; margin:0 0 .3rem; } fieldset label { display:flex; gap:.5rem; align-items:baseline; margin:.35rem 0; cursor:pointer; } fieldset input[type=time] { font:inherit; color:inherit; background:var(--page); border:1px solid var(--line); border-radius:8px; padding:.1rem .4rem; }
         .banner { margin:.75rem 1.25rem 0; padding:.6rem .8rem; border-radius:8px; background:var(--warnbg); color:var(--warn); } .banner p { margin:.2rem 0; }
         .hold { display:flex; gap:1rem; align-items:flex-start; margin:.9rem 1.25rem 0; padding:1rem 1.2rem; border-radius:10px; background:var(--note); border:2px solid var(--accent); }
         .hold p { margin:.2rem 0; max-width:64rem; } .hold .lead { font-size:1.15rem; font-weight:700; margin-top:0; } .hold .status { color:var(--soft); }

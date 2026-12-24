@@ -44,12 +44,13 @@ static partial class Ask
     {
         string path = target.Split('?')[0];
         var a = site.App;
-        if (a != null && path is not ("/setup" or "/open" or "/applications")) return Respond(a, method, target, body, token, r);
+        if (a != null && path is not ("/setup" or "/open" or "/applications" or "/computer")) return Respond(a, method, target, body, token, r);
         r.Token = token;
+        if (path == "/computer") return ThisComputer(site.Root, a, method, target, body, token, r);
         if (method == "GET")
             return path switch
             {
-                "/version" => ("200 OK", "text/plain", "no application", null),
+                "/version" => ("200 OK", "text/plain", NoApplication(r), null),
                 "/" or "/setup" or "/applications" => ("200 OK", "text/html", SetupView(site, a, token, r, said: target.Contains("done=") ? r.Told : null), null),
                 _ => a == null ? ("303 See Other", "text/plain", "", "/") : ("404 Not Found", "text/plain", "There is nothing here.", null),
             };
@@ -149,6 +150,10 @@ static partial class Ask
             sb.Append($"<section class=\"focus\">\n<h2>{(a == null ? "Go on with one you have" : "Open one you have")}</h2>\n<ul class=\"known\">\n" + string.Join("", known.Take(20).Select(h =>
                 $"<li><form method=\"post\" action=\"/open\">{Hidden(token, ("folder", h))}<button class=\"quiet\">{E(Path.GetFileName(h))}</button> <span class=\"hint\">{E(h)}</span></form></li>\n")) + "</ul>\n</section>\n");
 
+        if (!Computer.Saved)
+            sb.Append("<section class=\"focus\">\n<h2>This computer</h2>\n<p>Espalier can look at which models you have here and suggest which of them does what. It is done once, and it is kept outside Espalier's folder, for this computer only. " +
+                      "Without it, a new application is given the models whose programs are found.</p>\n<p><a class=\"go\" href=\"/computer\">Look at this computer</a></p>\n</section>\n");
+
         string from = site.From.Length > 0 && a == null ? site.From : "";
         sb.Append($"<section class=\"focus\">\n<h2>Set up a new one</h2>\n<form method=\"post\" action=\"/setup\" class=\"setup\">{Hidden(token)}\n" +
                   $"<p><label for=\"folder\"><b>Its folder</b></label><input id=\"folder\" name=\"folder\" required value=\"{Was("folder", from)}\" placeholder=\"{E(Path.Combine(beside, "my-application"))}\">\n" +
@@ -166,14 +171,24 @@ static partial class Ask
                   $"<p><label for=\"owner\"><b>Your name</b></label><input id=\"owner\" name=\"owner\" value=\"{Was("owner", Environment.UserName)}\">\n<span class=\"hint\">The questions are put to you by it. Someone else can be named for some of them later.</span></p>\n" +
                   $"<p><label><input type=\"checkbox\" name=\"git\" value=\"yes\"{(given == null || given("git") == "yes" ? " checked" : "")}> Keep its history in git. Each build that is kept is then committed, and can be tried again later.</label></p>\n" +
                   $"<p><button>Set it up</button> <span class=\"hint\">No model is called yet.</span></p>\n</form>\n</section>\n");
-        var here = Setup.Here(new Machine(site.Root));
+        var machine = new Machine(site.Root);
+        var here = Setup.Here(machine);
         sb.Append($"<p class=\"hint\">{(here.Count > 0 ? $"Models found on this machine: {E(string.Join(", ", here))}." : "<b>No model was found on this machine.</b> Install Claude Code or another tool named there and sign in to it first.")} " +
-                  $"They are listed in <code>{E(Path.Combine(site.Root, "machine.md"))}</code>, and <code>espalier models --try</code> tries each one.</p>\n");
+                  $"They are listed in <code>{E(machine.From)}</code>. <a href=\"/computer\">This computer</a> has how each stands, and can try them.</p>\n");
         if (a != null) return Shell(a, r, "applications", "Other applications", sb.ToString(), said, problem);
+        return Bare("Start", "/", sb.ToString(), token, r, said, problem);
+    }
+
+    /// <summary>What "/version" says while no application is open.</summary>
+    static string NoApplication(PageRuns r) => "no application" + r.Computer.Stamp;
+
+    /// <summary>A page while no application is open.</summary>
+    static string Bare(string title, string at, string body, string token, PageRuns r, string? said, string? problem)
+    {
         return "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
-               $"<title>Start: Espalier</title>\n<style>{Css}{ViewCss}</style></head><body data-app=\"Espalier\" data-at=\"/\" data-version=\"no application\" data-token=\"{token}\">\n" +
+               $"<title>{E(title)}: Espalier</title>\n<style>{Css}{ViewCss}</style></head><body data-app=\"Espalier\" data-at=\"{at}\" data-version=\"{E(NoApplication(r))}\" data-token=\"{token}\">\n" +
                "<header class=\"top\"><a class=\"app\" href=\"/\">Espalier</a>\n<span class=\"counts\">no application is open</span></header>\n" +
                (said != null ? $"<p class=\"banner done\">{E(said)}</p>\n" : "") + (problem != null ? $"<div class=\"banner problem\"><p>{E(problem)}</p></div>\n" : "") +
-               $"<main class=\"view\">\n{sb}</main>\n<script id=\"run\">{Script}</script></body></html>\n";
+               $"<main class=\"view\">\n{body}</main>\n<script id=\"run\">{Script}</script></body></html>\n";
     }
 }

@@ -77,7 +77,7 @@ static partial class Ask
     {
         var here = Setup.Here(a.Machine);
         return $"<details class=\"again\"{(typed != null ? " open" : "")}><summary>Change who holds each seat</summary>\n<form method=\"post\" action=\"/roles\">{Hidden(token, ("was", Print(text)))}\n" +
-               $"<p class=\"hint\">Models on this machine: {(here.Count > 0 ? E(string.Join(", ", here)) : "none was found")}. A name that is not a model in <code>machine.md</code> is taken to be a person.</p>\n" +
+               $"<p class=\"hint\">Models on this machine: {(here.Count > 0 ? E(string.Join(", ", here)) : "none was found")}. <a href=\"/computer\">This computer</a> has how each of them stands. A name that is not a model is taken to be a person.</p>\n" +
                $"<textarea name=\"text\" rows=\"30\" class=\"code\" spellcheck=\"false\">{E(typed ?? text)}</textarea>\n<button>Save it</button> <span class=\"hint\">A run that is going takes it up at its next look.</span></form></details>\n";
     }
 

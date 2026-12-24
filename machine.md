@@ -1,6 +1,10 @@
 # This machine
 
-The models Espalier may call on this machine, and how. Both orchestrations read it.
+The models Espalier may call on this machine, and how. Both orchestrations read it. This
+file goes to everyone who has Espalier. What is so on one computer only belongs in that
+computer's own, which **This computer** on the page writes and which is then read in place
+of this one.
+
 No call uses a paid API: Claude Code runs on the claude.ai sign-in, Codex on the ChatGPT
 sign-in, the Antigravity CLI on the Google sign-in, Ollama on local models. The variables
 on the STRIP line are removed from the environment of every call.
@@ -68,7 +72,8 @@ NOTIFY: pwsh -NoProfile -File C:/Tools/espalier-notify.ps1
   argument. A path with a space goes in double quotes. The script named here adds each
   notice, with the time it came, to `notices.log` in the application's folder, and tells
   you nothing by itself. It is on the computer Espalier is developed on and not in this
-  repository: name one of your own, or take the line out. Without it, Espalier tells you
+  repository. This computer's own file leaves the line out where what it starts is not
+  there: name one of your own in it. Without it, Espalier tells you
   only on the board and the page.
 - **PARALLEL** is how many calls may run at once through each tool. A run has no more than
   10 at once over all of them, unless `--max` says otherwise.

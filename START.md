@@ -34,15 +34,18 @@ No call uses a paid API. The variables named on the STRIP line of `machine.md`, 
 2. **Open the page.** Run `<espalier>\espalier.cmd`, or double-click it. The first time, it
    builds the program. The page then opens in your browser. Leave the console window
    open: closing it closes the page. Ctrl+C in it ends it.
-3. **Set up an application.** The page asks for its folder, what it is built on, and your
-   name, and says which models it found on this computer. No model is called yet.
-4. **Say what you want built,** in your own words. What it is for and who will use it
+3. **Look at this computer,** once. The page finds which tools are installed and signed in,
+   and suggests which model does what. Change what you like and save it. It calls no model
+   unless you press the button that tries them.
+4. **Set up an application.** The page asks for its folder, what it is built on, and your
+   name. No model is called yet.
+5. **Say what you want built,** in your own words. What it is for and who will use it
    matter most.
-5. **Answer what it asks you.** The first questions come after several minutes. While you
+6. **Answer what it asks you.** The first questions come after several minutes. While you
    answer, press **Start building**, at the top right of every page, and say who decides
    while you are away. It then reads the platform and goes on to the building, whether or
    not the page is open. **Pause**, in the same place, ends that.
-6. **Try the build** under **Try it**, when the page tells you that one is ready.
+7. **Try the build** under **Try it**, when the page tells you that one is ready.
 
 After that, start the page in the same way from anywhere. It lists the applications you
 have. In an application's own folder, `.espalier\espalier` opens its page at once.
@@ -95,18 +98,20 @@ repository of its own.
 
 ### Once on a machine
 
-- **Say which models this machine has.** Edit `machine.md`: the command for each tool, the
-  models and the names the roles know them by, how many calls may run at once through
-  each tool, and the time limits. The file explains each of its lines. Take out its
-  `NOTIFY` line, which names a script on the computer Espalier is developed on.
+- **Say which models this computer has.** Open **This computer**, from the start page or
+  from **other applications** at the top of any page. It shows each tool, whether it is
+  signed in, what is left of its quota where it says so, and who would hold each seat in a
+  new application. **Save for this computer** keeps that in a file of its own, outside
+  Espalier's folder. Applications you have keep the seats they have, and each one's page can
+  take the new ones over. `<espalier>\espalier computer` shows the same in a console.
 - **Check the program.** `<espalier>\espalier selfcheck` runs a made-up application from a
   description to an assembled build, with scripted replies in place of models. Its last
   lines say how many checks passed; all should. It takes about a minute.
-- **Check the models.** `<espalier>\espalier models --try` sends each model in
-  `machine.md` one line and shows whether it answered. Where one does not, the line
-  names a folder with the command that was run and what came back. Correct
-  `machine.md` and try again. For a local model it starts the Ollama server as a run
-  does, with the context length `machine.md` gives, and stops it when the check ends.
+- **Try the models.** The button there, or `<espalier>\espalier models --try`, sends each
+  model one line and shows whether it answered. It uses that much of your plans, and it is
+  the only way to know that a plan has a model. Where one does not answer, a folder is
+  named with the command that was run and what came back. For a local model it starts the
+  Ollama server as a run does, and stops it when the check ends.
 
 In Git Bash, and in Claude Code's Bash tool, the program is `<espalier>/espalier.sh`.
 
@@ -296,8 +301,9 @@ open page holds the program. Then run `<espalier>\espalier selfcheck`.
 | "The application here is kept on the branch espalier" | `main` was checked out, and the application's files are on its own branch | Nothing, where it says that branch was checked out again. Otherwise commit or set aside what it names, then `git switch espalier` |
 | "Calls through claude cannot run", or codex, agy or ollama | The tool is signed out, over its limit or not found. The run goes on without it: another model in the same seat takes its builds, and its brief or pushback is not waited for. It is tried again after 30 minutes | Nothing, for a usage limit. Otherwise fix the tool and check it with `espalier models --try` |
 | "Stopped early: what is left needs ..." | Everything still ready needs a tool that cannot be called, and no other model holds those seats | Run again when the tool is back, or put another model in the seat |
-| "No model holds the ... seat in roles.md" | A role has nobody to run it | Add the seat to `.espalier\roles.md` with a model named in `machine.md` |
+| "No model holds the ... seat in roles.md" | A role has nobody to run it | Add the seat to `.espalier\roles.md` with a model that **This computer** lists |
 | "... has no tools and ... needs them" | A model that can only reply holds a role that must read the platform or run code | Give that seat a model with tools |
+| "Espalier's own machine.md has changed since this computer's file was saved" | A newer Espalier lists other models or settings, and this computer's file is the one that is read | Open **This computer**, see what differs, and save it again |
 | "The pack names no platform folder that exists" | The PLATFORM line of the pack's `pack.md` is wrong on this machine | Correct it |
 | "The survey starts when the platform's parts have been read" | The catalog is not finished | `run --only cataloger`, or put `hold: cataloger` in `roles.md` to go on without it |
 | A band saying the questions are being rethought, and the list dimmed | The frame is being written again from what you said, or the questions are being looked over | Nothing. The page moves on by itself |

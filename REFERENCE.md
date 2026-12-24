@@ -27,7 +27,19 @@ What `START.md` leaves out. Open the part you need; none of it has to be read fi
 Clone Espalier once. Any number of applications point at it, and no run writes to
 it, so there is nothing in it to clean up and `git pull` brings it up to date. The one
 thing made inside it is the built program, in `run\out`, which git ignores. The page
-keeps its list of your applications in `%LOCALAPPDATA%\Espalier\applications.txt`.
+keeps its list of your applications in `%LOCALAPPDATA%\Espalier\applications.txt`, and
+what you saved under **This computer** beside it, in `machine.md`.
+
+That file has the same lines as Espalier's own `machine.md`, which says what each means,
+and who holds each seat in a new application. Where it is there, it is read in place of
+Espalier's own. A model that only Espalier's own lists can still be given a seat. Change it
+by hand if you like. Saving it from the page keeps your lines, and puts the file as it was
+beside it, in `machine.before.md`. Delete it to go back to Espalier's own. When Espalier's
+own changes after that, as with a new model's name, every command says so. The variable
+`ESPALIER_MACHINE` names another file to use.
+
+`espalier computer` shows what was found. With `--save` it keeps the seats it suggests, or
+the ones you saved before, and with `--try` it first sends each model one line.
 
 Scratch stays with the application. Each role call works in a folder of its own,
 `.espalier\calls\<call>\work\`, which git ignores. A builder works in the folder of the
@@ -37,7 +49,8 @@ version it is building, under `code\`. A build you try is copied to a folder bes
 ## Who holds each seat: roles.md and owner.md
 
 Who holds each seat here. A seat is a role, or an audience that points are sent to. A
-holder is a model named in Espalier's `machine.md`, or a person.
+holder is a model that **This computer** lists, or a person. A new application begins with
+the seats you saved there.
 
 ```
 owner: Roger

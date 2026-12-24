@@ -22,7 +22,9 @@ they ask for that.
   on first use into `run/out`, which git ignores. After changing `run/*.cs`, delete
   `run/out`. Until then the program says, on every command, that it is older than its
   source.
-- `machine.md`: the models on this machine and how each is called.
+- `machine.md`: the models and how each is called, for a computer that has no file of its
+  own. Where one was saved under **This computer** on the page, in
+  `%LOCALAPPDATA%\Espalier\machine.md`, that one is read and this one is not.
 - `project/`: running an application on a Claude Project.
 - `archive/`: why things are as they are. Nobody needs it to use Espalier. Search it before
   you change a rule, and do not read it whole: `choices.md` has every choice by number, with

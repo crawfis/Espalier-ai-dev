@@ -383,7 +383,7 @@ static partial class Ask
 
     /// <summary>The same, with what only this page knows: a run being started, a call it started that has ended, and a build it started.</summary>
     static string VersionNow(App a, PageRuns r) =>
-        $"{Version(a)}-{Building(a, r).Words}{(r.NotBegun != null ? "-not" : "")}-{r.SaidAt}-{r.Trying?.Version}{(r.Trying is { } t && t.There() ? "+" : "")}";
+        $"{Version(a)}-{Building(a, r).Words}{(r.NotBegun != null ? "-not" : "")}-{r.SaidAt}-{r.Trying?.Version}{(r.Trying is { } t && t.There() ? "+" : "")}{r.Computer.Stamp}";
 
     // ---------- what is being worked on ----------
 

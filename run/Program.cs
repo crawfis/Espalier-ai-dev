@@ -85,7 +85,10 @@ static class Program
                                                      the call's folder and says what to read
           espalier apply --call <folder>             hand that call in: its reply.md and the files it left
 
-          espalier models [--try]                    the models in machine.md; --try sends each one line
+          espalier computer [--save] [--try]         what this computer has to call, and who might hold each seat. It
+                                                     calls no model. --save keeps it for this computer, outside
+                                                     Espalier's folder. --try first sends each model one line
+          espalier models [--try]                    the models in the machine file; --try sends each one line
           espalier selfcheck                         run a scripted application end to end, with no model
 
         Espalier's own folder is never written to by a run.
@@ -143,7 +146,7 @@ static class Program
         for (int i = 0; i < argv.Length; i++)
         {
             if (!argv[i].StartsWith("--")) { pos.Add(argv[i]); continue; }
-            bool flag = argv[i] is "--try" or "--dry" or "--watch" or "--no-open" or "--publish" or "--persist" || i + 1 >= argv.Length;
+            bool flag = argv[i] is "--try" or "--dry" or "--watch" or "--no-open" or "--publish" or "--persist" or "--save" || i + 1 >= argv.Length;
             opt[argv[i][2..]] = flag ? "yes" : argv[++i];
         }
         if (pos.Count > 0 && pos[0] is "help" or "-h" || opt.ContainsKey("help")) { Console.WriteLine(Usage); return 0; }
@@ -154,6 +157,8 @@ static class Program
             Console.Error.WriteLine($"  note    This is an older build of Espalier: run/{newer} has changed since it was built, and the roles already use their newer texts.\n" +
                                     $"          Close the answering page if it is open, delete {Path.Combine(root, "run", "out")} and run this again.");
         if (cmd == "selfcheck") return await SelfCheck.Run(root);
+        if (Computer.Behind(root)) Console.Error.WriteLine($"  note    Espalier's own machine.md has changed since this computer's file was saved, and this computer's is the one that is read. To see what differs: espalier computer");
+        if (cmd == "computer") return await ThisComputer(root, opt.ContainsKey("save"), opt.ContainsKey("try"));
         if (cmd == "models") return await Models(root, opt.ContainsKey("try"));
         if (cmd == "init") { Console.WriteLine(Setup.Init(root, Path.GetFullPath(opt.GetValueOrDefault("app") ?? Directory.GetCurrentDirectory()), opt)); return 0; }
 
@@ -502,47 +507,58 @@ static class Program
     static async Task<int> Models(string root, bool tryThem)
     {
         var machine = new Machine(root);
-        if (machine.Models.Count == 0) throw new EspalierError($"No models listed in {Path.Combine(root, "machine.md")}.");
-        var tmp = Path.Combine(Path.GetTempPath(), "espalier-models-" + Guid.NewGuid().ToString("N")[..8]);
-        System.Diagnostics.Process? ollama = null;
-        bool ollamaChecked = false;
-        try
+        if (machine.Models.Count == 0) throw new EspalierError($"No models listed in {machine.From}.");
+        Console.WriteLine($"From {machine.From}");
+        foreach (var m in machine.Models.Values)
+            Console.WriteLine($"{m.Name,-18} {m.Via,-7} {m.Id,-52} tools={(m.Tools ? "yes" : "no"),-3} limit={m.Limit}s");
+        if (tryThem) await TryModels(root, machine.Models.Values.Where(m => m.Via != "script").ToList());
+        return 0;
+    }
+
+    /// <summary>Sends each model one line, and says what came of it as each answers.</summary>
+    static async Task<Dictionary<string, Computer.Tried>> TryModels(string root, List<Model> models)
+    {
+        var came = new Dictionary<string, Computer.Tried>(StringComparer.OrdinalIgnoreCase);
+        Console.WriteLine($"\nSending one line to each of {models.Count}, through the account its tool is signed in to:");
+        await Computer.Try(root, models, CancellationToken.None, (m, x) =>
         {
-            foreach (var m in machine.Models.Values)
+            lock (came)
             {
-                bool tried = tryThem && m.Via != "script";
-                var dir = Path.Combine(tmp, m.Name);
-                App? a = null;
-                string callDir = "";
-                if (tried)
-                {
-                    T.Write(Path.Combine(dir, App.StateFolder, "app.md"), new[] { "APP: try" });
-                    a = new App(root, dir);
-                    callDir = a.NewCallDir("try", "app", m.Name);
-                    // The local model server is started as a run starts it, and stopped when the check ends. Left to the tool, a
-                    // server of its own would start with its own context length and stay running, and every later run would use it.
-                    if (m.Via == "ollama" && !ollamaChecked)
-                    {
-                        ollamaChecked = true;
-                        ollama = Callers.StartOllamaServer(a, out var note);
-                        Console.WriteLine(ollama != null ? note.Replace("when this run ends", "when this check ends") : note);
-                    }
-                }
-                Console.Write($"{m.Name,-18} {m.Via,-7} {m.Id,-52} tools={(m.Tools ? "yes" : "no"),-3} limit={m.Limit}s");
-                if (!tried || a == null) { Console.WriteLine(); continue; }
-                var role = Path.Combine(callDir, "role.md");
-                T.WriteText(role, "Reply with the single word READY and nothing else.");
-                var prep = new Prepared("Are you there?\n", Path.Combine(callDir, "work"), new(), new(), false, false);
-                var r = await Callers.Run(a, new Job("try", "app", m.Name), m, prep, role, callDir, CancellationToken.None);
-                var said = T.OneLine(T.Clean(r.Reply));
-                Console.WriteLine($"   -> {(r.ExitCode == 0 && said.Length > 0 ? "answered" : "NO ANSWER")} in {r.Seconds:0}s: {(said.Length > 60 ? said[..60] : said)} {r.Note}" +
-                                  (r.ExitCode == 0 && said.Length > 0 ? "" : $"\n      see {callDir}"));
+                came[m.Name] = x;
+                Console.WriteLine($"  {m.Name,-18} {(x.Answered ? "answered" : "NO ANSWER")} in {x.Seconds:0}s: {x.Said}{(x.Answered ? "" : $"\n      see {x.Folder}")}");
             }
-        }
-        finally
+        }, n => { lock (came) Console.WriteLine("  " + n); });
+        return came;
+    }
+
+    /// <summary>What this computer has, in the console, as the page's "This computer" has it.</summary>
+    static async Task<int> ThisComputer(string root, bool save, bool tryThem)
+    {
+        var machine = new Machine(root);
+        var look = await Computer.Find(machine);
+        foreach (var t in look.Tools)
         {
-            if (ollama is { HasExited: false }) { try { ollama.Kill(true); } catch (InvalidOperationException) { } }
+            Console.WriteLine($"{t.Title,-12} {(!t.Here ? "not found" : $"{(t.Version.Length > 0 ? t.Version + ", " : "")}{t.Exe}")}" +
+                              (t.SignedIn switch { true => $"\n{"",-12} signed in with {t.Account}", false => $"\n{"",-12} signed out", _ => "" }));
+            foreach (var q in t.Quotas) Console.WriteLine($"{"",-12} {q.Of}, {q.Over}: {q.Left}% left{(q.Left < 100 && q.Back is { } back ? $", whole again {back:yyyy-MM-dd HH:mm}" : "")}");
         }
+        var tried = tryThem ? await TryModels(root, Computer.Stand(machine, look).Where(s => s.Callable).Select(s => s.Model).ToList()) : null;
+        var stand = Computer.Stand(machine, look, tried);
+        Console.WriteLine($"\nThe models in {machine.From}");
+        foreach (var s in stand) Console.WriteLine($"  {s.Model.Name,-18} {s.Model.Via,-7} {s.Why}");
+        if (Computer.Unlisted(machine, look) is { Count: > 0 } more) Console.WriteLine($"  Local models that are not in it: {string.Join(", ", more)}");
+        foreach (string d in Computer.Differs(root)) Console.WriteLine($"  In Espalier's own machine.md: {d}");
+
+        Console.WriteLine($"\nWho holds each seat in a new application{(Computer.Saved ? ", as saved" : ", as suggested")}");
+        var seats = new Dictionary<string, string>();
+        foreach (var seat in Computer.Seats)
+        {
+            string could = string.Join(", ", Computer.Suggest(seat, machine, n => stand.Any(s => s.Usable && s.Model.Name == n))), why = Computer.WhyNot(seat, stand);
+            string holds = seats[seat.Name] = machine.Seat(seat.Name) ?? could;
+            Console.WriteLine($"  {seat.Name,-18} {(holds.Length > 0 ? holds : "nobody can"),-26}{(holds != could && could.Length > 0 ? $" suggested now: {could}." : "")}{(why.Length > 0 ? $" {why}" : "")}");
+        }
+        Console.WriteLine(save ? "\n" + Computer.Save(root, seats, Array.Empty<string>(), false)
+            : $"\nNothing was written. To {(Computer.Saved ? "save it again" : "keep this for this computer")}: espalier computer --save. To choose the seats yourself, use This computer on the page.");
         return 0;
     }
 }

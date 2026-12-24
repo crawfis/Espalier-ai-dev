@@ -820,3 +820,19 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      nothing else, as the page does while nothing is being built. The stand-in is not one of
      those roles. A pause with no time ends the run, as before. The owner asked for a pause
      with a time to go on at.
+191. What a computer has is kept on that computer, and Espalier works it out. `machine.md` goes
+     to everyone who clones Espalier, and it named one person's paths and a script only they
+     have. The page looks at which tools are installed, signed in and within their quota, and
+     suggests who holds each seat. The person changes what they like, and nothing is kept
+     before they save it. Their file is read in place of Espalier's own, whole, so that one
+     file says how things are. Two things follow from that. Espalier's own may change
+     afterwards, so every command says when it has. And a name that is no model is taken for
+     a person, for whom work would wait, so every model stays listed, also where its tool is
+     not here, and one that only Espalier's own lists still counts. An application keeps its
+     seats until its owner asks for the new ones. Looking calls no model: a line is sent to
+     each only at a button, since it uses the person's plans. Ollama is not asked what it
+     has, because its program starts its server whatever it is asked: its folder is read. The
+     seats that question an answer, and the builder's, get a second company's model where
+     there is one, so that they do not all see the same things. The owner asked for a first
+     setup that works out the machine and the roles from what is installed and what it can
+     reach.

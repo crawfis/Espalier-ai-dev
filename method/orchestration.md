@@ -346,7 +346,7 @@ changing it, and add a new one there with its reason.
 | Subject | Choices |
 |---|---|
 | What a role call is, what it may write, tries, broken calls | 1, 6, 9-12, 22, 45, 50, 56, 67-70, 81, 97, 112, 159, 167 |
-| Tools, models, limits, effort, local models | 68, 71, 80, 85, 86, 88, 101, 122, 123, 164, 184, 188 |
+| Tools, models, limits, effort, local models | 68, 71, 80, 85, 86, 88, 101, 122, 123, 164, 184, 188, 191 |
 | The platform, its pack and requests to it | 8, 13-19, 49, 51, 61, 63-65, 77, 126, 161, 168, 182, 183 |
 | The frame, what is asked, changing course | 20, 21, 28, 29, 32, 40-43, 47, 93, 95, 138 |
 | Answers, pushback, collisions, the look-over | 2-5, 23, 24, 27, 30, 31, 34-39, 96, 113 |

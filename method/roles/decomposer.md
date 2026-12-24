@@ -6,6 +6,7 @@ a mini-spec small enough to build in one sitting.
 
 ## Given
 - `frame.md` and `survey.md`
+- `rubric.md`, where there is one: how the owner wants the application to look and feel
 - `outfit.md`, which says what the application is built with. Where it names a library
   from outside the platform for a need, a piece that meets that need says so with a
   `USES: outside <library> : <for what>` line, and does not plan to write it itself.
@@ -71,7 +72,11 @@ In every spec:
    or `SETS: 2 versions : the wording of step 3 could be read two ways`. Where the piece
    rests on a point that is still open, has two or three answers, and nothing else
    depends on the choice, ask for a version of each:
-   `SETS: 2 versions : v1 builds answer A to P0004, v2 builds answer B`. Where the
+   `SETS: 2 versions : v1 builds answer A to P0004, v2 builds answer B`. Where what the
+   piece LEAVES OPEN is how something looks, moves or sounds, and the piece is the one
+   that decides it, ask for two or three versions:
+   `SETS: 3 versions : how a burst looks is left open, and the owner chooses from what
+   they see`. The owner is shown them side by side. Where the
    design itself is unsure, add a different spec for the same piece as
    `tree/<piece path>/alt-2/spec.md`.
 8. Raise a point for anything you cannot settle. Do not invent a requirement.

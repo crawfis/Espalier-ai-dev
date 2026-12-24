@@ -399,3 +399,13 @@ After the owner asked for a pause with a time to go on at, on 2026-12-24.
 88. `.pause` is there while a persistent run is paused until a time. Nothing else changed.
     The `.gitignore` of an application from before this does not name it. It does no harm
     in a commit: a run takes away one that was left behind.
+
+After the owner asked for a rubric, a side-by-side page and a verdict, on 2026-12-24.
+
+89. `rubric.md` is there where the owner, or a framer's draft, has said how the application
+    should look and feel. `verdicts.md`, beside a piece's spec, holds what the owner said
+    when they looked at its versions, or a model in the `looks` seat in their place. A picture
+    or a recording of one version ends its name
+    in that version (`board-v1.png`, `burst-v2.frames`). An application from before has
+    none of these: the owner writes the rubric on the page, and pictures named otherwise
+    are shown as of no one version.

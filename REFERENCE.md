@@ -465,10 +465,38 @@ something that moves, such as an effect or a thing that follows a finger, the co
 and the examiner record it: a short run of pictures, kept with the evidence. The page
 plays each one with its evidence, and all of them at `/recordings`, which **Try it**
 links to. A role says what moved and whether it did what was promised. It does not say
-whether it looks or feels good. If it does not, report an issue on the piece, or have
-the piece built again with your reason. Sound is not recorded. How a screen is looked
+whether it looks or feels good. Sound is not recorded. How a screen is looked
 at is the platform's matter: where the roles do not find a way themselves, say it in
 the pack's `pack.md`, under "Building on it".
+
+**How it looks** is a page of its own, `/looks`, which **Now**, **Pieces** and **Try it**
+link to. It has three parts.
+
+- *What you want.* A few qualities, one on a line, with what you want and what you do
+  not: `quick: an effect is over before the next move | it holds the game up`. This is
+  the rubric, kept in `rubric.md`. Whatever is built afterwards is given it. On a new
+  application the framer drafts one from your description, and the page says so until
+  you save it. Nothing is ever marked as a fault for a quality.
+- *Side by side.* For each piece that has pictures or recordings, its versions next to
+  each other, a row for each thing shown. Recordings start together and loop.
+- *Your verdict.* Pick a version, say what you think in your own words, and where you
+  want, have the piece built again from the version you picked. Your words are kept
+  beside the piece in `verdicts.md` and are given to whoever builds it next. Picking
+  another version has what was built on the old one built again.
+
+Nothing waits for a verdict. A piece is built on as it was chosen, and **Now** says how
+many pieces have pictures you have not looked at.
+
+**A model can look in your place.** No model gives a verdict unless you give one the
+seat: add a line such as `looks: claude-opus` under **Files**, **Roles**. It needs a
+model that opens pictures and has tools. It is then called once for each chosen piece
+that has pictures nobody gave a verdict on, and again when new pictures are taken of the
+piece. It says for each quality of your rubric what the pictures show, and picks a
+version, which is chosen as if by hand. It can have a piece with no parts built again,
+once. Anything more, and whatever it would change in the application as a whole, it
+leaves to you in words. The page marks its verdicts as a model's, with a link to what
+it saw, and lists those pieces apart from the ones you looked at. Your own verdict
+stands above it. Take the line out to stop it.
 
 ## What else comes back to you
 

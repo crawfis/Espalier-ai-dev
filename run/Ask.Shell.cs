@@ -249,6 +249,8 @@ static partial class Ask
         figure.film { margin:1rem 0 1.4rem; } figure.film figcaption { margin-bottom:.4rem; } .reel { overflow:hidden; max-width:100%; border:1px solid var(--line); border-radius:8px; }
         .strip { display:flex; width:calc(var(--n) * 100%); animation-name:reel; animation-iteration-count:infinite; } .strip img { flex:0 0 calc(100% / var(--n)); width:calc(100% / var(--n)); height:auto; display:block; }
         .reel:hover .strip { animation-play-state:paused; } @keyframes reel { to { transform:translateX(-100%); } }
+        .side { display:grid; grid-template-columns:repeat(auto-fit, minmax(15rem, 1fr)); gap:1rem; align-items:start; margin:.4rem 0 1.4rem; } .side > div { min-width:0; } .side p.of { margin:0 0 .3rem; }
+        .side figure.film { margin:0; } .side figure.film figcaption { font-size:.9rem; }
         table.calls form, table.calls button { margin:0; } table.calls button { padding:.15rem .6rem; font-size:.88rem; } main .card h2 + p { margin-top:0; }
         td.when { white-space:nowrap; } main code { overflow-wrap:anywhere; } .focus + .doc { margin-top:1.2rem; }
         @media (max-width: 800px) { nav.views { flex-wrap:wrap; } .find { margin:.2rem 0 .5rem; } .two.files { grid-template-columns:minmax(0, 1fr); } main.view { padding:1rem; } }

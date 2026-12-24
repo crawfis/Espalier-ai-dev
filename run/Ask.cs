@@ -166,6 +166,8 @@ static partial class Ask
             "/work" or "/single" => "/running",
             "/start" => "/start",
             "/roles" => "/files/roles",
+            "/rubric" => "/looks",
+            "/verdict" => "/looks/" + (Sent("piece") is { Length: > 5 } looked && looked.StartsWith("tree/") ? looked[5..] : "tree"),
             "/accept" when Sent("back") != "try" => "/now",
             "/accept" or "/build" or "/tried" or "/commands" => "/try",
             "/choose" or "/again" or "/report" => "/pieces/" + (Sent("piece") is { Length: > 0 } piece ? piece : "tree"),
@@ -233,6 +235,8 @@ static partial class Ask
                 return ("200 OK", "text/html", PiecesView(a, token, r, Uri.UnescapeDataString(path["/pieces".Length..]), said), null);
             if (method == "GET" && path == "/history") return ("200 OK", "text/html", HistoryView(a, r, target), null);
             if (method == "GET" && path == "/recordings") return ("200 OK", "text/html", RecordingsView(a, r), null);
+            if (method == "GET" && path == "/looks") return ("200 OK", "text/html", LooksView(a, token, r, said), null);
+            if (method == "GET" && path.StartsWith("/looks/")) return ("200 OK", "text/html", LooksPieceView(a, token, r, Uri.UnescapeDataString(path["/looks".Length..]), said), null);
             if (method == "GET" && path == "/search")
                 return Straight(a, Asked(target, "q")) is { } straight ? ("303 See Other", "text/plain", "", straight) : ("200 OK", "text/html", SearchView(a, r, Asked(target, "q")), null);
             if (method == "GET" && Regex.Match(path, @"^/evidence/(E\d{4})(?:/(.*))?$") is { Success: true } seen)
@@ -292,6 +296,27 @@ static partial class Ask
                 {
                     return ("200 OK", "text/html", TryView(a, token, r, One("version"), problem: e.Message, given: path == "/commands" ? One : null), null);
                 }
+            // What the person wants it to look and feel like, and what they say of a piece after looking at its versions.
+            if (path == "/rubric")
+                try
+                {
+                    if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was changed. This one is current.");
+                    r.Told = SetRubric(a, One("text"), One("was"));
+                    return ("303 See Other", "text/plain", "Recorded.", "/looks?done=APP.told");
+                }
+                catch (EspalierError e) { return ("200 OK", "text/html", LooksView(a, token, r, problem: e.Message, typed: One("text")), null); }
+            if (path == "/verdict")
+            {
+                string looked = One("piece") is { Length: > 5 } key && key.StartsWith("tree/") ? key[5..] : "tree";
+                try
+                {
+                    if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was recorded. This one is current.");
+                    r.Told = Looks.Give(a, One("piece"), One("version"), One("again") == "yes", One("words"), One("saw").Split(' ', StringSplitOptions.RemoveEmptyEntries),
+                        a.PeopleFor("owner").FirstOrDefault() ?? Environment.UserName);
+                    return ("303 See Other", "text/plain", "Recorded.", $"/looks/{looked}?done=APP.told");
+                }
+                catch (EspalierError e) { return ("200 OK", "text/html", LooksPieceView(a, token, r, looked, problem: e.Message, typed: One("words")), null); }
+            }
             // Who holds each seat, as the person wrote it over.
             if (path == "/roles")
                 try
@@ -422,6 +447,7 @@ static partial class Ask
         "overseer" => "looking the questions over together",
         "outfitter" => "choosing what the application is built with",
         "examiner" => "trying the assembled application",
+        Looks.Seat => $"looking at how {c.Target} came out, in your place",
         "triage" => "weighing what was found",
         "architect" => "setting the layers and what each system offers",
         "follow-up" => "looking at a request again",

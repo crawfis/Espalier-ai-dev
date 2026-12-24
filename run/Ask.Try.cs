@@ -90,7 +90,7 @@ static partial class Ask
         string examined = T.Get(a.FindNode("tree")!.L, "EXAMINED") ?? "";
         if (examined.StartsWith($"{a.FindNode("tree")!.Piece}/{name} ") && Regex.Match(examined, @"\bE\d{4}\b") is { Success: true } e)
             sb.Append($"<p class=\"hint\">The examiner tried it before you: <a href=\"/evidence/{e.Value}\">what it ran and what came out</a>{E(RecordedCount(a, e.Value))}. " +
-                      "<a href=\"/recordings\">Everything that was recorded of things that move</a>.</p>\n");
+                      "<a href=\"/recordings\">Everything that was recorded of things that move</a>. <a href=\"/looks\">How it looks, piece by piece, and your verdict</a>.</p>\n");
         sb.Append("</section>\n");
         return Shell(a, r, "try", "Try it", sb.ToString(), said, problem);
     }

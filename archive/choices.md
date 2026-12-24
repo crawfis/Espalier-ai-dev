@@ -836,3 +836,35 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      there is one, so that they do not all see the same things. The owner asked for a first
      setup that works out the machine and the roles from what is installed and what it can
      reach.
+192. How the application looks is said by its owner, in three places. A rubric names the
+     qualities they want (`rubric.md`), and each role that builds or tries what a person sees
+     is given it. The page puts the pictures and recordings of a piece's versions side by
+     side. The owner's verdict is kept in their own words beside the piece (`verdicts.md`):
+     it chooses a version or has the piece built again, and its next builder is given every
+     verdict. No role scores against the rubric and none ranks versions by how they look.
+     Espalier judges no work, and a model's taste is what filled the gap before. A quality is
+     therefore no promise, and no fault is named for one. Nothing waits for a verdict: a
+     piece is built on as it was chosen, and the owner overturns that when they look. The
+     comparer no longer raises a point where versions look different. Such a point is a
+     detail, a detail is decided and never asked, and so the owner did not see it. A piece
+     that decides a look is built in two or three versions. In one application the piece
+     that held the effects was built once, with a table its builder marked "a matter of
+     taste: change it here", no point asked about color or style, and the owner had nowhere
+     to say what they wanted. The three parts are the owner's own way of settling design
+     work in other repositories, where a rubric, one page with the versions beside each
+     other, and a verdict in their words were already used. There a model also scores each
+     version against the rubric. That part was left out.
+193. A model may hold a seat of its own, `looks`, and then gives the verdict in the owner's
+     place. It is called for each chosen piece with pictures or recordings that nobody gave a
+     verdict on, is given the rubric and each picture by its path, and says for each quality
+     what the pictures show. The version it picks is chosen as if by hand. A piece with no
+     parts is built again from what it says, once. A second time, and anything it would
+     change in a piece made of others, is kept in words for the owner. Its verdict is marked
+     as a model's, the page lists what only a model looked at apart from what the owner
+     looked at, and the owner's own verdict stands above it. Nobody holds the seat unless
+     `roles.md` says so, and no model is suggested for it: this is a trial, and choice 192
+     stands for every application without the line. The owner asked for looks to be given
+     to one model "for now to see how it does", after 192 had left every verdict to them.
+     Once is the stand-in's limit for building a piece again, taken over here so that a
+     model's taste cannot keep a piece going round. It does not raise issues: what it says
+     of the whole application changes nothing by itself.

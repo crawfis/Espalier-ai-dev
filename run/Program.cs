@@ -401,7 +401,7 @@ static class Program
     static Job JobFor(App a, string role, string target, Dictionary<string, string> opt)
     {
         if (!Roles.All.Contains(role)) throw new EspalierError($"Unknown role '{role}'. Roles: {string.Join(", ", Roles.All)}");
-        var node = role is "decomposer" or "binder" or "builder" or "comparer" or "examiner" ? a.FindNode(target) : null;
+        var node = role is "decomposer" or "binder" or "builder" or "comparer" or "examiner" or Looks.Seat ? a.FindNode(target) : null;
         if (node != null) target = node.Key;
         if (role is "question-writer" or "pushback" or "answer-writer" or "repair") target = target.ToUpperInvariant();
         // The stand-in answers a point, decides an issue, says what is done with a piece, or looks over what was decided (app).
@@ -450,6 +450,7 @@ static class Program
             "overseer" => Flow.Overseer(a)?.Name,
             "outfitter" => Flow.Outfitter(a)?.Name,
             "examiner" => Flow.Examiner(a)?.Name,
+            Looks.Seat => Looks.Holder(a)?.Name,
             "triage" => Flow.Triage(a)?.Name,
             "architect" => Flow.Architect(a)?.Name,
             "follow-up" => Flow.FollowUp(a)?.Name,

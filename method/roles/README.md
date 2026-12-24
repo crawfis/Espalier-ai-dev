@@ -33,6 +33,7 @@ what its reply holds.
 | builder | write and run in one folder | Builds a version of a piece, or mends one |
 | comparer | run | Runs the versions on the same inputs and says which go forward |
 | examiner | run, and open a screen where it can | Tries a system, or the whole application, against the frame |
+| looks | open pictures | Gives a verdict on how a piece looks, in the owner's place. Only where a model was given the seat |
 | triage | read; none when the evidence is attached | Weighs what was found wrong |
 | follow-up | read the platform | Says which open requests a changed platform now meets |
 | repair | write in the platform, under its own rules | Changes the platform for a request. A person starts it |

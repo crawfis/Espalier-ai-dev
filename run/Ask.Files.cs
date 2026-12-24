@@ -31,6 +31,7 @@ static partial class Ask
             sb.Append(a.Has(k.File)
                 ? $"<li><a href=\"/files/{k.Key}\"{(k.Key == key ? " class=\"cur\"" : "")}>{k.Title}<i>{E(k.File)}</i></a></li>\n"
                 : $"<li class=\"none\"><span>{k.Title}<i>not written yet</i></span></li>\n");
+        sb.Append($"<li><a href=\"/looks\">Rubric<i>{(a.Has(Looks.RubricFile) ? E(Looks.RubricFile) : "how you want it to look")}</i></a></li>\n");
         sb.Append("</ul></nav>\n<article class=\"doc\">\n");
         if (shown.Key == null)
             sb.Append($"<h1>No such file</h1>\n<p>There is no file called {E(key)} here.</p>\n");

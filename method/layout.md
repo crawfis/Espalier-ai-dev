@@ -81,6 +81,7 @@ oversee.md      only while the questions wait to be looked over together: who as
 roles.md        who holds each seat for this application, and what still reaches a person
 start.md        only where a person gave them: how the application is built, started and checked, in place of what its builder said
 owner.md        written by the owner, where they want: who they are, how they decide, and other applications whose answers count
+rubric.md       where there is one: how the owner wants it to look and feel, as a few named qualities
 survey.md       what the platform already provides for each need
 tree/           the spec tree
 points/         open points, briefs, and answers with their history
@@ -242,6 +243,21 @@ shapes among them, are for the `tech-lead` seat. An interface in it is what the 
 versions are built to, and is not final. One given in more than one form is a point, and
 the system is built once for each form and compared.
 
+### rubric.md
+
+How the owner wants the application to look and feel, as a few named qualities, one on
+a line:
+
+```
+<quality>: <what is wanted> | <what is not>
+```
+
+A quality is something to build toward. It is no promise: no role names a fault for
+one, and only the owner says whether it is met. The owner writes the file on Espalier's
+page. Where there is none, the framer drafts one, and it then begins with a `DRAFTED BY`
+line until the owner saves it. A role that builds or tries something a person sees is
+given it.
+
 ### survey.md
 
 Per need: EXISTS, PARTIAL or MISSING; the member; the types it takes; its limits. It is
@@ -258,6 +274,7 @@ tree/spec.md                             the application: it uses each system
 tree/<system>/spec.md
 tree/<system>/<piece>/spec.md
 tree/<system>/<piece>/binding.md         the binder's result for each named use
+tree/<system>/<piece>/verdicts.md        what the owner said when they looked at its versions
 tree/<system>/<piece>/alt-2/spec.md      a different mini-spec for the same piece
 tree/<system>/<piece>/versions/v1/version.md
 tree/<system>/<piece>/versions/v1/surface.md      what the version has to be called, as its builder listed it
@@ -279,7 +296,7 @@ RESTS ON: <point id> : <the rule it relies on>
 LEAVES OPEN: <what versions are free to differ in>
 SETS: <number> versions : <why>
 CHOSEN: <version path>                   kept by Espalier
-CHOSEN BY: <who>, <date>                 kept by Espalier, only where the owner chose it by hand, or the stand-in for them
+CHOSEN BY: <who>, <date>                 kept by Espalier, only where the owner chose it by hand, or the stand-in or the looks seat for them
 ASKED: <time>                            kept by Espalier: when its comparisons ran out and it began to wait for a person
 PUT TO OWNER: <why>                      the stand-in left it to the owner
 STAND-IN SAID: <choose <version>, or build again> | <why> | <from> | <sure> | <who>, <date>
@@ -361,6 +378,23 @@ given.
 A version's record is never deleted. When its spec changes it is marked superseded, and new
 versions take the next numbers. A piece that is built again is mended: its builder starts
 from the version it replaces and changes what the reason touches.
+
+`verdicts.md`, beside a piece's spec, is append-only and written by Espalier. It holds
+what the owner said after looking at the pictures and recordings of the piece's versions:
+
+```
+VERDICT 1
+BY: Roger    ON: 2026-12-24 15:10          or looks (<model>), where a model holds the looks seat
+CHOSE: stage/effects/v2                  the version chosen when they had said it, or NONE
+BUILD AGAIN: yes                         only where they had the piece built again
+SAW: E0121                               the evidence whose pictures they were shown
+CALL: <call folder>                      on a model's verdict: the call that gave it
+SURE: high | medium | low                on a model's verdict
+AS TYPED: <their words>
+```
+
+The piece's next builder is given every verdict. Nothing waits for one. A model gives one
+only where `roles.md` has a `looks:` line that names it. The owner's own stands above it.
 
 ### points/
 
@@ -628,6 +662,10 @@ Keep it to what moves and a moment on each side: 60 pictures at most, none wider
 640 pixels. Espalier's page plays it, and a person judges from it. One file of moving
 pictures (`.webp`, `.gif`, `.webm` or `.mp4`, 8 MB at most) is played too, where a tool
 that is already on the machine writes one. Install nothing for it.
+
+A picture or a recording of one version of a piece ends its name in that version:
+`board-v1.png`, `burst-v2.frames`. Espalier's page then puts the versions side by side,
+one row for each thing shown, and the owner gives a verdict from them.
 
 ### calls/
 

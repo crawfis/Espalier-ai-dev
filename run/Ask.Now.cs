@@ -50,6 +50,10 @@ static partial class Ask
                       $"</ul>\n<p><a href=\"/check\">All {toCheck.Count}</a></p></section>\n");
         }
 
+        // What has pictures the person has not said anything about. Nothing waits on it, and nobody says it for them.
+        if (LooksLine(a) is { Length: > 0 } looks)
+            sb.Append($"<section class=\"card\"><h2>To look at</h2>\n<p>{looks}.</p>\n<p class=\"hint\">Nothing waits on it. How it looks is yours to say, and nobody says it in your place.</p>\n</section>\n");
+
         // The build to try, as the board leads with it.
         var root = a.FindNode("tree");
         if (Flow.LatestKept(a) is { } build && root != null)

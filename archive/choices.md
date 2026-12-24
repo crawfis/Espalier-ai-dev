@@ -854,3 +854,17 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      work in other repositories, where a rubric, one page with the versions beside each
      other, and a verdict in their words were already used. There a model also scores each
      version against the rubric. That part was left out.
+193. A model may hold a seat of its own, `looks`, and then gives the verdict in the owner's
+     place. It is called for each chosen piece with pictures or recordings that nobody gave a
+     verdict on, is given the rubric and each picture by its path, and says for each quality
+     what the pictures show. The version it picks is chosen as if by hand. A piece with no
+     parts is built again from what it says, once. A second time, and anything it would
+     change in a piece made of others, is kept in words for the owner. Its verdict is marked
+     as a model's, the page lists what only a model looked at apart from what the owner
+     looked at, and the owner's own verdict stands above it. Nobody holds the seat unless
+     `roles.md` says so, and no model is suggested for it: this is a trial, and choice 192
+     stands for every application without the line. The owner asked for looks to be given
+     to one model "for now to see how it does", after 192 had left every verdict to them.
+     Once is the stand-in's limit for building a piece again, taken over here so that a
+     model's taste cannot keep a piece going round. It does not raise issues: what it says
+     of the whole application changes nothing by itself.

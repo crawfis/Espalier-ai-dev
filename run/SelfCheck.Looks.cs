@@ -34,6 +34,13 @@ static partial class SelfCheck
             Bytes($"evidence/E0001/board-v{v}.png", (byte)(30 + v));
         }
         Bytes("evidence/E0001/plain.png", 40);
+        // A second piece with no parts, for the model that looks in the owner's place: two versions, a picture of each and a recording of one.
+        W("tree/stage/marks/spec.md", "PIECE: stage/marks", "PURPOSE: Draw a mark.", "EVIDENCE: E0003", "STATE: chosen", "CHOSEN: stage/marks/v1");
+        foreach (int v in new[] { 1, 2 }) W($"tree/stage/marks/versions/v{v}/version.md", $"VERSION: stage/marks/v{v}", "BUILT BY: s-opus", "RAN: it marked");
+        W("evidence/E0003/evidence.md", "# Two marks.");
+        foreach (int v in new[] { 1, 2 }) Bytes($"evidence/E0003/marks-v{v}.png", (byte)(60 + v));
+        W("evidence/E0003/drop-v2.frames/frames.md", "SHOWS: A mark drops.", "EVERY: 50 ms");
+        foreach (int i in new[] { 1, 2 }) Bytes($"evidence/E0003/drop-v2.frames/{i}.png", (byte)(70 + i));
         Bytes("evidence/E0001/v2-held.png", 41);
         W("evidence/E0002/evidence.md", "# The application was tried.");
         Bytes("evidence/E0002/home.png", 50);
@@ -83,7 +90,7 @@ static partial class SelfCheck
         string after = string.Join("\n", Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Where(f => !f.Contains($"{Path.DirectorySeparatorChar}calls{Path.DirectorySeparatorChar}")).OrderBy(f => f, StringComparer.Ordinal).Select(f => f + File.ReadAllText(f)));
         string now = Get("/now").Content;
         Check(list.Contains("<h2>To look at</h2>") && list.Contains("<a href=\"/looks/stage/effects\">stage/effects</a> <span class=\"hint\">2 recordings, 4 pictures, 2 versions") && list.Contains("<a href=\"/looks/tree\">looked</a>")
-              && !list.Contains("<h2>Looked at</h2>") && now.Contains("2 pieces have pictures or recordings you have not given a verdict on") && piece.Contains("href=\"/looks/stage/effects\">See its versions side by side, and give your verdict</a>")
+              && !list.Contains("<h2>Looked at</h2>") && now.Contains("3 pieces have pictures or recordings you have not given a verdict on") && piece.Contains("href=\"/looks/stage/effects\">See its versions side by side, and give your verdict</a>")
               && board > 0 && board < burst && burst < plain && side.IndexOf("<h2>held</h2>", StringComparison.Ordinal) is var held && held > burst && held < plain && v1 > burst && v1 < v2 && side.Contains("<div class=\"side\">") && side.Contains("<b>v1</b> <span class=\"hint\">chosen</span>")
               && side.Contains("<b>v2</b> <span class=\"hint\">built, not chosen</span>") && side.Contains("<b>no one version</b>") && side.Contains("src=\"data:image/png;base64,Hw==\"") && side.Contains("Play them all from the start together")
               && side.Contains("<dt>quick</dt>") && side.Contains("name=\"version\" value=\"v1\" checked> v1, chosen now") && side.Contains("name=\"saw\" value=\"E0001\"")
@@ -101,8 +108,8 @@ static partial class SelfCheck
               && verdicts.StartsWith("VERDICT 1\nBY: Tester    ON: ") && verdicts.Contains("\nCHOSE: stage/effects/v2\nSAW: E0001\nAS TYPED: The second is quicker. Keep the glow of the first.\n") && !verdicts.Contains("VERDICT 2")
               && Line("tree/stage/effects/spec.md", "CHOSEN") == "stage/effects/v2" && Line("tree/stage/effects/spec.md", "CHOSEN BY").StartsWith("Tester, ")
               && told.Contains("<h2>What you said of it</h2>") && told.Contains("chose stage/effects/v2.</span> The second is quicker. Keep the glow of the first.") && told.Contains("value=\"v2\" checked> v2, chosen now")
-              && listed.Contains("<h2>Looked at</h2>") && listed.IndexOf("<h2>Looked at</h2>", StringComparison.Ordinal) < listed.IndexOf("/looks/stage/effects", StringComparison.Ordinal)
-              && listed.Contains("Your last verdict") && Get("/now").Content.Contains("1 piece has pictures or recordings you have not given a verdict on") && Last("verdict 1: stage/effects/v2"),
+              && listed.Contains("<h2>Looked at</h2>") && listed.IndexOf("<h2>Looked at</h2>", StringComparison.Ordinal) < listed.IndexOf("/looks/stage/effects\"", StringComparison.Ordinal)
+              && listed.Contains("Your last verdict") && Get("/now").Content.Contains("2 pieces have pictures or recordings you have not given a verdict on") && Last("verdict 1: stage/effects/v2"),
             "the owner's verdict is kept in their own words beside the piece, the version they pick is chosen by hand, the piece no longer waits to be looked at, and nothing is recorded where they said nothing");
 
         // 61. A verdict that has the piece built again. It needs words, they reach whoever writes the spec again, and the
@@ -121,5 +128,62 @@ static partial class SelfCheck
               && task.Contains("WHAT THE OWNER SAID WHEN THEY LOOKED AT THIS PIECE") && first > 0 && task.IndexOf("chose stage/effects/v2 and had it built again: Sparks should fall, not fly.", StringComparison.Ordinal) > first,
             "a verdict can have the piece built again: it needs the owner's words, they reach whoever writes its spec again, a piece that already waits is not sent back twice, " +
             "and the next builder is given every verdict, the oldest first");
+
+        // 62. The looks seat. Nobody holds it unless roles.md says so. A model that holds it is called for each chosen piece
+        // with pictures nobody gave a verdict on, and is given the rubric, the versions and the pictures by their paths.
+        bool unheld = Flow.Ready(D(), new List<string>()).All(j => j.Role != Looks.Seat) && Get("/looks").Content.Contains("You, and nobody in your place.");
+        File.AppendAllText(D().Rel("roles.md"), "looks: s-opus\n");
+        var due = Flow.Ready(D(), new List<string>()).Where(j => j.Role == Looks.Seat).Select(j => $"{j.Target} {j.Model}").OrderBy(x => x, StringComparer.Ordinal).ToList();
+        string marksDir = D().NewCallDir(Looks.Seat, "tree/stage/marks", "s-opus");
+        string looksTask = Roles.Prepare(D(), new Job(Looks.Seat, "tree/stage/marks", "s-opus"), marksDir).Message;
+        string refused = "";
+        try { Roles.Prepare(D(), new Job(Looks.Seat, "tree/stage/effects", "s-opus"), D().NewCallDir(Looks.Seat, "tree/stage/effects", "s-opus")); } catch (EspalierError e) { refused = e.Message; }
+        var many = Looks.ToLookAt(D(), D().FindNode("tree")!, new() { ("E0009", Enumerable.Range(1, 100).Select(i => $"{i}.png").ToList()) }).Split('\n');
+        Check(unheld && string.Join("; ", due) == "tree s-opus; tree/stage/marks s-opus" && many.Length == Looks.MostGiven + 2 && many[1].Contains("It holds 100 single pictures. These 40 are an even share")
+              && many[2].EndsWith("/E0009/1.png") && many[^1].EndsWith("/E0009/100.png") && Get("/looks").Content.Contains("You, and <b>s-opus</b> in your place")
+              && looksTask.Contains("rubric.md, how the owner wants the application to look and feel") && looksTask.Contains("Go through it quality by quality") && looksTask.Contains("VERSION stage/marks/v1, the one chosen now")
+              && looksTask.Contains("/evidence/E0003/marks-v2.png") && looksTask.Contains("A recording, drop-v2.frames: 2 pictures in order.") && looksTask.Contains("It can be built again from what you say, once.")
+              && looksTask.Contains("You write no files.") && T.ReadText(Path.Combine(marksDir, Looks.GivenFile)).Trim() == "E0003" && refused.Contains("has no pictures or recordings that wait for a verdict"),
+            "nobody holds the looks seat unless roles.md says so; a model that holds it is called for each chosen piece with pictures nobody gave a verdict on, and is given the rubric, the versions and each picture by its path, " +
+            "or an even share of them where a trial left more than one call can look at");
+
+        // 63. What the model said becomes a verdict marked as its own. The version it picks is chosen, a piece with no parts
+        // is built again once and no more, and for a piece made of others its words are kept for the owner.
+        string Reply(string chose, string again) => $"QUALITY: quick | v2 | the mark is down by the second picture\nCHOOSE: {chose}\nBUILD AGAIN: {again}\nWHY: The second lands sooner.\nSURE: medium\n";
+        string took = Roles.Apply(D(), new Job(Looks.Seat, "tree/stage/marks", "s-opus"), Reply("stage/marks/v2", "Make the mark twice as thick."), marksDir);
+        string marks = Text("tree/stage/marks/verdicts.md"), marksPage = Get("/looks/stage/marks").Content, sorted = Get("/looks").Content;
+        bool sentBack = Line("tree/stage/marks/spec.md", "STATE") == "bound" && Line("tree/stage/marks/spec.md", "CHOSEN BY").StartsWith("looks (s-opus), ")
+                        && Line("tree/stage/marks/versions/v2/version.md", "SUPERSEDED") == "how it looks was sent back by looks (s-opus)";
+        string mend = Roles.Prepare(D(), new Job("builder", "tree/stage/marks", "s-opus", "v3"), D().NewCallDir("builder", "tree/stage/marks", "s-opus")).Message;
+        // It was built again and compared, with new pictures. The model looks once more, and may not send it back a second time.
+        W("tree/stage/marks/versions/v3/version.md", "VERSION: stage/marks/v3", "BUILT BY: s-opus", "RAN: it marked");
+        var spec = T.Read(D().Rel("tree/stage/marks/spec.md"));
+        T.Set(spec, "STATE", "chosen"); T.Set(spec, "CHOSEN", "stage/marks/v3"); T.Set(spec, "EVIDENCE", "E0004");
+        T.Write(D().Rel("tree/stage/marks/spec.md"), spec);
+        Bytes("evidence/E0004/marks-v3.png", 63);
+        string secondDir = D().NewCallDir(Looks.Seat, "tree/stage/marks", "s-opus");
+        string secondTask = Roles.Prepare(D(), new Job(Looks.Seat, "tree/stage/marks", "s-opus"), secondDir).Message;
+        string second = Roles.Apply(D(), new Job(Looks.Seat, "tree/stage/marks", "s-opus"), Reply("v3", "Thicker still."), secondDir);
+        // The application is made of other pieces, so nothing is built again from what is said of it.
+        string wholeDir = D().NewCallDir(Looks.Seat, "tree", "s-opus");
+        string wholeTask = Roles.Prepare(D(), new Job(Looks.Seat, "tree", "s-opus"), wholeDir).Message;
+        string wholeTook = Roles.Apply(D(), new Job(Looks.Seat, "tree", "s-opus"), Reply("NONE", "Give the board more room."), wholeDir);
+        string bad = Roles.Apply(D(), new Job(Looks.Seat, "tree", "s-opus"), "CHOOSE: looked/v1\n", D().NewCallDir(Looks.Seat, "tree", "s-opus"));
+        // The owner's own verdict moves the piece from what a model looked at to what they looked at.
+        string before63 = Get("/looks").Content;
+        Post("/verdict", ("piece", "tree"), ("version", "v1"), ("words", "It is fine as it is."), ("saw", "E0002"));
+        string after63 = Get("/looks").Content;
+        Check(took == "ok (chose stage/marks/v2, and had it built again)" && marks.StartsWith("VERDICT 1\nBY: looks (s-opus)    ON: ")
+              && marks.Contains("\nCHOSE: stage/marks/v2\nBUILD AGAIN: yes\nSAW: E0003\nCALL: ") && marks.Contains("\nSURE: medium\nAS TYPED: The second lands sooner. To be different: Make the mark twice as thick.\n") && sentBack
+              && marksPage.Contains("s-opus, looking in your place (<a href=\"/calls/") && marksPage.Contains("<h2>What was said of it</h2>") && sorted.Contains("<h2>Looked at in your place, not by you</h2>")
+              && mend.Contains("a model looking in their place (looks (s-opus)), chose stage/marks/v2 and had it built again: The second lands sooner. To be different: Make the mark twice as thick.")
+              && secondTask.Contains("It was built again for how it looks once already.") && second == "ok (kept stage/marks/v3, and left what it would change to the owner)"
+              && Line("tree/stage/marks/spec.md", "STATE") == "chosen" && Text("tree/stage/marks/verdicts.md").Contains("To be different: Thicker still. It was built again for how it looks once already, so this is for the owner.")
+              && wholeTask.Contains("This piece is made of other pieces.") && wholeTook == "ok (chose none, and left what it would change to the owner)" && Line("tree/spec.md", "STATE") == "chosen"
+              && Text("tree/verdicts.md").Contains("\nCHOSE: NONE\nSAW: E0002\n") && bad.StartsWith("unusable: no CHOOSE line or no WHY line")
+              && Flow.Ready(D(), new List<string>()).All(j => j.Role != Looks.Seat) && before63.Contains("in your place, not by you</h2>\n<ul><li><a href=\"/looks/tree\">")
+              && after63.IndexOf("<h2>Looked at</h2>", StringComparison.Ordinal) is > 0 and var mine63 && after63.IndexOf("href=\"/looks/tree\"", StringComparison.Ordinal) > mine63,
+            "what a model in the looks seat said is a verdict marked as its own: the version it picks is chosen, a piece with no parts is built again once and its builder is given the words, " +
+            "a second time and a piece made of others are left to the owner, and the owner's own verdict stands above it");
     }
 }

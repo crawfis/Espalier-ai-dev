@@ -16,7 +16,7 @@ record Job(string Role, string Target, string Model, string Variant = "")
 /// </summary>
 static class Flow
 {
-    public static readonly string[] NeedTools = { "cataloger", "surveyor", "outfitter", "binder", "question-writer", "comparer", "examiner", "follow-up", "repair" };
+    public static readonly string[] NeedTools = { "cataloger", "surveyor", "outfitter", "binder", "question-writer", "comparer", "examiner", "follow-up", "repair", Looks.Seat };
 
     /// <summary>
     /// Tries of this call that came to nothing since it last worked. A call that could not run at
@@ -1101,7 +1101,7 @@ static class Flow
         if (was == full && n.State == "chosen") return $"{full} is already the chosen version of {n.Piece}.";
         Choose(a, n, full);
         // The owner chose where the stand-in had said what is done: what it said is kept for the record it is shown.
-        if (!StandInWork.IsStandIn(by)) StandInWork.Overtaken(n.L);
+        if (!StandInWork.IsStandIn(by) && !Looks.IsModel(by)) StandInWork.Overtaken(n.L);
         n.Set("CHOSEN BY", $"{by}, {DateTime.Now:yyyy-MM-dd}");
         int again = was != null && was != full ? RebuildUsers(a, n, $"{n.Piece} was chosen again by hand") : 0;
         return $"{full} is now the chosen version of {n.Piece}." + (again > 0 ? $" Built again, since they were built on {was}: {again} {(again == 1 ? "piece" : "pieces")}." : "");
@@ -1839,6 +1839,8 @@ static class Flow
             // A builder of a piece that uses it reported a fault in its chosen version: the comparer builds and
             // runs that version with the report in hand. It stays chosen meanwhile, so nothing built on it moves.
             if (n.State == "chosen" && !n.IsAlt && Reports(n).Count > 0) { Add("comparer", n.Key, First("comparer")); continue; }
+            // A model holds the looks seat, and the piece has pictures nobody has given a verdict on: it looks at them in the owner's place.
+            if (n.State == "chosen" && !n.IsAlt && Looks.Holder(a) is { } looker && Looks.Due(a, n).Count > 0) Add(Looks.Seat, n.Key, looker);
             if (n.State == "draft")
             {
                 // A system is not split while a walk-through traced through it waits for a person. No other system waits for it.

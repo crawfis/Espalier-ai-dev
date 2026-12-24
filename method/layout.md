@@ -296,7 +296,7 @@ RESTS ON: <point id> : <the rule it relies on>
 LEAVES OPEN: <what versions are free to differ in>
 SETS: <number> versions : <why>
 CHOSEN: <version path>                   kept by Espalier
-CHOSEN BY: <who>, <date>                 kept by Espalier, only where the owner chose it by hand, or the stand-in for them
+CHOSEN BY: <who>, <date>                 kept by Espalier, only where the owner chose it by hand, or the stand-in or the looks seat for them
 ASKED: <time>                            kept by Espalier: when its comparisons ran out and it began to wait for a person
 PUT TO OWNER: <why>                      the stand-in left it to the owner
 STAND-IN SAID: <choose <version>, or build again> | <why> | <from> | <sure> | <who>, <date>
@@ -384,14 +384,17 @@ what the owner said after looking at the pictures and recordings of the piece's 
 
 ```
 VERDICT 1
-BY: Roger    ON: 2026-12-24 15:10
+BY: Roger    ON: 2026-12-24 15:10          or looks (<model>), where a model holds the looks seat
 CHOSE: stage/effects/v2                  the version chosen when they had said it, or NONE
 BUILD AGAIN: yes                         only where they had the piece built again
 SAW: E0121                               the evidence whose pictures they were shown
+CALL: <call folder>                      on a model's verdict: the call that gave it
+SURE: high | medium | low                on a model's verdict
 AS TYPED: <their words>
 ```
 
-The piece's next builder is given every verdict. Nothing waits for one.
+The piece's next builder is given every verdict. Nothing waits for one. A model gives one
+only where `roles.md` has a `looks:` line that names it. The owner's own stands above it.
 
 ### points/
 

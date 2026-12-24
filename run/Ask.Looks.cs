@@ -32,6 +32,8 @@ static partial class Ask
                     string tried = label is "EXAMINED" or "TRIED" && Regex.Match(line, @"/(v\d+)\s") is { Success: true } v ? v.Groups[1].Value : "";
                     if (!found.Any(f => f.Id == m.Value)) found.Add((m.Value, tried));
                 }
+        // What a verdict was given on stays to be looked at, beside what was built since.
+        foreach (string id in Looks.Verdicts(n).SelectMany(v => v.Saw).Where(id => !found.Any(f => f.Id == id))) found.Add((id, ""));
         return found.OrderByDescending(f => f.Id, StringComparer.Ordinal).ToList();
     }
 
@@ -60,21 +62,23 @@ static partial class Ask
         return found;
     }
 
-    /// <summary>Whether a piece has something to look at that its owner has given no verdict on yet.</summary>
-    static bool LooksWait(Node n, List<Shot> shots) =>
-        shots.Count > 0 && shots.Select(s => s.Id).Distinct().Except(Looks.Verdicts(n).LastOrDefault()?.Saw ?? new()).Any();
-
-    /// <summary>The pieces that have pictures or recordings, with whether each still waits for a verdict.</summary>
-    static List<(Node Piece, List<Shot> Shots, bool Waits)> LooksOf(App a) =>
+    /// <summary>The pieces that have pictures or recordings, with where each stands: "new", "model" where only a model gave a verdict, or "seen".</summary>
+    static List<(Node Piece, List<Shot> Shots, string Stands)> LooksOf(App a) =>
         a.Nodes().Where(n => !n.IsAlt).Select(n => (Piece: n, Shots: Shots(a, n))).Where(x => x.Shots.Count > 0)
-            .Select(x => (x.Piece, x.Shots, LooksWait(x.Piece, x.Shots))).ToList();
+            .Select(x => (x.Piece, x.Shots, Looks.Stands(a, x.Piece) is { Length: > 0 } stands ? stands : "seen")).ToList();
 
-    /// <summary>A line for another view that says how many pieces wait to be looked at, or nothing where none does.</summary>
+    /// <summary>A line for another view that says how many pieces the owner has given no verdict on, or nothing where there is none.</summary>
     static string LooksLine(App a)
     {
-        int n = LooksOf(a).Count(x => x.Waits);
-        return n == 0 ? "" : $"<a href=\"/looks\">{(n == 1 ? "1 piece has" : n + " pieces have")} pictures or recordings you have not given a verdict on</a>";
+        var all = LooksOf(a);
+        int n = all.Count(x => x.Stands != "seen"), model = all.Count(x => x.Stands == "model");
+        return n == 0 ? "" : $"<a href=\"/looks\">{(n == 1 ? "1 piece has" : n + " pieces have")} pictures or recordings you have not given a verdict on</a>" +
+                             (model > 0 ? $", {(model == n ? (n == 1 ? "and a model looked at it" : "and a model looked at all of them") : $"{model} of which a model looked at")} in your place" : "");
     }
+
+    /// <summary>Who gave a verdict, as the owner reads it: themselves by name, or the model that looked in their place.</summary>
+    static string VerdictBy(Looks.Verdict v) => v.ByModel
+        ? $"{E(v.By[(Looks.Seat.Length + 2)..].TrimEnd(')'))}, looking in your place{(v.Call.Length > 0 ? $" (<a href=\"/calls/{E(v.Call)}\">what it saw</a>)" : "")}" : E(v.By);
 
     static string LookPath(Node n) => n.Key == "tree" ? "tree" : n.Piece;
 
@@ -102,20 +106,27 @@ static partial class Ask
                   $"<span class=\"hint\">They are kept in <code>{E(a.Rel(Looks.RubricFile))}</code>. A quality is something to build toward, and never a fault a role can name.</span></form></details>\n</section>\n");
 
         var all = LooksOf(a);
-        string Row((Node Piece, List<Shot> Shots, bool Waits) x)
+        string Row((Node Piece, List<Shot> Shots, string Stands) x)
         {
             int films = x.Shots.Count(s => s.Film != null), stills = x.Shots.Count - films;
             var versions = x.Shots.Select(s => s.Version).Where(v => v.Length > 0).Distinct().ToList();
             var last = Looks.Verdicts(x.Piece).LastOrDefault();
             string has = string.Join(", ", new[] { films > 0 ? Count(films, "recording") : "", stills > 0 ? Count(stills, "picture") : "", versions.Count > 1 ? $"{versions.Count} versions" : "" }.Where(s => s.Length > 0));
             return $"<li><a href=\"/looks/{E(LookPath(x.Piece))}\">{E(x.Piece.Key == "tree" ? a.Name : x.Piece.Piece)}</a> <span class=\"hint\">{E(has)}" +
-                   (last != null ? $". Your last verdict, {E(last.On)}: {E(Short(last.Words.Length > 0 ? last.Words : "chose " + last.Chose, 120))}" : "") + "</span></li>";
+                   (last != null ? $". {(last.ByModel ? "The last verdict, by " + VerdictBy(last) : "Your last verdict")}, {E(last.On)}: {E(Short(last.Words.Length > 0 ? last.Words : "chose " + last.Chose, 160))}" : "") + "</span></li>";
         }
-        var waits = all.Where(x => x.Waits).ToList();
-        var seen = all.Where(x => !x.Waits).ToList();
+        var waits = all.Where(x => x.Stands == "new").ToList();
+        var byModel = all.Where(x => x.Stands == "model").ToList();
+        var seen = all.Where(x => x.Stands == "seen").ToList();
+        var holder = Looks.Holder(a);
+        sb.Append("<section class=\"card wide\"><h2>Who looks</h2>\n" + (holder != null
+            ? $"<p>You, and <b>{E(holder.Name)}</b> in your place: it looks at each piece once it is chosen, picks a version, and can have a piece built again once. What you say yourself stands above it. " +
+              "<a href=\"/files/roles\">Change it</a>, on the line <code>looks:</code>.</p>\n"
+            : "<p>You, and nobody in your place. To have a model look as well, give it the looks seat: add a line such as <code>looks: &lt;a model&gt;</code> under <a href=\"/files/roles\">Files, Roles</a>.</p>\n") + "</section>\n");
         sb.Append("<section class=\"card wide\"><h2>To look at</h2>\n" + (waits.Count > 0 ? $"<ul>{string.Join("", waits.Select(Row))}</ul>\n"
-            : all.Count > 0 ? "<p>Nothing new. You have given a verdict on everything that has pictures.</p>\n"
+            : all.Count > 0 ? "<p>Nothing new. Everything that has pictures has a verdict.</p>\n"
             : "<p>Nothing has pictures or recordings yet. A comparison takes them of each version of a piece that draws something, and a trial takes them of the application, where the pack says how a screen is looked at.</p>\n") + "</section>\n");
+        if (byModel.Count > 0) sb.Append($"<section class=\"card wide\"><h2>Looked at in your place, not by you</h2>\n<ul>{string.Join("", byModel.Select(Row))}</ul>\n</section>\n");
         if (seen.Count > 0) sb.Append($"<section class=\"card wide\"><h2>Looked at</h2>\n<ul>{string.Join("", seen.Select(Row))}</ul>\n</section>\n");
         sb.Append("</div>\n");
         return Shell(a, r, "", "How it looks", sb.ToString(), said, problem);
@@ -172,10 +183,10 @@ static partial class Ask
         // ---- what the owner said before, and what they say now ----
         var verdicts = Looks.Verdicts(n);
         if (verdicts.Count > 0)
-            sb.Append("<h2>What you said of it</h2>\n<ul class=\"check\">" + string.Join("", Enumerable.Reverse(verdicts).Select(v =>
-                $"<li><span class=\"hint\">{E(v.On)}, {E(v.By)}: {(v.Chose.Length > 0 ? "chose " + E(v.Chose) : "chose none")}{(v.Again ? ", and had it built again" : "")}.</span> {E(v.Words)}</li>")) + "</ul>\n");
+            sb.Append($"<h2>{(verdicts.Any(v => v.ByModel) ? "What was said of it" : "What you said of it")}</h2>\n<ul class=\"check\">" + string.Join("", Enumerable.Reverse(verdicts).Select(v =>
+                $"<li><span class=\"hint\">{E(v.On)}, {VerdictBy(v)}: {(v.Chose.Length > 0 ? "chose " + E(v.Chose) : "chose none")}{(v.Again ? ", and had it built again" : "")}.</span> {E(v.Words)}</li>")) + "</ul>\n");
         var live = versions.Where(v => T.Get(v.Value, "SUPERSEDED") == null).Select(v => v.Key).OrderBy(Node.VersionNumber).ToList();
-        sb.Append($"<section class=\"card wide\"><h2>Your verdict</h2>\n<form method=\"post\" action=\"/verdict\">{Hidden(token, ("piece", n.Key), ("saw", string.Join(" ", shots.Select(s => s.Id).Distinct())))}\n");
+        sb.Append($"<section class=\"card wide\"><h2>Your verdict</h2>\n<form method=\"post\" action=\"/verdict\">{Hidden(token, ("piece", n.Key), ("saw", string.Join(" ", Looks.Pictured(a, n).Select(p => p.Id))))}\n");
         if (n.State != "stale" && live.Count > 0)
             sb.Append("<p>" + string.Join(" ", live.Select(v =>
                 $"<label><input type=\"radio\" name=\"version\" value=\"{E(v)}\"{(n.Chosen == $"{n.Piece}/{v}" ? " checked" : "")}> {E(v)}{(n.Chosen == $"{n.Piece}/{v}" ? ", chosen now" : "")}</label>")) + "</p>\n" +

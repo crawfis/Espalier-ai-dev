@@ -447,6 +447,7 @@ static partial class Ask
         "overseer" => "looking the questions over together",
         "outfitter" => "choosing what the application is built with",
         "examiner" => "trying the assembled application",
+        Looks.Seat => $"looking at how {c.Target} came out, in your place",
         "triage" => "weighing what was found",
         "architect" => "setting the layers and what each system offers",
         "follow-up" => "looking at a request again",

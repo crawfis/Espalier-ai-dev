@@ -485,8 +485,18 @@ link to. It has three parts.
   another version has what was built on the old one built again.
 
 Nothing waits for a verdict. A piece is built on as it was chosen, and **Now** says how
-many pieces have pictures you have not looked at. No model gives a verdict for you,
-also while you are away.
+many pieces have pictures you have not looked at.
+
+**A model can look in your place.** No model gives a verdict unless you give one the
+seat: add a line such as `looks: claude-opus` under **Files**, **Roles**. It needs a
+model that opens pictures and has tools. It is then called once for each chosen piece
+that has pictures nobody gave a verdict on, and again when new pictures are taken of the
+piece. It says for each quality of your rubric what the pictures show, and picks a
+version, which is chosen as if by hand. It can have a piece with no parts built again,
+once. Anything more, and whatever it would change in the application as a whole, it
+leaves to you in words. The page marks its verdicts as a model's, with a link to what
+it saw, and lists those pieces apart from the ones you looked at. Your own verdict
+stands above it. Take the line out to stop it.
 
 ## What else comes back to you
 

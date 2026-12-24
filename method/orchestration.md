@@ -102,6 +102,7 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | A point waiting for a person that the `ask` line in `roles.md` does not put to them, or that has waited longer than its `wait` line | stand-in, on the stand-in seat's first model or else the framer's | An answer as the owner would give it, with where it came from and how sure it is. It goes through the rows below as a person's answer does |
 | The stand-in's answer, sent back | stand-in, once more, with the objections | Its reply. Where a model still objects after it, or the stand-in was unsure, the point is put to the owner as well, unless `ask: nothing`. The answer is built on meanwhile |
 | An issue that is `asked`, that the `ask` line does not put to the owner or that has waited longer than the `wait` line | stand-in | `fix`, `later` or `drop`, done as when the owner says it, or a new wording of a rule the owner did not give. What it may not decide is put to the owner |
+| A chosen piece with pictures or recordings nobody gave a verdict on, where `roles.md` gives a model the `looks` seat | looks | A verdict marked as a model's: a version chosen as if by hand, and a piece with no parts built again, once |
 | A piece no version of which went forward after it was built again twice, by the same two lines | stand-in | One of its versions, chosen as if by hand, or the piece built again, once, with what to do differently |
 | Ten or more decided details and guesses the stand-in has not looked over, or any where nothing else is ready or running, and something on the owner's record | stand-in, one look at a time | Each one that goes against the record is overturned: a detail gets the stand-in's answer, and the piece a guess was made in has its spec read again. The rest are marked as looked over |
 | A person's answer, just typed | answer-writer | The rule as read, what was added, and whether the person left the choice open. What the answer said about more than its point goes into the description |
@@ -351,10 +352,10 @@ changing it, and add a new one there with its reason.
 | The platform, its pack and requests to it | 8, 13-19, 49, 51, 61, 63-65, 77, 126, 161, 168, 182, 183 |
 | The frame, what is asked, changing course | 20, 21, 28, 29, 32, 40-43, 47, 93, 95, 138 |
 | Answers, pushback, collisions, the look-over | 2-5, 23, 24, 27, 30, 31, 34-39, 96, 113 |
-| The stand-in, and what still reaches the owner | 132-137, 139-145, 160 |
+| The stand-in, and what still reaches the owner | 132-137, 139-145, 160, 193 |
 | Architecture and outfit | 57-60, 62, 73-76, 82-84, 87, 89, 91, 92, 94, 102, 119 |
 | Specs, order of building, mending, versions, `src` | 7, 52-55, 66, 78, 79, 98-100, 103, 110, 120, 127-129, 131, 154, 157, 162, 192 |
-| Trying, issues and triage | 72, 90, 104-106, 108, 109, 114, 121, 155, 165, 189, 192 |
+| Trying, issues and triage | 72, 90, 104-106, 108, 109, 114, 121, 155, 165, 189, 192, 193 |
 | How fast, how big, how many | 115-118, 163, 166 |
 | Keeping, publishing, git | 107, 130, 156, 158, 175, 177, 181 |
 | Runs that go on by themselves | 25, 44, 111, 146-150, 153, 176, 178, 179, 190 |

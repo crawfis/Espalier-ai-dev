@@ -16,7 +16,7 @@ static class Roles
     {
         "cataloger", "framer", "surveyor", "decomposer", "binder", "question-writer", "pushback", "collision",
         "answer-writer", "overseer", "outfitter", "architect", "builder", "comparer", "examiner", "triage", "follow-up", "repair",
-        Flow.StandInName,
+        Flow.StandInName, Looks.Seat,
     };
 
     public static string RoleText(App a, string role)
@@ -705,6 +705,26 @@ static class Roles
                 break;
             }
 
+            case Looks.Seat:
+            {
+                var n = Need();
+                var due = Looks.Due(a, n);
+                if (due.Count == 0) throw new EspalierError($"{n.Piece} has no pictures or recordings that wait for a verdict. A piece is looked at once it is chosen.");
+                T.Write(Path.Combine(callDir, Looks.GivenFile), due.Select(d => d.Id));
+                Give("description.md", "what the owner wants, in their own words");
+                if (Looks.HasRubric(a)) Rubric("Go through it quality by quality");
+                else head.Add("NO RUBRIC is written. Go by what the owner says in description.md of how it should look and feel, and say in WHY that no rubric was there.");
+                Give($"{n.Key}/spec.md", "THE PIECE: what it is for, what it offers, and what it leaves open");
+                foreach (var v in n.Live()) Give($"{n.Key}/versions/{v.Name}/version.md", $"VERSION {n.Piece}/{v.Name}{(n.Chosen == $"{n.Piece}/{v.Name}" ? ", the one chosen now" : "")}");
+                if (Looks.ForBuilder(n) is { Length: > 0 } before) Body("verdicts given on this piece before, the oldest first. What the owner said themselves outweighs anything you see", before);
+                Body("what to look at", Looks.ToLookAt(a, n, due) + "\n" +
+                    "A file whose name holds a version, such as board-v2.png or burst-v2.frames, shows that version. One that names none shows the version that was tried.\n" +
+                    (a.Nodes().Any(k => k.ParentKey == n.Key && !k.IsAlt) ? "This piece is made of other pieces. Nothing is built again from what you say of it: reply BUILD AGAIN: NO, and put what you would change in WHY."
+                        : Looks.Verdicts(n).Count(v => v.ByModel && v.Again) >= Looks.MostAgain ? "It was built again for how it looks once already. It is not built again a second time: what you would change is kept for the owner."
+                        : "It can be built again from what you say, once."));
+                break;
+            }
+
             case "follow-up":
             {
                 Reach(code: false);
@@ -877,7 +897,7 @@ static class Roles
                     .Append(string.Join("\n", toRead)).Append('\n');
         }
         text.Append('\n').Append(sb);
-        if (files && job.Role == "triage")
+        if (files && job.Role is "triage" or Looks.Seat)
             text.Append("You write no files. Your reply is only the labeled lines your role lists.\n");
         else if (files && !ownRules)
         {
@@ -2010,6 +2030,9 @@ static class Roles
                 p.SaveAnswers();
                 return result;
             }
+
+            case Looks.Seat:
+                return Looks.Took(a, job, rest, callDir) + extra;
 
             case Flow.StandInName when StandInWork.Takes(job):
                 return StandInWork.Took(a, job, rest, callDir) + extra;

@@ -2822,6 +2822,10 @@ static partial class SelfCheck
         W39("evidence/E0001/evidence.md", "# What was run", "- Walls were drawn", "  on all three floors.");
         W39("evidence/E0001/out/page.html", "<script>alert(1)</script>");
         File.WriteAllBytes(Path.Combine(dir39, "evidence", "E0001", "out", "shot.png"), new byte[] { 1, 2, 3 });
+        // Something that moved, recorded as three pictures 80 ms apart, numbered without zeros, and once as one file.
+        W39("evidence/E0001/out/burst-v2.frames/frames.md", "SHOWS: Sparks leave a `square` and fade.", "EVERY: 80 ms");
+        foreach (int n in new[] { 9, 10, 2 }) File.WriteAllBytes(Path.Combine(dir39, "evidence", "E0001", "out", "burst-v2.frames", $"{n}.png"), new[] { (byte)n });
+        File.WriteAllBytes(Path.Combine(dir39, "evidence", "E0001", "flight.webm"), new byte[] { 4, 5, 6 });
         W39("issues/I0001.md", "ISSUE: I0001", "ABOUT: A door has a gap.", "FOUND BY: examiner on eighth", "ON: doors", "SEEN ON: eighth/v1", "EVIDENCE: E0001", "WEIGHT: serious", "TO FIX: Close `it`.", "STATE: asked", $"{StandInWork.Put}: it had it fixed once");
         W39("issues/I0002.md", "ISSUE: I0002", "ABOUT: A door creaks.", "FOUND BY: examiner on eighth", "ON: doors", "WEIGHT: serious", "STATE: asked");
         W39("issues/I0003.md", "ISSUE: I0003", "ABOUT: A door is dull.", "FOUND BY: examiner on eighth", "ON: doors", "WEIGHT: minor", "RANK: 1", "STATE: later");
@@ -2860,6 +2864,16 @@ static partial class SelfCheck
               && evidence39.Contains("Walls were drawn on all three floors.") && evidence39.Contains("href=\"/evidence/E0001/out/page.html\"") && html39.Contains("&lt;script&gt;alert(1)") && !html39.Contains("<script>alert(1)")
               && shot39.Contains("data:image/png;base64,AQID") && outside39.Contains("There is no file") && !outside39.Contains("PACK: ../pack"),
             "a search for an id, a piece or a version goes straight to it, and one for words finds what has them all; evidence shows its record and its files, a page among them as text, and no file outside its folder");
+        // The pictures 2, 9 and 10 hold those numbers as their one byte: Ag==, CQ== and Cg== in the page.
+        string film39 = Get39("/evidence/E0001/flight.webm").Content, all39 = Get39("/recordings").Content;
+        int two39 = evidence39.IndexOf("base64,Ag==", StringComparison.Ordinal), nine39 = evidence39.IndexOf("base64,CQ==", StringComparison.Ordinal), ten39 = evidence39.IndexOf("base64,Cg==", StringComparison.Ordinal);
+        Check(evidence39.Contains("<h2>What was recorded</h2>") && evidence39.Contains("<b>burst-v2</b> Sparks leave a `square` and fade.") && evidence39.Contains("3 pictures, 80 ms apart, 0.2 seconds")
+              && evidence39.Contains("--n:3;animation-duration:240ms;animation-timing-function:steps(3)") && two39 > 0 && two39 < nine39 && nine39 < ten39
+              && evidence39.Contains("<li>out/burst-v2.frames, 3 pictures, played above</li>") && !evidence39.Contains("<li><a href=\"/evidence/E0001/out/burst-v2.frames/")
+              && evidence39.Contains("href=\"/evidence/E0001/out/burst-v2.frames/10.png\">3</a>") && evidence39.Contains("<video class=\"shot\" controls loop muted autoplay playsinline src=\"data:video/webm;base64,BAUG\"")
+              && film39.Contains("data:video/webm;base64,BAUG") && walls39.Contains("(2 recordings)") && Get39("/I0001").Content.Contains("<h2>What was recorded</h2>")
+              && all39.Contains("<h1>Recordings</h1>") && all39.Contains("href=\"/evidence/E0001\"") && all39.Contains("class=\"strip\"") && all39.Contains("What was run"),
+            "what was recorded of something that moves is played with the evidence, on the issue it was found with and on a page of all recordings: a folder of numbered pictures in the order of their numbers, and a file of moving pictures; the piece says how many there are");
         Check(All39() == was39, "the pieces, the history, the search and the evidence write nothing");
 
         // Issues. The two the stand-in has put to the owner wait. The one it decides itself does not, though the owner may.

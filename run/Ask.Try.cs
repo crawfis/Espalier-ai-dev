@@ -89,7 +89,8 @@ static partial class Ask
                   $"<details class=\"again\"><summary>Report an issue you found</summary>\n{ReportForm(token, "", "")}</details>\n");
         string examined = T.Get(a.FindNode("tree")!.L, "EXAMINED") ?? "";
         if (examined.StartsWith($"{a.FindNode("tree")!.Piece}/{name} ") && Regex.Match(examined, @"\bE\d{4}\b") is { Success: true } e)
-            sb.Append($"<p class=\"hint\">The examiner tried it before you: <a href=\"/evidence/{e.Value}\">what it ran and what came out</a>.</p>\n");
+            sb.Append($"<p class=\"hint\">The examiner tried it before you: <a href=\"/evidence/{e.Value}\">what it ran and what came out</a>{E(RecordedCount(a, e.Value))}. " +
+                      "<a href=\"/recordings\">Everything that was recorded of things that move</a>.</p>\n");
         sb.Append("</section>\n");
         return Shell(a, r, "try", "Try it", sb.ToString(), said, problem);
     }

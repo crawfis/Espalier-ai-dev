@@ -348,9 +348,9 @@ changing it, and add a new one there with its reason.
 | The stand-in, and what still reaches the owner | 132-137, 139-145, 160 |
 | Architecture and outfit | 57-60, 62, 73-76, 82-84, 87, 89, 91, 92, 94, 102, 119 |
 | Specs, order of building, mending, versions, `src` | 7, 52-55, 66, 78, 79, 98-100, 103, 110, 120, 127-129, 131, 154, 157, 162 |
-| Trying, issues and triage | 72, 90, 104-106, 108, 109, 114, 121, 155, 165 |
+| Trying, issues and triage | 72, 90, 104-106, 108, 109, 114, 121, 155, 165, 189 |
 | How fast, how big, how many | 115-118, 163, 166 |
 | Keeping, publishing, git | 107, 130, 156, 158, 175, 177, 181 |
 | Runs that go on by themselves | 25, 44, 111, 146-150, 153, 176, 178, 179 |
 | The documents themselves | 185, 186 |
-| The page and the board | 26, 33, 38, 39, 46, 48, 124, 125, 151, 152, 169-174, 180, 187 |
+| The page and the board | 26, 33, 38, 39, 46, 48, 124, 125, 151, 152, 169-174, 180, 187, 189 |

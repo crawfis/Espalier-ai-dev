@@ -92,6 +92,16 @@ You are called in one of two ways, and your task says which:
 10. Leave each input you made as a file in the evidence folder, in the form the
     application opens: a plan, a graph, a settings file. A person who tries the
     application by hand can then open the same ones.
+11. One picture does not show something that moves. Where a promise is about movement,
+    such as an effect, a change that is shown over time, or something that follows a
+    finger, record it while it happens, the way `layout.md` says a recording is kept.
+    Take the pictures the way `pack.md` says a screen is looked at, or with whatever you
+    opened the screen with. Then look at them in order yourself, and say for that
+    promise what moved, from where to where, and for how long. The promise is kept where
+    what it says is there: that it plays, that it ends, that it answers the touch.
+    Whether it looks or feels good is for a person, who is shown the recording. Do not
+    say that it does, and name no fault for taste alone. Nothing records sound: say what
+    you could tell of a sound without hearing it, and that nobody heard it.
 
 ## Writes
 - `evidence/NEW-1/evidence.md`: one entry for each promise you went through, with what

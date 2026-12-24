@@ -37,7 +37,7 @@ static partial class Ask
             var holds = Persistent.OnPeople(a).Where(y => y.Holds).ToList();
             sb.Append($"<p class=\"hint\">{(holds.Count == 0 ? "Nothing is held up by any of it. What was proposed is built on, or your answer as it was read." : $"Something waits for {Linked(a, E(Persistent.Ids(holds)))}. Nothing is held up by the rest.")}</p>\n");
         }
-        if (Building(a, r).Do == "pause") sb.Append($"<p class=\"hint\">While you are away, {E(Deciding(a))}. <a href=\"/running#who\">Change who decides</a></p>\n");
+        if (Building(a, r).Do is "pause" or "resume") sb.Append($"<p class=\"hint\">While you are away, {E(Deciding(a))}. <a href=\"/running#who\">Change who decides</a></p>\n");
         sb.Append("<p class=\"hint\" id=\"notice\" hidden><button type=\"button\" class=\"quiet\"></button><span class=\"why\"></span></p>\n</section>\n");
 
         // What was decided without the person. Nothing waits on it, and the most rested on comes first.
@@ -72,7 +72,7 @@ static partial class Ask
         // Whether it is being built, and the switch for it, are at the top of every page. Here is only what that means for the list below.
         sb.Append("<section class=\"card\"><h2>Running</h2>\n" + (running.Count == 0 ? "<p>Nothing is running.</p>\n"
             : "<ul>" + string.Join("", running.Select(c => $"<li><a href=\"/calls/{E(c.Folder)}\">{E(c.Role)} on {E(c.Target)}</a> <span class=\"hint\">{E(c.Model)} · {Since(c.Started)}</span></li>")) + "</ul>\n") +
-            (Building(a, r).Kind == "off" ? "<p class=\"hint\">Only your questions and answers are worked on until you start building.</p>\n" : Going(a) is { } going ? $"<p class=\"hint\">{going}</p>\n" : "") +
+            (Building(a, r).Kind == "off" ? "<p class=\"hint\">Only your questions and answers are worked on until you start building.</p>\n" : Going(a, r) is { } going ? $"<p class=\"hint\">{going}</p>\n" : "") +
             "<p class=\"hint\"><a href=\"/running\">What is ready next</a></p>\n</section>\n");
 
         var busy = RunningOf(calls);

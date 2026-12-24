@@ -261,8 +261,10 @@ static class Scheduler
             keep.Log = log = tee!;
             log.WriteLine($"  note    A persistent run began. With nothing to do it rests, and uses no model. ask: {a.Asks}{(a.Wait is { } w ? $", wait: {w.TotalHours:0.##}h" : "")}. To end it: espalier stop");
         }
-        // A stop that was asked for is for the run that was going then, not for this one.
+        // A stop or a pause that was asked for is for the run that was going then, not for this one.
         if (!dry && heedStop && File.Exists(a.Rel(StopFile))) File.Delete(a.Rel(StopFile));
+        if (keep != null) File.Delete(a.Rel(Persistent.PauseFile));
+        var asked = only;
         if (!dry)
             using (a.Lock())
                 if (MarkStopped(a) is > 0 and var cut)
@@ -317,6 +319,14 @@ static class Scheduler
                 List<Point> interrupts;
                 using (a.Lock())
                 {
+                    if (keep != null)
+                    {
+                        var was = keep.Paused;
+                        if (keep.LookPaused() is { } at && at != was)
+                            log.WriteLine($"  note    Paused until {at:yyyy-MM-dd HH:mm}, as asked. Until then only the owner's own answers are dealt with.{(running.Count == 0 ? "" : $" {running.Count} running {(running.Count == 1 ? "call is" : "calls are")} left to finish.")} To go on now: espalier resume");
+                        else if (keep.Paused == null && was != null) log.WriteLine("  note    The pause is over, and the run goes on.");
+                        only = keep.Paused == null ? asked : Ask.Answers.Where(x => asked == null || asked.Contains(x)).ToHashSet();
+                    }
                     if (a.RereadSeats()) log.WriteLine($"  note    roles.md was changed, and is read again. ask: {a.Asks}{(a.Wait is { } wait ? $", wait: {wait.TotalHours:0.##}h" : "")}");
                     // What builds the application has it on a branch of its own first, also where nothing is ready: calls that
                     // gave up because the default branch may not be written to are ready again after it.
@@ -326,7 +336,7 @@ static class Scheduler
                     if (keep != null)
                     {
                         var calls = a.Calls();
-                        keep.GaveUp = gaveUp.Where(j => (only == null || only.Contains(j.Role)) && InScope(j)).Select(j => $"{j} | {Flow.WhyGaveUp(calls, j)}").ToList();
+                        keep.GaveUp = gaveUp.Where(j => (asked == null || asked.Contains(j.Role)) && InScope(j)).Select(j => $"{j} | {Flow.WhyGaveUp(calls, j)}").ToList();
                     }
                     // While it watches with nothing to do, the board is written only when something changed.
                     string state = string.Join("|", ready.Select(j => j.Key)) + "#" + string.Join("|", notes) + "#" + string.Join("|", running.Values.Select(j => j.Key))
@@ -411,6 +421,8 @@ static class Scheduler
                         // Only what holds something up is waited on. What else is theirs is said beside it.
                         if (onPeople!.Where(p => p.Holds).ToList() is { Count: > 0 } held) on.Add($"you: {Persistent.Ids(held)}");
                         string why = leftForDown ? "What is ready cannot be run." : "Nothing is ready.";
+                        // What it would wait on after a pause is not what keeps it from going on now.
+                        if (keep.Paused is { } until) (why, on) = ($"It is paused until {until:yyyy-MM-dd HH:mm}.", new());
                         string? before = Persistent.Status(a);
                         bool begins = keep.Rests(why, on, Persistent.Besides(onPeople!));
                         // The board says so now: the state may not be read again for a while.
@@ -418,10 +430,13 @@ static class Scheduler
                             using (a.Lock()) Board.Write(a, ready, running.Values, notes);
                         if (begins)
                             log.WriteLine($"  rests   {why}{(on.Count > 0 ? $" Waiting on: {string.Join("; ", on)}." : "")}");
-                        if (leftForDown) keep.Blocked(string.Join(", ", down.Keys.OrderBy(x => x)));
-                        keep.Stuck();
+                        if (keep.Paused == null)
+                        {
+                            if (leftForDown) keep.Blocked(string.Join(", ", down.Keys.OrderBy(x => x)));
+                            keep.Stuck();
+                        }
                     }
-                    try { await (keep?.Pause(cts.Token) ?? Task.Delay(Persistent.LookEvery, cts.Token)); } catch (OperationCanceledException) { return false; }
+                    try { await (keep?.Wait(cts.Token) ?? Task.Delay(Persistent.LookEvery, cts.Token)); } catch (OperationCanceledException) { return false; }
                     return true;
                 }
 

@@ -297,6 +297,11 @@ GAVE UP: <role> <target> [<model>] | <why its last try came to nothing>
 
 `run.log` is added to by each persistent run.
 
+`.pause` pauses the persistent run that is going. `UNTIL: <time>` says until when, and `BY:`
+who asked. Until then the run starts only the roles that deal with the owner's own answers.
+It takes the file away when that time has come, when it ends, and when a new one begins.
+Taken away sooner, the run goes on.
+
 ### tries.md
 
 `COUNTED FROM: <time>`, `AFTER CALL: <number>` and `BECAUSE: <why>`. A call that came to
@@ -351,6 +356,6 @@ changing it, and add a new one there with its reason.
 | Trying, issues and triage | 72, 90, 104-106, 108, 109, 114, 121, 155, 165, 189 |
 | How fast, how big, how many | 115-118, 163, 166 |
 | Keeping, publishing, git | 107, 130, 156, 158, 175, 177, 181 |
-| Runs that go on by themselves | 25, 44, 111, 146-150, 153, 176, 178, 179 |
+| Runs that go on by themselves | 25, 44, 111, 146-150, 153, 176, 178, 179, 190 |
 | The documents themselves | 185, 186 |
 | The page and the board | 26, 33, 38, 39, 46, 48, 124, 125, 151, 152, 169-174, 180, 187, 189 |

@@ -813,3 +813,10 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      good", was built once with numbers one builder picked, and was tried by counting sparks
      in still pictures, with sound "counted as sources started, not heard". Nobody saw
      anything move, and the owner had nothing to watch.
+190. Building can be paused until a time, and then goes on by itself. The run that is going
+     stays and waits, in place of ending and being started again by something else: nothing
+     has to be open or set up for it to go on, and a computer that slept past the time goes
+     on when it wakes. Until then it starts what deals with the owner's own answers and
+     nothing else, as the page does while nothing is being built. The stand-in is not one of
+     those roles. A pause with no time ends the run, as before. The owner asked for a pause
+     with a time to go on at.

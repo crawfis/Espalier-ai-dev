@@ -493,6 +493,31 @@ static class Owner
         }
     }
 
+    /// <summary>
+    /// Pauses the persistent run that is going in this application until a time. It starts nothing until then but what
+    /// deals with the owner's own answers, and goes on by itself after that. Said again, the later word holds.
+    /// </summary>
+    public static string Pause(App a, string until, string? by = null)
+    {
+        var at = Persistent.When(until, DateTimeOffset.Now, orKept: false);
+        if (Persistent.Now(a) is not { } run)
+            throw new EspalierError("Only a run that rests can be paused until a time: one started with Start building on the page, or with espalier run --persist. None is going in this application.");
+        if (File.Exists(a.Rel(Scheduler.StopFile))) throw new EspalierError("The run has been asked to stop, and will not go on again by itself.");
+        if (Regex.Match(run.Until, @"^until (\d{4}-\d\d-\d\d \d\d:\d\d)$") is { Success: true } ends && string.CompareOrdinal($"{at:yyyy-MM-dd HH:mm}", ends.Groups[1].Value) >= 0)
+            throw new EspalierError($"Building goes on until {ends.Groups[1].Value} only, so it would not go on again at {at:yyyy-MM-dd HH:mm}. Pause it until an earlier time, or pause it with no time and start it again when you want it.");
+        using (a.Lock()) T.Write(a.Rel(Persistent.PauseFile), new[] { $"UNTIL: {at:yyyy-MM-ddTHH:mm:sszzz}", $"BY: {by ?? Environment.UserName} {T.Now()}" });
+        return $"Paused until {at:yyyy-MM-dd HH:mm}. Until then no new call starts, except to deal with your own answers, and the calls that are running finish. Then it goes on by itself. To go on sooner: espalier resume";
+    }
+
+    /// <summary>Has a run that is paused until a time go on now.</summary>
+    public static string Resume(App a)
+    {
+        if (Persistent.Now(a) is not { } run) return "No run is paused in this application. To start one: espalier run --persist";
+        if (run.Paused == null) return "The run is not paused.";
+        using (a.Lock()) File.Delete(a.Rel(Persistent.PauseFile));
+        return "The run goes on now.";
+    }
+
     /// <summary>The owner chooses a version of a piece by hand. What was built on the one chosen before is built again.</summary>
     public static string Choose(App a, string piece, string version, string? by = null)
     {

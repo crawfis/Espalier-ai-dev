@@ -66,10 +66,14 @@ static partial class Ask
         }
 
         var running = calls.Where(c => c.Result == "running").ToList();
-        sb.Append("<section class=\"card\"><h2>Running</h2>\n" + (Going(a) is { } going ? $"<p>{going}</p>\n" : "") + (running.Count == 0 ? "<p>Nothing is running.</p>\n"
+        string? going = Going(a);
+        sb.Append("<section class=\"card\"><h2>Running</h2>\n" + (going != null ? $"<p>{going}</p>\n" : "") + (running.Count == 0 ? "<p>Nothing is running.</p>\n"
             : "<ul>" + string.Join("", running.Select(c => $"<li><a href=\"/calls/{E(c.Folder)}\">{E(c.Role)} on {E(c.Target)}</a> <span class=\"hint\">{E(c.Model)} · {Since(c.Started)}</span></li>")) + "</ul>\n") +
             // With only the roles for answers running here, the rest of the work waits for this.
-            (r.Roles && !r.Every && r.Persisting == null && !Unstarted(a) ? $"<form method=\"post\" action=\"/every\">{Hidden(token)}<p>This page runs only the roles that deal with your answers. The rest of the work, from surveying the platform to building, starts when you say so.</p><button name=\"every\" value=\"on\">Run every role</button></form>\n" : "") +
+            (r.Roles && !r.Every && r.Persisting == null && !Unstarted(a) ? $"<form method=\"post\" action=\"/every\">{Hidden(token)}<p>This page runs only the roles that deal with your answers. The rest of the work, from surveying the platform to building, starts when you say so.</p><button name=\"every\" value=\"on\">Run every role</button><span class=\"hint\"> Until this page is closed.</span></form>\n" : "") +
+            // Asked in this order: while such a run is being started, nothing here may try the lock that it takes.
+            (r.Persisting != null || Unstarted(a) ? "" : r.Roles || !RunGoing(a) ? PersistForm(token, card: true)
+                : going != null ? $"<form method=\"post\" action=\"/stop\">{Hidden(token)}<button class=\"quiet\">Stop that run</button><span class=\"hint\"> It starts no new call, and ends when the calls that are running have finished.</span></form>\n" : "") +
             $"<p class=\"hint\">{E(RunsLine(a, r, running.Count).Replace("<code>", "").Replace("</code>", ""))}. <a href=\"/running\">What is ready next</a></p>\n</section>\n");
 
         int found = issues.Count(i => i.State == "found"), fixing = issues.Count(i => i.State == "fix"), later = issues.Count(i => i.State == "later");

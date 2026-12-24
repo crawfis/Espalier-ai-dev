@@ -2903,6 +2903,7 @@ static class SelfCheck
         }
 
         int asked40 = 0;
+        bool offered40 = (await Get40("now")).Contains("Start a persistent run") && (await Get40("running")).Contains("Start a persistent run");
         Ask.StartsRun = (_, _) => { asked40++; return () => false; };
         var stale40 = await Persist40("", "", "old");
         var never40 = await Persist40("", "25:99", token40);
@@ -2926,7 +2927,7 @@ static class SelfCheck
         var single40 = await http40.PostAsync(url40 + "single", new FormUrlEncodedContent(new[] { new KeyValuePair<string, string>("token", token40), new("role", "framer"), new("target", "app"), new("model", "s-opus") }));
         bool held40 = until40 == null && waits40.Contains("It begins when 1 call running here has finished") && (await single40.Content.ReadAsStringAsync()).Contains("so no call is started here");
         Call40("ok");
-        bool goes40 = await Soon40(async () => await Get40("now") is var p && p.Contains("A persistent run is going since") && p.Contains("It is resting since") && p.Contains("<a href=\"/P0001\">P0001</a>") && p.Contains("a run is going by itself"));
+        bool goes40 = await Soon40(async () => await Get40("now") is var p && p.Contains("A persistent run is going since") && p.Contains("It is resting since") && p.Contains("<a href=\"/P0001\">P0001</a>") && p.Contains("a persistent run is going") && p.Contains("Stop that run") && !p.Contains("action=\"/persist\""));
         string beside40 = await Get40("running");
         close40.Cancel();
         await page40;
@@ -2934,8 +2935,8 @@ static class SelfCheck
         bool outlives40 = run40 is { IsCompleted: false } && Persistent.Status(D40()) != null;
         Owner.Stop(D40());
         bool ended40 = run40 != null && await Task.WhenAny(run40, Task.Delay(5000)) == run40;
-        Check(held40 && until40 == "kept" && goes40 && beside40.Contains("Stop that run") && !beside40.Contains("action=\"/every\"") && outlives40 && ended40,
-            "a run started from the page waits until the calls running there are done, and no other is started there meanwhile; it takes the place of the page's own, and goes on after the page is closed; Now says since when it rests and what it waits on");
+        Check(offered40 && held40 && until40 == "kept" && goes40 && beside40.Contains("Stop that run") && !beside40.Contains("action=\"/every\"") && outlives40 && ended40,
+            "a persistent run is offered on Now and on Running; one started from the page waits until the calls running there are done, and no other is started there meanwhile; it takes the place of the page's own, and goes on after the page is closed; Now says since when it rests and what it waits on, and can stop it");
         (Persistent.LookEvery, Persistent.Taken, Ask.StartsRun) = (look40, null, starts40);
 
         // 41. A piece that holds copies of other pieces' code. A change in one of them raises no issue on it and does not

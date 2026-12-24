@@ -967,3 +967,6 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
 175. The commit of a kept build holds only the application's state and code. In a project
      that was there before, whatever its owner had staged used to go into it too. Found
      by reading the program, not in a run.
+176. A persistent run is started and stopped from Now as well as from Running, and is
+     called that wherever the page names it. The button was only on Running, under other
+     words, and the owner asked for one to be added.

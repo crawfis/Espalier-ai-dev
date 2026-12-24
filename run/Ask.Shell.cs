@@ -102,7 +102,7 @@ static partial class Ask
     static string RunsLine(App a, PageRuns r, int running) =>
         r.Persisting != null ? "a run that goes on after this page closes is being started"
         : r.Roles ? $"{(r.Every ? "runs every role" : "runs the roles for answers")} · {(running > 0 ? Count(running, "call") + " running" : "nothing running")}"
-        : Status(a) != null ? "a run is going by itself · this page records"
+        : Status(a) != null ? "a persistent run is going · this page records"
         : RunGoing(a) ? "a run is going in another console · this page records"
         : "recording only: <code>espalier run</code> takes answers up";
 
@@ -209,6 +209,7 @@ static partial class Ask
         .took i { position:absolute; inset:0 auto 0 0; border-radius:4px; background:var(--accent); } .took.long i { background:var(--warn); } .took u { position:absolute; top:-.2rem; bottom:-.2rem; width:2px; background:var(--ink); }
         .mode { display:flex; flex-wrap:wrap; gap:.4rem 1rem; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:.7rem 1rem; margin:0 0 1rem; max-width:none; }
         .mode p { margin:0; flex:1 1 30rem; } .mode button { margin:0; } form.mode { margin:0 0 1rem; }
+        form.persist { border-top:1px solid var(--line); margin-top:.8rem; padding-top:.7rem; } .persist label { display:block; margin:.3rem 0; } .persist button { margin-top:.4rem; }
         ul.check { list-style:none; padding:0; margin:.4rem 0; } ul.check li { padding:.6rem 0; border-top:1px solid var(--line); } ul.check li p { margin:.25rem 0; }
         ul.check form { margin:.3rem 0 0; display:flex; gap:1rem; align-items:center; }
         ul.ready li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.3rem 1rem; padding:.35rem 0; border-bottom:1px solid var(--line); } ul.ready form { margin:0; } ul.ready button { margin:0; padding:.25rem .7rem; font-size:.9rem; }

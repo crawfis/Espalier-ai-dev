@@ -38,8 +38,9 @@ No call uses a paid API. The variables named on the STRIP line of `machine.md`, 
 4. **Say what you want built,** in your own words. What it is for and who will use it
    matter most.
 5. **Answer what it asks you.** The first questions come after several minutes. While you
-   answer, open **Running** and press **Run every role** to have it read the platform and
-   go on to the building.
+   answer, press **Run every role** on **Now** to have it read the platform and go on to
+   the building. To have it go on after you close the page, press **Start a persistent
+   run** there.
 6. **Try the build** under **Try it**, when the page tells you that one is ready.
 
 After that, start the page in the same way from anywhere. It lists the applications you
@@ -307,8 +308,8 @@ Nothing here waits for the last question to be answered. The page runs
 only the roles that deal with answers, and the outfitter, until you say otherwise. On its
 Running view, **Run every role** has it run whatever becomes ready, as `espalier run`
 would, until you switch it back or close the page. It is off each time the page opens.
-**Leave it running**, below it, starts a run that goes on after you close the page (see
-Leaving it to run).
+**Start a persistent run**, below it, starts a run that goes on after you close the page
+(see Leaving it to run). **Now** has both buttons too.
 **Start now** beside a call that is ready starts that one call, as `espalier call` does.
 The same can be done from the console:
 
@@ -348,10 +349,10 @@ what it waits on. What it prints is also in `.espalier\run.log`, with times. Ope
 beside it to answer: the page then records, and the run takes up what you record. **Now**
 says what the run is doing.
 
-On Windows the page can start it: **Leave it running**, in its Running view, with a time or
-a kept build to go on until, if you want one. It waits for the calls the page has running,
+On Windows the page can start it: **Start a persistent run**, on **Now** and on
+**Running**, with a time or a kept build to go on until, if you want one. It waits for the calls the page has running,
 then opens in a console window of its own. The page may be closed after that, and that
-window may not. **Stop that run**, in the same view, ends it cleanly.
+window may not. **Stop that run**, in the same places, ends it cleanly.
 
 Before you leave it, set how much is to wait for you, with the `ask` and `wait` lines of
 `.espalier\roles.md` (see Being asked less). You can change them while it runs. To be told

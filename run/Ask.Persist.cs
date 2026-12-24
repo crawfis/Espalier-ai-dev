@@ -106,13 +106,13 @@ static partial class Ask
         return "/running?done=APP.persisting";
     }
 
-    /// <summary>The form that asks for it, or what to type where the page cannot start one.</summary>
-    static string PersistForm(string token) => !CanPersist
-        ? "<p class=\"hint\">To leave it running after this page is closed, close the page and start <code>espalier run --persist</code>.</p>\n"
-        : $"<form method=\"post\" action=\"/persist\" class=\"mode\">{Hidden(token)}<p><b>Leave it running.</b> Every role runs in a window of its own, and goes on after this page is closed. " +
+    /// <summary>The form that asks for it, or what to type where the page cannot start one. The same on Now and on Running.</summary>
+    static string PersistForm(string token, bool card = false) => !CanPersist
+        ? "<p class=\"hint\">For a persistent run, which goes on after this page is closed, close the page and start <code>espalier run --persist</code>.</p>\n"
+        : $"<form method=\"post\" action=\"/persist\" class=\"{(card ? "persist" : "mode")}\">{Hidden(token)}<p><b>Persistent run.</b> It runs every role from a console window of its own, and goes on after this page is closed. " +
           "It calls models whenever something is ready, and rests when nothing is. This page then records only.</p>" +
           "<label>Until <select name=\"until\"><option value=\"\">I stop it</option><option value=\"kept\">a build is kept</option></select></label>" +
-          "<label>or until <input type=\"time\" name=\"time\"></label><button class=\"quiet\">Leave it running</button></form>\n";
+          "<label>or until <input type=\"time\" name=\"time\"></label><button class=\"quiet\">Start a persistent run</button></form>\n";
 
     static readonly Regex Clock = new(@"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[\d.]*(?:[+-]\d\d:\d\d|Z)?");
 

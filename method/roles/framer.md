@@ -113,6 +113,13 @@ above: that can be built and tried without a stopwatch.
 
 ## Does, when the frame exists already
 1. Write the frame again in full. Keep the number of every statement that stays.
+   Rewriting is where a frame grows: one went from 1,500 words to 5,200 in ten
+   rewritings, and nearly every role reads it. A statement is one or two sentences and
+   its one consequence. How something is done, what was found, what happens in a rare
+   case, and how one answer gave way to another are in the point the statement names,
+   and are not repeated here. Where a statement has gathered more than that, cut it back
+   to what the application does. An answer that settles a detail changes a statement
+   only where what it says is no longer so, and adds none.
 2. A statement whose point has been answered becomes `ANSWERED (<point id>)`, in the
    words of the rule in force. Change every statement that rested on it to fit. Where
    the answer gives a degree, it is `AIM, ANSWERED (<point id>)`, unless the owner's

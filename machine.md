@@ -6,7 +6,7 @@ sign-in, the Antigravity CLI on the Google sign-in, Ollama on local models. The 
 on the STRIP line are removed from the environment of every call.
 
 CLAUDE: claude
-CODEX: C:/Users/roger/.vscode/extensions/openai.chatgpt-*/bin/windows-x86_64/codex.exe
+CODEX: ~/.vscode/extensions/openai.chatgpt-*/bin/windows-x86_64/codex.exe
 AGY: agy
 OLLAMA: ollama
 GIT: git
@@ -38,8 +38,12 @@ NOTIFY: pwsh -NoProfile -File C:/Tools/espalier-notify.ps1
 - **tools: no** means the model can only read a message and reply. It cannot hold a role
   that must read the platform or run code. It can build a small leaf by replying with
   the code.
-- **CODEX** holds a `*` because the folder's name changes when the VS Code extension
-  updates. The newest match is used.
+- **A local model** is a row with `via` set to `ollama`. No row here has one: on a 16 GB
+  card no build by a local model was ever chosen. Get the model with `ollama pull` first.
+- **CLAUDE, CODEX, AGY, OLLAMA and GIT** say how each tool is started: a name to look for
+  on the PATH, or a path. `~` at the start of a path is your own folder. A `*` stands for
+  what changes, such as a version in a folder's name, and the newest match is used. Where
+  the path is not on this computer, the tool is looked for by its usual name.
 - **AGY** is the Antigravity CLI, which runs Google's models on a personal Google
   sign-in. Gemini CLI is not used: since June 2026 it serves a personal account only
   through an API key. Sign in once with `agy login`. `agy login --status` says whether
@@ -63,8 +67,9 @@ NOTIFY: pwsh -NoProfile -File C:/Tools/espalier-notify.ps1
   It is started in the application's folder and given one line of plain text as its last
   argument. A path with a space goes in double quotes. The script named here adds each
   notice, with the time it came, to `notices.log` in the application's folder, and tells
-  you nothing by itself. Without the line, Espalier tells you only on the board and the
-  page.
+  you nothing by itself. It is on the computer Espalier is developed on and not in this
+  repository: name one of your own, or take the line out. Without it, Espalier tells you
+  only on the board and the page.
 - **PARALLEL** is how many calls may run at once through each tool. A run has no more than
   10 at once over all of them, unless `--max` says otherwise.
 - **CLAUDE SAFE MODE: no** lets a Claude Code role call load what any session of yours
@@ -78,34 +83,5 @@ NOTIFY: pwsh -NoProfile -File C:/Tools/espalier-notify.ps1
 - **OLLAMA CONTEXT** is used when the scheduler starts the Ollama server itself. If a
   server is already running, its own setting stands, and a long message may be cut
   short without an error. Stop a running server before a run that uses local models.
-
-## Where these came from
-
-The command lines and models are the ones in `C:\setrun\replay2\MODELS.md`, which ran 106
-calls on this machine on 2026-12-13. Four things differ and have not been run here:
-safe mode is off; `PowerShell` and `Skill` are on the tool list, the first because every
-brief in that run had a PowerShell call refused; a tool run is kept off the platform and
-the state by an edit rule in place of the read-confinement setting, which refused 13
-shell commands in that run; and a tool run may take 60 minutes where that run allowed 15.
-It was 30 until 2026-12-16: in the run of 2026-12-15 and 16, four calls were stopped
-at 30 minutes, each of them building or driving a browser. A command that never ends
-now holds its call for 60.
-
-The `agy` lines were written on 2026-12-16 from the tool's documentation, and run
-against a stand-in that writes what the documentation shows. On the tool itself, on
-this machine, calls without tools have been answered and six builds have run in
-`auto`, all on 2026-12-16. `RUNS.md` says what they showed.
-
-This machine had six local rows, run through `ollama`, until 2026-12-21. They were taken
-out after the runs `RUNS.md` gives for that day: on a 16 GB card no local build was ever
-chosen, with tools or without, and on the pushback seat a local reader was the last
-verdict in on most answers. A machine with a larger card or better local models can add
-rows with `via` set to `ollama`: OLLAMA, OLLAMA CONTEXT and the `ollama` part of PARALLEL
-are kept for that. A local model that has not been downloaded is downloaded by
-`espalier models --try`, so `ollama pull` a new one first.
-
-`claude-opus` was Claude Opus 5.5 until 2026-12-22 and is 5.6 from then: every run that
-`RUNS.md` gives before that day, on that name, was on 5.5. The `NOTIFY` line was added
-the same day, for the first persistent run on a model.
 
 Check every model with one line each: `espalier models --try`

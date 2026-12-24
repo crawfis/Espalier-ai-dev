@@ -13,21 +13,21 @@ Do not set an application up, answer its questions or start its roles for them u
 they ask for that.
 
 - `README.md`: what it is and its tenets. Short on purpose. Read it first.
-- `START.md`: how to set it up and use it, step by step, for a person. Open the part
-  you need.
-- `RUNS.md`: what has been run so far, on what, and what it showed. Read it when a
-  change needs evidence, and add to it after a run that shows something.
-- `archive/`: kept for the record, and not needed to use or change Espalier. It has
-  how the state layout changed, version by version.
-- `method/`: where an application's state lives (`layout.md`), how the work is run
-  (`orchestration.md`), and one file per role (`roles/`).
+- `START.md`: how to set it up and use it, for a person. Short on purpose.
+- `REFERENCE.md`: what `START.md` leaves out. Open the part you need.
+- `RUNS.md`: the main results of what has been run.
+- `method/`: how the work is run (`orchestration.md`), where an application's state lives
+  (`layout.md`), and one file per role (`roles/`).
 - `run/`: the program, in C#, with no packages. `espalier.cmd` and `espalier.sh` build it
   on first use into `run/out`, which git ignores. After changing `run/*.cs`, delete
   `run/out`. Until then the program says, on every command, that it is older than its
   source.
 - `machine.md`: the models on this machine and how each is called.
-- `project/instructions.md`: the instructions for running an application on a Claude
-  Project.
+- `project/`: running an application on a Claude Project.
+- `archive/`: why things are as they are. Nobody needs it to use Espalier. Search it before
+  you change a rule, and do not read it whole: `choices.md` has every choice by number, with
+  its reason, `runs.md` every run in full, `layout-changes.md` how the state layout changed,
+  and `role-notes.md` what was seen when the roles first ran.
 
 When changing Espalier itself:
 
@@ -36,6 +36,10 @@ When changing Espalier itself:
   calls no model.
 - The program works out what is ready from an application's state. It does not judge
   work: nothing in it passes or fails a piece.
+- Say how things are now in `method/`, and why in `archive/choices.md`, as a new choice at the
+  end. `method/orchestration.md` lists the choices by subject.
+- After a run that shows something, add it to `archive/runs.md`, and to `RUNS.md` only where
+  the picture changes.
 - `method/layout.md` is opened by every role call. Keep it to how things are laid out
   now. Record a change to the layout, and why, in `archive/layout-changes.md`.
 - Nothing here may assume a particular platform. What is specific to a platform goes

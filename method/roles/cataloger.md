@@ -43,9 +43,17 @@ Your TARGET is `pack`, or one part of the platform: `pack/<part>`.
    for reviews and for changing its documents. They also say how an application on the
    platform is written and built, under the heading "Building on it": the language, what
    it targets, how it refers to the platform's libraries, how one piece of it is laid
-   out so that it builds alone, and the commands that build and run it. Take that from
-   the platform's own samples. Take all of this from the platform's own files. Where the
-   platform does not say, write "not stated".
+   out so that it builds alone, and the commands that build and run it.
+   - Say how a piece is laid out for each of two cases. Most pieces of an application are
+     used by other pieces: those are laid out as the platform's own *libraries* are, in
+     the form that another project can refer to. Only what a person starts is laid out as
+     a program, and so is the small example a piece is tried with, in a folder of its own
+     beside the piece's code. The platform's samples are usually all programs, so take
+     how a program is laid out from them, and never how a piece is.
+   - Say what the libraries can run on, from their own build files, and any place where a
+     program of some kind, such as a page in a browser, cannot use a member they offer.
+   Take all of this from the platform's own files. Where the platform does not say, write
+   "not stated".
 7. On a refresh, decide whether the list still holds, given the files that changed. If
    it does, write nothing.
 8. When the parts are listed already and your task asks for the list again, keep a part

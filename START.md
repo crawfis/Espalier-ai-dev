@@ -1,8 +1,9 @@
 # Using Espalier
 
-How to set Espalier up and take an application through it. `README.md` says what Espalier
-is and what it rests on. Read the first two parts, then open the others when you need
-them.
+How to set Espalier up and take an application through it, on its page. `README.md` says
+what Espalier is and what it rests on. Read the first two parts here, then open the others
+when you need them. Everything in more detail, and the same from the console, is in
+`REFERENCE.md`.
 
 ## What you need
 
@@ -87,15 +88,17 @@ project can come into it in two ways:
 
 In the second case, where the project is in git, the work goes on a branch of its own,
 `espalier`, and each build that is kept is committed there (see
-[Keeping it in git](#keeping-it-in-git)). Only Espalier's own files go in: what you have
-changed or staged yourself is left as it is. Not tried yet: an application kept in the same repository
-as the platform it is built on. Give that one a repository of its own.
+["Keeping it in git" in `REFERENCE.md`](REFERENCE.md#keeping-it-in-git)). Only Espalier's
+own files go in: what you have changed or staged yourself is left as it is. Not tried yet: an
+application kept in the same repository as the platform it is built on. Give that one a
+repository of its own.
 
 ### Once on a machine
 
 - **Say which models this machine has.** Edit `machine.md`: the command for each tool, the
   models and the names the roles know them by, how many calls may run at once through
-  each tool, and the time limits. The file explains each of its lines.
+  each tool, and the time limits. The file explains each of its lines. Take out its
+  `NOTIFY` line, which names a script on the computer Espalier is developed on.
 - **Check the program.** `<espalier>\espalier selfcheck` runs a made-up application from a
   description to an assembled build, with scripted replies in place of models. Its last
   lines say how many checks passed; all should. It takes about a minute.
@@ -106,25 +109,6 @@ as the platform it is built on. Give that one a repository of its own.
   does, with the context length `machine.md` gives, and stops it when the check ends.
 
 In Git Bash, and in Claude Code's Bash tool, the program is `<espalier>/espalier.sh`.
-
-## What lives where
-
-| Thing | Holds | Written by a run |
-|---|---|---|
-| Espalier | The method and the program. This repository | Never |
-| An application | Its state under `.espalier\`, and its code under `code\`. A folder of its own | Yes: everything a run produces |
-| A pack | What one platform provides: where it is, how to work on it, its parts, an index of them by purpose, and its vocabulary. A folder of its own, shared by the applications built on that platform | By the cataloger and the surveyor |
-| The platform | The library the applications are built on | Only by a repair you start |
-
-Clone Espalier once. Any number of applications point at it, and no run writes to
-it, so there is nothing in it to clean up and `git pull` brings it up to date. The one
-thing made inside it is the built program, in `run\out`, which git ignores. The page
-keeps its list of your applications in `%LOCALAPPDATA%\Espalier\applications.txt`.
-
-Scratch stays with the application. Each role call works in a folder of its own,
-`.espalier\calls\<call>\work\`, which git ignores. A builder works in the folder of the
-version it is building, under `code\`. A build you try is copied to a folder beside
-`code\`, such as `code-try-v3\`, which git ignores too. The copy before it is removed.
 
 ## The page, view by view
 
@@ -139,101 +123,54 @@ scrolled them.
 - **Now.** What waits on you, the build to try, what is running, the issues, and the
   last things that happened. The page opens on it when nothing waits to be answered.
 - **Decisions.** Each question and what was decided, one at a time. See below.
-- **Try it.** The build to try, started from here. See "Trying a build".
-- **Running.** Each call that is running, and how long it has taken against the usual
-  for its role on its model. What is ready next, why the rest waits, and the last
-  calls. A call opens on a page of its own: what its log says it has done so far, the
-  task it was given, and its files.
-- **Files.** The description, the frame, the survey, the architecture, the outfit, the
-  seats, the requests and the board. A point named in one is a link. A file that waits
-  to be written again says why, and says so while it is being written. Who holds each
-  **seat**, and how much reaches you, is changed here too, under **Roles**.
-- **Pieces.** Every piece under its layer, and where each stands. A piece shows its
-  versions, what it uses and what uses it, its evidence, the issues in it, and what
-  holds it back if it is not built. From there you can choose another version, have the
-  piece built again, or report an issue in it.
+- **Try it.** The build to try, started from here. See [Trying a build](#trying-a-build).
+- **Running.** Each call that is running, what is ready next, why the rest waits, and the
+  last calls. A call opens on a page of its own, with its log, its task and its files.
+- **Files.** The description, the frame, the architecture and the rest of what has been
+  written. Who holds each **seat**, and how much reaches you, is changed here too, under
+  **Roles**.
+- **Pieces.** Every piece, where it stands, and what holds it back. From there you can
+  choose another version, have the piece built again, or report an issue in it.
 - **History.** Everything that happened, newest first, for everyone, for people, or for
   one role, piece or id. By each day is about how long people spent.
 
 **Other applications**, at the top, opens another one you have in a window of its own, or
 sets up a new one.
 
-**When something is ready**, such as a build to try, or something new waits on you, a
-notice appears at the bottom of the page. It is a link to the thing itself, and it stays
-until you open it or put it away. On **Now** is a button to be told by the browser as
-well, while you are looking at something else. That notice stays too, and a click on it
-opens the page at the right place.
-
-The **search** box is beside the views. An id, such as `P0012` or just `p12`, or the name of
-a piece, goes straight to its page. Other words find the questions, rules, issues, requests,
-guesses and pieces that have all of them. The `/` key goes to the box. Wherever a text
-names a point, an issue, a piece, a call or a piece of evidence, the name is a link.
+When a build is ready to try, or something new waits on you, a notice appears at the bottom
+of the page and stays until you open it or put it away. On **Now** is a button to be told by
+the browser as well. The **search** box finds an id, such as `P0012`, the name of a piece, or
+any words.
 
 ### Decisions
 
-On the left is a list of everything, grouped by what is needed from you. Within a group
-it is divided by **seat**: what is asked of the owner, of the technical lead, of the
-platform's maintainer, and so on, with who holds it. The buttons above the list show
-one seat's questions only, for when the person at the page answers for that seat. After
-an answer, the page goes on to the next question for the same seat.
+On the left is a list of everything, grouped by what is needed from you, and within a
+group by *seat*: owner, technical lead, and so on. The buttons above it show one seat's
+questions only.
 
-- **Questions for you.** A box to tick for every choice, and one box for your own
-  words. You are asked only what changes the shape of the application: what it is for,
-  who uses it, what goes in and comes out, and its main parts.
-- **Asked about your answers.** Your answer has been read back, and a model asked
-  something about it or objected to it. A question comes with choices to tick, and an
-  objection can be agreed with by a tick. Where the read-back added something you did
-  not say, each part has a Strike button. There is one box for anything else. You are
-  asked once: after your reply the answer is read back a last time, and then it stands.
-- **Read back to confirm.** Confirm it or correct it. What the models still doubt is
-  listed there, and you are not asked about it.
-- **To check.** What was decided without you: details that were not asked, questions
-  decided when they were looked over together, the stand-in's answers, and guesses a
-  builder made. Each is built on as listed, and nothing waits on it. Its own page lists
-  them by how much rests on each. **Leave as is** takes one off the list, and it comes
-  back if its rule changes; from the console, `.espalier\espalier leave P0009`. To
-  overturn one, answer it. A guess is right, or wrong and its piece is built again.
-- **Issues waiting on you.** A fault that is serious and has no good fix, or an aim of
-  yours that was missed. It shows what was found, the evidence and the fix that was
-  proposed, if there is one. Press **Fix it now**, **Keep it for later** or **Drop it**,
-  with your own words in the box if you have any.
-- **Issues to be dealt with**, and **Issues kept for later.** Nothing here waits on you.
-  Any of them can be opened and decided otherwise.
-- **Requests to the platform.** The ones that are open. Each can be started, marked
-  merged or declined, or given a word on how it is to be met.
-- **Looked over and left as is.** What you took off the list to check.
-- **Set aside.** What you answered, or were asked, before you changed course, where
-  what you now want does not rest on it. It is kept and is no longer a rule. Any of it
-  can be brought back, and it is used to settle the same question if it comes up again.
-- **Dropped.** Questions that no longer arise. Any of them can be brought back.
+- **Questions for you.** Tick a choice, or answer in your own words. You are asked only
+  what changes the shape of the application: what it is for, who uses it, what goes in and
+  comes out, and its main parts.
+- **Asked about your answers.** Your answer was read back, and a model asked something
+  about it or objected to it. Where the read-back added something you did not say, press
+  Strike beside it. You are asked once.
+- **Read back to confirm.** Confirm it or correct it.
+- **To check.** What was decided without you. It is built on as listed and nothing waits
+  on it. To overturn one, answer it. **Leave as is** takes it off the list.
+- **Issues waiting on you.** A fault with no good fix, or an aim of yours that was missed.
+  Press **Fix it now**, **Keep it for later** or **Drop it**.
+- The rest needs nothing from you: other issues, requests to the platform, and what was
+  set aside or dropped, any of which can be brought back.
 
-The first time, the framer writes the frame from your description, which takes several
-minutes, and its questions then appear. A strip under the header says what is running.
-What the application is delivered as, and what it is built with, are chosen later, by
-the architect and then the outfitter, and the choices that are yours to make appear as
-questions too.
+Two buttons at the top are for more than one question:
 
-### Changing course
+- **Say something about the whole thing**, when what you want has changed, or the
+  questions are going the wrong way or are too detailed. The application is framed again
+  from your words, and what they were taken to mean is read back to you.
+- **Have the questions looked over together**, when several wait and they overlap. One
+  model reads them all, and drops or decides those that need nothing from you.
 
-At the top of every page is **Say something about the whole thing**. Use it when the
-questions are going the wrong way or are too detailed, or when what you want has
-changed. Your words go into the description, the frame is written again from it,
-questions that no longer arise are dropped, and what your words were taken to mean is
-read back to you as the first question. Your earlier answers stay as rules only where
-what you now want rests on them. The read-back lists the ones that still stand and the
-ones that were set aside. Saying the same in the middle of an answer works too.
-
-### Having the questions looked over
-
-Beside it, when two or more questions wait, is **Have the questions looked over
-together**. Questions are raised one at a time and can overlap. One model then reads
-every answer you have given and every open question at once. A question that asks what
-another asks is dropped, one that an answer of yours already settles is decided at that
-answer, a detail is decided, and several narrow questions can become one wider one.
-What was done is read back to you as the first question, a few minutes later. Tick
-"That is fine", or say what is wrong and the questions are looked over again with your
-words. Everything it dropped is under Dropped and everything it decided is under
-To check, so each can be undone on its own.
+While either is being done, a band at the top says so, and nothing needs an answer.
 
 ### Who decides while you are away
 
@@ -249,54 +186,12 @@ decides**. The choice is kept on the `ask:` line of `roles.md`:
 Until you have chosen, the page has **Decide for me** ticked, and a new application's
 `roles.md` says `shape`. A detail is never put to you.
 
-The questions not put to you are answered by the stand-in, a model that answers as you
-would. It is given your description, `owner.md` if you wrote one, and your record:
-every answer you gave here, and in the other applications `owner.md` names on its
-`RECORD:` lines. Its answer is read back and pushed back on as yours would be, and is
-built on. A question it was unsure of, or whose answer a model still objects to after
-the stand-in replied, is put to you as well, with the stand-in's answer shown as what
-is built on until you answer. Every answer it gave is on the list To check, with where
-it came from and how sure it was. To overturn one, answer the question yourself. To
-leave one as it is, press **Leave as is**, or `.espalier\espalier confirm P0012`.
+A question not put to you is answered by a model in your place, the *stand-in*, from your
+description and what you have answered before. Its answers are on the list To check. To give
+it more to go on, write `owner.md`, as
+[`REFERENCE.md` says](REFERENCE.md#who-holds-each-seat-rolesmd-and-ownermd).
 
-With `wait: 2h` in `roles.md`, a question that waits for you two hours is answered by the
-stand-in as well, and listed the same way. Without it, a question waits as long as it
-takes, and is built on meanwhile.
-
-The same two lines cover two other things that wait for you. An issue with no good fix
-goes to the stand-in at `nothing`. A piece that was built again twice, with no version
-good enough to go forward, goes to it at `nothing` and `critical`. What it decided is
-listed on the board, the ones it was unsure of first, each with the command to decide
-otherwise. A few things come to you even at `nothing`: a fault that is still there after the
-stand-in had it fixed once and would fix it again, a piece it had built again once and
-would build again, an issue you raised that it would drop, and a rule of yours that it
-would change. An issue the stand-in is deciding is under Issues to be dealt with, and you
-can still decide it yourself.
-
-At every setting, the stand-in also looks over the details that were decided and the
-guesses builders made. It overturns only one that goes against something you said, and it
-must name what. This takes a call now and then, and none until you have answered something.
-
-A system is not broken down while a walk-through in the frame that passes through it
-waits for your answer. The other systems are.
-
-### While it is working
-
-While the frame is being written again from something you said, or the questions are
-being looked over, a band at the top of the page says so, with how long it has been
-running and how long it took the last time. The questions in the list are dimmed, each
-is folded away on its own page, and the front page asks for nothing. Nothing needs an
-answer then. When it has finished, the page goes to the read-back by itself. At any
-other time, a strip under the header names each call that is running and for how long.
-A read-back that waits for you is answered before the questions are looked over.
-The Running view has the whole of it.
-
-After each one the page moves to the next of the same kind. While the page is open, an
-answer is read back within about a minute, and the page shows what each model asks as
-it comes in. Leave the console window open. Ctrl+C closes it. `ask --run none` opens a
-page that only records.
-
-### Stopping
+### Stopping the page
 
 To stop, press Ctrl+C in the console. That is safe at any time. No new call starts,
 and the calls that are running are ended, marked as stopped, and started again at the
@@ -338,176 +233,17 @@ next page you open shows how it stands. **Pause** starts nothing new and lets th
 calls finish, and your answers are taken up again after that. On other systems building
 goes on until you pause it or close the page.
 
-**Running** says more: since when, what it waits on, what is ready and what gave up. While
-it is not building, **Start now** beside a call that is ready starts that one call and nothing else.
+**Running** says more: since when, what it waits on, what is ready and what gave up. While it
+is not building, **Start now** beside a call that is ready starts that one call and nothing
+else.
 
-The same can be done from the console:
+Keep the computer from going to sleep: nothing is built while it sleeps. If it restarts,
+open the page and press **Start building**. It goes on from where it was.
 
-```
-.espalier\espalier ready                  what is ready now, without starting anything
-.espalier\espalier call surveyor app      run one role call. The page may stay open
-.espalier\espalier run --only surveyor    run every call of one role. Close the page first
-.espalier\espalier run                    run everything that is ready, until nothing is
-.espalier\espalier run --persist          the same, but rest when nothing is, and go on later
-```
-
-`run` reads what is ready from the state, starts those role calls side by side, turns each
-reply into state, and goes round again. It prints one line when a call starts and one
-when it ends, and stops when nothing is ready. It never stops to wait for you. One run
-at a time works on an application, and the open page counts as one. While a run goes, the
-page records what you say and that run takes it up. **Pause** on the page stops it.
-
-A single `call` is not a run, so it can go beside one, and several can go at once from
-separate consoles. Whatever one console has running, no other starts again: a run leaves
-it to finish there, and a second `call` for it says so and starts nothing.
-
-**Leaving it to run.** With `--persist` the run does not end when nothing is ready. It
-rests: it makes no call and uses no model, and goes on when you answer something, a tool
-is back from its limit, or anything else becomes ready. This is what **Start building**
-starts.
-
-```
-.espalier\espalier run --persist                  until it is stopped
-.espalier\espalier run --persist --until 07:00    until the next 7:00
-.espalier\espalier run --persist --until kept     until a build is kept
-.espalier\espalier stop                           from another console: end it cleanly
-.espalier\espalier retry                          try again everything that gave up
-```
-
-At a time, or at a kept build, it starts no new call and lets the running ones finish. The
-first lines of `.espalier\board.md` say whether it is working or resting, since when, and
-what it waits on. What it prints is also in `.espalier\run.log`, with times.
-
-Before you leave it, set how much is to wait for you, with the `ask` and `wait` lines of
-`.espalier\roles.md` (see [Who decides while you are away](#who-decides-while-you-are-away)). You can change them while it runs. To be told
-when something waits for you, name a command on a `NOTIFY` line in `machine.md`, which
-says how. Keep the computer from going to sleep: a run does nothing while it sleeps. If
-the computer restarts, start the run again, and it goes on from the state. Once a first
-build has been kept, add `--publish` to have the whole application assembled again.
-
-To run one role over everything that is ready for it: `.espalier\espalier run --only
-decomposer`. How many go at once through each tool is the `PARALLEL` line of `machine.md`.
-The run goes on until nothing is ready for that role, which for the decomposer means down
-to the smallest pieces, not one level. `Ctrl+C` stops it.
-
-To look at each step before the next is taken, go one role at a time, in this order: surveyor, architect,
-outfitter, decomposer, binder, then builder, comparer, examiner and triage together.
-Those four go together because a system is tried on its own before anything is built on
-it: `.espalier\espalier run --only builder,comparer,examiner,triage`. Read what each one
-wrote before the next goes:
-
-| After | Read |
-|---|---|
-| surveyor | `.espalier\survey.md` |
-| architect | `.espalier\architecture.html` in a browser: the architecture in short, a diagram of the shape proposed and of each other shape it could take, and the questions on it. For the detail, `.espalier\architecture.md`: the layers, the systems, what each offers the others, and the questions it raised on interfaces that could take more than one form |
-| outfitter | `.espalier\outfit.md`: the language, what each target is written with, how it is built and tested, and which needs the survey marks missing are met by a library from outside the platform |
-| decomposer | The specs under `.espalier\tree\`: one `spec.md` for the application, one per system, one per piece |
-| binder | The `binding.md` beside each spec |
-| builder | The code under `code\`, one folder per version of a piece, each with its `version.md` |
-| comparer | The comparisons under `.espalier\evidence\`, and the CHOSEN line of each spec |
-| examiner | The EXAMINED line of `.espalier\tree\spec.md`, which names the evidence folder: what was tried of the frame, what broke, and what could not be tried. Each system has a TRIED line in its own spec, from being tried on its own before anything was built on it |
-| triage | The files under `.espalier\issues\`, and the board, which lists each issue with its weight and what is being done with it |
-
-How the application is delivered is chosen first, by the architect: which targets, and
-which known architecture for each. Which targets is a question for you. What it is built
-with is chosen next, before anything is broken down or built. The outfitter starts from
-the targets and from what the pack says an application on the platform is written in,
-and raises each choice as a question. Those questions go to the `tech-lead` seat in
-`roles.md`. It is you until you put another name there, and it can be a model: then such
-a question is settled without a person. A choice the platform settles is not asked. It
-is built on and listed, and you overturn it by answering it. The breakdown waits for the
-outfit, and when an answer replaces a language, a tool or a library, everything that was
-built is built again.
-
-When the platform moves to a new commit, a run first reads again the parts whose files
-changed. Then each piece whose `binding.md` names a file that changed goes back to the
-binder, which is shown its binding and those files, and the piece is built again. A
-piece whose binding names no changed file keeps its binding and its code.
-
-Pieces are built in order. A piece is built after the pieces it uses, against their
-code, so at first only the pieces that use no other are ready, and the board says how
-many come after. A piece that waits on a request holds back the pieces that use it. A
-version from a model without tools was never run by its builder, so the comparer builds
-and runs it before it can be chosen. Each system is tried on its own by the examiner as
-soon as it is built, and nothing is built on a system until that is done and what was
-found there has been weighed.
-
-A piece that is built again is mended: its builder starts from the version it replaces
-and changes what the reason touches. A rule you change under a piece that is already
-built waits until the work in hand is done, and is then taken with the other changes,
-so the piece is read and built again once. The rule itself is in force at once.
-
-**Each piece's code is in one folder.** Under `code\`, each piece has a `src` folder
-that holds the version chosen now, and a piece refers to the pieces it uses there. The
-first build of a piece, and a build after its spec was written again, compares several
-versions in numbered folders beside `src`. The one chosen is copied into `src`, and the
-numbered folders are removed. Every other build changes `src` in place. When the code in
-`src` changes, its system is tried again on its own, and nothing that uses it is built
-again. Where its builder said that a piece using it would see something different, each
-piece in another system that uses it gets an issue, which triage weighs. This needs a
-`BUILD OUTPUT` line in the pack's `pack.md` that names the folders a build writes inside
-a piece's folder, such as `BUILD OUTPUT: bin, obj`, or says `NONE`. Add any folder your
-builders make to try their code. Without the line nothing goes in `src`, the numbered
-folders stay, and a piece is built again whenever a piece it uses is.
-
-**Publishing.** The whole application is assembled and examined once, for a first build
-to try. After that a run works on the systems and leaves the application as it was, and
-the board says how much has been chosen since. To assemble it again from what is chosen
-now, and examine it:
-
-```
-.espalier\espalier run --publish
-```
-
-A piece that holds copies of other pieces' code, such as a package, is built again first
-if any of that code has changed. The board says when one is behind.
-
-It goes through the issues kept for later first, so it can take hours, and suits a run
-overnight. To start one at 1:00 each night from Windows Task Scheduler, in a console in
-the application's folder:
-
-```
-schtasks /Create /TN "Espalier publish" /SC DAILY /ST 01:00 /TR "cmd /c cd /d %CD% && .espalier\espalier run --publish > .espalier\publish.log 2>&1"
-```
-
-It runs as you, with your tools signed in, while you are signed in to Windows. Where
-the application's folder is a git repository, a build that is kept, because it was
-examined and nothing is left to fix in it, or that you accept, is committed: the state,
-each `src` folder, and a `code\.gitignore` that leaves out what `BUILD OUTPUT` names and
-what the examiner and the comparer write to try the code. The build's record names the
-commit, so what later runs change does not lose it.
-
-**What is found wrong is an issue.** The examiner names every promise it sees broken,
-and each becomes a file under `.espalier\issues\`. Triage weighs them before anything is
-built again:
-
-| Weight | What it means | What happens |
-|---|---|---|
-| blocking | Something asked for does not work, or the application cannot be used | Fixed now |
-| serious | A wrong result or lost work in a case that will be met | Fixed now |
-| minor | It works, but is rough | Kept for later |
-| nice to have | Polish, or something nobody asked for | Kept for later, last |
-
-A blocking or serious issue with no good fix waits for you, and the rest of the work
-goes on. When nothing more pressing is left, the run goes through the issues kept for
-later, most serious first, about ten at a time.
-
-**A degree is not a promise.** How fast, how big and how many are degrees. You are not
-asked how fast something must be, and no role sets a time or a size. You are asked what
-a person sees and can do while something takes long. A degree you give is an aim, kept
-as softly as you said it, unless your own words make it a limit, such as "must" or
-"never more than". A degree nobody gave is left open, and "I do not care yet" is an
-answer: nothing is built for it and nothing is measured against it. The examiner
-measures each aim, and writes down what it saw where a degree is left open. The board
-lists both beside the build to try, and none of it is a fault.
-
-An aim that is missed is one issue, and it keeps no build from being kept. With each aim
-are kept the options for when it cannot be met: what the application would do instead,
-or what could be tried. What is tried next is one of those, and not the same degree
-again. Triage takes one where the aim is not yours. Where it is yours, the issue waits
-for you with the options and the one triage would take:
-`.espalier\espalier issue I0007 fix "<the option, in your words>"`, `later` or `drop`.
-To change the aim itself, or to say you do not care about it yet, answer its point.
+**What is found wrong** is weighed before anything is built again for it. What does not work,
+or gives a wrong result, is fixed at once. What is only rough is kept for later, and is taken
+up when nothing more pressing is left. A build is kept, and you are told, when nothing is left
+to fix in it at once.
 
 ## Trying a build
 
@@ -531,106 +267,6 @@ board leads with it, and the work goes on. Open **Try it** whenever you like.
   frozen.
 - **Report an issue you found** takes anything else. It is weighed like what the examiner
   finds.
-
-From the console:
-
-- What you find: `.espalier\espalier issue "<what you saw>"`. Add `--on <piece>` if you
-  know where, and `--weight "nice to have"` (or `blocking`, `serious`, `minor`) to give
-  its weight yourself.
-- To decide an issue: `.espalier\espalier issue I0007 fix`, `later` or `drop`, with your
-  words after it in quotes if you have any.
-- To mark a build: `.espalier\espalier accept "<your words>"`, or
-  `accept v12 "<your words>"` for one that is not the latest.
-
-## What else comes back to you
-
-Three kinds of thing can come back to you while pieces are built:
-
-- **A question.** It appears on the page like the others.
-- **A guess.** A builder that could not wait made one and flagged it. It is built on,
-  and the page lists it under To check. From the console:
-  `.espalier\espalier flag F0001 confirmed` or `overturned`, and the piece is built again.
-- To choose a version yourself, where the comparer chose another or chose none:
-  `.espalier\espalier choose grid/cells v2`. What was built on the other is built again.
-- **A request to change the platform.** It is for whoever maintains the platform, and
-  nothing is changed until they start it: `.espalier\espalier call repair R0001`. When
-  the change is merged or turned down: `.espalier\espalier request R0001 merged` or
-  `declined`. Where a request can be met in more than one way, the maintainer says which
-  before starting it: `.espalier\espalier request R0001 say "<their words>"`. Repair is
-  given those words, and they come before its own rule, which is to change the member
-  that is wrong and add none beside it. When the platform changes, an open request that
-  names a file that changed is looked at again without being asked, by `follow-up`,
-  which only reads, and it is closed if the platform now meets it. To start those
-  yourself instead, put `follow-up` on the `hold:` line of `roles.md`.
-
-  Reading the platform usually leaves many requests at once, most of them places where a
-  document and the source disagree. The board gives each one line. `.espalier\requests.md`
-  holds them all in full, each item with its number, its files and its lines, and is the
-  file to give to a session working in the platform in place of one repair call per
-  request. It is written again whenever the board is, and by `.espalier\espalier requests`.
-
-To have a piece specified and built again: `.espalier\espalier stale <piece>`. Rebuilding
-is the normal way to change something.
-
-## A platform that is new to Espalier
-
-What is known of a platform is kept in its pack. When you set up an application on a
-platform that has none, one is started beside the packs you have, or in a folder `packs`
-beside Espalier's. It cannot be inside Espalier's folder.
-
-It is filled in first, once you press **Start building**, or with
-`.espalier\espalier run --only cataloger`. One call lists the platform's parts, and then
-one call reads each part, several at a time. It needs no description, so it can go on
-while you write one. On a platform of 43 parts it took 24 minutes. The catalog is made
-once: later applications on the same pack start from it. When the platform is under git
-and moves to a new commit, the next run reads again only the parts whose files changed.
-
-It also drafts what the pack's `pack.md` lacks: the platform's rule file, its build
-command and notes on its guides. Read that draft, correct it, and delete its `DRAFTED BY`
-line. Check that the notes say, under "Building on it", how an application on the platform
-is written and built: its language, what it targets, how it refers to the platform's
-libraries, and how one piece is laid out so that it builds alone. That is the platform's
-half of the choice, and the same for every application on it. What this application is
-built with is chosen from it later, and written in `.espalier\outfit.md`.
-
-## The same from the console
-
-Everything the page does can be done from the console, in the application's folder or
-anywhere under it. `.espalier\espalier help` lists every command.
-
-```
-<espalier>\espalier init --pack <its folder>   set the folder you are in up as an application
-                                             add --platform <folder> to start a new pack there
-.espalier\espalier ask                       open the page. So does .espalier\espalier alone
-.espalier\espalier board                     what is waiting on whom, and the framer's questions
-.espalier\espalier answer P0003 your answer  it is read back, never taken as final
-.espalier\espalier run                       reads it back, pushes back, rebuilds what rests on it
-.espalier\espalier reply P0003 your reply    to what was asked about it; the answer is kept
-.espalier\espalier confirm P0003             the read-back is right
-.espalier\espalier say your words            about the whole application, to change course
-.espalier\espalier restore P0003             bring back a question that was dropped
-.espalier\espalier oversee                   have all the questions looked over together
-```
-
-### Useful to know
-
-- `ready` says what would run and starts nothing.
-- `run --only framer` runs one role and stops. Read what it wrote, then let the next
-  role go.
-- After moving Espalier, or on another machine, run `init` in the application again. It
-  leaves the state alone and writes the two way-in files again.
-- `call framer app` writes the frame again by hand. It keeps the points already raised.
-- A call's log, `log.jsonl` in its folder under `.espalier\calls\`, can be read while
-  the call is still running.
-- `run --under tree/render` works one system only, and `run --under pack` only the
-  reading of the platform.
-- Ctrl+C ends the calls that are running. Nothing from them is applied, and the next
-  run offers them again.
-- Every call leaves a folder under `.espalier\calls\` with the task given, the reply,
-  the files the role left, the command line and the tool's own log.
-
-Local models: the run starts the Ollama server itself, with the context length in
-`machine.md`, and stops it at the end. If a server is already running, quit it first.
 
 ## Keep Espalier up to date
 
@@ -662,74 +298,8 @@ open page holds the program. Then run `<espalier>\espalier selfcheck`.
 | A call recorded as "stopped" | The run that launched it was closed before it finished | Nothing. It is ready again at the next run |
 | A local model answers as if it had not read its whole task | An Ollama server was already running, with its own shorter context, and the task was cut short without an error | Quit that server. The run starts its own |
 
-## Run it on a Claude Project
+## Where to read more
 
-The Project does not replace the program. Its threads ask the program what is ready, do
-the role work as Claude Code sessions, and hand their work to the program. You talk to
-the project conversation in place of reading the board.
-
-It needs Projects on your account, and this computer awake with the Claude desktop app
-open or `claude remote-control` running. Every thread runs on this computer, in the
-application's folder, because the state, Codex and the local models are here.
-
-1. **Let Projects start sessions here.** In the Claude desktop app, open Settings, then
-   Code or Claude Code. Turn on "Let your phone and claude.ai start sessions here" and
-   add the application's folder. Add the platform's folder too if you want repairs to
-   run. From a terminal, the same thing is `claude remote-control`, run in the
-   application's folder and left running.
-2. **Create the project.** At claude.ai/code or in the desktop app's Code tab, choose
-   Projects, then New project. Give it a name and a one-line goal. Add no repository.
-   Leave "Project coordinator" on. On your first project Claude takes a turn of its own
-   as soon as the project exists, unless you write first. Ignore what it recommends.
-3. **Give it the instructions.** Open Project settings from the gear, then General, then
-   Project instructions. Paste `<espalier>\project\instructions.md`, with APP filled in.
-4. **Allow the folder.** In Project settings, under Environment, add the application's
-   folder to "Folders Claude can use without asking".
-5. **Pick models.** In Project settings, under General, set the model for Threads and
-   for the Coordinator. A thread only directs subagents and runs commands, so it does
-   not need the largest model. Each subagent runs on the model its role's seat names.
-6. **Start.** Write "Start." in the project conversation. Answer its questions there.
-   If a thread is under "Waiting on you" in the Overview pane, it has a permission
-   prompt that can only be answered inside that thread.
-
-A project uses your plan faster than the scheduler does. Each thread is a full session,
-and the coordinator spends tokens on every report.
-
-## Where to start Claude Code
-
-The folder a session starts in decides which `CLAUDE.md`, hooks, MCP servers and
-permission rules apply. A folder that is added afterward gives access to its files and
-nothing else. So start in the folder whose own rules must hold.
-
-| What you are doing | Start in | Why |
-|---|---|---|
-| Anything on an application: its state, its code, running Espalier | The application's folder | Its `CLAUDE.md` says how Espalier is used there. Its settings let the session read the platform, the pack and the method |
-| Changing the platform | The platform's folder | Its own rules, hooks and MCP servers apply only to a session started there |
-| Changing Espalier itself | Espalier's folder | Its `CLAUDE.md` says how |
-| A role call the scheduler makes | You do not start it | It starts in its own working folder inside the application, and is given the folders it may read |
-
-## Keeping it in git
-
-- **Espalier** is one repository, and stays clean.
-- **An application** is one repository. Commit `.espalier\` with the code: a decision
-  and the code built on it then share a history. The `.gitignore` that `init` writes
-  inside `.espalier\` leaves out each call's scratch, the tools' own logs, and the two
-  way-in files, which name a folder on this machine.
-- **The work goes on a branch of its own.** Where the application's folder has `main`,
-  `master` or the repository's default branch checked out, Espalier makes the branch
-  `espalier` and goes on there, before it starts a call. You do nothing for it. It is a
-  branch in the same folder, so no file moves. On any other branch it stays where it is.
-  - To take the work into `main`: `git switch main`, `git merge espalier`. Go back with
-    `git switch espalier`, or leave it: Espalier goes back by itself when it next starts.
-    The branch keeps its name, and goes on from `main`. After a squashed merge the work
-    goes on in a new one, `espalier-2`, and the old one can be deleted.
-    Pause the building first, because switching changes the files that calls are reading.
-  - In a new repository with no commit yet there is no `main` to merge into. Once a build
-    has been kept, `git branch main` makes one from the work so far.
-  - `BRANCH:` in `.espalier\app.md` names the branch. Write `BRANCH: main` there to have
-    the work stay on `main`.
-- **A pack** goes with its platform, or in a repository of its own.
-
-Sources for the Project steps and the folder rules: the Claude Code pages
-[Let Claude coordinate ongoing work with Projects](https://code.claude.com/docs/en/claude-projects.md)
-and [Configure permissions](https://code.claude.com/docs/en/permissions.md), read on 2026-12-13.
+`REFERENCE.md` has the rest, each in a part of its own: what lives where, who holds each
+seat, every console command, how the building goes step by step, publishing, a platform that
+is new to Espalier, git, and where to start Claude Code.

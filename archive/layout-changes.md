@@ -2,14 +2,31 @@
 
 The layout itself is `method/layout.md`. Every role call opens that file, so it says only
 how things are laid out now. This file keeps the record: each change to the layout, in
-order, with what was seen in a run that led to it. The numbers go on from the seven
-choices at the end of `method/layout.md`. Add to this file, not to that one, when the
-layout changes.
+order, with what was seen in a run that led to it. Add to this file, not to that one, when
+the layout changes.
 
 The layout is at version 4, 2026-12-14. It has changed four times: to fit the
 orchestration, to move each application's state out of Espalier and into the
 application, to have the platform cataloged part by part, and to let the owner change
 course.
+
+## What the layout started from
+
+1. Labeled lines in markdown, not JSON or YAML. The tested roles already write this
+   form, and the local models produced it reliably.
+2. An application keeps its state and its code together, in its own folder. Espalier
+   is a separate folder that holds the method and the program. It is cloned
+   once, any number of applications point at it, and no run writes to it.
+3. Ids are `P` for points, `F` for flags, `R` for requests, `E` for evidence and `I` for
+   issues. Pieces
+   are named by path. A role writes a new one as `NEW-1`, `NEW-2`, and Espalier gives it
+   its id. A flag and a point that were given the same number are two things, and each
+   gets an id of its own kind.
+4. STATE is stored in each spec and point, not worked out from other files.
+5. `board.md` is generated.
+6. The tree has no depth limit. A branch ends at the stop rule: a plan that is a short
+   table of platform calls.
+7. Owner actions are logged in the ledger.
 
 ## Changed from version 0
 
@@ -192,7 +209,7 @@ one tool's versions were chosen without having been built.
     forward again. A builder's and a comparer's reply may hold `FAULT IN` lines.
 56. A version's `RAN` line begins `NOT RUN` where its builder could not build or run it.
 
-After the first run that built a whole application with nobody answering (RUNS.md,
+After the first run that built a whole application with nobody answering (`archive/runs.md`,
 2026-12-17), where 398 of 489 versions were built again after the first assembly, a
 builder was never shown the version it replaced, and every fault the examiner named sent
 a piece back whoever had asked for the promise.
@@ -209,7 +226,7 @@ a piece back whoever had asked for the promise.
     built and chosen.
 61. `.stop` is there while a run has been asked to stop.
 
-After the triage replay (RUNS.md, 2026-12-18) showed how one guessed degree became a
+After the triage replay (`archive/runs.md`, 2026-12-18) showed how one guessed degree became a
 contract. The framer was told to say how long a person will wait and wrote "within a
 few seconds" on a point nobody was asked. The examiner was told that every sentence of
 the frame is a promise, and 9 of the build's 22 faults were against that sentence. It
@@ -227,7 +244,7 @@ to 30 seconds, measured in the published build".
     kept option that is taken.
 66. `architecture.md` may have `## Options kept open`.
 
-After the first run of changes 62 to 66 on a model (RUNS.md, 2026-12-18). Espalier took
+After the first run of changes 62 to 66 on a model (`archive/runs.md`, 2026-12-18). Espalier took
 the time of a version's record file as when the version was built. A trial wrote one
 `SAW` line on a record, and the 53 versions built on that version were set aside.
 
@@ -235,14 +252,14 @@ the time of a version's record file as when the version was built. A trial wrote
     record, from the time the file had, and no longer reads the file's time where the
     line is there.
 
-After counting what the local models had built (RUNS.md, 2026-12-21): 21 of 27 builds
+After counting what the local models had built (`archive/runs.md`, 2026-12-21): 21 of 27 builds
 offered to one were longer than its context, and the code of the pieces a build uses
 was the largest part that varied.
 
 68. A version may have `surface.md` beside its record: what it has to be called, as its
     builder listed it.
 
-After a run took up the issues kept for later (RUNS.md, 2026-12-21): one that only a
+After a run took up the issues kept for later (`archive/runs.md`, 2026-12-21): one that only a
 change to the platform could mend was sent to be fixed twice, and everything above its
 piece was built again and the whole application examined each time. It was still so.
 Triage had written that the request should be listed as waited on by the issue, and
@@ -253,7 +270,7 @@ there was nowhere to say so.
 
 After the trial application's run on 2026-12-21, where one issue took 160 minutes, most of
 it building again four assemblies whose code changed little but the versions it referred
-to (RUNS.md): versions matter when a build is published, not while it is built (README,
+to (`archive/runs.md`): versions matter when a build is published, not while it is built (README,
 tenet 23).
 
 70. Each piece's code folder has `src`, which holds the version chosen now and which the
@@ -361,3 +378,11 @@ After an application on `main` was kept from being written to by a rule on the m
 85. `call.md` has a `REFUSED` line where the tool did not allow edits. `run.md` has
     `BESIDES` and `GAVE UP` lines, and `WAITING ON: you` now names only what is held up
     until the owner answers. Before this it named everything that was theirs to look at.
+
+After a run in which `layout.md` was the file most read, on 2026-12-24.
+
+86. Nothing in an application's state changed. `method/layout.md` now holds only what a role
+    needs to read and write the files. How a change spreads, and the files that only Espalier
+    and people read (`ledger.md`, `board.md`, `requests.md`, `run.md`, `run.log`, `tries.md`),
+    are in `method/orchestration.md`. The two files a person writes, `roles.md` and
+    `owner.md`, are in `REFERENCE.md`.

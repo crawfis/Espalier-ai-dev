@@ -184,7 +184,8 @@ static class Board
         if (Persistent.Status(a) is { } going) L(going);
         L("The commands below are run from this application's folder, as `.espalier\\espalier <command>`.");
 
-        var interrupts = points.Where(p => p.Interrupt && p.State == "open").ToList();
+        // One that was decided as a detail is listed with the rest of what was decided, and is not put before what waits.
+        var interrupts = points.Where(p => p.Interrupt && p.State == "open" && !p.Decided).ToList();
         if (interrupts.Count > 0)
         {
             H("Interrupts: what a system offers must change");

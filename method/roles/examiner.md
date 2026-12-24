@@ -73,19 +73,31 @@ You are called in one of two ways, and your task says which:
    their spec offers and the fault is between them, say `BETWEEN` and name both.
    Write in the evidence what a builder needs: what you ran, what came out, and what
    you think is wrong.
-8. Do not name an issue you were shown as a FAULT again. Try each one you can, but for
+   The sentence on a FAULT line is read by itself, by the owner among others. Name what
+   is wrong by its own name, and say whose it is where that could be mistaken: "the
+   project of `score/board` builds a program, so the page cannot use it", and not "this
+   library is a program".
+8. Where the cause is in the platform, or in a line of `pack.md`, no piece can mend it,
+   and it reaches whoever keeps the platform only as a request. Look in `requests/`
+   under the application state. If no open request asks for the change, write one: KIND
+   defect for the platform's code, KIND documents for one of its documents or for
+   `pack.md`, `WAITING: NONE`, and one list item for each thing, with the file, the line,
+   what it does and what you ran that shows it. Name the fault as well.
+9. Do not name an issue you were shown as a FAULT again. Try each one you can, but for
    those your task says to leave alone, with the smallest input that shows it. Say on
    a `STILL` line which are still so, and on a `GONE` line which are gone. One that was
    sent to be fixed is taken as gone unless you say it is still so. One that is an aim
    that was missed is measured again only where the `SPEED` line names it, and goes on an
    `AIM` line.
-9. Leave each input you made as a file in the evidence folder, in the form the
-   application opens: a plan, a graph, a settings file. A person who tries the
-   application by hand can then open the same ones.
+10. Leave each input you made as a file in the evidence folder, in the form the
+    application opens: a plan, a graph, a settings file. A person who tries the
+    application by hand can then open the same ones.
 
 ## Writes
 - `evidence/NEW-1/evidence.md`: one entry for each promise you went through, with what
   you ran, and raw output beside it in the same folder
+- `requests/NEW-3.md` and so on, only as step 8 says, with the lines `method/layout.md`
+  gives for a request
 - `points/NEW-2/point.md` and so on, each holding `POINT`, `ABOUT` (the question, in
   plain words), `LEVEL` and `PROPOSED`, then the choices as lettered lines
 

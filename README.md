@@ -156,7 +156,7 @@ do when they are left to build an application by themselves.
     something went wrong. It is written down with that reason, and is replaced when a
     later run shows something better. For example, changing one sentence of a design once
     had a whole application built and tried again, 45 minutes for not one changed line of
-    code. There is now a rule against that, number 162 in `method\orchestration.md`. People
+    code. There is now a rule against that, number 162 in `archive\choices.md`. People
     make these changes. Espalier does not rewrite itself.  
     *The trouble:* advice on working with models is mostly opinion, and is out of date
     with the next model. A rule that has its reason beside it can be checked again, and
@@ -182,13 +182,13 @@ and narrowing them by evidence comes from Toyota's set-based concurrent engineer
 not waterfall, since nothing is frozen and nothing waits on an answer. It is not agile,
 since it works across all systems at once and not feature by feature.
 
-**Where it stands.** Four applications have been taken from a description to a finished build
-on real models, all on one platform and with one owner. The last two had the same
-description. One had the owner answering, and the other asked nobody, and each had a
-build ready in under three hours. The page's newest parts, setting up an application and
-starting a build from it, have been tried by hand and by the self-check, and not yet
-through a whole application. Choosing from several versions (12) has so far been done only
-for the smallest pieces. `RUNS.md` has every run and what went wrong in it.
+**Where it stands.** Several applications have been taken from a description to a finished
+build on real models, all with one owner and on one platform. One on a second platform is
+being built. The last two finished had the same description. One had the owner answering, and
+the other asked nobody, and each had a build ready in under three hours. Not yet done: a whole
+application by someone new to Espalier, from the page's start to a build they tried. Choosing
+from several versions (12) has so far been done only for the smallest pieces. `RUNS.md` has
+the main results and what went wrong.
 
 ## How it works
 
@@ -199,21 +199,21 @@ platform. An application goes through these steps:
 | Step | Role | What it leaves |
 |---|---|---|
 | 1. Read the platform, once | cataloger | The pack: the platform's parts, an index of what each offers by purpose, and a vocabulary |
-| 2. Frame the application | framer | `frame.md`: what is being built and why, in about 600 words, and a point for each proposal the owner could want otherwise |
-| 3. Settle the questions | answer-writer, pushback, collision, overseer | Each answer read back, pushed back on by every model in the seat, and checked against the other answers. Details are decided and listed, not asked |
-| 4. Survey the platform for this application | surveyor | `survey.md`: what the platform already provides for each need |
-| After 4 | architect | `architecture.md`: the targets the application is delivered to and the known architecture of each, the parts that run separately, the layers, the systems in each and what each offers the others. Which targets is a question for the owner |
-| Before 5 | outfitter | `outfit.md`: what the application is built with. Its language, what each target is written with, its tools, and the libraries it takes from outside the platform. Each choice is a question for the tech-lead seat |
-| 5. Break it down | decomposer | The spec tree: the application, its systems, their pieces, down to mini-specs |
-| 6. Bind each piece to the platform | binder | `binding.md`: every named use checked against the platform. Where they disagree, the spec is fixed first |
-| 7. Build each mini-spec several times | builder | Versions of the piece, from different models. A piece that is built again is mended from the version it replaces |
-| 8. Compare the versions | comparer | Evidence, and the version that is chosen |
-| 9. Try each system on its own, then the assembled application | examiner | Evidence for each promise of the frame: kept, broken, or not tried. An aim is measured and is no fault. A system is tried before anything is built on it. Each fault becomes an issue |
-| 10. Weigh what was found | triage | A weight for each issue: blocking, serious, minor or nice to have. The first two are fixed now. The other two are kept for later, and a run goes through them when nothing more pressing is left. A build with nothing left to fix is kept, and the owner is told |
-| When a point, an issue, or a piece with no version good enough would wait for the owner and their `ask` line does not put it to them. Now and then, to look over the details decided | stand-in | An answer as the owner would give it, from their record, with where it came from and how sure it is. It is read back and pushed back on as theirs would be. A detail is overturned only where it goes against their record |
-| When a point on a piece must be put to someone | question-writer | A brief, written twice, by models from two vendors |
-| When the platform has changed under an open request | follow-up | Which of the request's items the platform now meets. They are taken off it, and a request met in full is closed |
-| When the platform itself must change | repair | A change at the platform's source. It is held until the maintainer starts it |
+| 2. Say what is being built | framer | The frame: what it is and why, in about 600 words, and the first questions |
+| 3. Settle the questions | answer-writer, pushback, collision, overseer | Each answer read back, questioned, and checked against the others |
+| 4. Look up each need in the platform | surveyor | The survey: what the platform already provides |
+| 5. Set the shape | architect | The targets, the layers, the systems, and what each offers the others |
+| 6. Choose what it is built with | outfitter | The language, the tools and the outside libraries |
+| 7. Break it down | decomposer | The spec tree, from systems down to mini-specs |
+| 8. Check each piece against the platform | binder | Every named use checked. Where they disagree, the spec is fixed first |
+| 9. Build each mini-spec, several times where there is a choice | builder | Versions of the piece, from different models |
+| 10. Compare them | comparer | Evidence, and the version that is chosen |
+| 11. Try each system, then the whole | examiner | For each promise of the frame: kept, broken or not tried |
+| 12. Weigh what was found | triage | What does not work is fixed now, and the rest is kept for later. A build with nothing left to fix is kept, and you are told |
+
+Five more roles come in when they are needed. The stand-in answers what is not put to you. The
+question-writer prepares a question. Follow-up and repair look after changes to the platform,
+and you start a repair yourself. `method\roles\README.md` lists every role.
 
 Nothing in this order waits on a person. A step starts as soon as the state shows it is
 ready, several calls side by side, and a later step is built on what is proposed until an
@@ -230,12 +230,12 @@ Everything longer is in a file of its own, to be opened when it is needed.
 
 | To | Read |
 |---|---|
-| Set it up and use it, step by step, or find what a message means | `START.md` |
-| See what has been run so far, on what, and what it showed | `RUNS.md` |
-| Know how the work is run, and the choices made, by number | `method\orchestration.md` |
-| Know where an application's state lives, file by file, and what a pack holds | `method\layout.md` |
-| Read a role's text, or what was seen when it ran | `method\roles\`, and its `README.md` |
-| Say which models this machine has | `machine.md` |
-| Run an application on a Claude Project | `project\instructions.md` |
-| Change Espalier itself | `CLAUDE.md` |
-| See how the state layout came to be as it is | `archive\layout-changes.md` |
+| Set it up and use it, or find what a message means | `START.md` |
+| Use the console, publish, change who answers, or look up any detail | `REFERENCE.md` |
+| See what has been run, and what it showed | `RUNS.md` |
+| Say which models this computer has | `machine.md` |
+| Run an application on a Claude Project | `project\README.md` |
+
+To change Espalier itself, start with `CLAUDE.md`. It says what the rest is for: `method\`,
+which has how the work is run and each role's text, `run\`, which is the program, and
+`archive\`, which has every choice made, with its reason, and every run in full.

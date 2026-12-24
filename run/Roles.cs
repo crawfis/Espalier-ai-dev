@@ -78,6 +78,13 @@ static class Roles
         const string Frame = "what is being built and why";
         const string Outfit = "what the application is built with: its language, what it runs on, its tools and its libraries";
         const string Survey = "what the platform provides for each need. It is long: search it, do not read it whole";
+        // How the owner wants it to look and feel. A role is given it where there is one, and none judges by it.
+        void Rubric(string use)
+        {
+            if (Looks.HasRubric(a))
+                Give(Looks.RubricFile, "how the owner wants the application to look and feel, as named qualities" + (Looks.DraftedBy(a) != null ? ", drafted by a model and not yet read by the owner" : "") +
+                                       $". {use}. A quality is no promise: only the owner says whether it is met");
+        }
         const string Architecture = "the layers, the systems in each, what each system offers the others, and the names the code keeps to";
 
         string cwd = Path.Combine(callDir, "work");
@@ -184,6 +191,8 @@ static class Roles
 
             case "framer":
                 Give("description.md", "what the owner wants, in their own words");
+                if (Looks.HasRubric(a)) Rubric("Keep the frame in line with it, and do not write it again");
+                else head.Add("NO RUBRIC is written yet. Where the application shows something to a person, draft one as your role says.");
                 GivePack("parts.md", "the platform's parts, with one line on what each is for. Start here, then search the purpose index");
                 Pack();
                 if (job.Variant == "revise")
@@ -311,6 +320,7 @@ static class Roles
             case "decomposer":
                 Give("frame.md", Frame);
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit);
+                Rubric("A piece that decides how one of these comes out is built in several versions for the owner to look at");
                 if (a.Has("architecture.md")) Give("architecture.md", Architecture + ". The breakdown works inside it");
                 Give("survey.md", Survey);
                 Body("current rules", a.RulesText());
@@ -563,6 +573,7 @@ static class Roles
                                      "Reply with surface.md as a FILE block of that name.");
                 GivePack("pack.md", "how the platform is worked with, and how an application on it is written and built: its language, what it targets, how it refers to the platform");
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit + ". Where it and pack.md differ, it is the one to follow");
+                Rubric("Build toward it where this piece shows something to a person or answers their touch");
                 // A model that is given text gets the part of the architecture its piece needs: its own system, the systems
                 // it may use, the layers and the words. In the builds that did not fit a local model, the whole of it was
                 // 29 KB of a limit of 64, and the spec to build was 3 to 14.
@@ -580,6 +591,9 @@ static class Roles
                 // Its comparisons ran out, and the stand-in had it built again with something to do differently.
                 if ((n.IsAlt ? a.FindNode(mainPiece) : n) is { } told && T.Get(told.L, StandInWork.BuildAgain) is { Length: > 0 } differently)
                     Body("WHAT TO DO DIFFERENTLY THIS TIME, from the stand-in, in the owner's place", differently);
+                // The owner looked at the versions built before and said what they thought, in their own words.
+                if ((n.IsAlt ? a.FindNode(mainPiece) : n) is { } looked && Looks.ForBuilder(looked) is { Length: > 0 } verdicts)
+                    Body("WHAT THE OWNER SAID WHEN THEY LOOKED AT THIS PIECE, the oldest first, in their own words. The last is what they want now", verdicts);
                 var toFix = a.Issues().Where(i => i.State == "fix" && i.On.Contains(mainPiece)).ToList();
                 foreach (string e in toFix.Select(i => i.Evidence).Where(e => e.Length > 0 && e != T.Get(n.L, "FAULTS")).Distinct())
                     Give($"evidence/{e}/evidence.md", $"the evidence for an issue to fix in this piece: what was run and what came out");
@@ -668,6 +682,7 @@ static class Roles
                 Reach();
                 GivePack("pack.md", "how an application on the platform is written, built and run");
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit);
+                Rubric("Take a picture or a recording of each version that shows each quality this piece has a part in. Do not rank the versions by them");
                 Give($"{n.Key}/spec.md", "THE SPEC THE VERSIONS WERE BUILT FROM");
                 foreach (var s in a.Nodes().Where(x => x.Key == n.Key || (x.ParentKey == n.Key && x.IsAlt)))
                 {
@@ -728,6 +743,7 @@ static class Roles
                 GivePack("pack.md", "how an application on the platform is built and run");
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit);
                 if (a.Has("architecture.md")) Give("architecture.md", Architecture + ". Say where the code does not keep to it");
+                Rubric("Take a picture or a recording that shows each quality, and name no fault for one");
                 if (whole) Give("tree/spec.md", "THE APPLICATION'S OWN SPEC: what it offers as a whole, and the systems it is assembled from");
                 else Give($"{tried.Key}/spec.md", $"THE SPEC OF {tried.Piece}: what it offers, and the pieces it is made of and uses");
                 string CodeOf(Node x) => Slash(ChosenCode(a, x, T.Get(x.L, "CHOSEN")!));
@@ -1280,7 +1296,7 @@ static class Roles
             bool ok = !bad && job.Role switch
             {
                 "cataloger" => (job.Target == "pack" ? f.Path is "pack/parts.md" or "pack/pack.md" : f.Path is "pack/purpose-index.md" or "pack/vocabulary.md") || raised,
-                "framer" => f.Path == "frame.md" || raised,
+                "framer" => f.Path == "frame.md" || raised || (f.Path == Looks.RubricFile && Looks.TakeDraft(a, f.Content, job.Model)),
                 "outfitter" => f.Path == "outfit.md" || (raised && PointFile.IsMatch(f.Path)),
                 "architect" => f.Path == "architecture.md" || (raised && PointFile.IsMatch(f.Path)),
                 "surveyor" => f.Path is "survey.md" or "pack/purpose-index.md" or "pack/vocabulary.md" || raised,
@@ -1300,6 +1316,8 @@ static class Roles
                 T.WriteText(Path.Combine(callDir, "not-applied", kept + ".txt"), f.Content);
                 continue;
             }
+            // A draft of the rubric was written as it was taken, with who drafted it, and only where the owner has none of their own.
+            if (f.Path == Looks.RubricFile) { written.Add(f.Path); continue; }
             // A role never replaces a file of the pack. It hands in a section or some lines.
             if (f.Path.StartsWith("pack/"))
             {

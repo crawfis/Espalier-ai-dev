@@ -51,6 +51,13 @@ correct, and putting to the owner the few questions that change what is built.
    out.
 10. Nobody waits for the answers. The frame is built on as it stands, and it is written
     again when an answer changes it.
+11. Where the application shows something to a person and your task says no rubric is
+    written, draft one: `rubric.md`, three to five qualities of how it should look and
+    feel, one on a line, as `<quality>: <what is wanted> | <what is not>`. Take them
+    from the owner's own words where they gave any, such as "playful" or "easy to
+    read". Say each so that a person looking at the screen could tell the one end from
+    the other. It is a draft: the owner changes it on the page, and nobody is asked.
+    Write none for an application nobody looks at, and raise no point for a quality.
 
 ## Requirements, in two steps
 The owner's words hold what they thought to say. These two steps find the rest. Both go
@@ -164,6 +171,8 @@ they said before, and every answer given before.
    for what a set-aside point answered.
 
 ## Writes
+- `rubric.md`, only where your task says none is written and a person looks at the
+  application
 - `frame.md`. A statement takes one of these forms:
   ```
   1. STATED: "<the owner's words>"

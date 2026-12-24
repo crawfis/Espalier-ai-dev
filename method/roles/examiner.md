@@ -20,6 +20,7 @@ You are called in one of two ways, and your task says which:
   how large, how many. A degree left open is one nobody has asked for yet. Neither can
   be broken.
 - `pack.md` and `outfit.md`, which say how the application is built and run
+- `rubric.md`, where there is one: how the owner wants the application to look and feel
 - `architecture.md`, when there is one. Where the code does not keep to it, a system
   reaching past what another offers or up into a layer above, say so as a fault.
 - The application's own spec, and the folder of the chosen code of the application and
@@ -100,7 +101,9 @@ You are called in one of two ways, and your task says which:
     promise what moved, from where to where, and for how long. The promise is kept where
     what it says is there: that it plays, that it ends, that it answers the touch.
     Whether it looks or feels good is for a person, who is shown the recording. Do not
-    say that it does, and name no fault for taste alone. Nothing records sound: say what
+    say that it does, and name no fault for taste alone. Where you are given
+    `rubric.md`, take a picture or a recording that shows each quality, name it for the
+    quality, and say nothing of whether the quality is met. Nothing records sound: say what
     you could tell of a sound without hearing it, and that nobody heard it.
 
 ## Writes

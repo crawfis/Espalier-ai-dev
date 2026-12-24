@@ -7,6 +7,7 @@ need only do what the spec OFFERS. They are free to differ in what it LEAVES OPE
 ## Given
 - `pack.md`, which says how an application on the platform is written, built and run,
   and `outfit.md`, which says what this application is built with
+- `rubric.md`, where there is one: how the owner wants the application to look and feel
 - The piece's `spec.md`, and any different spec written for the same piece
 - Each version: what built it, where its code is, what it assumed
 - A working folder that holds the versions' code
@@ -47,13 +48,16 @@ need only do what the spec OFFERS. They are free to differ in what it LEAVES OPE
    Build and run that version, and say in the evidence whether the report holds. If it
    does not, send the version forward again. If it does, send forward a version without
    the fault, or none.
-7. Where the piece draws something that moves, record each version doing the same thing
-   from the same start, the way `layout.md` says a recording is kept. Name each
-   recording for what it shows and its version, such as `burst-v1.frames` and
-   `burst-v2.frames`: a person then watches them side by side. Look at the pictures
-   yourself before you sort a difference. How it looks is no bug where the spec leaves
-   that open. Where two versions that go forward plainly look different, raise a point
-   that names the recordings to watch.
+7. Where the piece draws something, take a picture of each version in the same state,
+   named for what it shows and its version: `board-v1.png`, `board-v2.png`. Where it
+   moves, record each version doing the same thing from the same start, the way
+   `layout.md` says a recording is kept: `burst-v1.frames`, `burst-v2.frames`. Do it
+   where there is one version only, too. Espalier's page puts them side by side, and the
+   owner gives a verdict there. Where you are given `rubric.md`, take what shows each
+   quality this piece has a part in. Look at the pictures yourself before you sort a
+   difference, and say in the evidence what differs to the eye. How it looks is no bug
+   where the spec leaves that open, and it is no point either: do not rank the versions
+   by it, and raise nothing for it.
 
 The order the versions are given in means nothing, and neither do their names. Put
 first in FORWARD the one the evidence favors. Where nothing in the evidence separates

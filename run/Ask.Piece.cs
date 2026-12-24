@@ -58,6 +58,9 @@ static partial class Ask
                           $"<td class=\"when\">{E(When(v.Of.BuiltAt(v.Name).ToLocalTime().ToString("o")))}</td><td>{VersionStands(a, t, n, v.Of, v.Name, v.L)}</td><td>{Inline(a, Short(T.Get(v.L, "RAN") ?? ""))}</td>" +
                           (canChoose ? $"<td>{(CanChoose(n, v.Of, v.Name, v.L) ? ChooseForm(n, v.Of, v.Name, token) : "")}</td>" : "") + "</tr>\n");
             sb.Append("</table></div>\n");
+            if (!n.IsAlt && Shots(a, n) is { Count: > 0 } shots)
+                sb.Append($"<p><a href=\"/looks/{E(LookPath(n))}\">See {(shots.Select(s => s.Version).Where(v => v.Length > 0).Distinct().Count() > 1 ? "its versions side by side" : "what was taken of it")}, and give your verdict</a>" +
+                          $"{(Looks.Verdicts(n).LastOrDefault() is { } last ? $" <span class=\"hint\">Your last, {E(last.On)}: {E(Short(last.Words.Length > 0 ? last.Words : "chose " + last.Chose, 120))}</span>" : "")}</p>\n");
         }
 
         // ---- what it stands on, and what stands on it ----

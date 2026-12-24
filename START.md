@@ -136,6 +136,8 @@ scrolled them.
   **Roles**.
 - **Pieces.** Every piece, where it stands, and what holds it back. From there you can
   choose another version, have the piece built again, or report an issue in it.
+  **How it looks**, linked from there, is where you say how you want it to look, see
+  the versions of a piece side by side, and give your verdict.
 - **History.** Everything that happened, newest first, for everyone, for people, or for
   one role, piece or id. By each day is about how long people spent.
 

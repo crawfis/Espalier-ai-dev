@@ -30,6 +30,13 @@ Building one version of one spec: a mini-spec, or the assembly of pieces already
   current rule holds. A rule no RESTS ON line names holds too.
 - Where the piece was built before: the version this one replaces, where its code is,
   and why it was set aside
+- `rubric.md`, where there is one: how the owner wants the application to look and
+  feel, as named qualities. Where your piece shows something to a person, or answers
+  their touch, build toward them. Where the spec leaves a look open, they settle it
+  before your own taste does. A quality is no promise, so write no flag for one.
+- Where the owner looked at earlier versions of this piece: what they said, in their
+  own words, the oldest first. The last is what they want now. Do what it says where
+  the spec allows, and say on the RAN line what you changed for it.
 - Where issues are being fixed in this piece: each one, what triage said to change,
   and its evidence. Fix all of them in this version, and say on the RAN line what you
   ran to see each one gone

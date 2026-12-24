@@ -836,3 +836,21 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      there is one, so that they do not all see the same things. The owner asked for a first
      setup that works out the machine and the roles from what is installed and what it can
      reach.
+192. How the application looks is said by its owner, in three places. A rubric names the
+     qualities they want (`rubric.md`), and each role that builds or tries what a person sees
+     is given it. The page puts the pictures and recordings of a piece's versions side by
+     side. The owner's verdict is kept in their own words beside the piece (`verdicts.md`):
+     it chooses a version or has the piece built again, and its next builder is given every
+     verdict. No role scores against the rubric and none ranks versions by how they look.
+     Espalier judges no work, and a model's taste is what filled the gap before. A quality is
+     therefore no promise, and no fault is named for one. Nothing waits for a verdict: a
+     piece is built on as it was chosen, and the owner overturns that when they look. The
+     comparer no longer raises a point where versions look different. Such a point is a
+     detail, a detail is decided and never asked, and so the owner did not see it. A piece
+     that decides a look is built in two or three versions. In one application the piece
+     that held the effects was built once, with a table its builder marked "a matter of
+     taste: change it here", no point asked about color or style, and the owner had nowhere
+     to say what they wanted. The three parts are the owner's own way of settling design
+     work in other repositories, where a rubric, one page with the versions beside each
+     other, and a verdict in their words were already used. There a model also scores each
+     version against the rubric. That part was left out.

@@ -278,7 +278,8 @@ answered it`.
 
 A version the owner chose by hand, and a piece they had built again, have a line each,
 with the piece in the place of the inputs: `chose walls/v1 by hand`, and `to be built
-again: <their words>`.
+again: <their words>`. So has a verdict they gave after looking at a piece's versions,
+`verdict 2: walls/v1, to be built again`, and the rubric when they write or change it.
 
 ### run.md and run.log
 
@@ -352,10 +353,10 @@ changing it, and add a new one there with its reason.
 | Answers, pushback, collisions, the look-over | 2-5, 23, 24, 27, 30, 31, 34-39, 96, 113 |
 | The stand-in, and what still reaches the owner | 132-137, 139-145, 160 |
 | Architecture and outfit | 57-60, 62, 73-76, 82-84, 87, 89, 91, 92, 94, 102, 119 |
-| Specs, order of building, mending, versions, `src` | 7, 52-55, 66, 78, 79, 98-100, 103, 110, 120, 127-129, 131, 154, 157, 162 |
-| Trying, issues and triage | 72, 90, 104-106, 108, 109, 114, 121, 155, 165, 189 |
+| Specs, order of building, mending, versions, `src` | 7, 52-55, 66, 78, 79, 98-100, 103, 110, 120, 127-129, 131, 154, 157, 162, 192 |
+| Trying, issues and triage | 72, 90, 104-106, 108, 109, 114, 121, 155, 165, 189, 192 |
 | How fast, how big, how many | 115-118, 163, 166 |
 | Keeping, publishing, git | 107, 130, 156, 158, 175, 177, 181 |
 | Runs that go on by themselves | 25, 44, 111, 146-150, 153, 176, 178, 179, 190 |
 | The documents themselves | 185, 186 |
-| The page and the board | 26, 33, 38, 39, 46, 48, 124, 125, 151, 152, 169-174, 180, 187, 189 |
+| The page and the board | 26, 33, 38, 39, 46, 48, 124, 125, 151, 152, 169-174, 180, 187, 189, 192 |

@@ -153,7 +153,7 @@ static partial class Ask
         var sb = new StringBuilder("<h1>Pieces</h1>\n");
         var built = pieces.Where(n => n.State == "chosen").ToList();
         var waits = pieces.Where(n => n.State != "chosen").ToList();
-        sb.Append($"<p>{built.Count} of {Count(pieces.Count, "piece")} {(built.Count == 1 ? "is" : "are")} built. Pick one to see its spec, its versions and what was found in it.</p>\n");
+        sb.Append($"<p>{built.Count} of {Count(pieces.Count, "piece")} {(built.Count == 1 ? "is" : "are")} built. Pick one to see its spec, its versions and what was found in it. <a href=\"/looks\">How it looks</a> has the pictures of their versions side by side.</p>\n");
         if (waits.Count > 0)
             sb.Append("<h2>Not built yet</h2>\n<div class=\"scroll\"><table class=\"calls\"><tr><th>Piece</th><th>Where it stands</th><th>What holds it back</th></tr>\n" + string.Join("", waits.Select(n =>
                 $"<tr><td>{LinkedName(a, n.Key == "tree" ? "tree" : n.Piece)}</td><td>{E(Stands(t, n))}</td><td>{string.Join("<br>", HeldBack(a, t, n).Take(3))}</td></tr>\n")) + "</table></div>\n");

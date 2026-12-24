@@ -2826,6 +2826,10 @@ static partial class SelfCheck
         W39("evidence/E0001/out/burst-v2.frames/frames.md", "SHOWS: Sparks leave a `square` and fade.", "EVERY: 80 ms");
         foreach (int n in new[] { 9, 10, 2 }) File.WriteAllBytes(Path.Combine(dir39, "evidence", "E0001", "out", "burst-v2.frames", $"{n}.png"), new[] { (byte)n });
         File.WriteAllBytes(Path.Combine(dir39, "evidence", "E0001", "flight.webm"), new byte[] { 4, 5, 6 });
+        // A WebP file says in its 21st byte whether it holds moving pictures. One that does is a recording, and one that does not is a picture.
+        byte[] Webp39(byte flags) => "RIFF\0\0\0\0WEBPVP8X\0\0\0\0"u8.ToArray().Append(flags).ToArray();
+        File.WriteAllBytes(Path.Combine(dir39, "evidence", "E0001", "spin.webp"), Webp39(0x12));
+        File.WriteAllBytes(Path.Combine(dir39, "evidence", "E0001", "still.webp"), Webp39(0x10));
         W39("issues/I0001.md", "ISSUE: I0001", "ABOUT: A door has a gap.", "FOUND BY: examiner on eighth", "ON: doors", "SEEN ON: eighth/v1", "EVIDENCE: E0001", "WEIGHT: serious", "TO FIX: Close `it`.", "STATE: asked", $"{StandInWork.Put}: it had it fixed once");
         W39("issues/I0002.md", "ISSUE: I0002", "ABOUT: A door creaks.", "FOUND BY: examiner on eighth", "ON: doors", "WEIGHT: serious", "STATE: asked");
         W39("issues/I0003.md", "ISSUE: I0003", "ABOUT: A door is dull.", "FOUND BY: examiner on eighth", "ON: doors", "WEIGHT: minor", "RANK: 1", "STATE: later");
@@ -2871,9 +2875,9 @@ static partial class SelfCheck
               && evidence39.Contains("--n:3;animation-duration:240ms;animation-timing-function:steps(3)") && two39 > 0 && two39 < nine39 && nine39 < ten39
               && evidence39.Contains("<li>out/burst-v2.frames, 3 pictures, played above</li>") && !evidence39.Contains("<li><a href=\"/evidence/E0001/out/burst-v2.frames/")
               && evidence39.Contains("href=\"/evidence/E0001/out/burst-v2.frames/10.png\">3</a>") && evidence39.Contains("<video class=\"shot\" controls loop muted autoplay playsinline src=\"data:video/webm;base64,BAUG\"")
-              && film39.Contains("data:video/webm;base64,BAUG") && walls39.Contains("(2 recordings)") && Get39("/I0001").Content.Contains("<h2>What was recorded</h2>")
+              && film39.Contains("data:video/webm;base64,BAUG") && walls39.Contains("(3 recordings)") && evidence39.Contains("<b>spin.webp</b>") && !evidence39.Contains("<b>still.webp</b>") && evidence39.Contains("href=\"/evidence/E0001/still.webp\"") && Get39("/I0001").Content.Contains("<h2>What was recorded</h2>")
               && all39.Contains("<h1>Recordings</h1>") && all39.Contains("href=\"/evidence/E0001\"") && all39.Contains("class=\"strip\"") && all39.Contains("What was run"),
-            "what was recorded of something that moves is played with the evidence, on the issue it was found with and on a page of all recordings: a folder of numbered pictures in the order of their numbers, and a file of moving pictures; the piece says how many there are");
+            "what was recorded of something that moves is played with the evidence, on the issue it was found with and on a page of all recordings: a folder of numbered pictures in the order of their numbers, and a file of moving pictures, which a WebP file with one picture is not; the piece says how many there are");
         Check(All39() == was39, "the pieces, the history, the search and the evidence write nothing");
 
         // Issues. The two the stand-in has put to the owner wait. The one it decides itself does not, though the owner may.

@@ -625,8 +625,8 @@ EVERY: <milliseconds from one picture to the next>
 
 Keep it to what moves and a moment on each side: 60 pictures at most, none wider than
 640 pixels. Espalier's page plays it, and a person judges from it. One file of moving
-pictures (`.gif`, `.webm` or `.mp4`, 8 MB at most) is played too, where a tool that is
-already on the machine writes one. Install nothing for it.
+pictures (`.webp`, `.gif`, `.webm` or `.mp4`, 8 MB at most) is played too, where a tool
+that is already on the machine writes one. Install nothing for it.
 
 ### calls/
 

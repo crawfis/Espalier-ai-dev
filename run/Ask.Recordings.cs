@@ -40,7 +40,7 @@ static partial class Ask
             found.Add(new(id, g.Key, frames, T.OneLine(T.Get(about, "SHOWS")), every));
         }
         // A file inside a folder of pictures belongs to that recording.
-        found.AddRange(files.Where(f => Films.Contains(Path.GetExtension(f).ToLowerInvariant()) && !found.Any(x => f.StartsWith(x.Name + "/")))
+        found.AddRange(files.Where(f => (Films.Contains(Path.GetExtension(f).ToLowerInvariant()) || MovingWebp(a.Rel($"evidence/{id}/{f}"))) && !found.Any(x => f.StartsWith(x.Name + "/")))
             .Select(f => new Recording(id, f, new(), "", 0)));
         return found.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
@@ -55,6 +55,20 @@ static partial class Ask
 
     static string DataAddress(string path, string kind) =>
         $"data:{(kind is ".webm" or ".mp4" ? "video" : "image")}/{kind switch { ".jpg" => "jpeg", ".svg" => "svg+xml", _ => kind[1..] }};base64,{Convert.ToBase64String(File.ReadAllBytes(path))}";
+
+    /// <summary>Whether a WebP file holds moving pictures. One that holds a single picture is a picture like any other.</summary>
+    static bool MovingWebp(string path)
+    {
+        if (!path.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)) return false;
+        try
+        {
+            using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            Span<byte> head = stackalloc byte[21];
+            // The extended form of the file says in one bit whether it holds more than one picture.
+            return f.Read(head) == 21 && head[..4].SequenceEqual("RIFF"u8) && head[8..16].SequenceEqual("WEBPVP8X"u8) && (head[20] & 2) != 0;
+        }
+        catch (IOException) { return false; }
+    }
 
     /// <summary>How wide a PNG picture is, read from its first lines, or 0 where it is another kind or cannot be read.</summary>
     static int PngWidth(string path)
@@ -86,7 +100,7 @@ static partial class Ask
             if (size > room || size > 8 << 20)
                 return head + $"</figcaption>\n<p class=\"hint\">It is not played here, because {(size > 8 << 20 ? "it is too large" : "this page already holds as much as it can")}. <a href=\"{E(FileAddress(x.Id, x.Name))}\">Open it by itself</a>, or from <code>{E(path)}</code>.</p>\n</figure>\n";
             room -= size;
-            return head + "</figcaption>\n" + (kind == ".gif"
+            return head + "</figcaption>\n" + (kind is ".gif" or ".webp"
                 ? $"<img class=\"shot\" alt=\"{E(title)}\" src=\"{DataAddress(path, kind)}\">"
                 : $"<video class=\"shot\" controls loop muted autoplay playsinline src=\"{DataAddress(path, kind)}\"></video>") + "\n</figure>\n";
         }

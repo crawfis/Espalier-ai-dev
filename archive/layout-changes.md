@@ -391,5 +391,5 @@ After an application with sparks and shaking in which nobody had seen anything m
 2026-12-24.
 
 87. An evidence folder may hold recordings: a folder whose name ends in `.frames`, with
-    numbered pictures and a `frames.md` that has `SHOWS` and `EVERY` lines, or one file
-    `.gif`, `.webm` or `.mp4`. Nothing else changed, and evidence from before has none.
+    numbered pictures and a `frames.md` that has `SHOWS` and `EVERY` lines, or one file of
+    moving pictures: `.webp`, `.gif`, `.webm` or `.mp4`. Nothing else changed, and evidence from before has none.

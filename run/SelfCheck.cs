@@ -1210,7 +1210,7 @@ static partial class SelfCheck
         Check(reset17 && fourth17.Contains($"gone: {id17}") && new Issue(a, id17).State == "gone" && (T.Get(new Issue(a, id17).L, "CHECKED") ?? "").EndsWith("gone") && new Issue(a, "I0001").State == "later",
             "the owner had it sent again, which starts the count over; an issue that was sent to be fixed is gone unless the next examination says it is still so, and one kept for later is not");
 
-        // 18. What came out of the first run with nobody answering (RUNS.md, 2026-12-16). The rest of the check works on a
+        // 18. What came out of the first run with nobody answering (archive/runs.md, 2026-12-16). The rest of the check works on a
         // small tree made by hand: zone, which holds x, u and b; u uses x.
         string[] Rows(int n) => new[] { "PLAN:", "| step | call |", "|---|---|" }.Concat(Enumerable.Range(1, n).Select(i => $"| {i} | none |")).ToArray();
         string[] Leaf(string piece, string state, params string[] more) =>
@@ -1376,6 +1376,14 @@ static partial class SelfCheck
         Flow.Spread(a, byDecomposer, "answer 1");
         bool itsOwnOnly = N("tree/zone/u").State == "bound" && !a.RestsOn(N("tree/zone/u")).Contains(byDecomposer);
         string interrupt = NewPoint("decomposer on zone/u", "The base gives its height too.", "INTERRUPT: yes");
+        string interruptFile = a.Rel($"points/{interrupt}/point.md");
+        var interruptLines = T.Read(interruptFile);
+        bool Leads() => Board.Write(a, new List<Job>(), Array.Empty<Job>(), new List<string>()).Contains($"- **{interrupt}**");
+        bool leadsOpen = Leads();
+        T.Write(interruptFile, interruptLines.Append("ROUTE: decided"));
+        bool leadsDecided = Leads();
+        T.Write(interruptFile, interruptLines);
+        Check(leadsOpen && !leadsDecided, "the board leads with an interrupt that is open, and not with one that was decided as a detail");
         Flow.Settled(a, P(interrupt), "answer 1");
         bool aboveReads = N("tree/zone").State == "stale" && (T.Get(N("tree/zone").L, "STALE BECAUSE") ?? "").Contains(interrupt) && N("tree/zone/u").State == "bound";
         State("tree/zone/u", "stale");
@@ -1544,6 +1552,33 @@ static partial class SelfCheck
               && cutOff26.Reply == "" && cutOff26.Text == "apple\n" && !cutOff26.Failed
               && error26.Failed && error26.Reply == "" && error26.Note == "status=ERROR turns=1 permission=request-review error=quota exhausted",
             "its reply is the response of the last result it wrote, a call that was cut off keeps the text written so far, and a turn that ended in an error with no response counts as the tool failing");
+
+        // machine.md goes with Espalier to other computers, where a path in it may lead nowhere.
+        string toolDir26 = Path.Combine(tmp, "tools26", "tool-1.2");
+        T.Write(Path.Combine(toolDir26, "codex.exe"), new[] { "" });
+        T.Write(Path.Combine(agyRoot, "machine.md"), new[] { $"CODEX: {tmp.Replace('\\', '/')}/tools26/tool-*/codex.exe", "GIT: C:/no-such-folder/tool-*/git.exe", "AGY: ~/no-such-folder/agy.exe" });
+        var paths26 = new Machine(agyRoot);
+        Check(File.Exists(Callers.Exe(paths26, "CODEX", "codex")) && Callers.Exe(paths26, "CODEX", "codex").Contains("tool-1.2")
+              && File.Exists(Callers.Exe(paths26, "GIT", "git")) && !Callers.Exe(paths26, "AGY", "no-such-tool").Contains('~'),
+            "a tool is found by the path machine.md gives, by its usual name where that path is not on this computer, and ~ is the person's own folder");
+
+        // Codex says that it is over its limit in its own events, and by then the model may have said something and left
+        // files. The lines below are cut down from a call that met its limit after eight steps.
+        var began26 = new[]
+        {
+            """{"type":"thread.started","thread_id":"01a2"}""",
+            """{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I will read the spec first."}}""",
+            """{"type":"item.completed","item":{"id":"item_1","type":"command_execution","exit_code":0}}""",
+            """{"type":"error","message":"Reconnecting"}""",
+        };
+        var limited26 = Callers.ReadCodex(began26.Append("""{"type":"turn.failed","error":{"message":"You've hit your usage limit."}}"""));
+        var went26 = Callers.ReadCodex(began26.Append("""{"type":"turn.completed","usage":{"input_tokens":1}}"""));
+        Check(limited26.Error == "You've hit your usage limit." && limited26.Items == 2 && limited26.Text == "I will read the spec first." && went26.Error == "" && went26.Items == 2,
+            "a Codex turn that failed is told from one that got over an error and went on");
+        var codexJob26 = new Job("surveyor", "app", "s-opus");
+        string codexDir26 = b.NewCallDir("surveyor", "app", "s-opus");
+        string limit26 = Scheduler.Finish(b, codexJob26, codexDir26, new CallResult(1, 24, "", "items=2 error=" + limited26.Error) { ToolFailed = true });
+        Check(limit26.StartsWith("failed") && limit26.Contains("usage limit"), "a call that met its tool's limit partway is the tool failing, and not a try of the call");
 
         // 27. A local model's reasoning is not its reply. The first reply below is what one local model printed on
         // this machine: its reasoning, then a closing tag it had never opened, then the word it was asked for.

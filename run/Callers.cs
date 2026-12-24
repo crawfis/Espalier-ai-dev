@@ -10,6 +10,9 @@ record CallResult(int? ExitCode, double Seconds, string Reply, string Note)
 {
     /// <summary>What kept the call from writing files, where the tool says so: how often, and the reason it was first given.</summary>
     public string Refused { get; init; } = "";
+
+    /// <summary>The tool itself failed, as it does at a usage limit, after it had begun. Whatever the call left is not a reply.</summary>
+    public bool ToolFailed { get; init; }
 }
 
 /// <summary>
@@ -205,28 +208,46 @@ static class Callers
         var stdin = Encoding.UTF8.GetBytes(T.ReadText(roleFile) + "\n").Concat(msg).ToArray();
         var log = Path.Combine(callDir, "log.jsonl");
         var (rc, secs) = await Proc(a, Exe(a, "CODEX", "codex"), args, stdin, prep.Cwd, log, Path.Combine(callDir, "stderr.txt"), limit, ct);
-        string lastText = "";
+        var read = ReadCodex(T.Read(log));
+        string note = $"items={read.Items}" + (read.Error.Length > 0 ? " error=" + (read.Error.Length > 240 ? read.Error[..240] : read.Error) : "");
+        if (rc == null) return new CallResult(null, secs, Unfinished(limit, read.Text), note);
+        // A turn that failed, as one does at a usage limit, is the tool failing and not the model's reply, however much
+        // it had said by then. Its last words were once taken as the reply, so the call counted as a try.
+        if (read.Error.Length > 0) return new CallResult(rc == 0 ? 1 : rc, secs, "", note) { ToolFailed = true };
+        var reply = File.Exists(last) ? T.ReadText(last) : "";
+        return new CallResult(rc, secs, reply.Length > 0 ? reply : read.Text, note);
+    }
+
+    /// <summary>
+    /// Reads what Codex wrote, one event to a line: the last thing the model said, how many steps it finished, and what
+    /// went wrong where its turn ended in a failure. An error that the tool got over, and went on from, is not one.
+    /// </summary>
+    public static (string Text, int Items, string Error) ReadCodex(IEnumerable<string> lines)
+    {
+        string lastText = "", error = "";
         int items = 0;
-        foreach (var line in T.Read(log))
+        foreach (var line in lines)
         {
             if (!line.StartsWith('{')) continue;
             try
             {
                 using var doc = JsonDocument.Parse(line);
                 var ev = doc.RootElement;
-                if (ev.TryGetProperty("type", out var t) && t.GetString() == "item.completed" && ev.TryGetProperty("item", out var item))
+                string type = ev.TryGetProperty("type", out var t) ? t.GetString() ?? "" : "";
+                if (type == "item.completed" && ev.TryGetProperty("item", out var item))
                 {
                     items++;
                     if (item.TryGetProperty("type", out var it) && it.GetString() == "agent_message" && item.TryGetProperty("text", out var text))
                         lastText = text.GetString() ?? "";
                 }
+                else if (type == "turn.completed") error = "";
+                else if (type == "turn.failed")
+                    error = ev.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.Object && e.TryGetProperty("message", out var m)
+                            && T.OneLine(m.GetString()) is { Length: > 0 } said ? said : "the turn failed, with no reason given";
             }
             catch (JsonException) { }
         }
-        var reply = File.Exists(last) ? T.ReadText(last) : "";
-        if (rc == null) reply = Unfinished(limit, lastText);
-        else if (reply.Length == 0) reply = lastText;
-        return new CallResult(rc, secs, reply, $"items={items}");
+        return (lastText, items, error);
     }
 
     // ---------- Antigravity CLI ----------
@@ -384,9 +405,21 @@ static class Callers
     /// <summary>Whether the tool that runs a model, such as claude or codex, is on this machine.</summary>
     public static bool Found(Machine machine, string via) => File.Exists(Exe(machine, via.ToUpperInvariant(), via));
 
-    static string Exe(Machine machine, string label, string fallback)
+    /// <summary>
+    /// The program a line of machine.md names. A path may start with ~ for the person's own folder and hold a * where a
+    /// folder's name changes. machine.md is shared with Espalier, so a path in it may be right on one computer and
+    /// missing on the next: the tool is then looked for by its usual name.
+    /// </summary>
+    public static string Exe(Machine machine, string label, string fallback)
     {
-        var name = machine.Setting(label, fallback).Trim('`', '"');
+        string named = Named(machine.Setting(label, fallback).Trim('`', '"'));
+        return named == fallback || File.Exists(named) || Named(fallback) is var usual && !File.Exists(usual) ? named : usual;
+    }
+
+    static string Named(string name)
+    {
+        if (name.StartsWith("~/") || name.StartsWith("~\\"))
+            name = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).Replace('\\', '/') + "/" + name[2..];
         if (name.Contains('*'))
         {
             var parts = name.Replace('\\', '/').Split('/');

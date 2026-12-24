@@ -869,7 +869,7 @@ static class Roles
             {
                 "builder" => "_out/surface.md, _out/flags/NEW-1.md, _out/points/NEW-1/point.md. The code itself goes in the working folder, not under _out/",
                 "comparer" => "_out/evidence/NEW-1/evidence.md, with raw output beside it, and _out/points/NEW-2/point.md",
-                "examiner" => "_out/evidence/NEW-1/evidence.md, _out/points/NEW-2/point.md",
+                "examiner" => "_out/evidence/NEW-1/evidence.md, _out/points/NEW-2/point.md, _out/requests/NEW-3.md",
                 "cataloger" => "_out/pack/parts.md, _out/pack/purpose-index.md, _out/requests/NEW-1.md",
                 "outfitter" => "_out/outfit.md, _out/points/NEW-1/point.md",
                 "architect" => "_out/architecture.md, _out/points/NEW-1/point.md",

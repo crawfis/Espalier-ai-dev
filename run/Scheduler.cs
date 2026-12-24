@@ -87,7 +87,7 @@ static class Scheduler
             if (prep.Tools && !prep.OwnRules && Directory.Exists(outDir))
             {
                 var blocks = TakeOut(outDir, callDir);
-                if (result.ExitCode != null) result = result with { Reply = blocks + result.Reply };   // not from a run that was cut off
+                if (result.ExitCode != null && !result.ToolFailed) result = result with { Reply = blocks + result.Reply };   // not from a run that was cut off
             }
             T.WriteText(Path.Combine(callDir, "reply.md"), result.Reply.Length > 0 ? result.Reply : "(no reply)");
             return (callDir, result);
@@ -336,7 +336,7 @@ static class Scheduler
                     shown = state;
                     if (keep != null) onPeople = Persistent.OnPeople(a);
                     keptNow = dry ? null : Flow.LatestKept(a);
-                    interrupts = a.Points().Where(p => p.Interrupt && p.State == "open").ToList();
+                    interrupts = a.Points().Where(p => p.Interrupt && p.State == "open" && !p.Decided).ToList();
                 }
                 if (keep != null) { keep.Trouble(""); keep.Look(onPeople!); }
                 // A build that was just kept is said aloud: it is something to try, and the run goes on.
@@ -449,7 +449,7 @@ static class Scheduler
                     log.WriteLine($"  done    {j}  {result.Seconds:0}s  {outcome}");
                     if (outcome.StartsWith("failed") && down.TryAdd(a.Machine.Models[j.Model].Via, DateTime.UtcNow))
                     {
-                        var err = T.Read(Path.Combine(callDir, "stderr.txt")).FirstOrDefault(l => l.Trim().Length > 0) ?? "";
+                        var err = T.Read(Path.Combine(callDir, "stderr.txt")).FirstOrDefault(l => l.Trim().Length > 0) ?? result.Note;
                         log.WriteLine($"\n  Calls through {a.Machine.Models[j.Model].Via} cannot run: {T.OneLine(err)}\n  The run goes on without it: what another model in the same seat can do goes to that model, " +
                                       $"and a brief or a pushback that only it could give is not waited for. It is tried again in {TryAgainAfter.TotalMinutes:0} minutes.\n  See {callDir}\n");
                     }

@@ -79,7 +79,7 @@ static partial class Ask
         Row("Used by", t.Nodes.Where(x => x.Key != n.Key && x.UsesPieces.Contains(n.Piece)).Select(x => LinkedName(a, x.Key == "tree" ? "tree" : x.Piece)));
         Row("Rests on", a.RestsOn(n).Select(id => new Point(a, id)).Select(p => $"{Linked(a, p.Id)}{(p.L.Count > 0 ? " " + E(p.About) : "")}"));
         var evidence = Id.Matches(string.Join(" ", new[] { "EVIDENCE", "FAULTS", "EXAMINED", "TRIED" }.SelectMany(x => T.All(n.L, x)))).Select(m => m.Value).Where(x => x[0] == 'E').Distinct().ToList();
-        Row("Evidence", evidence.Select(id => Linked(a, id)));
+        Row("Evidence", evidence.Select(id => Linked(a, id) + E(RecordedCount(a, id))));
         Row("Requests", t.Requests.Where(q => Requests.WaitingPieces(q.L).Contains(n.Piece) || Regex.IsMatch(q.Get("RAISED BY"), $@" on (tree/)?{Regex.Escape(n.Piece)}$")).Select(q => $"{Linked(a, q.Id)} ({E(q.State)}): {E(q.Get("WHAT"))}"));
         sb.Append("</dl>\n");
 

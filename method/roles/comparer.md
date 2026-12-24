@@ -47,6 +47,13 @@ need only do what the spec OFFERS. They are free to differ in what it LEAVES OPE
    Build and run that version, and say in the evidence whether the report holds. If it
    does not, send the version forward again. If it does, send forward a version without
    the fault, or none.
+7. Where the piece draws something that moves, record each version doing the same thing
+   from the same start, the way `layout.md` says a recording is kept. Name each
+   recording for what it shows and its version, such as `burst-v1.frames` and
+   `burst-v2.frames`: a person then watches them side by side. Look at the pictures
+   yourself before you sort a difference. How it looks is no bug where the spec leaves
+   that open. Where two versions that go forward plainly look different, raise a point
+   that names the recordings to watch.
 
 The order the versions are given in means nothing, and neither do their names. Put
 first in FORWARD the one the evidence favors. Where nothing in the evidence separates

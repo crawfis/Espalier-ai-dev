@@ -232,6 +232,7 @@ static partial class Ask
             if (method == "GET" && (path == "/pieces" || path.StartsWith("/pieces/")))
                 return ("200 OK", "text/html", PiecesView(a, token, r, Uri.UnescapeDataString(path["/pieces".Length..]), said), null);
             if (method == "GET" && path == "/history") return ("200 OK", "text/html", HistoryView(a, r, target), null);
+            if (method == "GET" && path == "/recordings") return ("200 OK", "text/html", RecordingsView(a, r), null);
             if (method == "GET" && path == "/search")
                 return Straight(a, Asked(target, "q")) is { } straight ? ("303 See Other", "text/plain", "", straight) : ("200 OK", "text/html", SearchView(a, r, Asked(target, "q")), null);
             if (method == "GET" && Regex.Match(path, @"^/evidence/(E\d{4})(?:/(.*))?$") is { Success: true } seen)

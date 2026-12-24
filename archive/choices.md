@@ -804,3 +804,12 @@ to four examinations in a night, by a model standing in for the owner (`archive/
 188. A path in `machine.md` that is not on this computer is not the end of the tool: it is
      looked for by its usual name, and `~` stands for the person's own folder. The file goes
      with Espalier to everyone who clones it.
+189. Something that moves is recorded, and the page plays the recording. A recording is a folder
+     of numbered pictures, which a model can open one by one and a page can play with no tool
+     to make a film, or one file of moving pictures where a tool already there writes one. The
+     examiner and the comparer make them and say what moved. Neither says whether it looks or
+     feels good: a person is shown the recording. In one application the owner asked for
+     "visuals and juice". The piece that holds the sparks and the shaking was written to "feel
+     good", was built once with numbers one builder picked, and was tried by counting sparks
+     in still pictures, with sound "counted as sources started, not heard". Nobody saw
+     anything move, and the owner had nothing to watch.

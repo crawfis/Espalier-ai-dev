@@ -88,11 +88,18 @@ static partial class Ask
     static string EvidenceBody(App a, string id)
     {
         var files = EvidenceFiles(a, id);
-        var others = files.Where(f => f != "evidence.md").ToList();
+        // A recording is played above the list, and named in it once: its pictures are not listed one by one.
+        var recordings = Recordings(a, id, files);
+        var recorded = RecordedFiles(recordings);
+        var others = files.Where(f => f != "evidence.md" && !recorded.Contains(f)).ToList();
+        long room = FilmRoom;
+        string played = RecordedBody(a, recordings, ref room);
+        string folders = string.Join("", recordings.Where(x => x.Frames.Count > 0).Select(x => $"<li>{E(x.Name)}, {x.Frames.Count} pictures, played above</li>"));
         const int most = 200;
         string record = a.Rel($"evidence/{id}/evidence.md");
         return (File.Exists(record) ? $"<article class=\"doc\">{Md(a, ReadShared(record))}</article>\n" : "<p>It has no record of its own, only the files below.</p>\n") +
-            (others.Count == 0 ? "" : $"<h2>Its files</h2>\n<ul class=\"evidence\">" + string.Join("", others.Take(most).Select(f => $"<li><a href=\"{E(FileAddress(id, f))}\">{E(f)}</a></li>")) + "</ul>\n" +
+            played +
+            (others.Count == 0 && folders.Length == 0 ? "" : $"<h2>Its files</h2>\n<ul class=\"evidence\">" + folders + string.Join("", others.Take(most).Select(f => $"<li><a href=\"{E(FileAddress(id, f))}\">{E(f)}</a></li>")) + "</ul>\n" +
                 (others.Count > most ? $"<p class=\"hint\">The first {most} of {others.Count} are listed. All are in <code>{E(a.Rel($"evidence/{id}"))}</code>.</p>\n" : ""));
     }
 
@@ -109,7 +116,9 @@ static partial class Ask
         long size = new FileInfo(path).Length;
         string body;
         if (Pictures.Contains(kind) && size <= 8 << 20)
-            body = $"<p><img class=\"shot\" alt=\"{E(file)}\" src=\"data:image/{kind switch { ".jpg" => "jpeg", ".svg" => "svg+xml", _ => kind[1..] }};base64,{Convert.ToBase64String(File.ReadAllBytes(path))}\"></p>\n";
+            body = $"<p><img class=\"shot\" alt=\"{E(file)}\" src=\"{DataAddress(path, kind)}\"></p>\n";
+        else if (kind is ".webm" or ".mp4" && size <= 8 << 20)
+            body = $"<p><video class=\"shot\" controls loop muted autoplay playsinline src=\"{DataAddress(path, kind)}\"></video></p>\n";
         else
         {
             const int most = 300_000;

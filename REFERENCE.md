@@ -440,6 +440,16 @@ From the console:
 - To mark a build: `.espalier\espalier accept "<your words>"`, or
   `accept v12 "<your words>"` for one that is not the latest.
 
+**What moves is recorded, and how it looks is yours to say.** Where the application has
+something that moves, such as an effect or a thing that follows a finger, the comparer
+and the examiner record it: a short run of pictures, kept with the evidence. The page
+plays each one with its evidence, and all of them at `/recordings`, which **Try it**
+links to. A role says what moved and whether it did what was promised. It does not say
+whether it looks or feels good. If it does not, report an issue on the piece, or have
+the piece built again with your reason. Sound is not recorded. How a screen is looked
+at is the platform's matter: where the roles do not find a way themselves, say it in
+the pack's `pack.md`, under "Building on it".
+
 ## What else comes back to you
 
 Three kinds of thing can come back to you while pieces are built:

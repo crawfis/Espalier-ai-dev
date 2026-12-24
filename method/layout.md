@@ -614,6 +614,20 @@ points cite evidence by id. Beside the evidence of a trial, Espalier keeps
 `tried-with.txt`: the platform's commit, the sentences of the frame, and the version of
 each piece the trial could reach.
 
+A recording shows something that moves, which no single picture does. It is a folder in
+the evidence whose name ends in `.frames`. It holds pictures of one size, taken at even
+steps and numbered in order (`0001.png`), and a file `frames.md`:
+
+```
+SHOWS: <what is seen, in one sentence>
+EVERY: <milliseconds from one picture to the next>
+```
+
+Keep it to what moves and a moment on each side: 60 pictures at most, none wider than
+640 pixels. Espalier's page plays it, and a person judges from it. One file of moving
+pictures (`.webp`, `.gif`, `.webm` or `.mp4`, 8 MB at most) is played too, where a tool
+that is already on the machine writes one. Install nothing for it.
+
 ### calls/
 
 One folder per role call, numbered in order: `0007-builder-tree-render-layout-codex/`. It

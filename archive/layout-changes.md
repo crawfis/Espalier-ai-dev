@@ -386,3 +386,10 @@ After a run in which `layout.md` was the file most read, on 2026-12-24.
     and people read (`ledger.md`, `board.md`, `requests.md`, `run.md`, `run.log`, `tries.md`),
     are in `method/orchestration.md`. The two files a person writes, `roles.md` and
     `owner.md`, are in `REFERENCE.md`.
+
+After an application with sparks and shaking in which nobody had seen anything move, on
+2026-12-24.
+
+87. An evidence folder may hold recordings: a folder whose name ends in `.frames`, with
+    numbered pictures and a `frames.md` that has `SHOWS` and `EVERY` lines, or one file of
+    moving pictures: `.webp`, `.gif`, `.webm` or `.mp4`. Nothing else changed, and evidence from before has none.

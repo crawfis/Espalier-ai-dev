@@ -231,7 +231,10 @@ static partial class Ask
         nav.pieces h2 { padding-left:.5rem; } nav.pieces li a, nav.pieces .none > span { display:flex; justify-content:space-between; align-items:baseline; gap:.75rem; font-size:.9rem; } nav.pieces a > span { padding:0; font-size:.9rem; overflow-wrap:anywhere; }
         nav.pieces i { text-align:right; flex:none; max-width:55%; }
         ul.events { list-style:none; padding:0; margin:0; } ul.events li { padding:.3rem 0; border-top:1px solid var(--line); } ul.evidence { columns:18rem; } ul.evidence li { break-inside:avoid; overflow-wrap:anywhere; }
-        mark { background:var(--warnbg); color:inherit; padding:0 .1rem; border-radius:3px; } img.shot { max-width:100%; border:1px solid var(--line); border-radius:8px; }
+        mark { background:var(--warnbg); color:inherit; padding:0 .1rem; border-radius:3px; } img.shot, video.shot { max-width:100%; border:1px solid var(--line); border-radius:8px; }
+        figure.film { margin:1rem 0 1.4rem; } figure.film figcaption { margin-bottom:.4rem; } .reel { overflow:hidden; max-width:100%; border:1px solid var(--line); border-radius:8px; }
+        .strip { display:flex; width:calc(var(--n) * 100%); animation-name:reel; animation-iteration-count:infinite; } .strip img { flex:0 0 calc(100% / var(--n)); width:calc(100% / var(--n)); height:auto; display:block; }
+        .reel:hover .strip { animation-play-state:paused; } @keyframes reel { to { transform:translateX(-100%); } }
         table.calls form, table.calls button { margin:0; } table.calls button { padding:.15rem .6rem; font-size:.88rem; } main .card h2 + p { margin-top:0; }
         td.when { white-space:nowrap; } main code { overflow-wrap:anywhere; } .focus + .doc { margin-top:1.2rem; }
         @media (max-width: 800px) { nav.views { flex-wrap:wrap; } .find { margin:.2rem 0 .5rem; } .two.files { grid-template-columns:minmax(0, 1fr); } main.view { padding:1rem; } }

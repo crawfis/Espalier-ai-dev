@@ -233,7 +233,7 @@ Everything longer is in a file of its own, to be opened when it is needed.
 | Set it up and use it, or find what a message means | `START.md` |
 | Use the console, publish, change who answers, or look up any detail | `REFERENCE.md` |
 | See what has been run, and what it showed | `RUNS.md` |
-| Say which models this computer has | `machine.md` |
+| Say which models this computer has | **This computer** on the page. `machine.md` says what each line of it means |
 | Run an application on a Claude Project | `project\README.md` |
 
 To change Espalier itself, start with `CLAUDE.md`. It says what the rest is for: `method\`,

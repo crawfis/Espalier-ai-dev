@@ -6,16 +6,26 @@ namespace Espalier;
 /// <summary>One model this machine can call. Read from machine.md.</summary>
 record Model(string Name, string Via, string Id, bool Tools, int Limit);
 
-/// <summary>machine.md: the models on this machine and how each is called.</summary>
+/// <summary>The models on this machine and how each is called: this computer's own file where it has one, and Espalier's machine.md otherwise.</summary>
 class Machine
 {
     public readonly Dictionary<string, Model> Models = new(StringComparer.OrdinalIgnoreCase);
-    readonly List<string> _lines;
+    /// <summary>The file it was read from.</summary>
+    public readonly string From;
+    public readonly List<string> Lines;
 
-    public Machine(string root)
+    /// <summary>
+    /// A model that only Espalier's own file lists is a model here too. A name that is no model is taken to be a person's, so
+    /// one that a seat was given after this computer's file was saved would have its work wait for somebody.
+    /// </summary>
+    public Machine(string root) : this(Computer.FileOf(root), Computer.Saved ? new Machine(Computer.SharedFile(root), null) : null) { }
+
+    /// <param name="keep">Its models are kept where this file has none of that name.</param>
+    public Machine(string file, Machine? keep)
     {
-        _lines = T.Read(Path.Combine(root, "machine.md"));
-        foreach (var line in _lines)
+        From = file;
+        Lines = T.Read(file);
+        foreach (var line in Lines)
         {
             var s = line.Trim();
             if (!s.StartsWith('|')) continue;
@@ -24,9 +34,13 @@ class Machine
             Models[c[0]] = new Model(c[0], c[1].ToLowerInvariant(), c[2],
                 c[3].StartsWith("y", StringComparison.OrdinalIgnoreCase), int.TryParse(c[4], out var n) ? n : 900);
         }
+        if (keep != null) foreach (var m in keep.Models.Values) Models.TryAdd(m.Name, m);
     }
 
-    public string Setting(string label, string fallback) => T.Get(_lines, label) is { Length: > 0 } v ? v : fallback;
+    public string Setting(string label, string fallback) => T.Get(Lines, label) is { Length: > 0 } v ? v : fallback;
+
+    /// <summary>Who holds a seat in a new application, as this computer's file says. Null where it does not.</summary>
+    public string? Seat(string name) => T.Get(Lines, name) is { Length: > 0 } v ? v : null;
 
     public string[] List(string label, string fallback) =>
         Setting(label, fallback).Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToArray();
@@ -599,7 +613,7 @@ class App
             return null;
         }
     }
-    public readonly Machine Machine;
+    public Machine Machine { get; private set; }
     /// <summary>The lines of roles.md, as they were when it was last read.</summary>
     public List<string> Seats { get; private set; }
     DateTime _seatsAt;
@@ -637,6 +651,8 @@ class App
         var lines = T.Read(file);
         if (lines.All(l => l.Trim().Length == 0)) return false;
         _seatsAt = at;
+        // A seat may have been given to a model that was added to the machine file since. One that is gone from it may still be running here.
+        Machine = new Machine(Computer.FileOf(Root), new Machine(Computer.SharedFile(Root), Machine));
         Seats = lines;
         return true;
     }

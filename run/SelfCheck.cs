@@ -36,6 +36,8 @@ static partial class SelfCheck
         });
         // The applications opened on this machine are the person's own list. The check keeps one of its own.
         Setup.ListFile = Path.Combine(tmp, "applications.txt");
+        // So is the file that says what this computer has.
+        Computer.MachineFile = Path.Combine(tmp, "this-computer", "machine.md");
         // The platform is not under git here. These stand in for its commit and for what changed between two.
         string commit = "c1";
         var changedFiles = new List<string>();
@@ -3386,6 +3388,8 @@ static partial class SelfCheck
         await Away(tmp, espalier, Check);
         // 51 and 52 are in SelfCheck.Pause.cs.
         await Paused(tmp, espalier, Check);
+        // 53 to 57 are in SelfCheck.Computer.cs.
+        await OnThisComputer(tmp, Check);
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

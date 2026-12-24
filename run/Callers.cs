@@ -413,10 +413,24 @@ static class Callers
     public static string Exe(Machine machine, string label, string fallback)
     {
         string named = Named(machine.Setting(label, fallback).Trim('`', '"'));
-        return named == fallback || File.Exists(named) || Named(fallback) is var usual && !File.Exists(usual) ? named : usual;
+        return File.Exists(named) ? named : Places(label, fallback).Select(Named).FirstOrDefault(File.Exists) ?? named;
     }
 
-    static string Named(string name)
+    /// <summary>What a machine file's line for a tool should say on this computer: what it says, where that is right, or else where the tool is. Left as it was where it is nowhere.</summary>
+    public static string Line(string label, string says) =>
+        Places(label, label.ToLowerInvariant()).Prepend(says).FirstOrDefault(x => File.Exists(Named(x.Trim('`', '"')))) ?? says;
+
+    /// <summary>Where a tool is looked for: by its usual name on the PATH, and then where its installer puts it, which a console opened before that does not know.</summary>
+    static IEnumerable<string> Places(string label, string usual) => new[] { usual }.Concat(label switch
+    {
+        "CLAUDE" => new[] { "~/.local/bin/claude.exe", "~/.local/bin/claude" },
+        "CODEX" => new[] { "~/.vscode/extensions/openai.chatgpt-*/bin/*/codex.exe", "~/.vscode/extensions/openai.chatgpt-*/bin/*/codex", "~/.cursor/extensions/openai.chatgpt-*/bin/*/codex.exe" },
+        "AGY" => new[] { "~/AppData/Local/agy/bin/agy.exe", "~/.local/bin/agy" },
+        "OLLAMA" => new[] { "~/AppData/Local/Programs/Ollama/ollama.exe", "/usr/local/bin/ollama" },
+        _ => Array.Empty<string>(),
+    });
+
+    public static string Named(string name)
     {
         if (name.StartsWith("~/") || name.StartsWith("~\\"))
             name = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).Replace('\\', '/') + "/" + name[2..];

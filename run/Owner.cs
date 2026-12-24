@@ -509,6 +509,38 @@ static class Owner
         return $"Paused until {at:yyyy-MM-dd HH:mm}. Until then no new call starts, except to deal with your own answers, and the calls that are running finish. Then it goes on by itself. To go on sooner: espalier resume";
     }
 
+    /// <summary>
+    /// Gives the seats of this application to the models this computer's file names for them. A seat that a person holds, or
+    /// that roles.md does not list, stays as it is.
+    /// </summary>
+    public static string TakeSeats(App a, string? by = null)
+    {
+        var machine = new Machine(a.Root);
+        var (given, left) = (new List<string>(), new List<string>());
+        using (a.Lock())
+        {
+            var lines = T.Read(a.Rel("roles.md"));
+            foreach (var (seat, at, now) in SeatsApart(lines, machine))
+            {
+                if (T.Get(new[] { lines[at] }, seat)!.Split(',').Any(h => !machine.Models.ContainsKey(h.Trim()))) { left.Add(seat); continue; }
+                lines[at] = $"{seat}: {now}";
+                given.Add(seat);
+            }
+            if (given.Count > 0)
+            {
+                T.Write(a.Rel("roles.md"), lines);
+                a.Ledger("owner", by ?? a.PeopleFor("owner").FirstOrDefault() ?? Environment.UserName, "app", "roles.md", 0, $"took this computer's seats: {string.Join(", ", given)}");
+            }
+            a.RereadSeats(always: true);
+        }
+        return (given.Count > 0 ? $"{a.Name} now has this computer's models in {string.Join(", ", given)}." : $"Nothing in {a.Name} was changed.") + (left.Count > 0 ? $" A person holds {string.Join(", ", left)}, so that was left." : "");
+    }
+
+    /// <summary>The seats an application has given to others than this computer's file names, with the line of roles.md each is on.</summary>
+    public static List<(string Seat, int At, string Now)> SeatsApart(List<string> roles, Machine machine) =>
+        Computer.Seats.Select(s => (s.Name, At: roles.FindIndex(l => l.StartsWith(s.Name + ":", StringComparison.OrdinalIgnoreCase)), Now: machine.Seat(s.Name) ?? ""))
+            .Where(x => x.At >= 0 && x.Now.Length > 0 && T.Get(new[] { roles[x.At] }, x.Name) != x.Now).ToList();
+
     /// <summary>Has a run that is paused until a time go on now.</summary>
     public static string Resume(App a)
     {

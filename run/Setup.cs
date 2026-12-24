@@ -50,21 +50,17 @@ static class Setup
                 "> Write what you want built, in your own words, below these lines. What it is for and who will use",
                 "> it matter most. Leave out how to build it. Lines that start with > are ignored.", "",
             });
-            // A seat is filled with models whose tool is on this machine. Where none of the wanted ones is, any other that is here stands in.
+            // Who holds each seat was said for this computer, or is worked out from the models whose tool is here.
             var machine = new Machine(root);
             var here = Here(machine);
-            string Pick(params string[] wanted) => string.Join(", ", wanted.Where(here.Contains).DefaultIfEmpty(here.FirstOrDefault() ?? machine.Models.Keys.FirstOrDefault() ?? "<a model from machine.md>"));
+            string Held(string seat) => $"{seat}: " + (machine.Seat(seat) ?? (Computer.Suggest(Computer.Seats.First(s => s.Name == seat), machine, here.Contains) is { Count: > 0 } who ? string.Join(", ", who)
+                : machine.Models.Keys.FirstOrDefault() ?? "<a model from machine.md>"));
             T.Write(Path.Combine(dir, "roles.md"), new[]
             {
                 $"owner: {owner}", $"platform-maintainer: {owner}", "",
-                $"cataloger: {Pick("claude-sonnet", "codex")}",
-                $"framer: {Pick("claude-opus")}", $"surveyor: {Pick("claude-opus")}", $"decomposer: {Pick("claude-opus")}",
-                $"binder: {Pick("claude-sonnet")}", $"question-writer: {Pick("claude-opus", "codex")}",
-                $"pushback: {Pick("claude-sonnet", "codex")}", $"collision: {Pick("claude-sonnet", "codex")}",
-                $"answer-writer: {Pick("claude-sonnet")}", $"builder: {Pick("claude-sonnet", "codex")}",
-                $"builder small: {Pick("claude-haiku")}", "small plan: 5", $"comparer: {Pick("claude-sonnet")}",
-                $"overseer: {Pick("claude-opus")}", $"outfitter: {Pick("claude-opus")}", $"repair: {Pick("claude-opus")}", "hold: repair", "",
-                $"tech-lead: {owner}", "", "ask: shape", $"stand-in: {Pick("claude-opus")}", "",
+                Held("cataloger"), Held("framer"), Held("surveyor"), Held("decomposer"), Held("binder"), Held("question-writer"), Held("pushback"), Held("collision"),
+                Held("answer-writer"), Held("builder"), Held("builder small"), "small plan: 5", Held("comparer"), Held("overseer"), Held("outfitter"), Held("repair"), "hold: repair", "",
+                $"tech-lead: {owner}", "", "ask: shape", Held("stand-in"), "",
                 "A seat holds models from Espalier's machine.md, people, or both. A point marked FOR a seat that holds a",
                 "person waits for that person, and is built on meanwhile. A point for a seat that holds only models is",
                 "settled without anyone. Add seats as the application needs them, for example:   database-designer: claude-opus",

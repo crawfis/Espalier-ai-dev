@@ -31,6 +31,9 @@ sealed class PageRuns
     /// <summary>What the last action recorded from the page said it did, in the words the console prints. Shown once, on the page after it.</summary>
     public volatile string? Told;
 
+    /// <summary>What was found on this computer since the page was opened, and what is being looked at now.</summary>
+    public readonly Looking Computer = new();
+
     /// <summary>Building is being started, and until when it is to go on. Null when it is not.</summary>
     public volatile string? Persisting;
     /// <summary>The page is about to run roles again, after another run has ended. No call is started from it meanwhile.</summary>
@@ -203,6 +206,7 @@ static partial class Ask
         .others { font-size:.82rem; } .go { display:inline-block; padding:.35rem 1rem; border-radius:6px; background:var(--accent); color:var(--card); text-decoration:none; }
         .view > .focus { margin:0 0 1rem; } .view > .focus > h2:first-child { margin-top:.2rem; } .card h3 { font-size:.95rem; margin:.9rem 0 .2rem; } .card h3 + .hint { margin:0 0 .3rem; }
         .setup label { display:block; } .setup input:not([type=checkbox]), .setup select { width:100%; max-width:44rem; display:block; font:inherit; padding:.4rem .5rem; margin:.2rem 0; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); }
+        main > .focus.wide { max-width:72rem; } table.seats input { width:100%; min-width:16rem; box-sizing:border-box; font:inherit; padding:.3rem .5rem; border:1px solid var(--line); border-radius:6px; background:var(--card); color:inherit; } td .spin { display:inline-block; vertical-align:-.1em; }
         .setup .hint { display:block; max-width:44rem; } ul.known { list-style:none; padding:0; } ul.known li { margin:.4rem 0; } textarea.code { font-family:ui-monospace, Consolas, monospace; font-size:.86rem; }
         ol.walks { list-style:none; padding:0; } ol.walks li { padding:.6rem 0 .6rem .8rem; border-left:3px solid var(--line); margin:.7rem 0; } ol.walks li.works { border-color:#2e8b57; } ol.walks li.not { border-color:#c0392b; }
         nav.views { display:flex; gap:.15rem; padding:0 1rem; background:var(--card); border-bottom:1px solid var(--line); overflow-x:auto; }

@@ -99,6 +99,7 @@ espalier.cmd     the application's way in to Espalier on this machine
 espalier.sh      the same, for a Bash shell
 .gitignore      keeps each call's scratch, the tools' logs and the two files above out of git
 .stop           only while a run has been asked to stop and has not ended yet
+.pause          only while a persistent run is paused until a time
 ```
 
 Everything else here is meant to be committed with the code, so a decision and the

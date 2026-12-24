@@ -214,6 +214,7 @@ whether the application is being built, with one button:
 | Building | Everything that is ready: reading the platform, planning, building, trying | **Pause** |
 | Building waits for you | Nothing, and no model is used, until you answer what it names under **Running** | **Pause** |
 | Building, with nothing ready now | Nothing, and no model is used, until a tool is back or something else becomes ready. Your questions hold nothing up | **Pause** |
+| Paused until a time | Your own answers are dealt with, and nothing else. Building goes on by itself at that time | **Resume now** |
 | Building is stuck | Nothing. Work came to nothing twice and was given up, and the rest waits on it | **Pause**, and **Try it all again** below |
 
 **Start building** opens on two questions: who decides while you are away
@@ -229,16 +230,21 @@ is "not started yet", "to be weighed" or "to be fixed".
 
 Building does not depend on the page. On Windows it goes on in a console window of its
 own, which opens minimized: close the page whenever you like, and leave that window. The
-next page you open shows how it stands. **Pause** starts nothing new and lets the running
-calls finish, and your answers are taken up again after that. On other systems building
-goes on until you pause it or close the page.
+next page you open shows how it stands. On other systems building goes on until you pause
+it or close the page.
+
+**Pause** starts nothing new and lets the running calls finish. It asks for how long: until
+you start it again, or until a day and time, when building goes on by itself. Your answers
+are dealt with in either case. During a pause with a time, leave the same console window
+open. **Resume now** ends the pause early, and **Running** has the time to change.
 
 **Running** says more: since when, what it waits on, what is ready and what gave up. While it
 is not building, **Start now** beside a call that is ready starts that one call and nothing
 else.
 
-Keep the computer from going to sleep: nothing is built while it sleeps. If it restarts,
-open the page and press **Start building**. It goes on from where it was.
+Keep the computer from going to sleep: nothing is built while it sleeps, and a pause that
+ends meanwhile is over when it wakes. If it restarts, open the page and press **Start
+building**, also where building was paused until a time. It goes on from where it was.
 
 **What is found wrong** is weighed before anything is built again for it. What does not work,
 or gives a wrong result, is fixed at once. What is only rough is kept for later, and is taken

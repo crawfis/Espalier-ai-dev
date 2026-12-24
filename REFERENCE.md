@@ -273,7 +273,8 @@ What **Start building** does can be done from the console:
 reply into state, and goes round again. It prints one line when a call starts and one
 when it ends, and stops when nothing is ready. It never stops to wait for you. One run
 at a time works on an application, and the open page counts as one. While a run goes, the
-page records what you say and that run takes it up. **Pause** on the page stops it.
+page records what you say and that run takes it up. **Pause** on the page stops it, or,
+with a time, holds it until then.
 
 A single `call` is not a run, so it can go beside one, and several can go at once from
 separate consoles. Whatever one console has running, no other starts again: a run leaves
@@ -289,8 +290,14 @@ starts.
 .espalier\espalier run --persist --until 07:00    until the next 7:00
 .espalier\espalier run --persist --until kept     until a build is kept
 .espalier\espalier stop                           from another console: end it cleanly
+.espalier\espalier pause --until 07:00            hold it until the next 7:00, when it goes on by itself
+.espalier\espalier resume                         have it go on now
 .espalier\espalier retry                          try again everything that gave up
 ```
+
+`pause` also takes a day, as `--until "2026-12-26 07:00"`. The run stays in its window, lets
+the running calls finish, and until then starts only what deals with your own answers. The
+stand-in answers nothing meanwhile. A run that is to end before that time is not paused.
 
 At a time, or at a kept build, it starts no new call and lets the running ones finish. The
 first lines of `.espalier\board.md` say whether it is working or resting, since when, and

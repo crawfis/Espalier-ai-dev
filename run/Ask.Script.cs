@@ -36,7 +36,12 @@ static partial class Ask
           touched.add(f);
           for (let d = f.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
         };
-        document.addEventListener('input', e => { const f = e.target.form; if (f && f.method === 'post') { touched.add(f); remember(f); } });
+        document.addEventListener('input', e => {
+          // A time that is set is the choice it belongs to: it was passed over where that choice was not ticked as well.
+          const choice = /^(time|datetime-local)$/.test(e.target.type) && e.target.closest('label')?.querySelector('input[type=radio]');
+          if (choice) choice.checked = true;
+          const f = e.target.form; if (f && f.method === 'post') { touched.add(f); remember(f); }
+        });
         document.addEventListener('submit', e => { store(sessionStorage, draft(e.target), null); touched.delete(e.target); });
 
         // ---- the sections of the list, and who the questions are for, stay as they were left from page to page.

@@ -12,6 +12,8 @@ sealed class PageRuns
     public bool Beside;
     /// <summary>The page itself builds: every role, not only the roles that deal with answers. Only when it was opened with --run all, or where it can start no run of its own.</summary>
     public volatile bool Every;
+    /// <summary>Until when the page's own building is paused. Every is off until then. Null where it is not paused, or another run builds.</summary>
+    public volatile Pausing? Paused;
     /// <summary>The roles the page runs while Every is off.</summary>
     public HashSet<string> Answering = new();
     /// <summary>Ends when the page is closed. A call started from the page is cut off by it, as the page's own calls are.</summary>
@@ -40,8 +42,14 @@ sealed class PageRuns
     public HashSet<string>? Only() => Persisting != null ? new() : Every ? null : Answering;
 }
 
+/// <summary>A pause that ends by itself, and when.</summary>
+sealed record Pausing(DateTimeOffset Until);
+
 static partial class Ask
 {
+    /// <summary>The roles that deal with a person's own answers: they go on while nothing is being built, and while building is paused.</summary>
+    public static readonly string[] Answers = { "answer-writer", "pushback", "collision", "framer", "overseer", "outfitter" };
+
     /// <summary>The views across the top of every page, in order. A view is one address.</summary>
     static readonly (string Key, string Path, string Title)[] Views =
         { ("now", "/now", "Now"), ("decisions", "/decisions", "Decisions"), ("try", "/try", "Try it"), ("running", "/running", "Running"), ("files", "/files/", "Files"),
@@ -185,7 +193,9 @@ static partial class Ask
 
     /// <summary>A time from a record, short: the hour today, or the day and hour before today.</summary>
     static string When(string time) =>
-        !DateTimeOffset.TryParse(time, out var t) ? time : t.Date == DateTime.Today ? t.ToString("HH:mm") : t.ToString("MMM d, HH:mm");
+        !DateTimeOffset.TryParse(time, out var t) ? time : When(t);
+
+    static string When(DateTimeOffset t) => t.Date == DateTime.Today ? t.ToString("HH:mm") : t.ToString("MMM d, HH:mm");
 
     /// <summary>What the views other than the decisions add to the page's look.</summary>
     const string ViewCss = """
@@ -210,7 +220,7 @@ static partial class Ask
         .took i { position:absolute; inset:0 auto 0 0; border-radius:4px; background:var(--accent); } .took.long i { background:var(--warn); } .took u { position:absolute; top:-.2rem; bottom:-.2rem; width:2px; background:var(--ink); }
         .mode { display:flex; flex-wrap:wrap; gap:.4rem 1rem; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:.7rem 1rem; margin:0 0 1rem; max-width:none; }
         .mode p { margin:0; flex:1 1 30rem; } .mode button { margin:0; } form.mode { margin:0 0 1rem; }
-        .state { margin:0 0 1rem; } .state p { margin:0; } .state details { margin-top:.6rem; } .state form { margin:.5rem 0 0; } .state form button { margin:0; } .state input[type=time] { font:inherit; color:inherit; background:var(--page); border:1px solid var(--line); border-radius:8px; padding:.3rem .5rem; }
+        .state { margin:0 0 1rem; } .state p { margin:0; } .state details { margin-top:.6rem; } .state details + p { margin-top:.8rem; } .state form { margin:.5rem 0 0; } .state form button { margin:0; } .state input[type=time], .state input[type=datetime-local] { font:inherit; color:inherit; background:var(--page); border:1px solid var(--line); border-radius:8px; padding:.3rem .5rem; }
         ul.check { list-style:none; padding:0; margin:.4rem 0; } ul.check li { padding:.6rem 0; border-top:1px solid var(--line); } ul.check li p { margin:.25rem 0; }
         ul.check form { margin:.3rem 0 0; display:flex; gap:1rem; align-items:center; }
         ul.ready li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.3rem 1rem; padding:.35rem 0; border-bottom:1px solid var(--line); } ul.ready form { margin:0; } ul.ready button { margin:0; padding:.25rem .7rem; font-size:.9rem; }

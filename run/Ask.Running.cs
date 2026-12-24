@@ -51,10 +51,11 @@ static partial class Ask
         if (next.Count == 0) sb.Append("<p>Nothing is ready.</p>\n");
         else
         {
-            sb.Append((state is "on" or "waits" or "stuck" ? "<p class=\"hint\">Each of these starts by itself while it is being built.</p>\n" : "") + "<ul class=\"ready\">\n");
+            sb.Append((state is "on" or "waits" or "stuck" ? "<p class=\"hint\">Each of these starts by itself while it is being built.</p>\n"
+                : state == "paused" ? "<p class=\"hint\">Each of these starts by itself once building goes on. One that you start now runs during the pause.</p>\n" : "") + "<ul class=\"ready\">\n");
             foreach (var j in next)
             {
-                bool taken = r.Roles && !r.Every && r.Answering.Contains(j.Role), byHand = state is "off" or "";
+                bool taken = r.Roles && !r.Every && r.Answering.Contains(j.Role), byHand = state is "off" or "paused" or "";
                 sb.Append($"<li><span>{E(j.Role)} on {E(j.Target)}{(j.Variant.Length > 0 ? " " + E(j.Variant) : "")} <span class=\"hint\">({E(j.Model)})</span>" +
                           (taken ? "<span class=\"hint\"> · starts by itself while this page is open</span>" : "") + "</span>" +
                           (!byHand ? "</li>\n" : $"<form method=\"post\" action=\"/single\">{hidden}<input type=\"hidden\" name=\"role\" value=\"{E(j.Role)}\"><input type=\"hidden\" name=\"target\" value=\"{E(j.Target)}\">" +
@@ -63,7 +64,7 @@ static partial class Ask
             sb.Append("</ul>\n");
         }
         if (gaveUp.Count > 0)
-            sb.Append($"<h2 id=\"gave-up\">Gave up after two tries</h2>\n<p class=\"hint\">{(state == "off" ? "Tried again when building is started." : "Not started again by itself. The button at the top tries all of it again.")}</p>\n<ul>" +
+            sb.Append($"<h2 id=\"gave-up\">Gave up after two tries</h2>\n<p class=\"hint\">{(state == "off" ? "Tried again when building is started." : state == "paused" ? "Not started again by itself. Once building goes on, a button at the top tries all of it again." : "Not started again by itself. The button at the top tries all of it again.")}</p>\n<ul>" +
                 string.Join("", gaveUp.Select(j => (J: j, Last: calls.LastOrDefault(c => c.Key == j.Key))).Select(x =>
                     $"<li>{(x.Last is { } l ? $"<a href=\"/calls/{E(l.Folder)}\">{E(x.J.Role)} on {E(x.J.Target)}</a>" : E($"{x.J.Role} on {x.J.Target}"))} <span class=\"hint\">({E(x.J.Model)})</span><br><span class=\"hint\">{E(Flow.WhyGaveUp(calls, x.J))}</span></li>")) + "</ul>\n");
         if (notes.Count > 0)

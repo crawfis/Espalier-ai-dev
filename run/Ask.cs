@@ -23,7 +23,7 @@ static partial class Ask
     public static async Task<int> Run(Site site, bool runs, HashSet<string>? roles, int port, bool open, CancellationToken stop, Action<string>? started = null, TextWriter? says = null)
     {
         // With no roles named, or none at all, the page runs every role from the start.
-        var r = new PageRuns { Roles = runs, Every = roles is not { Count: > 0 }, Answering = roles ?? new() };
+        var r = new PageRuns { Roles = runs, Every = roles is not { Count: > 0 }, Answering = roles is { Count: > 0 } ? roles : Answers.ToHashSet() };
         // Where the page is said to be. The self-check opens a page of its own for a moment and says nothing of it.
         says ??= Console.Out;
         // A run already going here takes up what is recorded, so the page opens beside it and records only.
@@ -984,11 +984,12 @@ static partial class Ask
         .top { display:flex; flex-wrap:wrap; gap:.4rem 1.25rem; align-items:baseline; padding:.7rem 1.25rem; border-bottom:1px solid var(--line); background:var(--card); }
         .top .app { font-weight:700; font-size:1.1rem; color:var(--ink); text-decoration:none; } .top .counts { color:var(--soft); font-size:.92rem; }
         .work { display:flex; gap:.5rem; align-items:center; margin:0 0 0 auto; max-width:none; font-size:.95rem; } .work button { margin:0; padding:.3rem .9rem; font-size:.95rem; }
-        .work i { flex:none; width:.7rem; height:.7rem; border-radius:50%; border:2px solid var(--soft); } .work.on i { background:#2e8b57; border-color:#2e8b57; } .work.waits i, .work.turning i { background:#d98a00; border-color:#d98a00; } .work.on span { font-weight:600; }
+        .work i { flex:none; width:.7rem; height:.7rem; border-radius:50%; border:2px solid var(--soft); } .work.on i { background:#2e8b57; border-color:#2e8b57; } .work.waits i, .work.turning i, .work.paused i { background:#d98a00; border-color:#d98a00; } .work.on span { font-weight:600; }
         .work.stuck i { background:#c0392b; border-color:#c0392b; } .work.stuck span { font-weight:600; } .banner ul { margin:.2rem 0; padding-left:1.2rem; } .banner form { margin:.4rem 0 .2rem; } .banner form button { margin:0; }
         .begin { position:relative; } .begin > summary { list-style:none; cursor:pointer; background:var(--accent); color:#fff; border-radius:8px; padding:.3rem .9rem; } .begin > summary::-webkit-details-marker { display:none; }
+        .begin.quiet > summary { background:transparent; color:var(--accent); border:1px solid var(--line); }
         .begin > form { position:absolute; right:0; top:calc(100% + .5rem); z-index:5; width:min(32rem, 88vw); box-sizing:border-box; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem; box-shadow:0 8px 24px rgba(0,0,0,.18); }
-        fieldset { border:0; margin:0 0 .8rem; padding:0; } legend { font-weight:600; padding:0; margin:0 0 .3rem; } fieldset label { display:flex; gap:.5rem; align-items:baseline; margin:.35rem 0; cursor:pointer; } fieldset input[type=time] { font:inherit; color:inherit; background:var(--page); border:1px solid var(--line); border-radius:8px; padding:.1rem .4rem; }
+        fieldset { border:0; margin:0 0 .8rem; padding:0; } legend { font-weight:600; padding:0; margin:0 0 .3rem; } fieldset label { display:flex; gap:.5rem; align-items:baseline; margin:.35rem 0; cursor:pointer; } fieldset input[type=time], fieldset input[type=datetime-local] { font:inherit; color:inherit; background:var(--page); border:1px solid var(--line); border-radius:8px; padding:.1rem .4rem; }
         .banner { margin:.75rem 1.25rem 0; padding:.6rem .8rem; border-radius:8px; background:var(--warnbg); color:var(--warn); } .banner p { margin:.2rem 0; }
         .hold { display:flex; gap:1rem; align-items:flex-start; margin:.9rem 1.25rem 0; padding:1rem 1.2rem; border-radius:10px; background:var(--note); border:2px solid var(--accent); }
         .hold p { margin:.2rem 0; max-width:64rem; } .hold .lead { font-size:1.15rem; font-weight:700; margin-top:0; } .hold .status { color:var(--soft); }

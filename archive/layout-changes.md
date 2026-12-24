@@ -393,3 +393,9 @@ After an application with sparks and shaking in which nobody had seen anything m
 87. An evidence folder may hold recordings: a folder whose name ends in `.frames`, with
     numbered pictures and a `frames.md` that has `SHOWS` and `EVERY` lines, or one file of
     moving pictures: `.webp`, `.gif`, `.webm` or `.mp4`. Nothing else changed, and evidence from before has none.
+
+After the owner asked for a pause with a time to go on at, on 2026-12-24.
+
+88. `.pause` is there while a persistent run is paused until a time. Nothing else changed.
+    The `.gitignore` of an application from before this does not name it. It does no harm
+    in a commit: a run takes away one that was left behind.

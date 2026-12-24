@@ -64,6 +64,10 @@ static class Program
                                                      fix it now, keep it for later, or drop it
           espalier stop                              ask the run that is going to stop: it starts no new call and
                                                      ends when its running calls have finished
+          espalier pause --until <when>              pause a run started with --persist, or with Start building on
+                                                     the page, until a time (07:00, or "2026-12-26 07:00"). It then
+                                                     goes on by itself. Your own answers are dealt with meanwhile
+          espalier resume                            have it go on now
           espalier retry                             try everything again that gave up after two tries
           espalier onward                            when nothing is ready or running: take the changes that waited
                                                      on built pieces, or else the issues kept for later. A run does
@@ -270,6 +274,14 @@ static class Program
                 Console.WriteLine(Owner.Stop(a, opt.GetValueOrDefault("by")));
                 return 0;
 
+            case "pause":
+                Console.WriteLine(Owner.Pause(a, opt.GetValueOrDefault("until") ?? throw new EspalierError("Say until when: espalier pause --until 07:00. To end the run: espalier stop"), opt.GetValueOrDefault("by")));
+                return 0;
+
+            case "resume":
+                Console.WriteLine(Owner.Resume(a));
+                return 0;
+
             case "retry":
                 Console.WriteLine(Owner.TryAgain(a, opt.GetValueOrDefault("by")));
                 return 0;
@@ -473,7 +485,7 @@ static class Program
     /// </summary>
     static async Task<int> OpenPage(Site site, Dictionary<string, string> opt)
     {
-        string runs = opt.GetValueOrDefault("run") ?? "answer-writer,pushback,collision,framer,overseer,outfitter";
+        string runs = opt.GetValueOrDefault("run") ?? string.Join(",", Ask.Answers);
         HashSet<string>? roles = runs == "none" ? null : runs == "all" ? new HashSet<string>() : runs.Split(',').Select(x => x.Trim()).ToHashSet();
         return await Ask.Run(site, runs != "none", roles, int.TryParse(opt.GetValueOrDefault("port"), out var port) ? port : 0, !opt.ContainsKey("no-open"), CancellationToken.None);
     }

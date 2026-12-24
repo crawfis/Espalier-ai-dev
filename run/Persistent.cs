@@ -17,6 +17,12 @@ class Persistent
     /// <summary>What the run printed, with the time of each line. Each run adds to it.</summary>
     public const string LogFile = "run.log";
 
+    /// <summary>
+    /// Pauses a persistent run until the time in it. The run stays, deals only with a person's own answers, and goes on by
+    /// itself once that time has come. Written by "espalier pause". Taken away by the run, or by "espalier resume".
+    /// </summary>
+    public const string PauseFile = ".pause";
+
     /// <summary>How often a run looks at the state again while it rests or its calls run.</summary>
     public static TimeSpan LookEvery = TimeSpan.FromSeconds(2);
     /// <summary>
@@ -48,7 +54,7 @@ class Persistent
     }
 
     /// <summary>A time of day, which is the next one to come, or a date with a time.</summary>
-    public static DateTimeOffset When(string until, DateTimeOffset now)
+    public static DateTimeOffset When(string until, DateTimeOffset now, bool orKept = true)
     {
         string s = until.Trim();
         if (Regex.IsMatch(s, @"^\d{1,2}:\d{2}$") && TimeSpan.TryParseExact(s, @"h\:mm", CultureInfo.InvariantCulture, out var time))
@@ -62,13 +68,36 @@ class Persistent
             if (day <= now.DateTime) throw new EspalierError($"--until {s} has already passed.");
             return new DateTimeOffset(day, TimeZoneInfo.Local.GetUtcOffset(day));
         }
-        throw new EspalierError($"--until takes a time such as 07:00, a date and time such as \"2026-12-24 07:00\", or kept. It was given: {s}");
+        throw new EspalierError($"--until takes a time such as 07:00, {(orKept ? "" : "or ")}a date and time such as \"2026-12-24 07:00\"{(orKept ? ", or kept" : "")}. It was given: {s}");
     }
 
     /// <summary>Why the run ends now, or null while it goes on.</summary>
     public string? Ends(bool keptOne) =>
         UntilKept && keptOne ? "a build was kept, which this run was to go on until"
         : Until is { } u && DateTimeOffset.Now >= u ? $"it is {u:HH:mm}, which this run was to go on until" : null;
+
+    // ---------- paused until a time ----------
+
+    /// <summary>Until when this run is paused, as it last looked. Null while it is not.</summary>
+    public DateTimeOffset? Paused { get; private set; }
+
+    /// <summary>Looks whether the run is paused now, and clears away a pause that is over. Called with the state held, as a pause is written.</summary>
+    public DateTimeOffset? LookPaused()
+    {
+        Paused = PausedUntil(_app);
+        if (Paused == null) File.Delete(_app.Rel(PauseFile));
+        return Paused;
+    }
+
+    /// <summary>Until when the run going in an application is to be paused. Null where no time is given, and once it has passed.</summary>
+    static DateTimeOffset? PausedUntil(App a)
+    {
+        if (!a.Has(PauseFile)) return null;
+        // Read so that the run can still take it away, and a person can still change it.
+        using var f = new FileStream(a.Rel(PauseFile), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var text = new StreamReader(f, Encoding.UTF8);
+        return DateTimeOffset.TryParse(T.Get(text.ReadToEnd().Split('\n').ToList(), "UNTIL"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) && at > DateTimeOffset.Now ? at : null;
+    }
 
     // ---------- what it is doing ----------
 
@@ -96,7 +125,7 @@ class Persistent
     }
 
     /// <summary>The files that change when a person says something, a call ends, or the run is asked to stop.</summary>
-    static readonly string[] Telling = { "ledger.md", "roles.md", "description.md", "owner.md", Scheduler.StopFile };
+    static readonly string[] Telling = { "ledger.md", "roles.md", "description.md", "owner.md", Scheduler.StopFile, PauseFile };
 
     string Stamp() => string.Join("|", Telling.Select(f => new FileInfo(_app.Rel(f))).Select(f => f.Exists ? $"{f.LastWriteTimeUtc.Ticks} {f.Length}" : "-"));
 
@@ -105,12 +134,12 @@ class Persistent
     /// <summary>Taken before the state is read, so that what changes while it is being read is seen as a change.</summary>
     public void Reading() => _stamp = Stamp();
 
-    /// <summary>Waits until one of those files changes, the run is to end, or it is time to read the whole state again.</summary>
-    public async Task Pause(CancellationToken ct)
+    /// <summary>Waits until one of those files changes, the run is to end or a pause is over, or it is time to read the whole state again.</summary>
+    public async Task Wait(CancellationToken ct)
     {
         var clock = Stopwatch.StartNew();
         do await Task.Delay(LookEvery, ct);
-        while (clock.Elapsed < ReadEvery && Stamp() == _stamp && Ends(false) == null);
+        while (clock.Elapsed < ReadEvery && Stamp() == _stamp && Ends(false) == null && !(Paused <= DateTimeOffset.Now));
     }
 
     void Write(string state, List<string> more)
@@ -130,6 +159,7 @@ class Persistent
         {
             File.Delete(_app.Rel(StatusFile));
             using var one = _app.Lock();
+            File.Delete(_app.Rel(PauseFile));
             var notes = new List<string>();
             Board.Write(_app, Flow.Ready(_app, notes), Array.Empty<Job>(), notes);
         }
@@ -138,15 +168,17 @@ class Persistent
 
     /// <summary>
     /// What a persistent run is doing: since when it goes, until what, and, while it rests, since when, why, and what it
-    /// waits on. Besides is what is the person's to look at and holds nothing up, and GaveUp each call that gave up, with why.
+    /// waits on. Besides is what is the person's to look at and holds nothing up, GaveUp each call that gave up, with why,
+    /// and Paused the time it is paused until, where it is.
     /// </summary>
-    public sealed record Doing(string Since, string Until, string State, string Why, List<string> On, List<string> Besides, List<(string Job, string Why)> GaveUp)
+    public sealed record Doing(string Since, string Until, string State, string Why, List<string> On, List<string> Besides, List<(string Job, string Why)> GaveUp, DateTimeOffset? Paused)
     {
         public bool Resting => State.StartsWith("resting");
         public string RestsSince => Resting ? State["resting since".Length..].Trim() : "";
         /// <summary>In one line, for the board.</summary>
         public override string ToString() => $"A persistent run is going since {Since}, {Until}. " +
-            (Resting ? $"It is {State}. {Why}{(On.Count > 0 ? $" Waiting on: {string.Join("; ", On)}." : "")}{string.Concat(Besides.Select(b => " " + b))}" : "Calls are running.") +
+            (Paused is { } p ? $"It is paused until {p:yyyy-MM-dd HH:mm}, or until \"espalier resume\", and then goes on by itself. Meanwhile it deals only with the owner's own answers.{(Resting ? "" : " Calls are still running.")}{string.Concat(Besides.Select(b => " " + b))}"
+                : Resting ? $"It is {State}. {Why}{(On.Count > 0 ? $" Waiting on: {string.Join("; ", On)}." : "")}{string.Concat(Besides.Select(b => " " + b))}" : "Calls are running.") +
             (GaveUp.Count > 0 ? $" {Gave(GaveUp.Count)} up after two tries each. To try all of it again: espalier retry" : "");
     }
 
@@ -156,13 +188,21 @@ class Persistent
     /// </summary>
     public static Doing? Now(App a)
     {
+        for (int i = 0; ; i++)
+            try { return Read(a); }
+            // The run may be writing it in this moment.
+            catch (Exception e) when (i < 10 && e is IOException or UnauthorizedAccessException) { Thread.Sleep(20); }
+    }
+
+    static Doing? Read(App a)
+    {
         var l = T.Read(a.Rel(StatusFile));
         if (!int.TryParse(T.Get(l, "PROCESS"), out int pid) || (pid != Environment.ProcessId && !Scheduler.Alive(pid))) return null;
         var run = Regex.Match(T.Get(l, "RUN") ?? "", @"^going since (\S+), (.*)$");
         return new Doing(run.Groups[1].Value, run.Groups[2].Value, T.Get(l, "STATE") ?? "", T.Get(l, "WHY") ?? "", T.All(l, "WAITING ON").ToList(), T.All(l, "BESIDES").ToList(),
             // Asked for a moment ago to be tried again, it is not said to have given up any more.
             File.GetLastWriteTimeUtc(a.Rel(Tries.File)) > File.GetLastWriteTimeUtc(a.Rel(StatusFile)) ? new()
-                : T.All(l, "GAVE UP").Select(g => g.Split(" | ", 2)).Select(g => (g[0], g.Length > 1 ? g[1] : "")).ToList());
+                : T.All(l, "GAVE UP").Select(g => g.Split(" | ", 2)).Select(g => (g[0], g.Length > 1 ? g[1] : "")).ToList(), PausedUntil(a));
     }
 
     /// <summary>"1 piece of work gave", "18 pieces of work gave".</summary>

@@ -627,6 +627,9 @@ static class Roles
                     Body("the pieces it uses", string.Join("\n", uses) + "\n" +
                         $"Where a CODE above is a piece's {Node.SrcFolder} folder, it always holds the code chosen now. Refer to it there, by its path from your own folder, never to a numbered version such as v3.");
                 T.WriteText(Path.Combine(callDir, "refers.txt"), allInSrc ? "src" : "versions");
+                // The whole application is what a person starts, from the page. Its builder says how.
+                if (n.Key == "tree")
+                    head.Add("THIS IS THE WHOLE APPLICATION. End your reply with the TO BUILD, TO START, TO TEST and OPENS lines as well, as your role says: a person starts it with them.");
                 // The whole application's build records what each piece's src folder held when it was built.
                 if (n.Key == "tree")
                     T.Write(Path.Combine(callDir, "made-of.txt"), a.Nodes().Where(x => !x.IsAlt && x.Key != "tree" && T.Get(x.L, Node.InSrc) is { Length: > 0 }).Select(x => T.Get(x.L, Node.InSrc)!));
@@ -2051,6 +2054,9 @@ static class Roles
                 v.Add($"RAN: {One("RAN")}");
                 string seen = One("CALLERS SEE");
                 v.Add($"{Node.CallersSee}: {(seen.Length == 0 ? "not said" : None(seen) ? "NOTHING" : seen)}");
+                // How a person builds, starts and checks the whole application, for the page to run.
+                if (n.Key == "tree")
+                    v.AddRange(new[] { Tryout.Build, Tryout.Start, Tryout.Test, Tryout.Opens }.Select(x => (Label: x, Said: T.OneLine(One(x)))).Where(x => x.Said.Length > 0).Select(x => $"{x.Label}: {x.Said}"));
                 // How its code was told to refer to the pieces it uses: their src folders, or numbered versions.
                 if (T.ReadText(Path.Combine(callDir, "refers.txt")).Trim() == "src") v.Add($"{Node.RefersTo}: src");
                 v.AddRange(T.Read(Path.Combine(callDir, "made-of.txt")).Select(x => x.Trim()).Where(x => x.Length > 0).Select(x => $"{Node.MadeOf}: {x}"));

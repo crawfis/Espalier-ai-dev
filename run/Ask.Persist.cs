@@ -20,14 +20,19 @@ static partial class Ask
     /// <summary>"espalier run --persist" in a console window of its own, which closing the page does not close.</summary>
     static Func<bool> InItsOwnWindow(App a, string until)
     {
-        var start = new ProcessStartInfo(Environment.ProcessPath ?? "dotnet") { UseShellExecute = true, WorkingDirectory = a.Home };
+        var p = InAWindow(a.Home, new[] { "run", "--persist", "--root", a.Root, "--app", a.Home }.Concat(until.Length > 0 ? new[] { "--until", until } : Array.Empty<string>()).ToArray());
+        return () => !p.HasExited;
+    }
+
+    /// <summary>Starts this program again with other arguments, in a console window of its own.</summary>
+    static Process InAWindow(string folder, params string[] args)
+    {
+        var start = new ProcessStartInfo(Environment.ProcessPath ?? "dotnet") { UseShellExecute = true, WorkingDirectory = folder };
         // Started as "dotnet espalier.dll", or as a program by its own name.
         if (Path.GetFileNameWithoutExtension(start.FileName).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "espalier.dll"));
-        foreach (string s in new[] { "run", "--persist", "--root", a.Root, "--app", a.Home }) start.ArgumentList.Add(s);
-        if (until.Length > 0) { start.ArgumentList.Add("--until"); start.ArgumentList.Add(until); }
-        var p = Process.Start(start) ?? throw new EspalierError("The run could not be started.");
-        return () => !p.HasExited;
+        foreach (string s in args) start.ArgumentList.Add(s);
+        return Process.Start(start) ?? throw new EspalierError("The program could not be started.");
     }
 
     /// <summary>

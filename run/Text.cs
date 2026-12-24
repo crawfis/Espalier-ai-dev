@@ -180,6 +180,7 @@ static class T
         "SAME", "SETTLED", "DETAIL", "GONE", "KEEP", "SUMMARY", "STANDS", "REPLACED", "NOT TRIED", "TRIED", "FAULT IN", "FAULT", "SYSTEMS", "FORMS", "MET", "BECAUSE",
         "ISSUE", "WEIGHT", "AT FAULT", "TO FIX", "NEW RULE", "LATER ORDER", "STILL", "AIM", "SAW", "OPTION", "CALLERS SEE", "WAITS ON",
         "ANSWER", "FROM", "SURE", "WHY", "REPLY", "DECIDE", "CHOOSE", "OVERTURN",
+        "TO BUILD", "TO START", "TO TEST", "OPENS",
     };
 
     static readonly Regex Decoration = new(@"^[\s>*#`\-]*");

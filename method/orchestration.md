@@ -941,3 +941,29 @@ to four examinations in a night, by a model standing in for the owner (RUNS.md).
      repairs of comments and documents, in another application, had each run the
      platform's whole suite, and the slow part of it again in pieces, and were still
      testing half an hour after they started, with the change itself long committed.
+169. The page is where everything starts, and `espalier` with no command opens it. Outside
+     an application it sets one up, or opens one from a list this machine keeps. Before
+     this a person had to run `init` with the folder of a pack, edit two files and know
+     four commands before the page was of any use.
+170. The page changes in place. It asks whether anything is new, and puts in only what
+     differs: an opened section stays open, typed words stay, and a list stays where it
+     was scrolled to. Before this the whole page was loaded again, and a person who was
+     reading a section had it closed on them.
+171. What a person is told of stays until they open it or put it away, and is a link to
+     the thing itself. A notice of a finished build used to go away by itself, and
+     could not be clicked.
+172. Points, guesses and issues are listed by the seat they are for, and the next one
+     shown after an answer is for the same seat (tenet 4). In one list, a person had to
+     open a question to see whom it was for.
+173. A person starts a build from the page. The builder of the whole application says
+     how it is built, started and checked, since it has just done all three. The page
+     shows those commands, and runs one only when the person presses its button. They are run
+     in a copy made from the build's own commit, because the pieces are changed in place
+     while the person is trying it (rule 127). A person's own commands stand before the
+     builder's.
+174. The frame's walk-throughs are the list a person goes through with a build. Their word
+     on each is kept on the build, and one that does not work is an issue in their words
+     and is weighed like any other. Nothing is decided by it: the program judges nothing.
+175. The commit of a kept build holds only the application's state and code. In a project
+     that was there before, whatever its owner had staged used to go into it too. Found
+     by reading the program, not in a run.

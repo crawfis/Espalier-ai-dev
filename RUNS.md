@@ -1010,7 +1010,22 @@ are on one platform and one application, and nothing in the method depends on ei
     at the open requests again and rested.
   - **Not run in it:** an end at the time `--until` names while calls are going; a point
     still objected to after the stand-in's reply.
-- **Not run:** rules 164 to 168 on a model; rules 161 to 163 on a model; rules 154 to 156 and 158 on a model; rules 132 to 138 on a model: a
+- **The page from start to finish (rules 169 to 175), without a model:** 2026-12-23, on this
+  machine, in a browser with no window, on copies of the self-check's application.
+  - **Set up and written to from the page:** an application in a folder that held a project,
+    on a platform with no pack. The project's own files were as they had been.
+  - **While something else recorded an issue,** an opened section, half-typed words and the
+    place in the list stayed, and the issue appeared in the list.
+  - **A build was started in its own window** and served a page, which the Try it view
+    said was up, and later that its window was closed.
+  - **Fault: the first starts opened a window that ran nothing.** Claude Code sets a
+    variable, `NoDefaultCurrentDirectoryInExePath`, that keeps the command prompt from
+    finding a script in its own folder, and the page had been opened from there. Mended.
+  - **Fault: a build's copy was seen by git as new files,** since the commit's own
+    `.gitignore` had replaced the copy's. Found by the self-check. Mended.
+  - The self-check: 322 of 322.
+- **Not run:** rules 169 to 175 on a model: a builder giving the commands that start the application, and a
+  whole application taken from the start page to a tried build; rules 164 to 168 on a model; rules 161 to 163 on a model; rules 154 to 156 and 158 on a model; rules 132 to 138 on a model: a
   point still objected to after the stand-in's reply, `wait`, the hold on a system's
   breakdown; of rules 146 to 150 on a model: a rest ended by what a person said,
   `roles.md` changed under a run, a state file held by another program, the notices for

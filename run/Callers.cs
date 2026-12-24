@@ -348,9 +348,14 @@ static class Callers
         $"UNFINISHED: stopped at the {limit / 60}-minute limit. Last text it wrote:\n\n{lastText}";
 
     /// <summary>Finds the program a machine.md line names. A path may hold * for a folder whose name changes.</summary>
-    public static string Exe(App a, string label, string fallback)
+    public static string Exe(App a, string label, string fallback) => Exe(a.Machine, label, fallback);
+
+    /// <summary>Whether the tool that runs a model, such as claude or codex, is on this machine.</summary>
+    public static bool Found(Machine machine, string via) => File.Exists(Exe(machine, via.ToUpperInvariant(), via));
+
+    static string Exe(Machine machine, string label, string fallback)
     {
-        var name = a.Machine.Setting(label, fallback).Trim('`', '"');
+        var name = machine.Setting(label, fallback).Trim('`', '"');
         if (name.Contains('*'))
         {
             var parts = name.Replace('\\', '/').Split('/');

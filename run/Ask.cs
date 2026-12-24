@@ -16,16 +16,29 @@ namespace Espalier;
 /// </summary>
 static partial class Ask
 {
-    public static async Task<int> Run(App a, bool runs, HashSet<string>? roles, int port, bool open, CancellationToken stop, Action<string>? started = null, TextWriter? says = null)
+    public static Task<int> Run(App a, bool runs, HashSet<string>? roles, int port, bool open, CancellationToken stop, Action<string>? started = null, TextWriter? says = null) =>
+        Run(new Site(a.Root) { App = a }, runs, roles, port, open, stop, started, says);
+
+    /// <summary>The page of a site: an application's, or with none yet, the page that sets one up and then becomes its page.</summary>
+    public static async Task<int> Run(Site site, bool runs, HashSet<string>? roles, int port, bool open, CancellationToken stop, Action<string>? started = null, TextWriter? says = null)
     {
         // With no roles named, or none at all, the page runs every role from the start.
         var r = new PageRuns { Roles = runs, Every = roles is not { Count: > 0 }, Answering = roles ?? new() };
+        // Where the page is said to be. The self-check opens a page of its own for a moment and says nothing of it.
+        says ??= Console.Out;
         // A run already going here takes up what is recorded, so the page opens beside it and records only.
-        if (runs)
+        void Beside(App a)
+        {
+            if (!runs) return;
             try { using (a.Running()) { } }
             catch (EspalierError) { r.Roles = false; r.Beside = true; }
-        var listener = new TcpListener(IPAddress.Loopback, port);
-        listener.Start();
+        }
+        if (site.App != null) Beside(site.App);
+        var listener = new TcpListener(IPAddress.Loopback, port != 0 ? port : site.Usual);
+        try { listener.Start(); }
+        // The usual one is taken, as by another page of the same application: any free one does.
+        catch (SocketException) when (port == 0 && site.Usual != 0) { listener = new TcpListener(IPAddress.Loopback, 0); listener.Start(); }
+        catch (SocketException e) when (port != 0) { throw new EspalierError($"The page could not be opened at port {port}: {e.Message} Leave --port out, and a free one is taken."); }
         string url = $"http://localhost:{((IPEndPoint)listener.LocalEndpoint).Port}/";
         string token = Guid.NewGuid().ToString("N");
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(stop);
@@ -33,17 +46,21 @@ static partial class Ask
         ConsoleCancelEventHandler onCancel = (_, e) => { e.Cancel = true; cts.Cancel(); };
         Console.CancelKeyPress += onCancel;
         Task<int>? work = null;
-        try
+        void Begin(App a)
         {
-            // Where the page is said to be. The self-check opens a page of its own for a moment and says nothing of it.
-            says ??= Console.Out;
-            says.WriteLine($"The answering page for {a.Name} is at {url}\nLeave this window open while you answer. Ctrl+C closes the page.");
+            says.WriteLine($"The page for {a.Name} is at {url}\nLeave this window open while you use it. Ctrl+C closes the page.");
             says.WriteLine(r.Beside
                 ? "A run is already going in this application, from another console. This page records and shows, and that run takes up what you record.\n"
                 : r.Roles
                 ? $"While it is open, these run as they become ready: {(r.Every ? "every role" : string.Join(", ", r.Answering))}. The page can switch to every role.\n"
                 : "Nothing is run from here. Answers are recorded, and the next 'espalier run' takes them up.\n");
             if (r.Roles) work = Task.Run(() => OwnRun(a, r));
+        }
+        site.Open = a => { Beside(a); Begin(a); site.App = a; };
+        try
+        {
+            if (site.App != null) Begin(site.App);
+            else says.WriteLine($"The start page is at {url}\nLeave this window open while you use it. Ctrl+C closes the page.\n");
             started?.Invoke(url);
             if (open)
                 try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
@@ -53,7 +70,7 @@ static partial class Ask
                 TcpClient client;
                 try { client = await listener.AcceptTcpClientAsync(cts.Token); }
                 catch (OperationCanceledException) { break; }
-                _ = Task.Run(() => Serve(a, client, token, r));
+                _ = Task.Run(() => Serve(site, client, token, r));
             }
         }
         finally
@@ -73,7 +90,7 @@ static partial class Ask
 
     // ---------- one request ----------
 
-    static async Task Serve(App a, TcpClient client, string token, PageRuns runs)
+    static async Task Serve(Site site, TcpClient client, string token, PageRuns runs)
     {
         using (client)
             try
@@ -108,7 +125,7 @@ static partial class Ask
                 // Only a browser on this machine, asking for this page by its own address, is answered.
                 string host = Header("Host").Split(':')[0];
                 var (status, type, content, location) = host is "localhost" or "127.0.0.1"
-                    ? Respond(a, first[0], first.Length > 1 ? first[1] : "/", Encoding.UTF8.GetString(body.ToArray()), token, runs)
+                    ? Respond(site, first[0], first.Length > 1 ? first[1] : "/", Encoding.UTF8.GetString(body.ToArray()), token, runs)
                     : ("403 Forbidden", "text/plain", "This page answers only on this machine.", null);
                 var bytes = Encoding.UTF8.GetBytes(content);
                 string reply = $"HTTP/1.1 {status}\r\nContent-Type: {type}; charset=utf-8\r\nContent-Length: {bytes.Length}\r\nCache-Control: no-store\r\nConnection: close\r\n"
@@ -127,12 +144,41 @@ static partial class Ask
 
     public static (string Status, string Type, string Content, string? Location) Respond(App a, string method, string target, string body, string token, PageRuns r)
     {
+        // How things stood before the page was drawn: what changes while it is drawn is then seen at the next look.
+        string version = VersionNow(a, r);
+        r.Token = token;
+        var reply = Answer(a, method, target, body, token, r);
+        if (reply.Type != "text/html") return reply;
+        // Where the page can be asked for again: a page that answers a form has the form's address, which only takes a form.
+        int mark = reply.Content.IndexOf(" data-app=", StringComparison.Ordinal);
+        return mark < 0 ? reply : (reply.Status, reply.Type, reply.Content.Insert(mark, $" data-at=\"{E(At(a, method, target.Split('?')[0], body))}\" data-version=\"{E(version)}\""), reply.Location);
+    }
+
+    /// <summary>The address of the page that a request was answered with.</summary>
+    static string At(App a, string method, string path, string body)
+    {
+        if (method == "GET") return path != "/" ? path : Unstarted(a) ? "/start" : Holding(a) != null ? "/decisions" : "/now";
+        string Sent(string name) => Regex.Match(body, $@"(?:^|&){name}=([^&]*)") is { Success: true } m ? Uri.UnescapeDataString(m.Groups[1].Value.Replace('+', ' ')).Trim() : "";
+        return path switch
+        {
+            "/every" or "/single" or "/stop" or "/persist" => "/running",
+            "/start" => "/start",
+            "/roles" => "/files/roles",
+            "/accept" when Sent("back") != "try" => "/now",
+            "/accept" or "/build" or "/tried" or "/commands" => "/try",
+            "/choose" or "/again" or "/report" => "/pieces/" + (Sent("piece") is { Length: > 0 } piece ? piece : "tree"),
+            _ => ItemPath.IsMatch("/" + Sent("id")) ? "/" + Sent("id").ToUpperInvariant() : "/decisions",
+        };
+    }
+
+    static (string Status, string Type, string Content, string? Location) Answer(App a, string method, string target, string body, string token, PageRuns r)
+    {
         bool runs = r.Roles;
         string path = target.Split('?')[0], id = "";
         var typed = new List<string>();
         try
         {
-            if (method == "GET" && path == "/version") return ("200 OK", "text/plain", Version(a) + (r.Persisting != null ? "-persisting" : ""), null);
+            if (method == "GET" && path == "/version") return ("200 OK", "text/plain", VersionNow(a, r), null);
             // "?done=P0003.replied" says what was just recorded, on the page that comes after it.
             var done = Regex.Match(target, @"[?&]done=([PFIR]\d+|APP)\.(told|answered|replied|confirmed|decided|said|restored|oversee|stands|again|every|only|started|stop|persisting|described|left)\b");
             string? said = !done.Success ? null : done.Groups[2].Value switch
@@ -171,9 +217,10 @@ static partial class Ask
                 var held = OnHold(a.Points(), hold);
                 return Items(a).FirstOrDefault(i => i.Waits && !held.Contains(i.Id) && (hold == null || i.Group != "issue")) is { } first
                     ? ("303 See Other", "text/plain", "", $"/{first.Id}{(done.Success ? "?" + done.Value.TrimStart('?', '&') : "")}")
-                    : ("200 OK", "text/html", path == "/" && hold == null ? NowView(a, token, r, said) : Page(a, token, runs, said: said), null);
+                    : ("200 OK", "text/html", path == "/" && hold == null ? NowView(a, token, r, said) : Page(a, token, runs, said: said, r: r), null);
             }
             if (method == "GET" && path == "/now") return ("200 OK", "text/html", NowView(a, token, r, said), null);
+            if (method == "GET" && path == "/try") return ("200 OK", "text/html", TryView(a, token, r, Asked(target, "build"), said), null);
             if (method == "GET" && path == "/check") return ("200 OK", "text/html", CheckView(a, token, r, said), null);
             if (method == "GET" && path == "/running") return ("200 OK", "text/html", RunningView(a, token, r, said), null);
             if (method == "GET" && Regex.Match(path, @"^/calls/([^/]+)(?:/([^/]+))?$") is { Success: true } call)
@@ -181,7 +228,7 @@ static partial class Ask
             if (method == "GET" && path == "/files/architecture.html")
                 return a.Has("architecture.md") ? ("200 OK", "text/html", Architecture.Html(a), null) : ("404 Not Found", "text/plain", "There is no architecture yet.", null);
             if (method == "GET" && (path == "/files" || path.StartsWith("/files/")))
-                return ("200 OK", "text/html", FilesView(a, r, path.Length > 7 ? path[7..] : ""), null);
+                return ("200 OK", "text/html", FilesView(a, r, path.Length > 7 ? path[7..] : "", token, said), null);
             if (method == "GET" && (path == "/pieces" || path.StartsWith("/pieces/")))
                 return ("200 OK", "text/html", PiecesView(a, token, r, Uri.UnescapeDataString(path["/pieces".Length..]), said), null);
             if (method == "GET" && path == "/history") return ("200 OK", "text/html", HistoryView(a, r, target), null);
@@ -190,15 +237,10 @@ static partial class Ask
             if (method == "GET" && Regex.Match(path, @"^/evidence/(E\d{4})(?:/(.*))?$") is { Success: true } seen)
                 return ("200 OK", "text/html", EvidenceView(a, r, seen.Groups[1].Value, Uri.UnescapeDataString(seen.Groups[2].Value)), null);
             if (method == "GET" && ItemPath.Match(path) is { Success: true } at)
-                return ("200 OK", "text/html", Page(a, token, runs, at.Groups[1].Value.ToUpperInvariant(), said: said), null);
+                return ("200 OK", "text/html", Page(a, token, runs, at.Groups[1].Value.ToUpperInvariant(), said: said, r: r), null);
             if (method != "POST") return ("404 Not Found", "text/plain", "There is nothing here.", null);
 
-            var form = new List<(string Name, string Value)>();
-            foreach (var pair in body.Split('&', StringSplitOptions.RemoveEmptyEntries))
-            {
-                var kv = pair.Split('=', 2);
-                form.Add((Uri.UnescapeDataString(kv[0].Replace('+', ' ')), kv.Length > 1 ? Uri.UnescapeDataString(kv[1].Replace('+', ' ')) : ""));
-            }
+            var form = Form(body);
             string One(string name) => form.Where(f => f.Name == name).Select(f => f.Value).FirstOrDefault() ?? "";
             id = One("id").Trim().ToUpperInvariant();
             typed = form.Where(f => f.Name is "text" or "more" or "whole" && f.Value.Trim().Length > 0).Select(f => f.Value.Trim()).ToList();
@@ -235,12 +277,33 @@ static partial class Ask
                 {
                     if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was recorded. This one is current.");
                     r.Told = Owner.Accept(a, One("version"), One("words"));
-                    return ("303 See Other", "text/plain", "Recorded.", "/now?done=APP.told");
+                    return ("303 See Other", "text/plain", "Recorded.", One("back") == "try" ? $"/try?build={One("version")}&done=APP.told" : "/now?done=APP.told");
                 }
-                catch (EspalierError e) { return ("200 OK", "text/html", NowView(a, token, r, problem: e.Message), null); }
+                catch (EspalierError e) { return ("200 OK", "text/html", One("back") == "try" ? TryView(a, token, r, One("version"), problem: e.Message) : NowView(a, token, r, problem: e.Message), null); }
+            // A build started for the person to try, how it is started, and how each walk-through went.
+            if (path is "/build" or "/tried" or "/commands")
+                try
+                {
+                    if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was done. This one is current.");
+                    return ("303 See Other", "text/plain", "Done.", ActOnBuild(a, path, One, r));
+                }
+                catch (Exception e) when (e is EspalierError or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+                {
+                    return ("200 OK", "text/html", TryView(a, token, r, One("version"), problem: e.Message, given: path == "/commands" ? One : null), null);
+                }
+            // Who holds each seat, as the person wrote it over.
+            if (path == "/roles")
+                try
+                {
+                    if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was changed. This one is current.");
+                    r.Told = SetRoles(a, One("text"), One("was"));
+                    return ("303 See Other", "text/plain", "Recorded.", "/files/roles?done=APP.told");
+                }
+                catch (EspalierError e) { return ("200 OK", "text/html", FilesView(a, r, "roles", token, problem: e.Message, typed: One("text")), null); }
             if (One("token") != token) return ("200 OK", "text/html", Page(a, token, runs, id, "That page was out of date, so nothing was recorded. This one is current.", typed), null);
             Point Named() => new Point(a, id) is { L.Count: > 0 } p ? p : throw new EspalierError($"No point {id}.");
-            string group = Items(a).FirstOrDefault(i => i.Id == id)?.Group ?? "";
+            var was = Items(a).FirstOrDefault(i => i.Id == id);
+            string group = was?.Group ?? "";
             string how;
             switch (path)
             {
@@ -302,9 +365,9 @@ static partial class Ask
             }
             // What is left as it is, or decided from the list to check, leads back to that list.
             if (how == "left" || One("back") == "check") return ("303 See Other", "text/plain", "Recorded.", $"/check?done={id}.{how}");
-            // On to the next point of the same kind, so that one kind of work is done in one go.
-            var waiting = Items(a).Where(i => i.Waits && i.Id != id).ToList();
-            var next = waiting.FirstOrDefault(i => i.Group == group && string.CompareOrdinal(i.Id, id) > 0) ?? waiting.FirstOrDefault(i => i.Group == group) ?? waiting.FirstOrDefault();
+            // On to the next point of the same kind and for the same seat, so that one kind of work is done in one go.
+            var waiting = Items(a).Where(i => i.Waits && i.Id != id).OrderBy(i => i.For == (was?.For ?? "owner") ? 0 : 1).ToList();
+            var next = waiting.FirstOrDefault(i => i.Group == group && i.For == was?.For && string.CompareOrdinal(i.Id, id) > 0) ?? waiting.FirstOrDefault(i => i.Group == group) ?? waiting.FirstOrDefault();
             return ("303 See Other", "text/plain", "Recorded.", $"/{next?.Id ?? id}?done={id}.{how}");
         }
         catch (EspalierError e)
@@ -316,6 +379,10 @@ static partial class Ask
     /// <summary>Changes whenever a call finishes, a call starts, or a person records something. The page asks for it to know when to show new results.</summary>
     static string Version(App a) =>
         $"{(File.Exists(a.Rel("ledger.md")) ? new FileInfo(a.Rel("ledger.md")).Length : 0)}-{a.Calls().Count(c => c.Result == "running")}-{Status(a)}";
+
+    /// <summary>The same, with what only this page knows: a run being started, a call it started that has ended, and a build it started.</summary>
+    static string VersionNow(App a, PageRuns r) =>
+        $"{Version(a)}{(r.Persisting != null ? "-persisting" : "")}-{r.SaidAt}-{r.Trying?.Version}{(r.Trying is { } t && t.There() ? "+" : "")}";
 
     // ---------- what is being worked on ----------
 
@@ -385,8 +452,8 @@ static partial class Ask
     /// <summary>The groups shown folded: nothing in them waits on the person.</summary>
     static readonly string[] Folded = { "check", "looked", "inhand", "later", "request", "settled", "aside", "dropped" };
 
-    /// <summary>One line of the list: a point, a guess a builder made, an issue, or a request to the platform. Waits is true when it needs the person.</summary>
-    record Item(string Id, string Title, string Group, string Note)
+    /// <summary>One line of the list: a point, a guess a builder made, an issue, or a request to the platform. Waits is true when it needs the person. For is the seat it is for, and Round how often it was answered.</summary>
+    record Item(string Id, string Title, string Group, string Note, string For = "owner", int Round = 0)
     {
         public bool Waits => Group is "asked" or "confirm" or "question" or "issue";
     }
@@ -412,13 +479,15 @@ static partial class Ask
                 stage == "reading" ? "your answer is being read back" : stage == "preparing" ? (p.Route == "settle" ? "two models agree, and a third is checking" : "a brief is being written")
                 : stage == "standing in" ? (stood ? "the stand-in's answer is being read back" : "the stand-in is answering it in your place")
                 : stage == "question" && stood && p.PutToOwner.Length > 0 ? "the stand-in's answer is built on meanwhile"
-                : group == "check" ? (stood ? "the stand-in answered it" : $"{Owner.DecidedBy(p)} decided it") : ""));
+                : group == "check" ? (stood ? "the stand-in answered it" : $"{Owner.DecidedBy(p)} decided it") : "", p.For, p.Answers.Count));
         }
         items.AddRange(held.Select(f => new Item(f.Id, T.Get(f.L, "ASSUMED") ?? "", "check", "a guess made while building")));
         items.AddRange(IssueItems(issues));
         // What reads back something the owner said about the whole application comes before everything else that waits.
         var first = points.Where(p => p.ReadsBack).Select(p => p.Id).ToHashSet();
         return items.OrderBy(i => first.Contains(i.Id) && i.Group == "question" ? -1 : Array.FindIndex(Groups, g => g.Key == i.Group))
+            // What is for one seat stays together.
+            .ThenBy(i => i.Waits ? SeatOrder(i.For) : 0).ThenBy(i => i.Waits ? i.For : "", StringComparer.Ordinal)
             // Issues stay in the order they came: most serious first.
             .ThenBy(i => i.Id[0] == 'I' ? "" : i.Id, StringComparer.Ordinal).ToList();
     }
@@ -496,7 +565,7 @@ static partial class Ask
     /// <summary>A question that opens the way a yes-or-no question does, and offers no "or".</summary>
     static readonly Regex YesOrNo = new(@"^(?!.*\bor\b)(Is|Are|Was|Were|Should|May|Can|Could|Does|Do|Did|Must|Will|Would|Has|Have)\b", RegexOptions.IgnoreCase);
 
-    public static string Page(App a, string token, bool runs, string? focus = null, string? problem = null, List<string>? typed = null, string? said = null)
+    public static string Page(App a, string token, bool runs, string? focus = null, string? problem = null, List<string>? typed = null, string? said = null, PageRuns? r = null)
     {
         List<Point> points;
         List<CallRecord> calls;
@@ -513,7 +582,7 @@ static partial class Ask
         }
         var items = Items(points, held, issues);
         items.AddRange(requests.Select(q => new Item(q.Id, q.Get("WHAT"), "request",
-            (q.State == "sent" ? "a change waits to be merged or declined" : ForMaintainer(a, q) ? "for the maintainer to start" : "open") + (q.Waited ? ", and a piece waits on it" : ""))));
+            (q.State == "sent" ? "a change waits to be merged or declined" : ForMaintainer(a, q) ? "for the maintainer to start" : "open") + (q.Waited ? ", and a piece waits on it" : ""), "platform-maintainer")));
         var running = calls.Where(c => c.Result == "running").ToList();
         // While the questions are being rethought, the ones that wait are on hold.
         var hold = Holding(a);
@@ -528,8 +597,8 @@ static partial class Ask
         var sb = new StringBuilder();
         sb.Append("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
         int waitsNow = items.Count(i => i.Waits && !onHold.Contains(i.Id));
-        sb.Append($"<title>{(waitsNow > 0 ? $"({waitsNow}) " : "")}{E(here != null ? here.Id + ": " : "")}{E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body{(hold != null ? " data-hold=\"1\"" : "")} data-waits=\"{waitsNow}\" data-first=\"{firstWaiting}\">\n");
-        sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a>\n");
+        sb.Append($"<title>{(waitsNow > 0 ? $"({waitsNow}) " : "")}{E(here != null ? here.Id + ": " : "")}{E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body{(hold != null ? " data-hold=\"1\"" : "")} data-waits=\"{waitsNow}\" data-first=\"{firstWaiting}\" data-app=\"{E(a.Name)}\" data-token=\"{token}\">\n");
+        sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a> <a class=\"others\" href=\"/applications\">other applications</a>\n");
         sb.Append($"<span class=\"counts\">{N("asked")} asked about · {N("confirm")} to confirm · {Count(N("question"), "question")}{(N("issue") > 0 ? $" · {Count(N("issue"), "issue")} to decide" : "")} · {N("working")} being worked on{(N("check") > 0 ? $" · {N("check")} to check" : "")} · {N("settled")} settled{(N("aside") > 0 ? $" · {N("aside")} set aside" : "")}{(N("dropped") > 0 ? $" · {N("dropped")} dropped" : "")}</span>\n");
         sb.Append($"<span class=\"runs\">{(runs ? (running.Count > 0 ? Count(running.Count, "call") + " running" : "nothing running") : "recording only: <code>espalier run</code> takes answers up")}</span></header>\n");
         sb.Append(Tabs("decisions", waitsNow, running.Count, Unstarted(a)));
@@ -566,7 +635,6 @@ static partial class Ask
         if (Program.NewerSource(a.Root) is { } newer)
             sb.Append($"<div class=\"banner problem\"><p><b>This page is running an older build of Espalier.</b> run/{E(newer)} has changed since it was built, and the roles already use their newer texts. " +
                       $"Close this page with Ctrl+C in its console, delete <code>{E(Path.Combine(a.Root, "run", "out"))}</code>, and start it again.</p></div>\n");
-        sb.Append("<p id=\"stale\" class=\"banner\" hidden>There are new results. <a href=\"\">Show them</a> (what you have typed here is not kept).</p>\n");
         if (said != null) sb.Append($"<p class=\"banner done\">{E(said)}</p>\n");
         if (problem != null)
         {
@@ -576,26 +644,32 @@ static partial class Ask
         }
 
         // ---- the list of everything, by what is needed ----
-        sb.Append(hold == null ? "<div class=\"shell\">\n<nav>\n" : "<div class=\"shell\">\n<nav class=\"held\">\n<p class=\"holdnote\">On hold. Nothing here needs an answer now.</p>\n");
+        sb.Append(hold == null ? "<div class=\"shell\">\n<nav id=\"points\">\n" : "<div class=\"shell\">\n<nav class=\"held\" id=\"points\">\n<p class=\"holdnote\">On hold. Nothing here needs an answer now.</p>\n");
+        // Who the questions are for: a seat each, and the list can be cut down to one of them.
+        var seats = SeatsIn(items);
+        sb.Append(SeatPicker(items, seats, onHold));
         foreach (var (key, title) in Groups)
         {
             var group = items.Where(i => i.Group == key).ToList();
             if (group.Count == 0) continue;
             if (key == "check") group = InOrder(group, Resting(a, group.Select(i => i.Id), held));
             bool folded = Folded.Contains(key);
-            sb.Append(folded ? $"<details{(here?.Group == key ? " open" : "")}><summary>{title} <span class=\"n\">{group.Count}</span></summary>\n" : $"<h2>{title} <span class=\"n\">{group.Count}</span></h2>\n");
+            sb.Append(folded ? $"<details data-keep=\"list-{key}\"{(here?.Group == key ? " open" : "")}><summary>{title} <span class=\"n\">{group.Count}</span></summary>\n" : $"<div class=\"group\"><h2>{title} <span class=\"n\">{group.Count}</span></h2>\n");
             if (key == "check") sb.Append("<p class=\"hint\"><a href=\"/check\">All of them on one page, most rested on first</a></p>\n");
-            sb.Append("<ul>\n");
-            foreach (var i in group)
-                sb.Append($"<li{(onHold.Contains(i.Id) ? " class=\"onhold\"" : "")}><a href=\"/{i.Id}\"{(i.Id == here?.Id ? " class=\"cur\"" : "")}><span class=\"id\">{i.Id}</span><span class=\"t\">{E(i.Title)}</span>{(i.Note.Length > 0 ? $"<i>{E(i.Note)}</i>" : "")}</a></li>\n");
-            sb.Append("</ul>\n");
-            if (folded) sb.Append("</details>\n");
+            foreach (string seat in SeatsIn(group))
+            {
+                var its = group.Where(i => i.For == seat).ToList();
+                sb.Append($"<div data-for=\"{E(seat)}\">{(seats.Count > 1 && key is not ("issue" or "request") && (key is "asked" or "confirm" or "question" || seat != "owner" || its.Count < group.Count) ? $"<h3>{E(SeatTitle(a, seat))}{(its.Count < group.Count ? $" <span class=\"n\">{its.Count}</span>" : "")}</h3>" : "")}\n<ul>\n");
+                foreach (var i in its)
+                    sb.Append($"<li{(onHold.Contains(i.Id) ? " class=\"onhold\"" : "")}><a href=\"/{i.Id}\"{(i.Id == here?.Id ? " class=\"cur\"" : "")}><span class=\"id\">{i.Id}</span><span class=\"t\">{E(i.Title)}</span>{(i.Note.Length > 0 ? $"<i>{E(i.Note)}</i>" : "")}</a></li>\n");
+                sb.Append("</ul></div>\n");
+            }
+            sb.Append(folded ? "</details>\n" : "</div>\n");
         }
         sb.Append("</nav>\n<main>\n");
 
         // ---- the one point in view ----
         string hidden = $"<input type=\"hidden\" name=\"token\" value=\"{token}\">";
-        string Who(string seat) => a.PeopleFor(seat) is { Count: > 0 } people ? string.Join(", ", people) : seat;
         string Box(string name, string hint, int rows = 3) => $"<textarea name=\"{E(name)}\" rows=\"{rows}\" placeholder=\"{E(hint)}\"></textarea>\n";
         // The question with boxes to tick and a box for the person's own words. Nothing is filled in beforehand.
         string AnswerForm(Point p, string button, string hint) =>
@@ -681,7 +755,8 @@ static partial class Ask
         var point = here == null || here.Id[0] != 'P' ? null : points.First(p => p.Id == here.Id);
         if (here != null)
             sb.Append($"<h1><span class=\"id\">{here.Id}</span> {E(here.Title)}</h1>\n");
-        if (point != null && (point.For != "owner" || a.PeopleFor("owner").Count > 1)) sb.Append($"<p class=\"aside\">For {E(Who(point.For))}</p>\n");
+        if (point != null && (point.For != "owner" || seats.Count > 1 || a.PeopleFor("owner").Count > 1))
+            sb.Append($"<p class=\"aside for\">For the <b>{E(SeatName(point.For))}</b>{(a.PeopleFor(point.For) is { Count: > 0 } them ? $", {E(string.Join(", ", them))}" : "")}{(SeatAsks(point.For) is { Length: > 0 } asksOf ? $": {asksOf}" : "")}</p>\n");
 
         int inView = sb.Length;
         // A thing to check, or one looked over, is drawn as what it is: a point decided for the owner, or a guess.
@@ -873,7 +948,7 @@ static partial class Ask
         }
 
         sb.Append($"<footer><p>Nothing you answer is final: you can answer any point again. {(requests.Count > 0 ? Count(requests.Count, "request") + " to the platform's maintainer " + (requests.Count == 1 ? "is" : "are") + " open. " : "")}The whole picture is in <code>{E(a.Rel("board.md"))}</code>.</p></footer>\n");
-        sb.Append("</main>\n</div>\n<script>" + Script + "</script></body></html>\n");
+        sb.Append("</main>\n</div>\n" + NewsList(a, items.Where(i => i.Waits && !onHold.Contains(i.Id)), r) + "<script id=\"run\">" + Script + "</script></body></html>\n");
         return sb.ToString();
     }
 
@@ -891,75 +966,6 @@ static partial class Ask
 
     /// <summary>What the read-back added to an answer, or nothing.</summary>
     static string Added(Answer ans) => ans.Get("ADDED") is { Length: > 0 } added && added.Trim().ToUpperInvariant() != "NONE" ? added : "";
-
-    const string Script = """
-        let dirty = false, seen = null;
-        // What was just recorded is said once, so it is taken off the address. A search or a filter stays on it.
-        const query = new URLSearchParams(location.search);
-        if (query.has('done')) {
-          query.delete('done');
-          history.replaceState(null, '', location.pathname + (query.toString() ? '?' + query : '') + location.hash);
-        }
-        // When the questions have been rethought, go to what is first for the person, wherever they were.
-        try {
-          const first = document.body.dataset.first;
-          if (document.body.dataset.hold) sessionStorage.setItem('hold', '1');
-          else if (sessionStorage.getItem('hold')) { sessionStorage.removeItem('hold'); if (first && location.pathname !== '/' + first) location.replace('/'); }
-        } catch (e) { }
-        // How long a call has been running, kept counting.
-        const tick = () => document.querySelectorAll('[data-since]').forEach(e => {
-          const t = Date.parse(e.dataset.since);
-          if (isNaN(t)) return;
-          const s = Math.max(0, Math.floor((Date.now() - t) / 1000));
-          e.textContent = s < 60 ? s + ' s' : Math.floor(s / 60) + ' min ' + (s % 60) + ' s';
-        });
-        tick(); setInterval(tick, 1000);
-        // How long a call has run against the usual for its role on its model. Past twice the usual it says so.
-        const bars = () => document.querySelectorAll('.took[data-usual]').forEach(b => {
-          const t = Date.parse(b.dataset.from), u = +b.dataset.usual;
-          if (isNaN(t) || !u) return;
-          const s = Math.max(0, (Date.now() - t) / 1000), most = Math.max(s, u) * 1.15;
-          b.querySelector('i').style.width = (s / most * 100) + '%';
-          b.querySelector('u').style.left = (u / most * 100) + '%';
-          b.classList.toggle('long', s > 2 * u);
-          const over = b.parentElement.querySelector('.over');
-          if (over) over.hidden = s <= 2 * u;
-        });
-        bars(); setInterval(bars, 1000);
-        document.addEventListener('input', () => { dirty = true; });
-        // "/" goes to the search box, except while something is being written.
-        document.addEventListener('keydown', e => {
-          if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) return;
-          const find = document.getElementById('find');
-          if (find) { e.preventDefault(); find.focus(); }
-        });
-        // A notice from the browser when something new waits on the person and the page is not in view. Off until it is turned on.
-        try {
-          const waits = +document.body.dataset.waits, was = +(localStorage.getItem('waits') ?? waits), told = document.getElementById('notice');
-          localStorage.setItem('waits', waits);
-          const on = () => 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem('notice') === 'on';
-          if (on() && waits > was && document.hidden)
-            new Notification(document.querySelector('.app').textContent, { body: waits === 1 ? 'One thing waits on you.' : waits + ' things wait on you.' });
-          if (told && 'Notification' in window) {
-            const b = told.querySelector('button'), show = () => { b.textContent = on() ? 'Stop telling me in the browser' : 'Tell me in the browser when something new waits on me'; };
-            b.onclick = async () => {
-              localStorage.setItem('notice', on() ? 'off' : 'on');
-              if (localStorage.getItem('notice') === 'on' && await Notification.requestPermission() !== 'granted')
-                told.querySelector('.why').textContent = ' The browser does not allow notices from this page. It can be changed in the browser, beside the address.';
-              show();
-            };
-            show(); told.hidden = false;
-          }
-        } catch (e) { }
-        setInterval(async () => {
-          try {
-            const now = await (await fetch('/version', { cache: 'no-store' })).text();
-            if (seen === null) { seen = now; return; }
-            if (now === seen) return;
-            if (dirty) document.getElementById('stale').hidden = false; else location.reload();
-          } catch (e) { }
-        }, 4000);
-        """;
 
     const string Css = """
         :root { --ink:#1c1d1f; --soft:#5d6168; --line:#d9dce1; --card:#fff; --page:#f5f6f8; --accent:#1f5fbf; --warn:#8a4b00; --warnbg:#fff4e0; --note:#eef3fb; --ok:#1d6b3a; --okbg:#e6f4ea; }
@@ -980,9 +986,13 @@ static partial class Ask
         .banner.onholdnote { background:var(--note); color:var(--ink); max-width:60rem; } details.onhold > summary { cursor:pointer; color:var(--accent); margin:.25rem 0 1rem; }
         .banner.done { background:var(--okbg); color:var(--ok); } main .banner { margin:.5rem 0 1rem; } pre { white-space:pre-wrap; margin:.3rem 0; font:.9rem ui-monospace, Consolas, monospace; }
         .shell { display:grid; grid-template-columns:19rem minmax(0, 1fr); align-items:start; }
-        nav { padding:1rem .75rem 3rem 1.25rem; border-right:1px solid var(--line); min-height:calc(100vh - 3.2rem); }
+        nav { padding:1rem .75rem 3rem 1.25rem; border-right:1px solid var(--line); min-height:calc(100vh - 3.2rem); } #points { position:sticky; top:0; max-height:100vh; overflow-y:auto; }
+        nav h3 { font-size:.86rem; font-weight:600; color:var(--ink); margin:.7rem 0 .2rem; } #seats { display:flex; flex-wrap:wrap; gap:.3rem; margin:0 0 .9rem; }
+        #seats button { margin:0; padding:.15rem .6rem; font-size:.84rem; border-radius:999px; background:transparent; color:var(--accent); border:1px solid var(--line); } #seats button[aria-pressed=true] { background:var(--accent); color:var(--card); border-color:var(--accent); }
+        [hidden] { display:none !important; } #news { position:fixed; right:1rem; bottom:1rem; z-index:9; width:min(26rem, calc(100vw - 2rem)); display:flex; flex-direction:column; gap:.45rem; align-items:flex-start; padding:.9rem 1.1rem; border-radius:10px; background:var(--card); border:2px solid var(--accent); box-shadow:0 6px 24px rgba(0,0,0,.25); }
+        #news p { margin:0; } #news a { overflow-wrap:anywhere; } #news button { font-size:.86rem; padding:.2rem .7rem; }
         nav h2, nav summary { font-size:.8rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--soft); margin:1.1rem 0 .35rem; } nav h2:first-child { margin-top:0; } nav summary { cursor:pointer; }
-        nav .n { font-weight:600; border:1px solid var(--line); border-radius:999px; padding:0 .4rem; margin-left:.2rem; }
+        nav .n, .card h3 .n { font-size:.8rem; font-weight:600; border:1px solid var(--line); border-radius:999px; padding:0 .4rem; margin-left:.2rem; }
         nav ul { list-style:none; margin:0; padding:0; } nav li a { display:block; padding:.4rem .5rem; border-radius:8px; color:var(--ink); text-decoration:none; font-size:.9rem; line-height:1.35; }
         nav li a:hover { background:var(--note); } nav li a.cur { background:var(--card); box-shadow:inset 3px 0 0 var(--accent), 0 0 0 1px var(--line); }
         nav .t { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; } nav li i { display:block; color:var(--soft); font-size:.82rem; }
@@ -1022,6 +1032,6 @@ static partial class Ask
         main details { margin:.7rem 0 0; } main summary { cursor:pointer; color:var(--accent); } details.again { border-top:1px solid var(--line); padding-top:.7rem; margin-top:1rem; }
         code { font:.9em ui-monospace, Consolas, monospace; } footer { margin-top:2.5rem; }
         @media (max-width: 1150px) { .two { grid-template-columns:minmax(0, 1fr); } }
-        @media (max-width: 800px) { .shell { grid-template-columns:minmax(0, 1fr); } nav { order:2; border-right:0; border-top:1px solid var(--line); min-height:0; padding:1rem 1.25rem 3rem; } main { padding:1rem 1rem 2rem; } }
+        @media (max-width: 800px) { .shell { grid-template-columns:minmax(0, 1fr); } nav { order:2; border-right:0; border-top:1px solid var(--line); min-height:0; padding:1rem 1.25rem 3rem; } #points { position:static; max-height:none; } main { padding:1rem 1rem 2rem; } }
         """;
 }

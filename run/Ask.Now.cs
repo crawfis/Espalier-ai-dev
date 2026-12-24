@@ -26,14 +26,13 @@ static partial class Ask
         var onHold = OnHold(points, Holding(a));
         var items = Items(points, held, issues);
         var waits = items.Where(i => i.Waits && !onHold.Contains(i.Id)).ToList();
-        var titles = Groups.ToDictionary(g => g.Key, g => g.Title);
         var sb = new StringBuilder("<h1>Now</h1>\n<div class=\"cards\">\n");
 
         sb.Append("<section class=\"card\"><h2>Waiting on you</h2>\n");
         if (waits.Count == 0) sb.Append(Unstarted(a) ? "<p>Nothing is written yet of what is to be built. <a href=\"/start\">Write it</a>, and the frame is written from it.</p>\n" : "<p>Nothing waits on you.</p>\n");
         else
         {
-            sb.Append("<ul>" + string.Join("", waits.Take(8).Select(i => $"<li><a href=\"/{i.Id}\"><span class=\"id\">{i.Id}</span>{E(i.Title)}</a><br><span class=\"hint\">{E(titles[i.Group])}</span></li>")) + "</ul>\n");
+            sb.Append(WaitingBySeat(a, waits, 8));
             if (waits.Count > 8) sb.Append($"<p><a href=\"/decisions\">All {waits.Count}</a></p>\n");
         }
         sb.Append("<p class=\"hint\" id=\"notice\" hidden><button type=\"button\" class=\"quiet\"></button><span class=\"why\"></span></p>\n</section>\n");
@@ -59,7 +58,7 @@ static partial class Ask
             string rest = string.Join(": ", why.Skip(1));
             string day = why.Length < 2 ? build.Why : rest.StartsWith("by ") ? $"{When(why[0])} {rest}" : $"{When(why[0])}: {rest}";
             sb.Append($"<section class=\"card\"><h2>A build to try</h2>\n<p><b>{E(build.Version)}</b>, {(accepted ? "accepted" : "kept")} {Inline(a, day.TrimEnd('.'))}.</p>\n" +
-                      $"<p class=\"hint\">It is in <code>{E(root.CodeDir(name))}</code>. {Count(issues.Count(i => i.State == "later"), "issue")} kept for later, {(held.Count == 1 ? "1 guess" : $"{held.Count} guesses")} held.</p>\n" +
+                      $"<p><a class=\"go\" href=\"/try\">Try it</a></p>\n<p class=\"hint\">{Count(issues.Count(i => i.State == "later"), "issue")} kept for later, {(held.Count == 1 ? "1 guess" : $"{held.Count} guesses")} held.</p>\n" +
                       (accepted ? "" : $"<details class=\"again\"><summary>Accept it</summary>\n<form method=\"post\" action=\"/accept\">{Hidden(token, ("version", name))}\n" +
                           "<p class=\"hint\">It marks a build you have tried. Nothing stops, and nothing is frozen.</p>\n" +
                           "<textarea name=\"words\" rows=\"2\" placeholder=\"What you say of it, in your own words. Optional.\"></textarea>\n<button>Accept this build</button>\n</form></details>\n") +
@@ -69,6 +68,8 @@ static partial class Ask
         var running = calls.Where(c => c.Result == "running").ToList();
         sb.Append("<section class=\"card\"><h2>Running</h2>\n" + (Going(a) is { } going ? $"<p>{going}</p>\n" : "") + (running.Count == 0 ? "<p>Nothing is running.</p>\n"
             : "<ul>" + string.Join("", running.Select(c => $"<li><a href=\"/calls/{E(c.Folder)}\">{E(c.Role)} on {E(c.Target)}</a> <span class=\"hint\">{E(c.Model)} · {Since(c.Started)}</span></li>")) + "</ul>\n") +
+            // With only the roles for answers running here, the rest of the work waits for this.
+            (r.Roles && !r.Every && r.Persisting == null && !Unstarted(a) ? $"<form method=\"post\" action=\"/every\">{Hidden(token)}<p>This page runs only the roles that deal with your answers. The rest of the work, from surveying the platform to building, starts when you say so.</p><button name=\"every\" value=\"on\">Run every role</button></form>\n" : "") +
             $"<p class=\"hint\">{E(RunsLine(a, r, running.Count).Replace("<code>", "").Replace("</code>", ""))}. <a href=\"/running\">What is ready next</a></p>\n</section>\n");
 
         int found = issues.Count(i => i.State == "found"), fixing = issues.Count(i => i.State == "fix"), later = issues.Count(i => i.State == "later");

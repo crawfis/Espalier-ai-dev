@@ -6,6 +6,12 @@ into systems, pieces and mini-specs, with several versions of each piece built a
 narrowed by evidence. An application lives in its own folder and points here.
 Nothing in this folder is written when an application runs.
 
+When someone wants to use Espalier, and not to change it: everything is done from its
+page, by the person. Read the first two parts of `START.md`, check what they list, and open
+the page in a console window of its own (`Start-Process .\espalier.cmd` in PowerShell).
+Do not set an application up, answer its questions or start its roles for them unless
+they ask for that.
+
 - `README.md`: what it is and its tenets. Short on purpose. Read it first.
 - `START.md`: how to set it up and use it, step by step, for a person. Open the part
   you need.

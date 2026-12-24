@@ -16,34 +16,18 @@ static partial class Ask
         List<CallRecord> calls;
         List<Job> ready;
         var notes = new List<string>();
+        var gaveUp = new List<Job>();
         using (a.Lock())
         {
             calls = a.Calls();
-            ready = Flow.Ready(a, notes);
+            ready = Flow.Ready(a, notes, gaveUp: gaveUp);
         }
+        notes.RemoveAll(n => n.StartsWith(Flow.StoppedAfter, StringComparison.Ordinal));
         var running = calls.Where(c => c.Result == "running").ToList();
         string hidden = $"<input type=\"hidden\" name=\"token\" value=\"{token}\">";
         var sb = new StringBuilder("<h1>Running</h1>\n");
 
-        // What the page runs, and the one switch that changes it.
-        if (r.Persisting != null)
-        {
-            int here = running.Count(RunningHere);
-            sb.Append($"<p class=\"mode\">A run that goes on after this page is closed is being started. {(here > 0 ? $"It begins when {Count(here, "call")} running here {(here == 1 ? "has" : "have")} finished, and no new one is started here. " : "")}Keep the page open until then.</p>\n");
-        }
-        else if (r.Roles)
-            sb.Append($"<form method=\"post\" action=\"/every\" class=\"mode\">{hidden}<p>" + (r.Every
-                ? "This page runs <b>every role</b>, as <code>espalier run</code> would, until you switch it back or close the page."
-                : $"This page runs <b>the roles for answers</b>: {E(string.Join(", ", r.Answering.OrderBy(x => x)))}. Every other role waits for you to start it here or from a console.") +
-                $"</p><button name=\"every\" value=\"{(r.Every ? "off" : "on")}\"{(r.Every ? " class=\"quiet\"" : "")}>{(r.Every ? "Only the roles for answers" : "Run every role")}</button>" +
-                "<span class=\"hint\"> It is off each time the page opens. Calls already running finish either way.</span></form>\n" + PersistForm(token));
-        else if (RunGoing(a))
-            sb.Append($"<form method=\"post\" action=\"/stop\" class=\"mode\">{hidden}<p>{Going(a) ?? "A run is going in another console."} This page records, and that run takes up what you record.</p>" +
-                      "<button class=\"quiet\">Stop that run</button><span class=\"hint\"> It starts no new call, and ends when the calls that are running have finished.</span></form>\n");
-        else
-            sb.Append($"<p class=\"mode\">{(r.Beside ? "The run that was going has ended. Nothing runs from this page: open it again to have it run roles, or start <code>espalier run</code>."
-                : "This page records only, as it was opened. <code>espalier run</code> takes up what you record.")} A call below can still be started from here.</p>\n" + PersistForm(token));
-        if (r.NotBegun is { } not) sb.Append($"<div class=\"banner problem\"><p>{E(not)}</p></div>\n");
+        sb.Append(BuildingInFull(a, r, token, running.Count(RunningHere), gaveUp.Count));
         if (r.Said is { } last) sb.Append($"<p class=\"hint\">The last call started from this page: {E(last)}</p>\n");
 
         if (running.Count > 0)
@@ -60,23 +44,28 @@ static partial class Ask
         }
         else sb.Append("<p>Nothing is running.</p>\n");
 
-        // What could start now. A call the page's own run will take up is said to; any can be started now by hand.
+        // What could start now. While it is being built, each starts by itself, and there is nothing to press. Otherwise any can be started by hand.
+        string state = Building(a, r).Kind;
         var next = ready.Where(j => running.All(c => Flow.InHand(new List<CallRecord> { c }, j) == null)).ToList();
         sb.Append("<h2>Ready to run</h2>\n");
         if (next.Count == 0) sb.Append("<p>Nothing is ready.</p>\n");
         else
         {
-            sb.Append("<ul class=\"ready\">\n");
+            sb.Append((state is "on" or "waits" or "stuck" ? "<p class=\"hint\">Each of these starts by itself while it is being built.</p>\n" : "") + "<ul class=\"ready\">\n");
             foreach (var j in next)
             {
-                bool taken = r.Roles && (r.Every || r.Answering.Contains(j.Role));
+                bool taken = r.Roles && !r.Every && r.Answering.Contains(j.Role), byHand = state is "off" or "";
                 sb.Append($"<li><span>{E(j.Role)} on {E(j.Target)}{(j.Variant.Length > 0 ? " " + E(j.Variant) : "")} <span class=\"hint\">({E(j.Model)})</span>" +
-                          (taken ? "<span class=\"hint\"> · this page's run starts it</span>" : "") + "</span>" +
-                          $"<form method=\"post\" action=\"/single\">{hidden}<input type=\"hidden\" name=\"role\" value=\"{E(j.Role)}\"><input type=\"hidden\" name=\"target\" value=\"{E(j.Target)}\">" +
-                          $"<input type=\"hidden\" name=\"model\" value=\"{E(j.Model)}\"><input type=\"hidden\" name=\"variant\" value=\"{E(j.Variant)}\"><button class=\"quiet\">Start now</button></form></li>\n");
+                          (taken ? "<span class=\"hint\"> · starts by itself while this page is open</span>" : "") + "</span>" +
+                          (!byHand ? "</li>\n" : $"<form method=\"post\" action=\"/single\">{hidden}<input type=\"hidden\" name=\"role\" value=\"{E(j.Role)}\"><input type=\"hidden\" name=\"target\" value=\"{E(j.Target)}\">" +
+                          $"<input type=\"hidden\" name=\"model\" value=\"{E(j.Model)}\"><input type=\"hidden\" name=\"variant\" value=\"{E(j.Variant)}\"><button class=\"quiet\">Start now</button></form></li>\n"));
             }
             sb.Append("</ul>\n");
         }
+        if (gaveUp.Count > 0)
+            sb.Append($"<h2 id=\"gave-up\">Gave up after two tries</h2>\n<p class=\"hint\">{(state == "off" ? "Tried again when building is started." : "Not started again by itself. The button at the top tries all of it again.")}</p>\n<ul>" +
+                string.Join("", gaveUp.Select(j => (J: j, Last: calls.LastOrDefault(c => c.Key == j.Key))).Select(x =>
+                    $"<li>{(x.Last is { } l ? $"<a href=\"/calls/{E(l.Folder)}\">{E(x.J.Role)} on {E(x.J.Target)}</a>" : E($"{x.J.Role} on {x.J.Target}"))} <span class=\"hint\">({E(x.J.Model)})</span><br><span class=\"hint\">{E(Flow.WhyGaveUp(calls, x.J))}</span></li>")) + "</ul>\n");
         if (notes.Count > 0)
             sb.Append("<h2>Why the rest waits</h2>\n<ul>" + string.Join("", notes.Select(n => $"<li>{Linked(a, E(n))}</li>")) + "</ul>\n");
 
@@ -93,26 +82,17 @@ static partial class Ask
     }
 
     /// <summary>
-    /// What a person asks of the page's running: the switch between the roles for answers and every
-    /// role, one ready call started now, as "espalier call" starts it, or a run in another console
-    /// asked to stop, as "espalier stop" asks it. Returns where the page goes next.
+    /// What a person asks of the running: building started or paused, or one ready call started now, as
+    /// "espalier call" starts it. Returns where the page goes next.
     /// </summary>
     static string Act(App a, string path, Func<string, string> one, PageRuns r)
     {
         switch (path)
         {
-            case "/persist": return AskToPersist(a, r, one("time") is { Length: > 0 } time ? time : one("until"));
-            case "/every":
-                if (!r.Roles) throw new EspalierError("This page runs no roles, so there is nothing to switch. Open it again with no run going to have it run roles.");
-                r.Every = one("every") == "on";
-                return $"/running?done=APP.{(r.Every ? "every" : "only")}";
-            case "/stop":
-                if (r.Roles || !RunGoing(a)) throw new EspalierError("No run is going in another console, so there is nothing to stop. This page's own run ends when the page is closed.");
-                Owner.Stop(a);
-                return "/running?done=APP.stop";
+            case "/work": return Switch(a, r, one);
             default:
             {
-                if (r.Persisting != null) throw new EspalierError("A run that goes on after this page is closed is being started, so no call is started here. That run takes up what is ready.");
+                if (r.Persisting != null || r.Taking) throw new EspalierError(r.Taking ? "The page is just taking the answers up again. Try once more in a few seconds." : "Building is just being started, so no call is started here. It takes up what is ready.");
                 // Only a call that is ready now is started: the page shows what was ready when it was drawn.
                 var job = new Job(one("role"), one("target"), one("model"), one("variant"));
                 List<Job> ready;

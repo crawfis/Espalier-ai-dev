@@ -428,6 +428,56 @@ static class Owner
         }
     }
 
+    /// <summary>
+    /// Everything that gave up after two tries is to be tried again. A run that is going takes it up at once: it looks
+    /// at the ledger. Nothing is started here.
+    /// </summary>
+    public static string TryAgain(App a, string? by = null)
+    {
+        using (a.Lock())
+        {
+            var gaveUp = new List<Job>();
+            Flow.Ready(a, new List<string>(), gaveUp: gaveUp);
+            if (gaveUp.Count == 0) return "Nothing has given up, so there is nothing to try again.";
+            string who = by ?? a.PeopleFor("owner").FirstOrDefault() ?? Environment.UserName, what = gaveUp.Count == 1 ? "1 piece of work that gave up" : $"{gaveUp.Count} pieces of work that gave up";
+            Tries.StartOver(a, $"{who} asked for it");
+            a.Ledger("owner", who, "app", Tries.File, 0, $"asked for {what} to be tried again");
+            var notes = new List<string>();
+            Board.Write(a, Flow.Ready(a, notes), Array.Empty<Job>(), notes);
+            return $"{char.ToUpperInvariant(what[0])}{what[1..]} {(gaveUp.Count == 1 ? "is" : "are")} tried again.";
+        }
+    }
+
+    /// <summary>
+    /// Who decides while the owner is away: the ask line of roles.md. Nothing puts every question to the stand-in,
+    /// critical leaves the big ones to the owner, and shape puts all but details to them.
+    /// </summary>
+    public static bool WhoDecides(App a, string ask, string? by = null)
+    {
+        if (ask is not ("nothing" or "critical" or "shape")) throw new EspalierError("Say who decides while you are away: nothing, critical or shape.");
+        string file = a.Rel("roles.md");
+        using (a.Lock())
+        {
+            if (a.Asks == ask && Chosen(a)) return false;
+            var l = T.Read(file);
+            int at = l.FindIndex(x => System.Text.RegularExpressions.Regex.IsMatch(x, @"^ask:\s*\S*\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+            if (at >= 0) l[at] = $"ask: {ask}";
+            else l.Insert(l.FindIndex(x => x.StartsWith("owner:", StringComparison.OrdinalIgnoreCase)) + 1, $"ask: {ask}");
+            T.Write(file, l);
+            a.RereadSeats(always: true);
+            a.Ledger("owner", by ?? a.PeopleFor("owner").FirstOrDefault() ?? Environment.UserName, "app", "roles.md", 0, ChoseWho + ask);
+            return true;
+        }
+    }
+
+    const string ChoseWho = "chose who decides while they are away: ask: ";
+
+    /// <summary>
+    /// The owner chose who decides. A new application's roles.md says ask: shape before anyone was asked, so that line by
+    /// itself is no choice.
+    /// </summary>
+    public static bool Chosen(App a) => a.Asks != "shape" || T.Read(a.Rel("ledger.md")).Any(l => l.Contains(ChoseWho, StringComparison.Ordinal));
+
     /// <summary>Asks the run that is going in this application to stop: it starts nothing new and ends when its running calls have finished.</summary>
     public static string Stop(App a, string? by = null)
     {
@@ -439,7 +489,7 @@ static class Owner
         catch (EspalierError)
         {
             T.WriteText(a.Rel(Scheduler.StopFile), $"{by ?? Environment.UserName} {T.Now()}\n");
-            return "Asked the run to stop. It starts no new call, and ends when the calls that are running have finished. The answering page, if it is the one running, is closed with Ctrl+C in its own window.";
+            return "Asked the run to stop. It starts no new call, and ends when the calls that are running have finished. The answering page, if it is the one running, goes on with your answers only. Ctrl+C in its own window closes it.";
         }
     }
 

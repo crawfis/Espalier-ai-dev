@@ -3,6 +3,11 @@ using System.Text.RegularExpressions;
 
 namespace Espalier;
 
+/// <summary>
+/// Whether the application is being built, and the one switch for it. Building belongs to the application and not to the
+/// page: it goes on in a run of its own, and opening or closing the page changes nothing. While nothing builds, the page
+/// itself runs the roles that deal with the person's questions and answers.
+/// </summary>
 static partial class Ask
 {
     /// <summary>
@@ -17,17 +22,17 @@ static partial class Ask
     /// <summary>Whether the page can start such a run here. A program started from a console ends with it, except in a window of its own.</summary>
     static bool CanPersist => OperatingSystem.IsWindows() || StartsRun != InItsOwnWindow;
 
-    /// <summary>"espalier run --persist" in a console window of its own, which closing the page does not close.</summary>
+    /// <summary>"espalier run --persist" in a console window of its own, which closing the page does not close. It opens out of the way.</summary>
     static Func<bool> InItsOwnWindow(App a, string until)
     {
-        var p = InAWindow(a.Home, new[] { "run", "--persist", "--root", a.Root, "--app", a.Home }.Concat(until.Length > 0 ? new[] { "--until", until } : Array.Empty<string>()).ToArray());
+        var p = InAWindow(a.Home, true, new[] { "run", "--persist", "--root", a.Root, "--app", a.Home }.Concat(until.Length > 0 ? new[] { "--until", until } : Array.Empty<string>()).ToArray());
         return () => !p.HasExited;
     }
 
     /// <summary>Starts this program again with other arguments, in a console window of its own.</summary>
-    static Process InAWindow(string folder, params string[] args)
+    static Process InAWindow(string folder, bool small, params string[] args)
     {
-        var start = new ProcessStartInfo(Environment.ProcessPath ?? "dotnet") { UseShellExecute = true, WorkingDirectory = folder };
+        var start = new ProcessStartInfo(Environment.ProcessPath ?? "dotnet") { UseShellExecute = true, WorkingDirectory = folder, WindowStyle = small ? ProcessWindowStyle.Minimized : ProcessWindowStyle.Normal };
         // Started as "dotnet espalier.dll", or as a program by its own name.
         if (Path.GetFileNameWithoutExtension(start.FileName).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "espalier.dll"));
@@ -35,29 +40,60 @@ static partial class Ask
         return Process.Start(start) ?? throw new EspalierError("The program could not be started.");
     }
 
+    // ---------- what the page runs, beside or in place of another run ----------
+
     /// <summary>
-    /// The page's own run. It goes until the page is closed, or until a run that outlives the page is to take its place:
-    /// then it starts no new call, lets the running ones finish, and ends, since only one run goes in an application.
+    /// What the page runs for as long as it is open. Only one run goes in an application. While another goes, the page
+    /// only records, and takes the questions and answers up again once that one has ended. When building is started, the
+    /// page's own run starts no new call, lets the running ones finish, and makes way.
     /// </summary>
     static async Task<int> OwnRun(App a, PageRuns r)
     {
-        for (bool again = false; ; again = true)
+        // Opened to record only, it runs nothing at any time.
+        bool runs = r.Roles || r.Beside, failed = false;
+        Func<bool>? there = null;
+        for (; ; )
         {
+            if (r.Beside)
+            {
+                // Its lock is tried last: a run that is only starting could be kept from taking it.
+                while (!r.Closing.IsCancellationRequested && (there?.Invoke() == true || Status(a) != null || RunGoing(a))) await Look(r);
+                there = null;
+                // As it starts, a run marks what this program left running as cut off. So none may be running, and none is started meanwhile.
+                r.Taking = true;
+                await Finished(a, r);
+                if (r.Closing.IsCancellationRequested) return 0;
+                (r.Beside, r.Roles) = (false, runs);
+            }
             using var own = CancellationTokenSource.CreateLinkedTokenSource(r.Closing);
-            var going = Scheduler.Run(a, 6, r.Only(), false, Console.Out, null, true, own.Token, heedStop: false, scope: r.Only);
-            // Only now, when it goes on after the other did not begin. As it starts, a run marks what this program left
-            // running as cut off, and a call started on the page before that would be marked as well.
-            if (again) r.Persisting = null;
-            while (!going.IsCompleted && r.Persisting == null) await Task.WhenAny(going, Task.Delay(Persistent.LookEvery));
-            if (!going.IsCompleted) await Finished(a, r);
+            var going = runs ? Scheduler.Run(a, 6, r.Only(), false, Console.Out, null, true, own.Token, heedStop: false, scope: r.Only) : null;
+            r.Taking = false;
+            if (failed) r.Persisting = null;
+            failed = false;
+            while (going?.IsCompleted != true && r.Persisting == null && !r.Closing.IsCancellationRequested)
+            {
+                await Look(r);
+                // "espalier stop" in a console, while this page is what builds.
+                if (runs && StopAsked(a))
+                    try { File.Delete(a.Rel(Scheduler.StopFile)); r.Every = false; } catch (IOException) { }
+            }
+            if (going?.IsCompleted != true) await Finished(a, r);
             own.Cancel();
-            int code;
+            int code = 0;
             // Someone started a run from a console in between. That one goes, and the page records only.
-            try { code = await going; }
-            catch (EspalierError) when (again && RunGoing(a)) { (r.Roles, r.Beside, r.Every) = (false, true, false); return 0; }
+            try { if (going != null) code = await going; }
+            catch (EspalierError) when (RunGoing(a)) { (r.Roles, r.Beside, r.Every, r.Persisting) = (false, true, false, null); continue; }
+            if (r.Closing.IsCancellationRequested || r.Persisting == null) return code;
             // When the other run does not begin, the page goes on as it was.
-            if (r.Closing.IsCancellationRequested || r.Persisting == null || await Begin(a, r)) return code;
+            there = await Begin(a, r);
+            failed = there == null;
         }
+    }
+
+    /// <summary>Until the next look, or until the page closes.</summary>
+    static async Task Look(PageRuns r)
+    {
+        try { await Task.Delay(Persistent.LookEvery, r.Closing); } catch (OperationCanceledException) { }
     }
 
     /// <summary>Waits until no call that this page started is running. Twice in a row, since a call may be about to say it has begun.</summary>
@@ -65,54 +101,183 @@ static partial class Ask
     {
         for (int quiet = 0; quiet < 2 && !r.Closing.IsCancellationRequested;)
         {
-            try { await Task.Delay(Persistent.LookEvery, r.Closing); } catch (OperationCanceledException) { return; }
+            await Look(r);
             using (a.Lock()) quiet = a.Calls().Any(RunningHere) ? 0 : quiet + 1;
         }
     }
 
-    /// <summary>Starts the run that outlives the page. True once it goes: the page then records only, and that run takes up what is recorded.</summary>
-    static async Task<bool> Begin(App a, PageRuns r)
+    /// <summary>Starts the run that builds. Gives back a way to ask whether it is still there, or null when it did not begin.</summary>
+    static async Task<Func<bool>?> Begin(App a, PageRuns r)
     {
-        bool begun = false;
         string why = "";
         try
         {
             var there = StartsRun(a, r.Persisting ?? "");
             var clock = Stopwatch.StartNew();
+            bool begun;
             // It is asked by what the run writes. To try the lock that a run holds could keep this one from taking it.
             while (!(begun = Status(a) != null) && there() && clock.Elapsed < BeginsWithin && !r.Closing.IsCancellationRequested) await Task.Delay(100);
             // One that is slow to read a large state is there all the same.
-            begun = begun || there();
+            if (begun || there())
+            {
+                (r.Roles, r.Beside, r.Every, r.Persisting) = (false, true, false, null);
+                return there;
+            }
         }
         catch (Exception e) when (e is EspalierError or InvalidOperationException or IOException or System.ComponentModel.Win32Exception) { why = " " + e.Message; }
-        if (begun) (r.Roles, r.Beside, r.Every, r.Persisting) = (false, true, false, null);
-        else r.NotBegun = $"The run that was to go on after this page closes did not begin.{why} To see why, start it from a console: espalier run --persist";
-        return begun;
+        r.NotBegun = $"Building did not start.{why} To see why, start it from a console: espalier run --persist";
+        return null;
     }
 
-    /// <summary>A person asked for a run that goes on after the page is closed. Until says when it ends: at a time, once a build is kept, or empty for when it is stopped.</summary>
-    static string AskToPersist(App a, PageRuns r, string until)
+    // ---------- the switch ----------
+
+    /// <summary>A person starts the building or pauses it. Until says when it is to end by itself: at a time, once a build is kept, or empty for when it is paused.</summary>
+    static string Switch(App a, PageRuns r, Func<string, string> one)
     {
-        if (!CanPersist) throw new EspalierError("The page can start such a run on Windows only. Close the page, and start it from a console: espalier run --persist");
-        if (r.Persisting != null) throw new EspalierError("That run is being started already.");
-        if (!r.Roles && RunGoing(a)) throw new EspalierError("A run is going in this application already. Stop it first.");
+        string back = Regex.IsMatch(one("at"), @"^/(?!/)[\w./%-]*\z") ? one("at") : "/running";
+        if (one("do") == "who")
+        {
+            Owner.WhoDecides(a, one("who"));
+            r.Told = $"From now on, while you are away, {Deciding(a)}.";
+            return $"{back}?done=APP.told";
+        }
+        if (one("do") == "again")
+        {
+            r.Told = Owner.TryAgain(a);
+            return $"{back}?done=APP.told";
+        }
+        if (r.Persisting != null) throw new EspalierError("Building is just being started. It can be paused once it has begun.");
+        if (one("do") == "pause")
+        {
+            if (r.Roles && !r.Every || !r.Roles && !RunGoing(a)) throw new EspalierError("Nothing is being built, so there is nothing to pause.");
+            if (r.Roles) r.Every = false;
+            else Owner.Stop(a);
+            return $"{back}?done=APP.pause";
+        }
+        if (r.Every && r.Roles || !r.Roles && RunGoing(a)) throw new EspalierError("It is being built already.");
         // What it cannot read as a time is refused here, where the person sees it.
+        string until = one("until") == "time" ? one("time") is { Length: > 0 } t ? t : throw new EspalierError("Say at what time it is to pause.") : one("until");
         _ = new Persistent(a, until);
+        if (!CanPersist && !r.Roles) throw new EspalierError("This page was opened to record only. Start it from a console: espalier run --persist");
+        if (one("who").Length > 0) Owner.WhoDecides(a, one("who"));
+        // Whoever starts it wants all of it done, so what gave up before is tried again.
+        Owner.TryAgain(a);
         r.NotBegun = null;
-        r.Persisting = until;
-        // The page's own run sees it, and makes way. With none, the other can start as soon as the calls started here are done.
-        if (!r.Roles)
-            lock (r.Singles) r.Singles.Add(Task.Run(async () => { await Finished(a, r); if (!r.Closing.IsCancellationRequested) await Begin(a, r); r.Persisting = null; }));
-        return "/running?done=APP.persisting";
+        if (CanPersist) r.Persisting = until;
+        else r.Every = true;
+        return $"{back}?done=APP.build";
     }
 
-    /// <summary>The form that asks for it, or what to type where the page cannot start one.</summary>
-    static string PersistForm(string token) => !CanPersist
-        ? "<p class=\"hint\">To leave it running after this page is closed, close the page and start <code>espalier run --persist</code>.</p>\n"
-        : $"<form method=\"post\" action=\"/persist\" class=\"mode\">{Hidden(token)}<p><b>Leave it running.</b> Every role runs in a window of its own, and goes on after this page is closed. " +
-          "It calls models whenever something is ready, and rests when nothing is. This page then records only.</p>" +
-          "<label>Until <select name=\"until\"><option value=\"\">I stop it</option><option value=\"kept\">a build is kept</option></select></label>" +
-          "<label>or until <input type=\"time\" name=\"time\"></label><button class=\"quiet\">Leave it running</button></form>\n";
+    /// <summary>The running calls are being left to finish, and no new one starts.</summary>
+    static bool StopAsked(App a) => File.Exists(a.Rel(Scheduler.StopFile));
+
+    /// <summary>
+    /// Whether the application is being built, in a few words, and what the switch does now: start, pause, or nothing
+    /// while it is changing over. No words at all while there is nothing to build.
+    /// </summary>
+    static (string Kind, string Words, string Do) Building(App a, PageRuns r)
+    {
+        if (r.Persisting != null) return ("turning", "Building is about to start", "");
+        if (r.Roles && r.Every) return ("on", "Building", "pause");
+        var now = r.Roles ? null : Now(a);
+        if (now != null || !r.Roles && RunGoing(a))
+            return StopAsked(a) ? ("turning", "Pausing, once the running calls have finished", "")
+                : now is not { } n ? ("on", "Building, from another console", "pause")
+                : !n.Resting ? ("on", "Building", "pause")
+                : n.GaveUp.Count > 0 ? ("stuck", $"Building is stuck: {Persistent.Gave(n.GaveUp.Count)} up", "pause")
+                : n.On.Any(x => x.StartsWith("you:")) ? ("waits", "Building waits for you", "pause")
+                : ("waits", "Building, with nothing ready now", "pause");
+        return Unstarted(a) ? ("", "", "") : ("off", "Not building", "start");
+    }
+
+    /// <summary>
+    /// The switch, at the top right of every page, and below it what kept building from starting, or what gave up. To
+    /// start it opens on what only the person can say: who decides while they are away, and when it is to pause.
+    /// </summary>
+    static string BuildSwitch(App a, PageRuns r, string token)
+    {
+        var (kind, words, act) = Building(a, r);
+        string dot = $"<i aria-hidden=\"true\"></i><span role=\"status\">{words}</span>";
+        string says = kind.Length == 0 ? ""
+            : act == "start" ? $"<div class=\"work {kind}\">{dot}{StartPanel(a, token)}</div>"
+            : $"<form method=\"post\" action=\"/work\" class=\"work {kind}\">{Hidden(token)}{ComesBack}{dot}{(act == "pause" ? "<button name=\"do\" value=\"pause\" class=\"quiet\">Pause</button>" : "")}</form>";
+        var gaveUp = act == "pause" && !r.Roles && Now(a) is { } n ? n.GaveUp : new();
+        return says + "</header>\n" + (r.NotBegun is { } not ? $"<div class=\"banner problem\"><p>{E(not)}</p></div>\n" : "") +
+               (gaveUp.Count == 0 ? "" : $"<div class=\"banner problem\" role=\"status\"><p><b>{(kind == "stuck" ? "Building is stuck. " : "")}{Persistent.Gave(gaveUp.Count)} up,</b> after two tries{(gaveUp.Count > 1 ? " each" : "")}.{(kind == "stuck" ? "" : " The rest goes on.")} " +
+                   $"<a href=\"/running#gave-up\">See which</a></p>\n{Reasons(gaveUp)}<form method=\"post\" action=\"/work\">{Hidden(token, ("do", "again"))}{ComesBack}<button>Try {(gaveUp.Count > 1 ? "it all" : "it")} again</button></form></div>\n");
+    }
+
+    /// <summary>Why work gave up: each reason once, with how much of it that was, the most common first.</summary>
+    static string Reasons(List<(string Job, string Why)> gaveUp)
+    {
+        var why = gaveUp.GroupBy(g => g.Why).OrderByDescending(g => g.Count()).ToList();
+        return why.Count == 1 ? $"<p>Why: {E(why[0].Key)}</p>\n"
+            : $"<ul>{string.Join("", why.Take(3).Select(g => $"<li>{g.Count()}: {E(g.Key)}</li>"))}</ul>\n" + (why.Count > 3 ? $"<p>And {Count(why.Count - 3, "other reason")}.</p>\n" : "");
+    }
+
+    // ---------- who decides while the person is away ----------
+
+    static readonly (string Ask, string Title, string Says, string Now)[] Deciders =
+    {
+        ("nothing", "Decide for me", "A model answers in your place, from what you have said so far, and nothing waits for you. What it decided is listed under To check, and you can change any of it.",
+            "what comes up is decided for you"),
+        ("critical", "Ask me only about the big things", "Those are what the application is, how it is laid out, and a change to what one part offers another. The rest is decided for you, and listed under To check.",
+            "you are asked only about the big things, and the rest is decided for you"),
+        ("shape", "Wait for me", "Every question that changes what the application is comes to you. Building goes on with what was proposed, but some parts wait for your answer. Small details are decided for you.",
+            "every question that changes what the application is comes to you"),
+    };
+
+    /// <summary>What roles.md says of it now, in words that follow "While you are away,".</summary>
+    static string Deciding(App a) => Deciders.First(d => d.Ask == a.Asks).Now + (a.Asks != "nothing" && a.Wait is { } w ? $", and what you have not answered in {Hours(w)} is decided for you" : "");
+
+    static string Hours(TimeSpan w) => w.TotalHours >= 1 ? $"{w.TotalHours:0.#} {(w.TotalHours == 1 ? "hour" : "hours")}" : $"{w.TotalMinutes:0} minutes";
+
+    /// <summary>The three choices. Until the person has chosen, the one that keeps nothing waiting is ticked: it is why most start it and leave.</summary>
+    static string WhoChoices(App a)
+    {
+        string now = Owner.Chosen(a) ? a.Asks : "nothing";
+        return "<fieldset><legend>When something has to be decided while you are away</legend>\n" + string.Join("", Deciders.Select(d =>
+                   $"<label><input type=\"radio\" name=\"who\" value=\"{d.Ask}\"{(d.Ask == now ? " checked" : "")}> <span><b>{d.Title}</b> {d.Says}</span></label>\n")) +
+               (a.Wait is { } w ? $"<p class=\"hint\">With either of the last two, what you have not answered in {Hours(w)} is decided for you, as the wait line of roles.md says.</p>\n" : "") + "</fieldset>\n";
+    }
+
+    static string StartPanel(App a, string token) =>
+        $"<details class=\"begin\" id=\"begin\"><summary>Start building</summary>\n<form method=\"post\" action=\"/work\">{Hidden(token, ("do", "start"))}{ComesBack}\n{WhoChoices(a)}" +
+        (!CanPersist ? "" : "<fieldset><legend>Go on</legend>\n<label><input type=\"radio\" name=\"until\" value=\"\" checked> <span>until I pause it</span></label>\n" +
+            "<label><input type=\"radio\" name=\"until\" value=\"kept\"> <span>until there is a build to try</span></label>\n" +
+            "<label><input type=\"radio\" name=\"until\" value=\"time\"> <span>until <input type=\"time\" name=\"time\" aria-label=\"The time to pause at\"></span></label></fieldset>\n") +
+        "<button>Start building</button></form></details>";
+
+    /// <summary>Where the switch leads back to. The address of the page is put in once the page is drawn.</summary>
+    const string ComesBack = "<input type=\"hidden\" name=\"at\" value=\"\">";
+
+    /// <summary>The same in full, for the top of Running: what goes on, for how long, and what ends it.</summary>
+    static string BuildingInFull(App a, PageRuns r, string token, int here, int gaveUp)
+    {
+        var (kind, _, act) = Building(a, r);
+        string says = kind switch
+        {
+            "" => "Nothing is written yet of what is to be built. <a href=\"/start\">Write it</a> first.",
+            "off" => (r.Roles || r.Beside ? "<b>Not building.</b> Your questions and answers are worked on while this page is open. " : "<b>Not building.</b> This page was opened to record only, and runs nothing itself. ") +
+                     "<b>Start building</b>, at the top, has everything else go on as well: reading the platform, planning, building, and trying what was built. " +
+                     (CanPersist ? "It goes on with this page closed, and uses no model while nothing is ready." : "It goes on until you pause it or close this page.") +
+                     (gaveUp > 0 ? $" {Persistent.Gave(gaveUp)} up earlier. {(gaveUp == 1 ? "It is" : "They are")} tried again then." : ""),
+            "turning" when r.Persisting != null => (here > 0 ? $"Building starts when {Count(here, "call")} running here {(here == 1 ? "has" : "have")} finished, and no new one is started here meanwhile. " : "Building is about to start. ") + "Keep this page open until then.",
+            "turning" => "<b>Pausing.</b> No new call starts, and it pauses when the ones that are running have finished. Your answers are taken up again after that.",
+            _ when Going(a) is { } going => going + " It goes on in a console window of its own. This page can be closed, and that window cannot.",
+            _ when r.Roles => "<b>Building,</b> until you pause it or close this page.",
+            _ => "<b>Building,</b> from another console. It takes up what you record here.",
+        };
+        // Before it is started, the switch asks who decides. While it goes, that is changed here.
+        string who = act != "pause" ? "" : $"<p>While you are away, {E(Deciding(a))}.</p>\n<details class=\"again\" id=\"who\"><summary>Change who decides</summary>\n" +
+            $"<form method=\"post\" action=\"/work\">{Hidden(token, ("do", "who"))}\n{WhoChoices(a)}<button>Change it</button></form></details>\n";
+        string on = Branch.Current(a.Home) is not { } b ? "" : kind.Length > 0 && Branch.IsDefault(a.Home, b) && Branch.Named(a) != b
+            ? $"<p class=\"hint\">Its repository is on <code>{E(b)}</code>. The work goes on a branch of its own before anything is written.</p>\n"
+            : $"<p class=\"hint\">The work is on the branch <code>{E(b)}</code>. Taking it into another branch is yours to do.</p>\n";
+        return $"<div class=\"card state\"><p>{says}</p>\n{who}{on}</div>\n";
+    }
+
+    // ---------- what a run says of itself ----------
 
     static readonly Regex Clock = new(@"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[\d.]*(?:[+-]\d\d:\d\d|Z)?");
 
@@ -120,12 +285,16 @@ static partial class Ask
     static bool RunningHere(CallRecord c) => Scheduler.RunningNow(c) && !Scheduler.RunningElsewhere(c);
 
     /// <summary>What a persistent run says it is doing, or null when none is going. The run may be writing it in this moment.</summary>
-    static string? Status(App a)
+    static Persistent.Doing? Now(App a)
     {
         for (int i = 0; ; i++)
-            try { return Persistent.Status(a); } catch (IOException) when (i < 10) { Thread.Sleep(20); }
+            try { return Persistent.Now(a); } catch (IOException) when (i < 10) { Thread.Sleep(20); }
     }
 
-    /// <summary>The same as the page shows it, with its times as the page writes them.</summary>
-    static string? Going(App a) => Status(a) is { } s ? Linked(a, E(Clock.Replace(s, m => When(m.Value)))) : null;
+    static string? Status(App a) => Now(a)?.ToString();
+
+    /// <summary>The same in the page's own words, with its times as the page writes them.</summary>
+    static string? Going(App a) => Now(a) is not { } n ? null
+        : $"<b>Building</b> since {E(When(n.Since))}, {E(n.Until == "until it is stopped" ? "until you pause it" : n.Until)}." +
+          (!n.Resting ? "" : Linked(a, E($" Nothing has run since {When(n.RestsSince)}. {n.Why}{(n.On.Count > 0 ? $" Waiting on {string.Join("; ", n.On)}." : "")}{string.Concat(n.Besides.Select(b => " " + b))}")));
 }

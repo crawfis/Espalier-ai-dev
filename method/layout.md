@@ -151,6 +151,7 @@ ledger.md       one line per role call and per owner action
 board.md        generated: what is waiting on whom
 run.md          while a persistent run goes: what it is doing, and what it waits on
 run.log         what persistent runs printed, each line with its time
+tries.md        only where everything that gave up was to be tried again: from when tries are counted
 espalier.cmd     the application's way in to Espalier on this machine
 espalier.sh      the same, for a Bash shell
 .gitignore      keeps each call's scratch, the tools' logs and the two files above out of git
@@ -166,9 +167,12 @@ code built on it are in the same history.
 APP: graphapp
 PACK: ../packs/pcgtools
 CODE: code
+BRANCH: espalier
 ```
 
-PACK and CODE are folders. A path that is not absolute starts at the application's
+BRANCH is the branch of the application's repository that the work is on. Espalier writes
+it when it finds the default branch checked out and makes one. With the default branch
+named there, the work stays on that. PACK and CODE are folders. A path that is not absolute starts at the application's
 folder. Each piece gets a folder under CODE, and each version of a piece a folder
 inside that (`code/render/layout/v1`) while it is built and compared. A different spec
 for the piece builds beside them (`code/render/layout/alt-2-v1`). Once a version is
@@ -834,7 +838,7 @@ It holds `call.md` (role, target, model, result, seconds, and for a cataloger th
 platform commit it began at), the role text and the task given, the reply, the files the role left, the tool's own log, and the role's working
 folder unless it worked in the code folder. A call on a piece also holds
 `spec-given.txt`: which writing of the spec it was given, and why the spec was stale
-then. Calls run side by side, so a reply made from a writing that another call has since
+then. `REFUSED` in `call.md` says how many edits the tool did not allow, and why. Calls run side by side, so a reply made from a writing that another call has since
 replaced is set aside.
 
 ### ledger.md
@@ -860,6 +864,10 @@ The role that proposed a detail is named in place of the overseer. On an answer 
 stand-in gave, leaving it as it is confirms it, and the line reads `left as the stand-in
 answered it`.
 
+A version the owner chose by hand, and a piece they had built again, have a line each,
+with the piece in the place of the inputs: `chose walls/v1 by hand`, and `to be built
+again: <their words>`.
+
 ### run.md and run.log
 
 `run.md` is written by a persistent run, and is there only while it goes. A run that was
@@ -870,14 +878,19 @@ RUN: going since <time>, until <a time, a build is kept, or it is stopped>
 PROCESS: <its number>
 STATE: working | resting since <time>
 WHY: <why it rests>
-WAITING ON: <a tool that cannot be called, a call in another console, or the owner's points>
+WAITING ON: <a tool that cannot be called, a call in another console, or what is held up until the owner answers>
+BESIDES: <what is the owner's to look at and holds nothing up>
+GAVE UP: <role> <target> [<model>] | <why its last try came to nothing>
 ```
 
 `run.log` is added to by each persistent run.
 
-A version the owner chose by hand, and a piece they had built again, have a line each,
-with the piece in the place of the inputs: `chose walls/v1 by hand`, and `to be built
-again: <their words>`.
+### tries.md
+
+`COUNTED FROM: <time>`, `AFTER CALL: <number>` and `BECAUSE: <why>`. A call that came to
+nothing twice is not started again by itself. Tries up to the call of that number are not
+counted. It is written when a person asks for everything that gave up to be tried again,
+and when the work goes to a branch of its own.
 
 ### board.md
 

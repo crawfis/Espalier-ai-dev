@@ -38,8 +38,9 @@ No call uses a paid API. The variables named on the STRIP line of `machine.md`, 
 4. **Say what you want built,** in your own words. What it is for and who will use it
    matter most.
 5. **Answer what it asks you.** The first questions come after several minutes. While you
-   answer, open **Running** and press **Run every role** to have it read the platform and
-   go on to the building.
+   answer, press **Start building**, at the top right of every page, and say who decides
+   while you are away. It then reads the platform and goes on to the building, whether or
+   not the page is open. **Pause**, in the same place, ends that.
 6. **Try the build** under **Try it**, when the page tells you that one is ready.
 
 After that, start the page in the same way from anywhere. It lists the applications you
@@ -84,9 +85,10 @@ project can come into it in two ways:
 | What the new application is built **on**: a library, a framework, an engine, or code whose parts you want to use | Give the project's folder as the platform, and a new folder for the application | It is read. It is changed only by a repair that you start yourself |
 | Only where the new application is **kept** | Start the page in the project's folder, and leave that folder as the application's | It is left alone. Espalier adds `.espalier\`, a folder for the code it writes (`code\`, or `espalier-code\` where there is a `code\` already), and a part at the end of `CLAUDE.md` |
 
-In the second case, where the project is in git, each build that is kept is committed there,
-on the branch that is checked out. Only Espalier's own files go in: what you have changed or
-staged yourself is left as it is. Not tried yet: an application kept in the same repository
+In the second case, where the project is in git, the work goes on a branch of its own,
+`espalier`, and each build that is kept is committed there (see
+[Keeping it in git](#keeping-it-in-git)). Only Espalier's own files go in: what you have
+changed or staged yourself is left as it is. Not tried yet: an application kept in the same repository
 as the platform it is built on. Give that one a repository of its own.
 
 ### Once on a machine
@@ -195,7 +197,7 @@ an answer, the page goes on to the next question for the same seat.
   yours that was missed. It shows what was found, the evidence and the fix that was
   proposed, if there is one. Press **Fix it now**, **Keep it for later** or **Drop it**,
   with your own words in the box if you have any.
-- **Issues being dealt with**, and **Issues kept for later.** Nothing here waits on you.
+- **Issues to be dealt with**, and **Issues kept for later.** Nothing here waits on you.
   Any of them can be opened and decided otherwise.
 - **Requests to the platform.** The ones that are open. Each can be started, marked
   merged or declined, or given a word on how it is to be met.
@@ -233,14 +235,19 @@ What was done is read back to you as the first question, a few minutes later. Ti
 words. Everything it dropped is under Dropped and everything it decided is under
 To check, so each can be undone on its own.
 
-### Being asked less
+### Who decides while you are away
 
-`roles.md`, which you can change under **Files**, then **Roles**, has an `ask:` line, which
-says what still reaches you. `shape`, the default,
-puts to you every question that changes what the application is. `critical` puts to you
-only the frame, the targets and architecture, the kind of program and its language,
-what a collision check or the look-over raises, and a change to what one system offers
-another. `nothing` puts nothing to you. A detail is never put to you.
+**Start building** asks this, and **Running** changes it later, under **Change who
+decides**. The choice is kept on the `ask:` line of `roles.md`:
+
+| On the page | `ask:` | What reaches you |
+|---|---|---|
+| **Decide for me** | `nothing` | Nothing has to be answered. A model answers in your place, and nothing waits for you |
+| **Ask me only about the big things** | `critical` | The frame, the targets and architecture, the kind of program and its language, what a collision check or the look-over raises, and a change to what one system offers another |
+| **Wait for me** | `shape` | Every question that changes what the application is |
+
+Until you have chosen, the page has **Decide for me** ticked, and a new application's
+`roles.md` says `shape`. A detail is never put to you.
 
 The questions not put to you are answered by the stand-in, a model that answers as you
 would. It is given your description, `owner.md` if you wrote one, and your record:
@@ -263,7 +270,7 @@ listed on the board, the ones it was unsure of first, each with the command to d
 otherwise. A few things come to you even at `nothing`: a fault that is still there after the
 stand-in had it fixed once and would fix it again, a piece it had built again once and
 would build again, an issue you raised that it would drop, and a rule of yours that it
-would change. An issue the stand-in is deciding is under Issues being dealt with, and you
+would change. An issue the stand-in is deciding is under Issues to be dealt with, and you
 can still decide it yourself.
 
 At every setting, the stand-in also looks over the details that were decided and the
@@ -286,8 +293,8 @@ The Running view has the whole of it.
 
 After each one the page moves to the next of the same kind. While the page is open, an
 answer is read back within about a minute, and the page shows what each model asks as
-it comes in. Leave the console window open. Ctrl+C closes it. `ask --run all` runs
-every role while the page is open, and `ask --run none` only records.
+it comes in. Leave the console window open. Ctrl+C closes it. `ask --run none` opens a
+page that only records.
 
 ### Stopping
 
@@ -303,13 +310,37 @@ top of the page shows what is running.
 
 ## Going on to the building
 
-Nothing here waits for the last question to be answered. The page runs
-only the roles that deal with answers, and the outfitter, until you say otherwise. On its
-Running view, **Run every role** has it run whatever becomes ready, as `espalier run`
-would, until you switch it back or close the page. It is off each time the page opens.
-**Leave it running**, below it, starts a run that goes on after you close the page (see
-Leaving it to run).
-**Start now** beside a call that is ready starts that one call, as `espalier call` does.
+Nothing here waits for the last question to be answered. The top right of every page says
+whether the application is being built, with one button:
+
+| It says | What goes on | The button |
+|---|---|---|
+| Not building | Your questions and answers are worked on while the page is open, and nothing else | **Start building** |
+| Building | Everything that is ready: reading the platform, planning, building, trying | **Pause** |
+| Building waits for you | Nothing, and no model is used, until you answer what it names under **Running** | **Pause** |
+| Building, with nothing ready now | Nothing, and no model is used, until a tool is back or something else becomes ready. Your questions hold nothing up | **Pause** |
+| Building is stuck | Nothing. Work came to nothing twice and was given up, and the rest waits on it | **Pause**, and **Try it all again** below |
+
+**Start building** opens on two questions: who decides while you are away
+([above](#who-decides-while-you-are-away)), and whether to go on until you pause it, until
+a time, or until there is a build to try.
+
+When work gives up, a band under the header says how much and why, on every page. Put right
+what it names, if anything, and press **Try it all again**. Starting to build tries it again
+as well.
+
+Something is said to be worked on only while a call is running on it. What is next in line
+is "not started yet", "to be weighed" or "to be fixed".
+
+Building does not depend on the page. On Windows it goes on in a console window of its
+own, which opens minimized: close the page whenever you like, and leave that window. The
+next page you open shows how it stands. **Pause** starts nothing new and lets the running
+calls finish, and your answers are taken up again after that. On other systems building
+goes on until you pause it or close the page.
+
+**Running** says more: since when, what it waits on, what is ready and what gave up. While
+it is not building, **Start now** beside a call that is ready starts that one call and nothing else.
+
 The same can be done from the console:
 
 ```
@@ -323,9 +354,8 @@ The same can be done from the console:
 `run` reads what is ready from the state, starts those role calls side by side, turns each
 reply into state, and goes round again. It prints one line when a call starts and one
 when it ends, and stops when nothing is ready. It never stops to wait for you. One run
-at a time works on an application, and the open page counts as one. A page opened while
-a run is going records only, and says so. That run takes up what you record, and the
-page's Running view can ask it to stop.
+at a time works on an application, and the open page counts as one. While a run goes, the
+page records what you say and that run takes it up. **Pause** on the page stops it.
 
 A single `call` is not a run, so it can go beside one, and several can go at once from
 separate consoles. Whatever one console has running, no other starts again: a run leaves
@@ -333,28 +363,23 @@ it to finish there, and a second `call` for it says so and starts nothing.
 
 **Leaving it to run.** With `--persist` the run does not end when nothing is ready. It
 rests: it makes no call and uses no model, and goes on when you answer something, a tool
-is back from its limit, or anything else becomes ready.
+is back from its limit, or anything else becomes ready. This is what **Start building**
+starts.
 
 ```
 .espalier\espalier run --persist                  until it is stopped
 .espalier\espalier run --persist --until 07:00    until the next 7:00
 .espalier\espalier run --persist --until kept     until a build is kept
 .espalier\espalier stop                           from another console: end it cleanly
+.espalier\espalier retry                          try again everything that gave up
 ```
 
 At a time, or at a kept build, it starts no new call and lets the running ones finish. The
 first lines of `.espalier\board.md` say whether it is working or resting, since when, and
-what it waits on. What it prints is also in `.espalier\run.log`, with times. Open the page
-beside it to answer: the page then records, and the run takes up what you record. **Now**
-says what the run is doing.
-
-On Windows the page can start it: **Leave it running**, in its Running view, with a time or
-a kept build to go on until, if you want one. It waits for the calls the page has running,
-then opens in a console window of its own. The page may be closed after that, and that
-window may not. **Stop that run**, in the same view, ends it cleanly.
+what it waits on. What it prints is also in `.espalier\run.log`, with times.
 
 Before you leave it, set how much is to wait for you, with the `ask` and `wait` lines of
-`.espalier\roles.md` (see Being asked less). You can change them while it runs. To be told
+`.espalier\roles.md` (see [Who decides while you are away](#who-decides-while-you-are-away)). You can change them while it runs. To be told
 when something waits for you, name a command on a `NOTIFY` line in `machine.md`, which
 says how. Keep the computer from going to sleep: a run does nothing while it sleeps. If
 the computer restarts, start the run again, and it goes on from the state. Once a first
@@ -553,7 +578,7 @@ What is known of a platform is kept in its pack. When you set up an application 
 platform that has none, one is started beside the packs you have, or in a folder `packs`
 beside Espalier's. It cannot be inside Espalier's folder.
 
-The first run fills it in, once **Run every role** is on, or with
+It is filled in first, once you press **Start building**, or with
 `.espalier\espalier run --only cataloger`. One call lists the platform's parts, and then
 one call reads each part, several at a time. It needs no description, so it can go on
 while you write one. On a platform of 43 parts it took 24 minutes. The catalog is made
@@ -624,7 +649,9 @@ open page holds the program. Then run `<espalier>\espalier selfcheck`.
 | The page says a build's folder is in use | The window the build was started in is still open | Close that window, and start it again |
 | "This is an older build of Espalier" on a command, or a banner on the page | The source under `run\` has changed since the program was built, and the roles already use their newer texts | Close the page, delete `<espalier>\run\out`, run the command again |
 | "A run is already going in this application" | One run at a time works on an application. Another `run` is going, or the page is open | Stop that one, or use `call` for a single role call, or open the page with `ask --run none` |
-| "Stopped after two tries", with a command | A call's reply could not be used twice, or it ran out of time twice | Read the call's folder under `.espalier\calls\`: `task.md`, `reply.md` and the tool's log. Then run the command it gives |
+| "Building is stuck", or "Stopped after two tries" | A call's reply could not be used twice, it ran out of time twice, or it was not allowed to write its files | Read why, on the page or in the call's folder under `.espalier\calls\`: `task.md`, `reply.md` and the tool's log. Then press **Try it all again**, or run `.espalier\espalier retry` |
+| "git would not make a branch for the work" | The application is on `main`, and git refused to leave it. The work goes on there | `git switch -c espalier` in the application's folder, and read what git says |
+| "The application here is kept on the branch espalier" | `main` was checked out, and the application's files are on its own branch | Nothing, where it says that branch was checked out again. Otherwise commit or set aside what it names, then `git switch espalier` |
 | "Calls through claude cannot run", or codex, agy or ollama | The tool is signed out, over its limit or not found. The run goes on without it: another model in the same seat takes its builds, and its brief or pushback is not waited for. It is tried again after 30 minutes | Nothing, for a usage limit. Otherwise fix the tool and check it with `espalier models --try` |
 | "Stopped early: what is left needs ..." | Everything still ready needs a tool that cannot be called, and no other model holds those seats | Run again when the tool is back, or put another model in the seat |
 | "No model holds the ... seat in roles.md" | A role has nobody to run it | Add the seat to `.espalier\roles.md` with a model named in `machine.md` |
@@ -688,6 +715,19 @@ nothing else. So start in the folder whose own rules must hold.
   and the code built on it then share a history. The `.gitignore` that `init` writes
   inside `.espalier\` leaves out each call's scratch, the tools' own logs, and the two
   way-in files, which name a folder on this machine.
+- **The work goes on a branch of its own.** Where the application's folder has `main`,
+  `master` or the repository's default branch checked out, Espalier makes the branch
+  `espalier` and goes on there, before it starts a call. You do nothing for it. It is a
+  branch in the same folder, so no file moves. On any other branch it stays where it is.
+  - To take the work into `main`: `git switch main`, `git merge espalier`. Go back with
+    `git switch espalier`, or leave it: Espalier goes back by itself when it next starts.
+    The branch keeps its name, and goes on from `main`. After a squashed merge the work
+    goes on in a new one, `espalier-2`, and the old one can be deleted.
+    Pause the building first, because switching changes the files that calls are reading.
+  - In a new repository with no commit yet there is no `main` to merge into. Once a build
+    has been kept, `git branch main` makes one from the work so far.
+  - `BRANCH:` in `.espalier\app.md` names the branch. Write `BRANCH: main` there to have
+    the work stay on `main`.
 - **A pack** goes with its platform, or in a repository of its own.
 
 Sources for the Project steps and the folder rules: the Claude Code pages

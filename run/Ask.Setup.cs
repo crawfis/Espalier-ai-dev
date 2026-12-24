@@ -27,7 +27,7 @@ static partial class Ask
     /// Opens another application's page: its own program, in a console window of its own, which opens the browser.
     /// False where a window cannot be opened from here. The self-check puts its own here, so that no program is started.
     /// </summary>
-    public static Func<string, string, bool> OpensPage = (root, home) => OperatingSystem.IsWindows() && InAWindow(home, "ask", "--root", root, "--app", home) != null;
+    public static Func<string, string, bool> OpensPage = (root, home) => OperatingSystem.IsWindows() && InAWindow(home, false, "ask", "--root", root, "--app", home) != null;
 
     /// <summary>
     /// The port an application's page tries first: worked out from its folder, so that it is the same each time. What
@@ -62,15 +62,17 @@ static partial class Ask
             string home = Folder(One("folder"), "the application's folder"), told = "";
             lock (site)
             {
+                string? back = Branch.GoBack(site.Root, home);
                 bool there = File.Exists(Path.Combine(home, App.StateFolder, "app.md"));
                 if (path == "/open" && !there) throw new EspalierError($"{home} is not set up as an application.");
                 if (!there) told = SetUp(site.Root, home, One);
                 else if (path == "/setup") told = $"{home} was set up already, so it was opened as it is. ";
+                if (back != null) told = back + " " + told;
                 if (site.App == null)
                 {
                     var made = new App(site.Root, home);
                     Setup.Remember(home);
-                    r.Told = told.Length > 0 ? told : $"{made.Name} is open.";
+                    r.Told = told.Length > 0 ? told.Trim() : $"{made.Name} is open.";
                     site.Open(made);
                     return ("303 See Other", "text/plain", "Done.", Unstarted(made) ? "/start?done=APP.told" : "/?done=APP.told");
                 }

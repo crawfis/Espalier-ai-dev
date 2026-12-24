@@ -12,11 +12,15 @@ static partial class Ask
     /// <summary>The issue waits for the owner now. One the stand-in decides under the ask and wait lines does not.</summary>
     static bool WaitsOnOwner(Issue i) => i.State == "asked" && StandInWork.For(i.App, i) == null;
 
-    /// <summary>Where an issue stands, in a few words.</summary>
-    static string IssueStands(Issue i) => i.State switch
+    /// <summary>The calls that are running now, as role and target.</summary>
+    static List<(string Role, string Target)> RunningOf(IEnumerable<CallRecord>? calls) => (calls ?? Array.Empty<CallRecord>()).Where(c => c.Result == "running").Select(c => (c.Role, c.Target)).ToList();
+
+    /// <summary>Where an issue stands, in a few words. It is said to be worked on only while a call is running on it.</summary>
+    static string IssueStands(Issue i, List<(string Role, string Target)> running) => i.State switch
     {
-        "found" => "being weighed",
-        "fix" => $"being fixed, {i.Weight}",
+        "found" => Flow.WorkedOn(i, running) ? "being weighed now" : "to be weighed",
+        "fix" when Flow.WaitsForPublish(i.App, i) => $"built, and looked at again when the application is published, {i.Weight}",
+        "fix" => $"{(Flow.WorkedOn(i, running) ? "being fixed now" : "to be fixed")}, {i.Weight}",
         "later" => $"kept for later{(i.Weight.Length > 0 ? ", " + i.Weight : "")}",
         "asked" => WaitsOnOwner(i) ? "waits on you" : "the stand-in is deciding it",
         "gone" => "fixed, and seen to be gone",
@@ -25,10 +29,10 @@ static partial class Ask
     };
 
     /// <summary>The issues in the list: what waits on the person, what is being dealt with, and what is kept for later, most serious first.</summary>
-    static IEnumerable<Item> IssueItems(List<Issue> issues) =>
+    static IEnumerable<Item> IssueItems(List<Issue> issues, List<(string Role, string Target)> running) =>
         issues.Where(i => i.Open).OrderBy(i => i.Level).ThenBy(i => i.State == "later" ? i.Rank : 0).ThenBy(i => i.Id, StringComparer.Ordinal)
             .Select(i => new Item(i.Id, i.About, WaitsOnOwner(i) ? "issue" : i.State == "later" ? "later" : "inhand",
-                i.State == "asked" && WaitsOnOwner(i) || i.State == "later" ? i.Weight : IssueStands(i)));
+                i.State == "asked" && WaitsOnOwner(i) || i.State == "later" ? i.Weight : IssueStands(i, running)));
 
     /// <summary>An issue, a request or a guess that is not in the list, by its id, since its page is still there to open. Null where there is none.</summary>
     static Item? Unlisted(App a, string id)
@@ -47,14 +51,16 @@ static partial class Ask
     {
         var i = new Issue(a, id);
         string? standIn = StandInWork.For(a, i);
+        bool now = Flow.WorkedOn(i, RunningOf(a.Calls()));
         string Get(string label) => T.OneLine(T.Get(i.L, label));
         string Lines(string label) => string.Join("<br>", T.All(i.L, label).Select(x => Inline(a, x)));
         var sb = new StringBuilder("<p class=\"stage\">" + i.State switch
         {
             "asked" when standIn != null => $"The stand-in decides it in your place, since {E(standIn)}. You can decide it yourself instead.",
             "asked" => "It waits for you. It is serious, or could not be placed, and no good fix is known, or it is an aim of yours that was missed. Nothing is built from it until you say.",
-            "found" => "It is being weighed: how much it matters, and where the change goes.",
-            "fix" => $"It is being fixed, as {E(i.Weight)}.",
+            "found" => $"It is {(now ? "being" : "to be")} weighed: how much it matters, and where the change goes.",
+            "fix" when Flow.WaitsForPublish(a, i) => "What it names was built again. It is looked at once more when the application is published.",
+            "fix" => now ? $"It is being fixed now, as {E(i.Weight)}." : $"It is to be fixed, as {E(i.Weight)}. No call is on it at the moment.",
             "later" => "It is kept for later, and nothing is built on it. " + (i.On.Count == 0 ? "It names no piece, so no run takes it up."
                 : i.Held ? $"It waits on {Linked(a, i.WaitsOn)}, a request to the platform, so no run takes it up until that is decided." : "When nothing more pressing is left, a run takes it up."),
             "gone" => "It was fixed, and seen to be gone.",

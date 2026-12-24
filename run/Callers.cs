@@ -6,7 +6,11 @@ using System.Text.RegularExpressions;
 
 namespace Espalier;
 
-record CallResult(int? ExitCode, double Seconds, string Reply, string Note);
+record CallResult(int? ExitCode, double Seconds, string Reply, string Note)
+{
+    /// <summary>What kept the call from writing files, where the tool says so: how often, and the reason it was first given.</summary>
+    public string Refused { get; init; } = "";
+}
 
 /// <summary>
 /// How each model is called. The command lines are the ones the two replay runs used
@@ -109,7 +113,9 @@ static class Callers
 
         var log = Path.Combine(callDir, "log.jsonl");
         var (rc, secs) = await Proc(a, Exe(a, "CLAUDE", "claude"), args, msg, prep.Cwd, log, Path.Combine(callDir, "stderr.txt"), limit, ct, ClaudeEnv(a));
-        string reply = "", note = "", lastText = "";
+        string reply = "", note = "", lastText = "", refused = "";
+        // What each command or edit that failed was answered with, by its id. The last event names the ones that were not allowed.
+        var errors = new Dictionary<string, string>();
         foreach (var line in T.Read(log))
         {
             if (!line.StartsWith('{')) continue;
@@ -122,8 +128,13 @@ static class Callers
                     foreach (var c in content.EnumerateArray())
                         if (c.TryGetProperty("type", out var ctype) && ctype.GetString() == "text" && c.TryGetProperty("text", out var text))
                             lastText = text.GetString() ?? "";
+                if (type == "user" && ev.TryGetProperty("message", out var back) && back.TryGetProperty("content", out var results) && results.ValueKind == JsonValueKind.Array)
+                    foreach (var c in results.EnumerateArray())
+                        if (c.TryGetProperty("is_error", out var bad) && bad.ValueKind == JsonValueKind.True && c.TryGetProperty("tool_use_id", out var of) && c.TryGetProperty("content", out var why))
+                            errors[of.GetString() ?? ""] = Words(why);
                 if (type == "result")
                 {
+                    refused = NotAllowed(ev, errors);
                     reply = ev.TryGetProperty("result", out var r) ? r.GetString() ?? "" : "";
                     note = $"turns={(ev.TryGetProperty("num_turns", out var n) ? n.ToString() : "?")}" +
                            $" is_error={(ev.TryGetProperty("is_error", out var e) ? e.ToString() : "?")}" +
@@ -134,7 +145,27 @@ static class Callers
             catch (JsonException) { }
         }
         if (rc == null) reply = Unfinished(limit, lastText);
-        return new CallResult(rc, secs, reply, note);
+        return new CallResult(rc, secs, reply, note) { Refused = refused };
+    }
+
+    /// <summary>The text of what a command or an edit was answered with: a string, or a list of blocks.</summary>
+    static string Words(JsonElement content) => T.OneLine(content.ValueKind == JsonValueKind.String ? content.GetString()
+        : content.ValueKind != JsonValueKind.Array ? "" : string.Join(" ", content.EnumerateArray().Select(b => b.ValueKind == JsonValueKind.Object && b.TryGetProperty("text", out var t) ? t.GetString() : "")));
+
+    /// <summary>
+    /// The edits that Claude Code did not allow in a call: how many, and the reason the first was given. A rule of the
+    /// person's own, such as one that keeps a branch from being written to, refuses them this way, and the call then
+    /// comes to nothing for a reason its reply may not name. A command that was not allowed is left out: roles are kept
+    /// from some on purpose.
+    /// </summary>
+    public static string NotAllowed(JsonElement result, Dictionary<string, string> errors)
+    {
+        if (!result.TryGetProperty("permission_denials", out var denials) || denials.ValueKind != JsonValueKind.Array) return "";
+        var ids = denials.EnumerateArray().Where(d => d.TryGetProperty("tool_name", out var tool) && tool.GetString() is "Edit" or "Write" or "MultiEdit" or "NotebookEdit")
+            .Select(d => d.TryGetProperty("tool_use_id", out var id) ? id.GetString() ?? "" : "").ToList();
+        if (ids.Count == 0) return "";
+        string why = ids.Select(id => errors.GetValueOrDefault(id, "")).FirstOrDefault(w => w.Length > 0) ?? "no reason was given";
+        return $"{ids.Count} {(ids.Count == 1 ? "edit was" : "edits were")} not allowed: {(why.Length > 300 ? why[..300].TrimEnd() + "..." : why)}";
     }
 
     static bool Safe(App a) => a.Machine.Setting("CLAUDE SAFE MODE", "no").StartsWith("y", StringComparison.OrdinalIgnoreCase);

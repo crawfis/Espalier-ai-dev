@@ -542,6 +542,10 @@ record CallRecord(string Role, string Target, string Model, string Variant, stri
     public string Note { get; init; } = "";
     /// <summary>The name of the call's folder under calls/.</summary>
     public string Folder { get; init; } = "";
+    /// <summary>What kept the call from writing its files, in the words of the tool or of a rule on this machine. Empty where nothing did.</summary>
+    public string Refused { get; init; } = "";
+    /// <summary>It was made before tries began to be counted again, so it is not counted as one.</summary>
+    public bool Before { get; init; }
 }
 
 /// <summary>
@@ -568,11 +572,17 @@ class App
     }
 
     /// <summary>Runs git in a folder of the application's. Its output, or null when git is missing or says no.</summary>
-    public string? GitIn(string folder, params string[] args)
+    public string? GitIn(string folder, params string[] args) => Git(Machine, folder, args);
+
+    /// <summary>The same where there is no application yet.</summary>
+    public static string? Git(Machine machine, string folder, params string[] args) => Git(machine, folder, TimeSpan.FromMinutes(2), args);
+
+    /// <param name="limit">How long it may take. One that is cut off can leave the repository locked, so what writes many files is given long.</param>
+    public static string? Git(Machine machine, string folder, TimeSpan limit, params string[] args)
     {
         try
         {
-            var psi = new ProcessStartInfo(Machine.Setting("GIT", "git").Trim('`', '"'))
+            var psi = new ProcessStartInfo(machine.Setting("GIT", "git").Trim('`', '"'))
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
             };
@@ -581,7 +591,7 @@ class App
             if (p == null) return null;
             var stdout = p.StandardOutput.ReadToEndAsync();
             var stderr = p.StandardError.ReadToEndAsync();
-            if (!p.WaitForExit(120000)) { try { p.Kill(true); } catch (InvalidOperationException) { } return null; }
+            if (!p.WaitForExit(limit)) { try { p.Kill(true); } catch (InvalidOperationException) { } return null; }
             return p.ExitCode == 0 && stdout.Wait(5000) && stderr.Wait(5000) ? stdout.Result : null;
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or FileNotFoundException or InvalidOperationException)
@@ -618,11 +628,12 @@ class App
     /// ask or the wait line, holds from the next look of a run that is going. True when it was read again. A file that is
     /// empty or missing is one being saved in this moment, and is left for the next look.
     /// </summary>
-    public bool RereadSeats()
+    /// <param name="always">It was just written here. Two writes close together can bear the same time.</param>
+    public bool RereadSeats(bool always = false)
     {
         string file = Path.Combine(Dir, "roles.md");
         var at = File.GetLastWriteTimeUtc(file);
-        if (at == _seatsAt) return false;
+        if (at == _seatsAt && !always) return false;
         var lines = T.Read(file);
         if (lines.All(l => l.Trim().Length == 0)) return false;
         _seatsAt = at;
@@ -854,13 +865,15 @@ class App
     {
         var dir = Rel("calls");
         if (!Directory.Exists(dir)) return new();
+        var since = Tries.Since(this);
         return Directory.GetDirectories(dir).OrderBy(d => d)
             .Select(d => (Folder: Path.GetFileName(d), L: T.Read(Path.Combine(d, "call.md")))).Where(x => x.L.Count > 0)
             .Select(x => new CallRecord(T.Get(x.L, "ROLE") ?? "", T.Get(x.L, "TARGET") ?? "", T.Get(x.L, "MODEL") ?? "",
                 T.Get(x.L, "VARIANT") ?? "", T.Get(x.L, "RESULT") ?? "")
                 {
                     Started = T.Get(x.L, "STARTED") ?? "", Seconds = int.TryParse(T.Get(x.L, "SECONDS"), out var s) ? s : 0,
-                    Note = T.Get(x.L, "NOTE") ?? "", Folder = x.Folder,
+                    Note = T.Get(x.L, "NOTE") ?? "", Folder = x.Folder, Refused = T.Get(x.L, "REFUSED") ?? "",
+                    Before = since is { } from && Tries.Number(x.Folder) <= from.Call && DateTimeOffset.TryParse(T.Get(x.L, "STARTED"), out var began) && began <= from.At,
                 }).ToList();
     }
 
@@ -926,7 +939,7 @@ class App
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             throw new EspalierError("A run is already going in this application: another 'espalier run', or the answering page, which runs the answer roles itself.\n" +
-                                   "Stop that one first, or open the page with: espalier ask --run none");
+                                   "Stop that one first. With the page open, press Start building at the top of it in place of this command.");
         }
     }
 

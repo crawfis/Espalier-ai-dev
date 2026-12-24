@@ -86,7 +86,10 @@ static partial class Ask
         // ---- what was found in it ----
         var issues = t.Issues.Where(i => i.On.Contains(n.Piece)).OrderBy(i => !i.Open).ThenBy(i => i.Level).ThenBy(i => i.Id, StringComparer.Ordinal).ToList();
         if (issues.Count > 0)
-            sb.Append("<h2>Issues in it</h2>\n<ul class=\"check\">" + string.Join("", issues.Select(i => $"<li><a href=\"/{i.Id}\"><span class=\"id\">{i.Id}</span> {E(i.About)}</a> <span class=\"hint\">{E(IssueStands(i))}</span></li>")) + "</ul>\n");
+        {
+            var busy = RunningOf(a.Calls());
+            sb.Append("<h2>Issues in it</h2>\n<ul class=\"check\">" + string.Join("", issues.Select(i => $"<li><a href=\"/{i.Id}\"><span class=\"id\">{i.Id}</span> {E(i.About)}</a> <span class=\"hint\">{E(IssueStands(i, busy))}</span></li>")) + "</ul>\n");
+        }
 
         // ---- what a person can do ----
         if (n.State != "stale")

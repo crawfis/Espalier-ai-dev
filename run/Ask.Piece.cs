@@ -134,8 +134,10 @@ static partial class Ask
     static string ReportForm(string token, string on, string typed) =>
         $"<form method=\"post\" action=\"/report\">{Hidden(token, ("piece", on))}\n" +
         $"<textarea name=\"words\" rows=\"3\" placeholder=\"What you saw, in your own words.\">{E(typed)}</textarea>\n" +
-        "<p><label>How much it matters: <select name=\"weight\"><option value=\"\">let it be weighed</option>" +
-        string.Join("", Issue.Levels.Select(w => $"<option>{E(w)}</option>")) + "</select></label></p>\n<button>Report it</button>\n</form>\n";
+        // How much it matters is the owner's to say. What anyone else writes down is a report, for an owner to take up.
+        (Directs ? "<p><label>How much it matters: <select name=\"weight\"><option value=\"\">let it be weighed</option>" +
+                   string.Join("", Issue.Levels.Select(w => $"<option>{E(w)}</option>")) + "</select></label></p>\n"
+                 : "<p class=\"hint\">It is recorded under your name. An owner takes it up or drops it, and nothing is built from it until then.</p>\n") + "<button>Report it</button>\n</form>\n";
 
     /// <summary>Where a version stands, in words: chosen and by whom, set aside and why, or built.</summary>
     static string VersionStands(App a, Breakdown t, Node main, Node of, string version, List<string> l)
@@ -177,11 +179,11 @@ static partial class Ask
         string piece = one("piece");
         if (path == "/report")
         {
-            r.Told = Owner.NewIssue(a, one("words"), piece, null, one("weight") is { Length: > 0 } weight ? weight : null);
+            r.Told = Owner.NewIssue(a, one("words"), piece, By, Directs && one("weight") is { Length: > 0 } weight ? weight : null, Standing(a));
             return $"/{r.Told[..5]}?done=APP.told";
         }
         var n = a.FindNode(piece) ?? throw new EspalierError($"There is no piece {piece} here.");
-        r.Told = path == "/choose" ? Owner.Choose(a, n.Key, one("version")) : Owner.BuildAgain(a, n, one("words"));
+        r.Told = path == "/choose" ? Owner.Choose(a, n.Key, one("version"), By) : Owner.BuildAgain(a, n, one("words"), By);
         return $"{PieceAddress(a, n.Key)}?done=APP.told";
     }
 }

@@ -15,6 +15,8 @@ sealed class Site
     public string From = "";
     /// <summary>The port tried first where none was asked for, so that the page has the same address each time. 0 for any.</summary>
     public int Usual;
+    /// <summary>The port of the page's second address, for people who are not at this computer. 0 until the page is open, and where it has none.</summary>
+    public volatile int Door;
     /// <summary>Makes the page the page of an application: the program that serves it says where it is, and starts its run.</summary>
     public Action<App> Open;
 
@@ -40,12 +42,16 @@ static partial class Ask
         return 8700 + (int)(h % 1000);
     }
 
-    public static (string Status, string Type, string Content, string? Location) Respond(Site site, string method, string target, string body, string token, PageRuns r)
+    public static (string Status, string Type, string Content, string? Location) Respond(Site site, string method, string target, string body, string token, PageRuns r, Visitor? from = null)
     {
         string path = target.Split('?')[0];
         var a = site.App;
-        if (a != null && path is not ("/setup" or "/open" or "/applications" or "/computer")) return Respond(a, method, target, body, token, r);
-        r.Token = token;
+        if (a != null && path is not ("/setup" or "/open" or "/applications" or "/computer")) return Respond(a, method, target, body, token, r, from);
+        Asking(a, from, token);
+        // Setting an application up, opening another one, and this computer's models are for the person at this computer.
+        if (from != null)
+            return a == null ? ("404 Not Found", "text/plain", "There is nothing here.", null)
+                : NotTheirs(a, from, r, "Other applications, and the models of the computer this page runs on, are seen and changed only at that computer.");
         if (path == "/computer") return ThisComputer(site.Root, a, method, target, body, token, r);
         if (method == "GET")
             return path switch

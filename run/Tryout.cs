@@ -188,27 +188,31 @@ static class Tryout
         return a.FrameSentences().Where(s => under.Contains(s.Number)).ToList();
     }
 
-    /// <summary>What a person said of each walk-through on a build: the number, whether it worked, and the rest of the line.</summary>
-    public static Dictionary<int, (bool Works, string Said)> Said(List<string> version) =>
+    /// <summary>What people said of each walk-through on a build: by its number, for each person who tried it, whether it worked and the rest of the line.</summary>
+    public static Dictionary<int, List<(bool Works, string Said)>> Said(List<string> version) =>
         T.All(version, Tried).Select(x => x.Split('|', 3)).Where(x => x.Length == 3 && int.TryParse(x[0].Trim(), out _))
-            .GroupBy(x => int.Parse(x[0].Trim())).ToDictionary(g => g.Key, g => (g.Last()[1].Trim() == "works", g.Last()[2].Trim()));
+            .GroupBy(x => int.Parse(x[0].Trim())).ToDictionary(g => g.Key, g => g.Select(x => (x[1].Trim() == "works", x[2].Trim())).ToList());
 
     /// <summary>
     /// Records how a walk-through went when a person tried it. One that did not work becomes an issue in their words, and
     /// is weighed like any other: nothing is decided here about the build.
     /// </summary>
-    public static string Record(App a, string name, int number, bool works, string words, string by)
+    /// <param name="standing">Null for an owner. For anyone else, what they are here: see <see cref="Owner.NewIssue"/>.</param>
+    public static string Record(App a, string name, int number, bool works, string words, string by, string? standing = null)
     {
         var root = a.FindNode("tree") ?? throw new EspalierError("Nothing is assembled yet.");
         if (Builds(a).All(b => b.Name != name)) throw new EspalierError($"There is no build {name}.");
         if (Walks(a).All(s => s.Number != number)) throw new EspalierError($"The frame has no walk-through {number} now.");
         if (!works && T.OneLine(words).Length == 0) throw new EspalierError("Say what happened instead, in your own words. It is what whoever mends it is given.");
-        string issue = works ? "" : Owner.NewIssue(a, $"Walk-through {number} of the frame did not go as it says, on {root.Piece}/{name}: {T.OneLine(words)}", null, by);
+        string issue = works ? "" : Owner.NewIssue(a, $"Walk-through {number} of the frame did not go as it says, on {root.Piece}/{name}: {T.OneLine(words)}", null, by, null, standing);
+        // A version's record is given to roles. The words of someone who is not an owner are kept only on what they reported.
+        string more = !works ? ", " + issue.Split(':')[0] : standing == null && T.OneLine(words).Length > 0 ? ": " + T.OneLine(words) : "";
         using (a.Lock())
         {
             var record = T.Read(root.VersionFile(name));
-            record.RemoveAll(l => Regex.IsMatch(l, $@"^{Tried}:\s*{number}\s*\|"));
-            T.Add(record, Tried, $"{number} | {(works ? "works" : "does not")} | {T.Now()} by {by}{(works ? T.OneLine(words).Length > 0 ? ": " + T.OneLine(words) : "" : ", " + issue.Split(':')[0])}");
+            // What the same person said of it before is replaced. What someone else said of it stays beside it.
+            record.RemoveAll(l => Regex.IsMatch(l, $@"^{Tried}:\s*{number}\s*\|[^|]*\|\s*\S+ by {Regex.Escape(by)}(?=$|:|,)"));
+            T.Add(record, Tried, $"{number} | {(works ? "works" : "does not")} | {T.Now()} by {by}{more}");
             root.WriteVersion(name, record);
             a.Ledger("owner", by, $"{root.Piece}/{name}", "", 0, $"tried walk-through {number}: {(works ? "it works" : "it does not, " + issue.Split(':')[0])}");
         }

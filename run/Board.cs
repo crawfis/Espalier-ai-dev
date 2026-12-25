@@ -272,6 +272,17 @@ static class Board
                 L();
             }
         }
+        // What someone who is not an owner wrote down. Their words are in the issue's own file, and not here.
+        var reported = issues.Where(i => i.Reported).OrderBy(i => i.Id, StringComparer.Ordinal).ToList();
+        if (reported.Count > 0)
+        {
+            H($"Reported by others, for {Who(a, "owner")} to take up");
+            L("Someone who is not an owner wrote each of these down. They are for an owner alone: nothing waits on one, and no role reads one or decides one, until an owner has taken it up.");
+            L();
+            foreach (var i in reported)
+                L($"- {i.Id}, by {i.Finder}. It is read on the page, under Decisions. To take it up: `espalier issue {i.Id} weigh`, `fix` or `later`. To drop it: `espalier issue {i.Id} drop`");
+            L();
+        }
         if (StandInWork.Deciding(a) is { Count: > 0 } deciding)
         {
             H("Being decided by the stand-in");
@@ -300,7 +311,7 @@ static class Board
                       + (i.Held ? $" It waits on {i.WaitsOn}, a request to the platform, so no run takes it up until that is decided." : ""));
             }
         }
-        int closed = issues.Count(i => !i.Open);
+        int closed = issues.Count(i => !i.Open && !i.Reported);
         if (closed > 0 && inHand.Count + later.Count + waiting.Count == 0) { H("Issues"); }
         if (closed > 0)
             L($"{(inHand.Count + later.Count > 0 ? "\n" : "")}{issues.Count(i => i.State == "gone")} fixed and seen to be gone, {issues.Count(i => i.State == "merged")} merged into another, {issues.Count(i => i.State == "dropped")} dropped. Each is a file in `issues/`.");

@@ -7,7 +7,8 @@ using System.Text.RegularExpressions;
 namespace Espalier;
 
 /// <summary>
-/// The answering page, served to a browser on this machine only. It shows one point at a time,
+/// The answering page, served to a browser on this machine only. People elsewhere come in at a second
+/// address of its own, each by their own link: Ask.Elsewhere.cs. It shows one point at a time,
 /// with a list of every point beside it, grouped by what is needed from the person. A point's
 /// page leads with what is asked of them now: the question, or what a model put to them about
 /// their answer, or the read-back to confirm. What came before is beside it or folded away.
@@ -20,7 +21,8 @@ static partial class Ask
         Run(new Site(a.Root) { App = a }, runs, roles, port, open, stop, started, says);
 
     /// <summary>The page of a site: an application's, or with none yet, the page that sets one up and then becomes its page.</summary>
-    public static async Task<int> Run(Site site, bool runs, HashSet<string>? roles, int port, bool open, CancellationToken stop, Action<string>? started = null, TextWriter? says = null)
+    /// <param name="door">The port of the second address, for people elsewhere. 0 for the usual one: a thousand above the page's own.</param>
+    public static async Task<int> Run(Site site, bool runs, HashSet<string>? roles, int port, bool open, CancellationToken stop, Action<string>? started = null, TextWriter? says = null, int door = 0)
     {
         // With no roles named, or none at all, the page runs every role from the start.
         var r = new PageRuns { Roles = runs, Every = roles is not { Count: > 0 }, Answering = roles is { Count: > 0 } ? roles : Answers.ToHashSet() };
@@ -39,8 +41,26 @@ static partial class Ask
         // The usual one is taken, as by another page of the same application: any free one does.
         catch (SocketException) when (port == 0 && site.Usual != 0) { listener = new TcpListener(IPAddress.Loopback, 0); listener.Start(); }
         catch (SocketException e) when (port != 0) { throw new EspalierError($"The page could not be opened at port {port}: {e.Message} Leave --port out, and a free one is taken."); }
-        string url = $"http://localhost:{((IPEndPoint)listener.LocalEndpoint).Port}/";
+        int at = ((IPEndPoint)listener.LocalEndpoint).Port;
+        string url = $"http://localhost:{at}/";
         string token = Guid.NewGuid().ToString("N");
+        // The second address, for people who are not at this computer. It answers on this computer only as well: a
+        // program of the owner's choosing passes it on. It is the same each time where the page's own address is.
+        TcpListener? second = new TcpListener(IPAddress.Loopback, door != 0 ? door : (port != 0 || at == site.Usual) && site.App != null && at + 1000 <= 65535 ? at + 1000 : 0);
+        try { second.Start(); }
+        catch (SocketException e) when (door != 0) { listener.Stop(); throw new EspalierError($"The second address could not be opened at port {door}: {e.Message} Leave --door out, and a free one is taken."); }
+        catch (SocketException)
+        {
+            try { second = new TcpListener(IPAddress.Loopback, 0); second.Start(); }
+            catch (SocketException) { second = null; }
+        }
+        (r.Port, r.Door) = (at, second == null ? 0 : ((IPEndPoint)second.LocalEndpoint).Port);
+        site.Door = r.Door;
+        // A program that passes it on may ask for "localhost" and be given this computer's newer name for itself, ::1, first.
+        TcpListener? secondToo = null;
+        if (second != null && Socket.OSSupportsIPv6)
+            try { secondToo = new TcpListener(IPAddress.IPv6Loopback, r.Door); secondToo.Start(); }
+            catch (SocketException) { secondToo = null; }
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(stop);
         r.Closing = cts.Token;
         ConsoleCancelEventHandler onCancel = (_, e) => { e.Cancel = true; cts.Cancel(); };
@@ -54,6 +74,8 @@ static partial class Ask
                 : r.Roles
                 ? $"While it is open, these run as they become ready: {(r.Every ? "every role" : string.Join(", ", r.Answering))}. Building is started and paused at the top of the page.\n"
                 : "Nothing is run from here. Answers are recorded, and the next 'espalier run' takes them up.\n");
+            if (r.Door != 0 && People.All(a).Count > 0)
+                says.WriteLine($"People elsewhere come in at port {r.Door}, once a program of your choosing passes it on. Who is let in is under People on the page.\n");
             work = Task.Run(() => OwnRun(a, r));
         }
         site.Open = a => { Beside(a); Begin(a); site.App = a; };
@@ -65,17 +87,33 @@ static partial class Ask
             if (open)
                 try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
                 catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or PlatformNotSupportedException) { }
-            while (!cts.IsCancellationRequested)
+            // So many requests from elsewhere are dealt with at once, and one more is closed unanswered: whoever floods
+            // the second address takes none of this computer's memory, and nothing of the page at its own address.
+            int atOnce = 0;
+            async Task Accept(TcpListener from, bool elsewhere)
             {
-                TcpClient client;
-                try { client = await listener.AcceptTcpClientAsync(cts.Token); }
-                catch (OperationCanceledException) { break; }
-                _ = Task.Run(() => Serve(site, client, token, r));
+                while (!cts.IsCancellationRequested)
+                {
+                    TcpClient client;
+                    try { client = await from.AcceptTcpClientAsync(cts.Token); }
+                    catch (OperationCanceledException) { break; }
+                    if (elsewhere && Interlocked.Increment(ref atOnce) > 64) { Interlocked.Decrement(ref atOnce); client.Dispose(); continue; }
+                    _ = Task.Run(async () =>
+                    {
+                        try { await Serve(site, client, token, r, elsewhere); }
+                        finally { if (elsewhere) Interlocked.Decrement(ref atOnce); }
+                    });
+                }
             }
+            var others = Task.WhenAll(new[] { second, secondToo }.Where(l => l != null).Select(l => Accept(l!, true)));
+            await Accept(listener, false);
+            try { await others; } catch (SocketException) { }
         }
         finally
         {
             listener.Stop();
+            second?.Stop();
+            secondToo?.Stop();
             Console.CancelKeyPress -= onCancel;
         }
         if (work != null)
@@ -90,22 +128,30 @@ static partial class Ask
 
     // ---------- one request ----------
 
-    static async Task Serve(Site site, TcpClient client, string token, PageRuns runs)
+    /// <param name="elsewhere">It came in at the second address: from someone who is not at this computer.</param>
+    static async Task Serve(Site site, TcpClient client, string token, PageRuns runs, bool elsewhere)
     {
         using (client)
             try
             {
                 var stream = client.GetStream();
                 stream.ReadTimeout = 15000;
+                // A request that is not whole after half a minute is given up, so that one left open holds nothing.
+                using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(30));
                 var got = new MemoryStream();
                 var chunk = new byte[16384];
                 int headEnd = -1;
-                while (headEnd < 0 && got.Length < 1 << 20)
+                // What comes before the empty line is short. Somebody who is not let in can send it too, so less of it is read at the second address.
+                int most = elsewhere ? 64 << 10 : 1 << 20;
+                while (headEnd < 0 && got.Length < most)
                 {
-                    int n = await stream.ReadAsync(chunk);
+                    int n = await stream.ReadAsync(chunk, patience.Token);
                     if (n <= 0) break;
+                    // Only what is new is looked through, with the three bytes before it.
+                    int from = (int)Math.Max(0, got.Length - 3);
                     got.Write(chunk, 0, n);
-                    headEnd = Encoding.ASCII.GetString(got.GetBuffer(), 0, (int)got.Length).IndexOf("\r\n\r\n", StringComparison.Ordinal);
+                    int at = got.GetBuffer().AsSpan(from, (int)got.Length - from).IndexOf("\r\n\r\n"u8);
+                    if (at >= 0) headEnd = from + at;
                 }
                 if (headEnd < 0) return;
                 var all = got.ToArray();
@@ -114,26 +160,66 @@ static partial class Ask
                 string Header(string name) => head.Skip(1).Select(l => l.Split(':', 2)).Where(p => p.Length == 2 && p[0].Trim().Equals(name, StringComparison.OrdinalIgnoreCase))
                     .Select(p => p[1].Trim()).FirstOrDefault() ?? "";
                 int length = int.TryParse(Header("Content-Length"), out var len) ? Math.Min(len, 1 << 20) : 0;
+                // A program that passes a form on may send it in pieces, each with its length before it, and a piece of no length last.
+                bool pieces = Header("Transfer-Encoding").Contains("chunked", StringComparison.OrdinalIgnoreCase);
                 var body = new MemoryStream();
                 body.Write(all, headEnd + 4, all.Length - headEnd - 4);
-                while (body.Length < length)
+                // Somebody who is not let in is answered from these first lines alone. A little of what they send after them is
+                // taken off the line and left unread, so that they are shown the answer, and no more than that.
+                if (elsewhere && Known(site, Header, runs) == null) (length, pieces) = (Math.Min(length, 64 << 10), false);
+                bool Whole() { Unchunk(body.ToArray(), out bool ended); return ended; }
+                while (pieces ? !Whole() && body.Length < 1 << 20 : body.Length < length)
                 {
-                    int n = await stream.ReadAsync(chunk);
+                    int n = await stream.ReadAsync(chunk, patience.Token);
                     if (n <= 0) break;
                     body.Write(chunk, 0, n);
                 }
-                // Only a browser on this machine, asking for this page by its own address, is answered.
-                string host = Header("Host").Split(':')[0];
-                var (status, type, content, location) = host is "localhost" or "127.0.0.1"
-                    ? Respond(site, first[0], first.Length > 1 ? first[1] : "/", Encoding.UTF8.GetString(body.ToArray()), token, runs)
-                    : ("403 Forbidden", "text/plain", "This page answers only on this machine.", null);
+                string host = Header("Host").Split(':')[0], method = first[0], target = first.Length > 1 ? first[1] : "/", sent = Encoding.UTF8.GetString(pieces ? Unchunk(body.ToArray(), out _) : body.ToArray());
+                string? keeps = null;
+                var (status, type, content, location) = elsewhere
+                    // At the second address nobody is answered without a link of their own.
+                    ? ThroughDoor(site, method, target, sent, Header, runs, out keeps)
+                    // Here only a browser on this machine, asking for this page by its own address, is answered. This page asks
+                    // nobody who they are, so what a program passed on from elsewhere is turned away.
+                    : host is "localhost" or "127.0.0.1" && !PassedOn(head.Skip(1).Select(l => l.Split(':', 2)[0]))
+                    ? Respond(site, method, target, sent, token, runs)
+                    : ("403 Forbidden", "text/plain", "This page answers only on this machine. People elsewhere come in at its second address: see People on the page.", null);
+                // Where to go on to is one line, whatever a form sent that it was made from.
+                if (location != null) location = Regex.Replace(location, @"[\x00-\x1f\x7f]", "").Replace(" ", "%20");
                 var bytes = Encoding.UTF8.GetBytes(content);
                 string reply = $"HTTP/1.1 {status}\r\nContent-Type: {type}; charset=utf-8\r\nContent-Length: {bytes.Length}\r\nCache-Control: no-store\r\nConnection: close\r\n"
-                               + (location != null ? $"Location: {location}\r\n" : "") + "\r\n";
+                               + (location != null ? $"Location: {location}\r\n" : "") + (keeps != null ? $"Set-Cookie: {keeps}\r\n" : "")
+                               // No other site shows the page inside its own, where a press meant for that site would land on a button here.
+                               + "X-Content-Type-Options: nosniff\r\nX-Frame-Options: SAMEORIGIN\r\n"
+                               // What is said elsewhere is kept out of search engines, and a link out of it does not say where it came from.
+                               + (elsewhere ? "Referrer-Policy: no-referrer\r\nX-Robots-Tag: noindex, nofollow\r\n" : "") + "\r\n";
                 await stream.WriteAsync(Encoding.ASCII.GetBytes(reply));
                 await stream.WriteAsync(bytes);
             }
-            catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException) { }
+            catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException or OperationCanceledException) { }
+    }
+
+    /// <summary>
+    /// A body that was sent in pieces, put together: each piece has its length before it, in hexadecimal, and one of no
+    /// length ends it. <paramref name="ended"/> says whether that last one has come, with the empty line after it.
+    /// </summary>
+    static byte[] Unchunk(byte[] raw, out bool ended)
+    {
+        ended = false;
+        var whole = new MemoryStream();
+        for (int at = 0; at < raw.Length;)
+        {
+            int end = Array.IndexOf(raw, (byte)'\n', at);
+            if (end < 0) break;
+            string size = Encoding.ASCII.GetString(raw, at, end - at).Split(';')[0].Trim();
+            // A length that cannot be read ends it as well: nothing more is waited for, and what came whole is what is taken.
+            if (!int.TryParse(size, System.Globalization.NumberStyles.HexNumber, null, out int n) || n < 0) { ended = true; break; }
+            if (n == 0) { ended = Encoding.ASCII.GetString(raw, at, raw.Length - at).Contains("\r\n\r\n"); break; }
+            if (n > raw.Length - end - 1) break;
+            whole.Write(raw, end + 1, n);
+            at = end + 1 + n + 2;
+        }
+        return whole.ToArray();
     }
 
     static readonly Regex ItemPath = new(@"^/([PFIRpfir]\d+)$");
@@ -142,13 +228,19 @@ static partial class Ask
     public static (string Status, string Type, string Content, string? Location) Respond(App a, string method, string target, string body, string token, bool runs) =>
         Respond(a, method, target, body, token, new PageRuns { Roles = runs });
 
-    public static (string Status, string Type, string Content, string? Location) Respond(App a, string method, string target, string body, string token, PageRuns r)
+    public static (string Status, string Type, string Content, string? Location) Respond(App a, string method, string target, string body, string token, PageRuns r, Visitor? from = null)
     {
         // How things stood before the page was drawn: what changes while it is drawn is then seen at the next look.
         string version = VersionNow(a, r);
-        r.Token = token;
+        Asking(a, from, token);
+        // Someone elsewhere is not shown who else is let in, and what is not theirs to send is not taken from them.
+        if (from != null && target.Split('?')[0] is var asked && (asked == "/people" || method == "POST" &&
+            !May(a, from, asked, Form(body).Where(f => f.Name == "id").Select(f => f.Value.Trim().ToUpperInvariant()).FirstOrDefault() ?? "")))
+            return NotTheirs(a, from, r, asked == "/people" ? "Who is let in is seen and changed only at the computer this page runs on."
+                : "It is for someone else to do, or it is done only at the computer this page runs on. Nothing was recorded.");
         var reply = Answer(a, method, target, body, token, r);
         if (reply.Type != "text/html") return reply;
+        if (from != null) reply.Content = ForVisitor(a, from, reply.Content);
         // Where the page can be asked for again: a page that answers a form has the form's address, which only takes a form.
         int mark = reply.Content.IndexOf(" data-app=", StringComparison.Ordinal);
         if (mark < 0) return reply;
@@ -165,6 +257,7 @@ static partial class Ask
         {
             "/work" or "/single" => "/running",
             "/start" => "/start",
+            "/people" => "/people",
             "/roles" => "/files/roles",
             "/rubric" => "/looks",
             "/verdict" => "/looks/" + (Sent("piece") is { Length: > 5 } looked && looked.StartsWith("tree/") ? looked[5..] : "tree"),
@@ -217,7 +310,7 @@ static partial class Ask
             {
                 var hold = Holding(a);
                 var held = OnHold(a.Points(), hold);
-                return Items(a).FirstOrDefault(i => i.Waits && !held.Contains(i.Id) && (hold == null || i.Group != "issue")) is { } first
+                return Items(a).FirstOrDefault(i => i.Waits && !held.Contains(i.Id) && (hold == null || i.Group != "issue") && Theirs(a, i.For)) is { } first
                     ? ("303 See Other", "text/plain", "", $"/{first.Id}{(done.Success ? "?" + done.Value.TrimStart('?', '&') : "")}")
                     : ("200 OK", "text/html", path == "/" && hold == null ? NowView(a, token, r, said) : Page(a, token, runs, said: said, r: r), null);
             }
@@ -225,6 +318,7 @@ static partial class Ask
             if (method == "GET" && path == "/try") return ("200 OK", "text/html", TryView(a, token, r, Asked(target, "build"), said), null);
             if (method == "GET" && path == "/check") return ("200 OK", "text/html", CheckView(a, token, r, said), null);
             if (method == "GET" && path == "/running") return ("200 OK", "text/html", RunningView(a, token, r, said), null);
+            if (method == "GET" && path == "/people" && From == null) return ("200 OK", "text/html", PeopleView(a, token, r, said), null);
             if (method == "GET" && Regex.Match(path, @"^/calls/([^/]+)(?:/([^/]+))?$") is { Success: true } call)
                 return ("200 OK", "text/html", call.Groups[2].Success ? CallFileView(a, r, call.Groups[1].Value, call.Groups[2].Value) : CallView(a, r, call.Groups[1].Value), null);
             if (method == "GET" && path == "/files/architecture.html")
@@ -257,6 +351,14 @@ static partial class Ask
                     return ("303 See Other", "text/plain", "Done.", Act(a, path, One, r));
                 }
                 catch (EspalierError e) { return ("200 OK", "text/html", RunningView(a, token, r, problem: e.Message), null); }
+            // Who is let in from elsewhere: a link made or taken back, and where the page is reached.
+            if (path == "/people" && From == null)
+                try
+                {
+                    if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was changed. This one is current.");
+                    return ("303 See Other", "text/plain", "Done.", ActOnPeople(a, One, r));
+                }
+                catch (EspalierError e) { return ("200 OK", "text/html", PeopleView(a, token, r, problem: e.Message, typed: One("do") == "let" ? One("name") : ""), null); }
             // What is to be built, written on the page as it would be in the file.
             if (path == "/start")
                 try
@@ -264,7 +366,7 @@ static partial class Ask
                     if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was recorded. This one is current.");
                     if (One("words").Trim().Length == 0) throw new EspalierError("Write what you want built first.");
                     bool first = Unstarted(a);
-                    Owner.Say(a, One("words"));
+                    Owner.Say(a, One("words"), By);
                     return ("303 See Other", "text/plain", "Recorded.", first ? "/?done=APP.described" : "/?done=APP.said");
                 }
                 catch (EspalierError e) { return ("200 OK", "text/html", StartView(a, token, r, problem: e.Message, words: One("words")), null); }
@@ -281,8 +383,8 @@ static partial class Ask
                 try
                 {
                     if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was recorded. This one is current.");
-                    r.Told = Owner.Accept(a, One("version"), One("words"));
-                    return ("303 See Other", "text/plain", "Recorded.", One("back") == "try" ? $"/try?build={One("version")}&done=APP.told" : "/now?done=APP.told");
+                    r.Told = Owner.Accept(a, One("version"), One("words"), By);
+                    return ("303 See Other", "text/plain", "Recorded.", One("back") == "try" ? $"/try?build={Uri.EscapeDataString(One("version"))}&done=APP.told" : "/now?done=APP.told");
                 }
                 catch (EspalierError e) { return ("200 OK", "text/html", One("back") == "try" ? TryView(a, token, r, One("version"), problem: e.Message) : NowView(a, token, r, problem: e.Message), null); }
             // A build started for the person to try, how it is started, and how each walk-through went.
@@ -312,7 +414,7 @@ static partial class Ask
                 {
                     if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was recorded. This one is current.");
                     r.Told = Looks.Give(a, One("piece"), One("version"), One("again") == "yes", One("words"), One("saw").Split(' ', StringSplitOptions.RemoveEmptyEntries),
-                        a.PeopleFor("owner").FirstOrDefault() ?? Environment.UserName);
+                        By ?? a.PeopleFor("owner").FirstOrDefault() ?? Environment.UserName);
                     return ("303 See Other", "text/plain", "Recorded.", $"/looks/{looked}?done=APP.told");
                 }
                 catch (EspalierError e) { return ("200 OK", "text/html", LooksPieceView(a, token, r, looked, problem: e.Message, typed: One("words")), null); }
@@ -337,12 +439,12 @@ static partial class Ask
                     // Something about the whole application. The questions are rethought, so the person is taken off the one they were on.
                     if (One("whole").Trim().Length == 0) throw new EspalierError("Write what you want to say about the whole thing first.");
                     bool firstWords = Unstarted(a);
-                    Owner.Say(a, One("whole"));
+                    Owner.Say(a, One("whole"), By);
                     return ("303 See Other", "text/plain", "Recorded.", firstWords ? "/?done=APP.described" : "/?done=APP.said");
                 case "/oversee":
-                    Owner.Oversee(a);
+                    Owner.Oversee(a, By);
                     return ("303 See Other", "text/plain", "Recorded.", "/?done=APP.oversee");
-                case "/restore": Owner.Restore(a, Named()); how = "restored"; break;
+                case "/restore": Owner.Restore(a, Named(), By); how = "restored"; break;
                 case "/answer":
                 {
                     // What was ticked, then the person's own words, exactly as they were given.
@@ -353,7 +455,7 @@ static partial class Ask
                     // A point that reads something back is settled by a yes, and anything else is passed on. Neither is read back as an answer.
                     var to = Named();
                     bool readsBack = to.ReadsBack && !to.Dropped, oversaw = to.Oversaw;
-                    Owner.Answer(a, to, text);
+                    Owner.Answer(a, to, text, By);
                     how = !readsBack ? "answered" : new Point(a, to.Id).State == "answered" ? "stands" : oversaw ? "again" : "said";
                     break;
                 }
@@ -368,31 +470,31 @@ static partial class Ask
                         .Select(g => (To: g.Key, Text: string.Join(" Also: ", g.Select(f => f.Value))))
                         .Append((To: "added", Text: struck)).Append((To: "", Text: One("more"))).ToList();
                     if (replies.All(r => r.Text.Trim().Length == 0)) throw new EspalierError($"{id}: tick something, strike something, or write in the box first.");
-                    Owner.Reply(a, Named(), replies, null, int.TryParse(One("n"), out var n) ? n : null);
+                    Owner.Reply(a, Named(), replies, By, int.TryParse(One("n"), out var n) ? n : null);
                     how = "replied";
                     break;
                 }
-                case "/confirm": Owner.Confirm(a, Named()); how = "confirmed"; break;
-                case "/leave": Owner.Leave(a, Named()); how = "left"; break;
-                case "/flag": Owner.Decide(a, true, id, One("decided")); how = "decided"; break;
+                case "/confirm": Owner.Confirm(a, Named(), By); how = "confirmed"; break;
+                case "/leave": Owner.Leave(a, Named(), By); how = "left"; break;
+                case "/flag": Owner.Decide(a, true, id, One("decided"), By); how = "decided"; break;
                 case "/issue":
-                    r.Told = Owner.DecideIssue(a, id, One("decided"), One("more"));
+                    r.Told = Owner.DecideIssue(a, id, One("decided"), One("more"), By);
                     how = "told";
                     // One that waited leads on to the next that waits. Any other stays in view, as it is now.
                     if (group == "issue") break;
                     return ("303 See Other", "text/plain", "Recorded.", $"/{id}?done={id}.told");
                 case "/request":
-                    r.Told = Owner.Decide(a, false, id, One("decided"));
+                    r.Told = Owner.Decide(a, false, id, One("decided"), By);
                     return ("303 See Other", "text/plain", "Recorded.", $"/{id}?done={id}.told");
                 case "/told":
-                    r.Told = Owner.Told(a, id, One("more"));
+                    r.Told = Owner.Told(a, id, One("more"), By);
                     return ("303 See Other", "text/plain", "Recorded.", $"/{id}?done={id}.told");
                 default: return ("404 Not Found", "text/plain", "There is nothing here.", null);
             }
             // What is left as it is, or decided from the list to check, leads back to that list.
             if (how == "left" || One("back") == "check") return ("303 See Other", "text/plain", "Recorded.", $"/check?done={id}.{how}");
             // On to the next point of the same kind and for the same seat, so that one kind of work is done in one go.
-            var waiting = Items(a).Where(i => i.Waits && i.Id != id).OrderBy(i => i.For == (was?.For ?? "owner") ? 0 : 1).ToList();
+            var waiting = Items(a).Where(i => i.Waits && i.Id != id && Theirs(a, i.For)).OrderBy(i => i.For == (was?.For ?? "owner") ? 0 : 1).ToList();
             var next = waiting.FirstOrDefault(i => i.Group == group && i.For == was?.For && string.CompareOrdinal(i.Id, id) > 0) ?? waiting.FirstOrDefault(i => i.Group == group) ?? waiting.FirstOrDefault();
             return ("303 See Other", "text/plain", "Recorded.", $"/{next?.Id ?? id}?done={id}.{how}");
         }
@@ -619,14 +721,14 @@ static partial class Ask
         var onHold = OnHold(points, hold);
         // Something read back to the person that still wants its answer. It comes before a look over the questions.
         var readBack = points.FirstOrDefault(p => p.ReadsBack && p.State == "open" && !onHold.Contains(p.Id));
-        string firstWaiting = items.FirstOrDefault(i => i.Waits && !onHold.Contains(i.Id))?.Id ?? "";
+        string firstWaiting = items.FirstOrDefault(i => i.Waits && !onHold.Contains(i.Id) && Theirs(a, i.For))?.Id ?? "";
         var here = focus == null ? null : items.FirstOrDefault(i => i.Id == focus) ?? Unlisted(a, focus);
         if (focus != null && here == null) problem ??= $"There is no {focus} here.";
         int N(string group) => items.Count(i => i.Group == group);
 
         var sb = new StringBuilder();
         sb.Append("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
-        int waitsNow = items.Count(i => i.Waits && !onHold.Contains(i.Id));
+        int waitsNow = items.Count(i => i.Waits && !onHold.Contains(i.Id) && Theirs(a, i.For));
         sb.Append($"<title>{(waitsNow > 0 ? $"({waitsNow}) " : "")}{E(here != null ? here.Id + ": " : "")}{E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body{(hold != null ? " data-hold=\"1\"" : "")} data-waits=\"{waitsNow}\" data-first=\"{firstWaiting}\" data-app=\"{E(a.Name)}\" data-token=\"{token}\">\n");
         sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a> <a class=\"others\" href=\"/applications\">other applications</a>\n");
         sb.Append($"<span class=\"counts\">{N("asked")} asked about · {N("confirm")} to confirm · {Count(N("question"), "question")}{(N("issue") > 0 ? $" · {Count(N("issue"), "issue")} to decide" : "")}{(N("working") > 0 ? $" · {N("working")} being worked on" : "")}{(N("queued") > 0 ? $" · {N("queued")} not started yet" : "")}{(N("check") > 0 ? $" · {N("check")} to check" : "")} · {N("settled")} settled{(N("aside") > 0 ? $" · {N("aside")} set aside" : "")}{(N("dropped") > 0 ? $" · {N("dropped")} dropped" : "")}</span>\n");
@@ -982,7 +1084,7 @@ static partial class Ask
         }
 
         sb.Append($"<footer><p>Nothing you answer is final: you can answer any point again. {(requests.Count > 0 ? Count(requests.Count, "request") + " to the platform's maintainer " + (requests.Count == 1 ? "is" : "are") + " open. " : "")}The whole picture is in <code>{E(a.Rel("board.md"))}</code>.</p></footer>\n");
-        sb.Append("</main>\n</div>\n" + NewsList(a, items.Where(i => i.Waits && !onHold.Contains(i.Id)), r) + "<script id=\"run\">" + Script + "</script></body></html>\n");
+        sb.Append("</main>\n</div>\n" + NewsList(a, items.Where(i => i.Waits && !onHold.Contains(i.Id) && Theirs(a, i.For)), r) + "<script id=\"run\">" + Script + "</script></body></html>\n");
         return sb.ToString();
     }
 

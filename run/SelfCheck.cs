@@ -38,6 +38,8 @@ static partial class SelfCheck
         Setup.ListFile = Path.Combine(tmp, "applications.txt");
         // So is the file that says what this computer has.
         Computer.MachineFile = Path.Combine(tmp, "this-computer", "machine.md");
+        // And so is the list of who is let in from elsewhere.
+        People.Folder = Path.Combine(tmp, "this-computer", "people");
         // The platform is not under git here. These stand in for its commit and for what changed between two.
         string commit = "c1";
         var changedFiles = new List<string>();
@@ -3370,8 +3372,23 @@ static partial class SelfCheck
         var said46 = Tryout.Said(T.Read(N("tree").VersionFile(kept46)));
         string through46 = Ask.Respond(a, "GET", "/try", "", "tok", runs46).Content;
         Check(Tryout.Walks(a).Select(w => w.Number).SequenceEqual(new[] { 71, 72 }) && silent46.Contains("Say what happened instead") && a.Issues().Count == issues46 + 2 && a.Issues()[^2].About.Contains("One wall | was drawn.")
-              && tried46.Location == $"/try?build={kept46}&done=APP.told#walk-71" && said46.Count == 2 && said46[71].Works && !said46[72].Works && said46[72].Said.Contains(a.Issues()[^2].Id) && through46.Contains("1 of 2 works, and 1 does not"),
-            "the frame's walk-throughs are gone through on the page; one that did not go as it says is an issue in the person's words, and what was said last of each is kept on the build");
+              && tried46.Location == $"/try?build={kept46}&done=APP.told#walk-71" && said46.Count == 2 && said46[71] is [{ Works: true }] && said46[72] is [{ Works: false } not46] && not46.Said.Contains(a.Issues()[^2].Id) && through46.Contains("1 of 2 works, and 1 does not"),
+            "the frame's walk-throughs are gone through on the page; one that did not go as it says is an issue in the person's words, and what a person said last of each is kept on the build");
+        // Someone let in from elsewhere tries the same build. What they say stands beside what the owner said, under their own name.
+        var ben46 = new Visitor("Ben", "tb");
+        Ask.Respond(a, "POST", "/tried", Sent46(("token", "tb"), ("version", kept46), ("n", "71"), ("how", "not"), ("words", "It stopped at once.")), "tb", runs46, ben46);
+        var both46 = Tryout.Said(T.Read(N("tree").VersionFile(kept46)));
+        Ask.Respond(a, "POST", "/tried", Sent46(("token", "tb"), ("version", kept46), ("n", "71"), ("how", "works"), ("words", "After a restart.")), "tb", runs46, ben46);
+        var after46 = Tryout.Said(T.Read(N("tree").VersionFile(kept46)));
+        string his46 = Ask.Respond(a, "GET", "/try", "", "tb", runs46, ben46).Content, mine46 = Ask.Respond(a, "GET", "/try", "", "tok", runs46).Content;
+        string record46 = T.ReadText(N("tree").VersionFile(kept46));
+        Check(both46[71] is [{ Works: true } owner46, { Works: false } guest46] && owner46.Said.Contains("by Tester") && guest46.Said.EndsWith("by Ben, " + a.Issues()[^1].Id)
+              && (T.Get(a.Issues()[^1].L, "FOUND BY") ?? "").StartsWith("guest (Ben,") && a.Issues()[^1].Reported && a.Issues()[^1].About.Contains("It stopped at once.")
+              && after46[71] is [{ Works: true }, { Works: true } later46] && later46.Said.EndsWith("by Ben") && after46[72].Count == 1 && !record46.Contains("It stopped at once.") && !record46.Contains("After a restart.")
+              && his46.Contains("action=\"/tried\"") && his46.Contains("It is recorded under your name") && !his46.Contains("How much it matters") && his46.Contains("<fieldset disabled class=\"setup notyours\"")
+              && his46.Contains("on the computer this page runs on") && mine46.Contains("How much it matters") && !mine46.Contains("notyours"),
+            "what two people say of the same walk-through is kept side by side on the build, each under their own name, and a person's later word takes the place of their own earlier one; the words of someone who is not an owner " +
+            "are kept on what they reported and not on the build's record, which roles are given; someone with no seat is not asked how much an issue matters, and is not offered the commands");
         T.WriteText(a.Rel("frame.md"), frame46);
 
         // The builder of the whole application says how it is started. What a person gave stands before it.
@@ -3392,6 +3409,8 @@ static partial class SelfCheck
         await OnThisComputer(tmp, Check);
         // 58 to 64 are in SelfCheck.Looks.cs.
         LookedAt(tmp, espalier, Check);
+        // 65 to 70 are in SelfCheck.Elsewhere.cs.
+        await Elsewhere(tmp, espalier, Check);
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

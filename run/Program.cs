@@ -32,7 +32,7 @@ static class Program
                                                      (tree/render), or 'app' for the rest
           espalier board                             print what is waiting on whom
 
-          espalier ask [--run <roles>|all|none] [--port <n>] [--no-open]
+          espalier ask [--run <roles>|all|none] [--port <n>] [--door <n>] [--no-open]
                                                      open the page in your browser, as espalier alone does: what waits
                                                      on you, the questions, the build to try, what is running. While
                                                      it is open, answers are read back and pushed back on
@@ -62,6 +62,8 @@ static class Program
                                                      unless you give its weight yourself
           espalier issue <issue> fix|later|drop ["<your words>"]
                                                      fix it now, keep it for later, or drop it
+          espalier issue <issue> weigh               take up what someone who is not an owner reported on the
+                                                     page: it is then weighed like one of your own
           espalier stop                              ask the run that is going to stop: it starts no new call and
                                                      ends when its running calls have finished
           espalier pause --until <when>              pause a run started with --persist, or with Start building on
@@ -493,7 +495,8 @@ static class Program
     {
         string runs = opt.GetValueOrDefault("run") ?? string.Join(",", Ask.Answers);
         HashSet<string>? roles = runs == "none" ? null : runs == "all" ? new HashSet<string>() : runs.Split(',').Select(x => x.Trim()).ToHashSet();
-        return await Ask.Run(site, runs != "none", roles, int.TryParse(opt.GetValueOrDefault("port"), out var port) ? port : 0, !opt.ContainsKey("no-open"), CancellationToken.None);
+        return await Ask.Run(site, runs != "none", roles, int.TryParse(opt.GetValueOrDefault("port"), out var port) ? port : 0, !opt.ContainsKey("no-open"), CancellationToken.None,
+            door: int.TryParse(opt.GetValueOrDefault("door"), out var door) ? door : 0);
     }
 
     static string FindRoot(string? given)

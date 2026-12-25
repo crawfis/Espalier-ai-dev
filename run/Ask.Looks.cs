@@ -203,6 +203,6 @@ static partial class Ask
     {
         if (Print(Looks.RubricText(a)) != was)
             throw new EspalierError("The rubric was changed by something else since this page was drawn, so nothing was written. What you wrote is still below: check it against what is there now, then save again.");
-        return Looks.SaveRubric(a, text, a.PeopleFor("owner").FirstOrDefault() ?? Environment.UserName);
+        return Looks.SaveRubric(a, text, By ?? a.PeopleFor("owner").FirstOrDefault() ?? Environment.UserName);
     }
 }

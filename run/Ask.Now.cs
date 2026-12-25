@@ -25,7 +25,8 @@ static partial class Ask
         }
         var onHold = OnHold(points, Holding(a));
         var items = Items(points, held, issues, calls);
-        var waits = items.Where(i => i.Waits && !onHold.Contains(i.Id)).ToList();
+        // Someone who came in from elsewhere is shown what waits on the seats they hold.
+        var waits = items.Where(i => i.Waits && !onHold.Contains(i.Id) && Theirs(a, i.For)).ToList();
         var sb = new StringBuilder("<h1>Now</h1>\n<div class=\"cards\">\n");
 
         sb.Append("<section class=\"card\"><h2>For you</h2>\n");
@@ -81,9 +82,9 @@ static partial class Ask
 
         var busy = RunningOf(calls);
         int found = issues.Count(i => i.State == "found"), fixing = issues.Count(i => i.State == "fix"), now = issues.Count(i => i.State == "fix" && Flow.WorkedOn(i, busy)), later = issues.Count(i => i.State == "later");
-        int asked = issues.Count(WaitsOnOwner), standIn = issues.Count(i => i.State == "asked") - asked;
-        if (found + fixing + later + asked + standIn > 0)
-            sb.Append($"<section class=\"card\"><h2>Issues</h2>\n<p>{asked} waiting on you, {found} to be weighed, {fixing} to be fixed{(now > 0 ? $" ({now} of them now)" : "")}, {(standIn > 0 ? $"{standIn} being decided by the stand-in, " : "")}{later} kept for later.</p>\n<ul>" +
+        int asked = issues.Count(WaitsOnOwner), standIn = issues.Count(i => i.State == "asked") - asked, reported = issues.Count(i => i.Reported);
+        if (found + fixing + later + asked + standIn + reported > 0)
+            sb.Append($"<section class=\"card\"><h2>Issues</h2>\n<p>{asked} waiting on you, {(reported > 0 ? $"{reported} reported by others for an owner to take up, " : "")}{found} to be weighed, {fixing} to be fixed{(now > 0 ? $" ({now} of them now)" : "")}, {(standIn > 0 ? $"{standIn} being decided by the stand-in, " : "")}{later} kept for later.</p>\n<ul>" +
                       string.Join("", IssueItems(issues, busy).Where(i => !i.Waits).Take(5).Select(i => $"<li><a href=\"/{i.Id}\"><span class=\"id\">{i.Id}</span>{E(Short(i.Title))}</a><br><span class=\"hint\">{E(IssueStands(issues.First(x => x.Id == i.Id), busy))}</span></li>")) +
                       "</ul>\n<p class=\"hint\">All of them are in the list under <a href=\"/decisions\">Decisions</a>.</p>\n</section>\n");
         if (requests.Count > 0)

@@ -92,8 +92,15 @@ static class Tryout
         string source = sha.Length > 0 ? sha : string.Join(" ", a.Nodes().Where(n => !n.IsAlt).Select(n => T.Get(n.L, Node.InSrc) ?? "").Prepend(name));
         if (T.ReadText(Path.Combine(to, Mark)).Trim() == source && Directory.Exists(work)) return work;
         foreach (string old in Directory.GetDirectories(Path.GetDirectoryName(to)!, Path.GetFileName(Folder(a, "")) + "*"))
-            if (File.Exists(Path.Combine(old, Mark)) && !Flow.DeleteTree(old) && string.Equals(old, to, StringComparison.OrdinalIgnoreCase))
+        {
+            // One with no file in it is what is left of a copy whose window was still open when it was removed.
+            bool own = File.Exists(Path.Combine(old, Mark)) || !Directory.EnumerateFiles(old, "*", SearchOption.AllDirectories).Any();
+            if (!own || Flow.DeleteTree(old)) continue;
+            // The files are gone, its mark with them, and the folder a window is open in is not. Without its mark the next try would take it for someone else's.
+            Own(old, "being removed");
+            if (string.Equals(old, to, StringComparison.OrdinalIgnoreCase))
                 throw new EspalierError($"The build's folder is in use: {to}. Close the window it was started in, and try again.");
+        }
         if (Directory.Exists(to)) throw new EspalierError($"There is a folder {to} that Espalier did not make. Move it away, and try again.");
         Directory.CreateDirectory(to);
         if (sha.Length > 0)
@@ -121,10 +128,16 @@ static class Tryout
             }
         }
         if (!Directory.Exists(work)) { Flow.DeleteTree(to); throw new EspalierError($"The application's own code was not found in {name}."); }
-        // It is this machine's own and is not kept. Written last, since the commit holds the code folder's own .gitignore.
-        File.WriteAllText(Path.Combine(to, ".gitignore"), "*\n");
-        File.WriteAllText(Path.Combine(to, Mark), source + "\n");
+        // Written last, since the commit holds the code folder's own .gitignore.
+        Own(to, source);
         return work;
+    }
+
+    /// <summary>Marks a build's folder as made here, and from what. It is this machine's own, and git leaves it out.</summary>
+    static void Own(string folder, string source)
+    {
+        File.WriteAllText(Path.Combine(folder, ".gitignore"), "*\n");
+        File.WriteAllText(Path.Combine(folder, Mark), source + "\n");
     }
 
     /// <summary>

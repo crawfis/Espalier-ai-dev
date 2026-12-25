@@ -3367,6 +3367,22 @@ static partial class SelfCheck
               && script46.IndexOf("call run it 9 9 7", StringComparison.Ordinal) > first46 && T.ReadText(Path.Combine(copy46, ".gitignore")).Trim() == "*" && open46.Contains("href=\"http://localhost:5000\"") && again46.Contains("Close that window first")
               && (a.GitIn(home, "status", "--porcelain") ?? "").Split('\n').All(l => !l.Contains("code-try-")),
             "a build is started from the page, in a window of its own and from a copy of the code it was kept with; an address elsewhere is refused, and so is a second start while the first is open");
+        // The copy is of other code by now, and its window is still open: Windows does not let the folder go then. Once it is closed, it is made again.
+        string Again46() { try { return Tryout.Take(a, kept46); } catch (EspalierError e) { return e.Message; } }
+        string work46 = Path.Combine(copy46, "_app", Node.SrcFolder), theirs46 = Path.Combine(copy46, "mine.txt"), held46;
+        T.WriteText(Path.Combine(copy46, "espalier-try.txt"), "other code");
+        using (new FileStream(Path.Combine(work46, "held.txt"), FileMode.Create, FileAccess.Write, FileShare.None)) held46 = Again46();
+        string freed46 = Again46();
+        Flow.DeleteTree(copy46);
+        Directory.CreateDirectory(work46);
+        string hollow46 = Again46();
+        Flow.DeleteTree(copy46);
+        T.WriteText(theirs46, "a person's own");
+        string refused46 = Again46();
+        bool left46 = File.Exists(theirs46);
+        Flow.DeleteTree(copy46);
+        Check((held46.Contains("is in use") || !OperatingSystem.IsWindows()) && freed46 == work46 && hollow46 == work46 && refused46.Contains("did not make") && left46 && Again46() == work46,
+            "a copy to try that could not be removed, because its window was open, is made again once it is closed; a folder of that name with a person's own files in it is left alone");
         int issues46 = a.Issues().Count;
         string silent46 = Ask.Respond(a, "POST", "/tried", Sent46(("token", "tok"), ("version", kept46), ("n", "72"), ("how", "not")), "tok", runs46).Content;
         Ask.Respond(a, "POST", "/tried", Sent46(("token", "tok"), ("version", kept46), ("n", "72"), ("how", "not"), ("words", "One wall | was drawn.")), "tok", runs46);

@@ -39,7 +39,7 @@ class Persistent
     readonly string _started = T.Now();
     string _resting = "", _wrote = "", _trouble = "", _blocked = "";
     HashSet<string>? _known;
-    readonly List<(string Id, string About)> _new = new();
+    readonly List<(string Id, string About, string For)> _new = new();
     DateTime _lastNotice = DateTime.MinValue;
 
     public DateTimeOffset? Until { get; init; }
@@ -213,9 +213,9 @@ class Persistent
 
     /// <summary>
     /// Something that is a person's to look at. Holds is true where something waits for it. Answered is true for a
-    /// person's own answer that was read back: it is built on already, and only wants a yes.
+    /// person's own answer that was read back: it is built on already, and only wants a yes. For is the seat it is put to.
     /// </summary>
-    public sealed record Yours(string Id, string About, bool Holds, bool Answered = false);
+    public sealed record Yours(string Id, string About, bool Holds, bool Answered = false, string For = "owner");
 
     /// <summary>
     /// What is a person's to look at now: points, issues and pieces, each with what it is about. The board lists the same
@@ -228,8 +228,10 @@ class Persistent
         var holding = new HashSet<string>();
         Flow.WalkThroughHolds(a, holding);
         var l = a.Points().Where(p => Board.Stage(p) is "asked" or "confirm" or "question" && !Flow.TakenOnceWritten(a, p))
-            .Select(p => new Yours(p.Id, p.About, holding.Contains(p.Id), Board.Stage(p) != "question")).ToList();
+            .Select(p => new Yours(p.Id, p.About, holding.Contains(p.Id), Board.Stage(p) != "question", p.For)).ToList();
         l.AddRange(a.Issues().Where(i => i.State == "asked" && StandInWork.For(a, i) == null).Select(i => new Yours(i.Id, i.About, true)));
+        // What someone who is not an owner reported holds nothing up, and a notice of it does not repeat their words.
+        l.AddRange(a.Issues().Where(i => i.Reported).Select(i => new Yours(i.Id, $"{i.Finder} reported an issue, for you to take up or drop", false)));
         l.AddRange(a.Nodes().Where(n => StandInWork.RanOut(n) && StandInWork.For(a, n) == null).Select(n => new Yours(n.Piece, "no version was good enough", true)));
         return l;
     }
@@ -268,7 +270,7 @@ class Persistent
     /// </summary>
     public void Look(List<Yours> yours)
     {
-        var waits = yours.Where(y => !y.Answered).Select(y => (y.Id, y.About)).ToList();
+        var waits = yours.Where(y => !y.Answered).Select(y => (y.Id, y.About, y.For)).ToList();
         var now = waits.Select(w => w.Id).ToHashSet();
         if (_known != null) _new.AddRange(waits.Where(w => !_known.Contains(w.Id)));
         // One that was answered and is put to them again later is news again.
@@ -277,8 +279,12 @@ class Persistent
         if (_new.Count == 0 || DateTime.UtcNow - _lastNotice < NoticeGap) return;
         var ids = _new.DistinctBy(w => w.Id).ToList();
         string about = T.OneLine(ids[0].About);
-        Send(ids.Count == 1 ? $"{ids[0].Id} waits for you: {about}"
-            : $"{ids.Count} things wait for you: {string.Join(", ", ids.Take(12).Select(w => w.Id))}{(ids.Count > 12 ? $" and {ids.Count - 12} more" : "")}");
+        // The notice goes to the owner. Where a seat is held by someone else, it says by name whom the thing waits for.
+        var owners = _app.PeopleFor("owner");
+        string Whom(string seat) => _app.PeopleFor(seat) is { Count: > 0 } people && !people.All(p => owners.Contains(p, StringComparer.OrdinalIgnoreCase)) ? string.Join(" and ", people) : "you";
+        var whom = ids.Select(w => Whom(w.For)).Distinct().OrderBy(w => w == "you" ? 0 : 1).ToList();
+        Send(ids.Count == 1 ? $"{ids[0].Id} waits for {whom[0]}: {about}"
+            : $"{ids.Count} things wait for {string.Join(" and ", whom)}: {string.Join(", ", ids.Take(12).Select(w => w.Id))}{(ids.Count > 12 ? $" and {ids.Count - 12} more" : "")}");
         _lastNotice = DateTime.UtcNow;
         _new.Clear();
     }

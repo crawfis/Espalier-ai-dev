@@ -26,10 +26,20 @@ sealed class PageRuns
     public long SaidAt;
     /// <summary>The build this page started last, for a person to try: which version, when, and whether its window is still there.</summary>
     public volatile Started? Trying;
-    /// <summary>What a form on the page has to send back to be taken.</summary>
-    public volatile string Token = "";
-    /// <summary>What the last action recorded from the page said it did, in the words the console prints. Shown once, on the page after it.</summary>
-    public volatile string? Told;
+    /// <summary>The port the page answers at on this computer, and the port of its second address, for people elsewhere. 0 where there is none.</summary>
+    public volatile int Port, Door;
+    /// <summary>When each person who came in from elsewhere last asked for anything.</summary>
+    public readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> Here = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// What the last thing a person recorded from the page said it did, in the words the console prints. Shown on the
+    /// page after it, to that person: what is said at this computer is not for someone elsewhere to read.
+    /// </summary>
+    public string? Told
+    {
+        get => _told.TryGetValue(Ask.Teller, out var said) ? said : null;
+        set { if (value == null) _told.TryRemove(Ask.Teller, out _); else _told[Ask.Teller] = value; }
+    }
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _told = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>What was found on this computer since the page was opened, and what is being looked at now.</summary>
     public readonly Looking Computer = new();
@@ -62,7 +72,8 @@ static partial class Ask
     static bool Unstarted(App a) => !a.Has("frame.md") && !Flow.Described(a);
 
     static string Tabs(string view, int waiting, int running, bool start) =>
-        "<nav class=\"views\" aria-label=\"Views\">" + string.Join("", (start ? Views.Prepend((Key: "start", Path: "/start", Title: "Start")) : Views).Select(v =>
+        // Who is let in from elsewhere is seen and changed at this computer only.
+        "<nav class=\"views\" aria-label=\"Views\">" + string.Join("", (start ? Views.Prepend((Key: "start", Path: "/start", Title: "Start")) : Views).Concat(From == null ? new[] { (Key: "people", Path: "/people", Title: "People") } : Array.Empty<(string Key, string Path, string Title)>()).Select(v =>
             $"<a href=\"{v.Path}\"{(v.Key == view ? " aria-current=\"page\"" : "")}>{v.Title}" +
             (v.Key == "decisions" && waiting > 0 ? $"<b>{waiting}</b>" : v.Key == "running" && running > 0 ? $"<b>{running}</b>" : "") + "</a>")) + SearchBox() + "</nav>\n";
 
@@ -98,14 +109,15 @@ static partial class Ask
             held = a.Items("flags", "F").Where(f => (T.Get(f.L, "STATE") ?? "held") == "held").ToList();
         }
         var hold = OnHold(points, Holding(a));
-        var waits = Items(points, held, issues, calls).Where(i => i.Waits && !hold.Contains(i.Id)).ToList();
+        // Someone who came in from elsewhere is told of what waits on the seats they hold.
+        var waits = Items(points, held, issues, calls).Where(i => i.Waits && !hold.Contains(i.Id) && Theirs(a, i.For)).ToList();
         int waiting = waits.Count;
         var running = calls.Where(c => c.Result == "running").ToList();
         var sb = new StringBuilder();
         sb.Append("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
-        sb.Append($"<title>{(waiting > 0 ? $"({waiting}) " : "")}{E(title)}: {E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body data-waits=\"{waiting}\" data-app=\"{E(a.Name)}\" data-token=\"{r.Token}\">\n");
+        sb.Append($"<title>{(waiting > 0 ? $"({waiting}) " : "")}{E(title)}: {E(a.Name)}</title>\n<style>{Css}{ViewCss}</style></head><body data-waits=\"{waiting}\" data-app=\"{E(a.Name)}\" data-token=\"{TokenNow}\">\n");
         sb.Append($"<header class=\"top\"><a class=\"app\" href=\"/\">{E(a.Name)}</a> <a class=\"others\" href=\"/applications\">other applications</a>\n<span class=\"counts\">{(waiting > 0 ? InWords(waits) : Unstarted(a) ? "nothing is written yet of what is to be built" : "nothing waits on you")}</span>\n");
-        sb.Append(BuildSwitch(a, r, r.Token));
+        sb.Append(BuildSwitch(a, r, TokenNow));
         sb.Append(Tabs(view, waiting, running.Count, Unstarted(a)));
         if (running.Count > 0)
             sb.Append($"<div class=\"working\" role=\"status\"><span class=\"spin\" aria-hidden=\"true\"></span><span><b>Working now:</b> {string.Join(" · ", running.Select(c => $"{E(Doing(c))}, {Since(c.Started)}"))}</span></div>\n");

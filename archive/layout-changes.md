@@ -409,3 +409,15 @@ After the owner asked for a rubric, a side-by-side page and a verdict, on 2026-1
     in that version (`board-v1.png`, `burst-v2.frames`). An application from before has
     none of these: the owner writes the rubric on the page, and pictures named otherwise
     are shown as of no one version.
+
+After the owner asked for the page to be used from elsewhere and by several people, on
+2026-12-24.
+
+90. An issue has a new state, `reported`, for one that someone who is not an owner wrote
+    down: nothing waits on it and no role is given it. Its `FOUND BY` line names their seat,
+    or `guest`, with their name. A `TAKEN UP` line says which owner took it up, and it is
+    then `found`, `fix` or `later` like any other. A version's record may hold more than one
+    `OWNER TRIED` line for the same walk-through: one for each person who tried it. A record
+    from before has one for each walk-through, and is read as it is. Who is let in from
+    elsewhere is kept on the owner's computer, beside the list of their applications, and
+    not under `.espalier`. Nothing else changed.

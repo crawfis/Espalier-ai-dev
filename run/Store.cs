@@ -475,7 +475,9 @@ class Point
 /// Something found wrong with what was built, or noted by the owner: a file under issues/. Every
 /// fault the examiner names becomes one. Triage weighs it, and its state says what is done with it:
 /// found (not weighed yet), fix (being fixed now), later (kept, and built on by nothing), asked
-/// (serious, and no good fix is known: it waits for the owner), gone, dropped or merged.
+/// (serious, and no good fix is known: it waits for the owner), gone, dropped or merged. One that
+/// someone who is not an owner wrote down is reported first: it holds nothing up, and no role is
+/// given it, until an owner takes it up.
 /// </summary>
 class Issue
 {
@@ -487,8 +489,14 @@ class Issue
 
     /// <summary>The line of an issue that holds the weight its owner gave it. Triage keeps to it.</summary>
     public const string OwnerWeighs = "OWNER WEIGHS";
-    /// <summary>The owner wrote it down. A model may not drop what the owner found.</summary>
-    public bool ByOwner => (T.Get(L, "FOUND BY") ?? "").StartsWith("owner", StringComparison.Ordinal);
+    /// <summary>The line that says which owner took up what someone else reported, and when.</summary>
+    public const string TakenUp = "TAKEN UP";
+    /// <summary>The owner wrote it down, or took up what someone else reported. A model may not drop what the owner found.</summary>
+    public bool ByOwner => (T.Get(L, "FOUND BY") ?? "").StartsWith("owner (", StringComparison.Ordinal) || T.Get(L, TakenUp) != null;
+    /// <summary>Someone who is not an owner wrote it down, and no owner has taken it up yet.</summary>
+    public bool Reported => State == "reported";
+    /// <summary>The name of the person who found it, where a person did: Ada in "owner (Ada, 2026-12-24)".</summary>
+    public string Finder => Regex.Match(T.Get(L, "FOUND BY") ?? "", @"\(([^,)]+)") is { Success: true } m ? m.Groups[1].Value.Trim() : "";
 
     /// <summary>The four weights, most serious first. The first two are fixed now. The other two wait.</summary>
     public static readonly string[] Levels = { "blocking", "serious", "minor", "nice to have" };
@@ -657,7 +665,17 @@ class App
         return true;
     }
 
-    public string Rel(string rel) => Path.Combine(Dir, rel.Replace('/', Path.DirectorySeparatorChar));
+    /// <summary>
+    /// A path inside the application's state. An id or a name that a form, a reply or a file gave may be part of it. A
+    /// part that would climb out of the state, or start somewhere else, is read as a name that is not there, so that
+    /// nothing outside the state is reached through here.
+    /// </summary>
+    public string Rel(string rel)
+    {
+        if (Path.IsPathRooted(rel)) rel = rel.Replace(':', '_').TrimStart('/', '\\');
+        if (rel.Contains("..")) rel = string.Join('/', rel.Split('/', '\\').Select(p => p.Trim() == ".." ? "__" : p));
+        return Path.Combine(Dir, rel.Replace('/', Path.DirectorySeparatorChar));
+    }
     public bool Has(string rel) => File.Exists(Rel(rel)) && new FileInfo(Rel(rel)).Length > 0;
 
     /// <summary>
@@ -817,7 +835,7 @@ class App
         s.Points.Select(id => new Point(this, id)).Where(p => !p.Dropped).SelectMany(p => p.IfNotMet).Distinct().ToList();
 
     /// <summary>Writes a new issue, not weighed yet.</summary>
-    public Issue NewIssue(string about, string foundBy, string named, IEnumerable<string> on, string seenOn, string evidence)
+    public Issue NewIssue(string about, string foundBy, string named, IEnumerable<string> on, string seenOn, string evidence, string state = "found", string because = "")
     {
         var issue = new Issue(this, NewId("I"));
         issue.L = new List<string> { $"ISSUE: {issue.Id}", $"ABOUT: {T.OneLine(about)}", $"FOUND BY: {foundBy}" };
@@ -825,7 +843,8 @@ class App
         if (on.ToList() is { Count: > 0 } pieces) issue.L.Add($"ON: {string.Join(", ", pieces)}");
         if (seenOn.Length > 0) issue.L.Add($"SEEN ON: {seenOn}");
         if (evidence.Length > 0) issue.L.Add($"EVIDENCE: {evidence}");
-        issue.L.Add("STATE: found");
+        issue.L.Add($"STATE: {state}");
+        if (because.Length > 0) issue.L.Add($"BECAUSE: {T.OneLine(because)}");
         issue.Save();
         return issue;
     }
@@ -969,7 +988,7 @@ class App
     /// The file is deleted as its holder lets go of it, and Windows says of a file that is just being deleted that access
     /// is denied, not that it is in use. Both are waited for.
     /// </summary>
-    static IDisposable LockFile(string path)
+    internal static IDisposable LockFile(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         for (int i = 0; ; i++)

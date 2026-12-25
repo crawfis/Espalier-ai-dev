@@ -7,6 +7,7 @@ What `START.md` leaves out. Open the part you need; none of it has to be read fi
 | Know which folder holds what | [What lives where](#what-lives-where) |
 | Say which model does what, and what still reaches you | [Who holds each seat](#who-holds-each-seat-rolesmd-and-ownermd) |
 | Know more of how the page works | [More about the page](#more-about-the-page) |
+| Let other people in, or use the page when you are away | [People elsewhere](#people-elsewhere) |
 | Use the console | [The same from the console](#the-same-from-the-console) |
 | Leave it to run, run one role, or publish | [How the building goes](#how-the-building-goes) |
 | Decide an issue, or know what an aim is | [Issues and aims](#issues-and-aims) |
@@ -230,6 +231,108 @@ answer then. When it has finished, the page goes to the read-back by itself. At 
 other time, a strip under the header names each call that is running and for how long.
 A read-back that waits for you is answered before the questions are looked over.
 The Running view has the whole of it.
+
+## People elsewhere
+
+The page at its own address asks nobody who they are: whoever is at this computer is taken
+to be its owner. So that address answers this computer only, and turns away a request that
+a program passed on from somewhere else. For everyone who is not at this computer the page
+has a second address, and nobody is answered there without a link of their own. It is the
+page's own port plus a thousand, such as 9712 for a page at 8712. `espalier ask --door <n>`
+gives it another port.
+
+### Passing the second address on
+
+The second address answers on this computer only as well. A program of your choosing makes
+it reachable from elsewhere. Which one is yours to decide: Espalier needs none of them and
+calls none of them. With the port as **People** shows it, here 9712:
+
+| With | What to type | Who then reaches it | The address it gives |
+|---|---|---|---|
+| Tailscale | `tailscale serve --bg 9712` | Your own devices, and people in your Tailscale network | Stays the same |
+| Tailscale Funnel | `tailscale funnel --bg 9712` | Anyone who has the address | Stays the same |
+| A Cloudflare quick tunnel | `cloudflared tunnel --url http://127.0.0.1:9712` | Anyone who has the address. Needs no account | New each time it is started |
+| Microsoft dev tunnels | `devtunnel host -p 9712 --allow-anonymous` | Anyone who has the address | New each time, unless the tunnel is made first with `devtunnel create` |
+| Visual Studio Code | The Ports view: Forward a Port, 9712, then Port Visibility, Public | Anyone who has the address | Not said in its documentation |
+
+Each line is as that program's own documentation gave it in December 2026. **None of them
+has been tried with Espalier yet**: the second address was tried on this computer only.
+
+- **Pass on the second address's port and no other.** The page's own port asks nobody who
+  they are. It turns away what Tailscale, Cloudflare and dev tunnels pass on, because they
+  mark what they pass. A program that passes a connection on unmarked, as an SSH forward
+  does, cannot be told from a browser on this computer.
+- "Anyone who has the address" still needs a link to be answered. Without one they are told
+  that the page is for the people its owner let in, and nothing else, not even its name.
+- Each of these programs gives the page an `https` address. The second address itself
+  speaks plain `http`, which is why it answers on this computer only and is not opened to
+  the local network.
+- Whatever passes the address on carries everything that people elsewhere read and send.
+  Choose a program, and a service behind it, that you trust with that.
+- The second address is open while the page is, and while this computer is awake. Leave the
+  page's console window open for as long as people are to come in. Building in a window of
+  its own goes on without the page, but nobody elsewhere sees it meanwhile.
+- Write the address the program gives into the box under **People**. The links are then
+  written out with it. Where the address is new each time, write the new one there and send
+  the links again: each person's own part of the link stays the same.
+
+### A link for each person
+
+**People** lists everyone `roles.md` names, and whoever else you let in. **Make a link**
+gives a person an address that ends in 32 characters drawn at random. Opening it once makes
+that browser theirs for 90 days. **Take it back** ends it at once, and so does making a new
+one. **leave**, beside their name at the top of the page, ends it in that browser alone:
+the link itself still works, and a browser keeps it in its history. Someone who used a
+computer that is not theirs asks you for a new link afterwards, which ends the old one.
+
+The link is all that says who someone is, so send it to that person and to nobody else.
+Take it back when in doubt and make a new one.
+
+The links are kept in `%LOCALAPPDATA%\Espalier\people\`, one file for each application, and
+never with the application, whose folder goes into git. The variable `ESPALIER_PEOPLE`
+names another folder. A list goes by the application's folder: links made for one
+application let nobody into another that is made in the same folder later.
+
+### What each may do from elsewhere
+
+| Who | May |
+|---|---|
+| Anyone with a link | Read all of the application's page, with what each model was sent, how it was called and what it replied. Say how a walk-through went. Report an issue, which waits for an owner to take it up |
+| Someone who holds a seat | Also answer the questions for that seat, and their answers are built on as an owner's are. The platform's maintainer decides requests to the platform. Whoever holds the `looks` seat says how a piece looks |
+| An owner | Also answer any question, decide issues and guesses, choose versions, accept a build, start and pause building, and start a build to try |
+| Nobody | Change the command lines a build is started with, who holds the seats, who is let in, or this computer's models, or open another application. That is done at this computer |
+
+- The models work with a console on this computer, and they act on what an owner says and
+  on what a seat's holder answers. So give a seat, or an owner's link, only to someone you
+  would let direct the work at this computer.
+- What someone who is not an owner reports waits for an owner. It is listed with what waits
+  on you, and **Take it up** has it weighed like an issue of your own. Until then nothing
+  is built from it, no model is given it, and nothing waits on it. From the console that is
+  `espalier issue <issue> weigh`. To have someone's issues weighed without it, name them as
+  an owner.
+- What is not someone's to do is still shown to them, greyed out, and the page says once
+  that it is.
+- Whatever is recorded bears the name of whoever recorded it: an answer, a reply, an issue,
+  a verdict, how a walk-through went. What several people say of the same walk-through is
+  kept side by side.
+- To give someone a seat, name them in `roles.md`, under **Files**. Several people can hold
+  one seat: `owner: Roger, Ana`. A seat they are given, or lose, holds from the next thing
+  they do.
+- Only an owner says how much an issue matters. One that an owner took up is not dropped by
+  a model: where a model sees no issue in it, an owner is asked.
+- The top of the page tells each person what waits on the seats they hold. A notice that
+  the `NOTIFY` line sends still goes to you alone. Where a thing waits for someone else, it
+  says for whom, by name.
+
+### A build that is used in a browser
+
+A build you start runs on this computer, at an address such as `http://localhost:5000`.
+Someone elsewhere reaches it only if you pass that port on as well, and write the address
+it is given into the second box under **People**. They are then shown that address under
+**Try it**. Whoever has it reaches the build without a link: what answers there is your
+application, and it lets in whom it lets in.
+
+An owner who is elsewhere can start a build. It starts on this computer, in a window there.
 
 ## The same from the console
 

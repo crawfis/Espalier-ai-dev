@@ -146,6 +146,18 @@ answer they are asked one round of questions. After their reply it is read back 
 time and stands, with what the models still doubt listed beside it. What two models
 disagree on about a read-back is settled between those models.
 
+More than one person can answer. Each person `roles.md` names answers for the seat they
+hold, and whatever a person records bears their name. Someone who is not at the computer
+the page runs on is let in by its owner, by a link of their own. What they may do follows
+from their seat: anyone let in reports an issue and says how a walk-through went, a seat's
+holder answers its questions, and an owner directs the work. What types commands into that
+computer, or says who holds a seat or who is let in, is done only at it. Who is let in is
+kept on that computer, and is no part of the application's state.
+
+What someone who is not an owner writes down in their own words is a report. Every role
+works with tools on the owner's computer, so no role is given a report, and nothing waits
+on one, until an owner takes it up. It then counts as the owner's own.
+
 Questions are raised one at a time, by roles that do not see each other's, so the same
 thing can be asked twice and a question can ask what an answer has already settled.
 Two things work against that. The collision check and the rewriting of the frame run
@@ -355,9 +367,10 @@ changing it, and add a new one there with its reason.
 | The stand-in, and what still reaches the owner | 132-137, 139-145, 160, 193 |
 | Architecture and outfit | 57-60, 62, 73-76, 82-84, 87, 89, 91, 92, 94, 102, 119 |
 | Specs, order of building, mending, versions, `src` | 7, 52-55, 66, 78, 79, 98-100, 103, 110, 120, 127-129, 131, 154, 157, 162, 192 |
-| Trying, issues and triage | 72, 90, 104-106, 108, 109, 114, 121, 155, 165, 189, 192, 193, 194 |
+| Trying, issues and triage | 72, 90, 104-106, 108, 109, 114, 121, 155, 165, 189, 192, 193, 194, 197 |
 | How fast, how big, how many | 115-118, 163, 166 |
 | Keeping, publishing, git | 107, 130, 156, 158, 175, 177, 181 |
 | Runs that go on by themselves | 25, 44, 111, 146-150, 153, 176, 178, 179, 190 |
 | The documents themselves | 185, 186 |
-| The page and the board | 26, 33, 38, 39, 46, 48, 124, 125, 151, 152, 169-174, 180, 187, 189, 192 |
+| The page and the board | 26, 33, 38, 39, 46, 48, 124, 125, 151, 152, 169-174, 180, 187, 189, 192, 195, 196 |
+| More than one person, and people elsewhere | 195-198 |

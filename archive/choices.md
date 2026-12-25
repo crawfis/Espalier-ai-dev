@@ -878,3 +878,80 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      in the call's folder under `out/`, and the reply holds a line that says where. This
      is done only under `evidence/`, and only for a file that is not UTF-8 or holds a zero
      byte: a state file is always text, and a log that is UTF-16 is still read as text.
+195. The page has a second address for people who are not at the computer it runs on, and
+     nobody is answered there without a link of their own. The page's own address still
+     answers that computer only, and now also turns away a request that a program passed on
+     from elsewhere. The page was written for one person at one computer: it asks nobody
+     who they are, and it can type commands into the computer. Making that address
+     reachable would hand all of it to whoever reached it. Three other ways were looked at.
+     Each person could run a page of their own on a copy of the application, with git
+     carrying the state between them: but the program is the only writer of state, two
+     writers end in conflicts inside state files, and an answer would wait for a push and a
+     pull. The state could go to a service on the internet: that is a second page to keep,
+     and somewhere else for the state to live. One person can already reach their own
+     computer through Claude, which helps nobody else. A second address keeps one program,
+     one writer and one page. How it is made reachable is left to a program of the owner's
+     choosing, because Espalier has no packages, holds no certificates and no accounts, and
+     the choice between a private network and an open address is theirs. The second address
+     therefore answers on the computer only as well, in plain `http`. The page's own
+     address turns away what was passed on because a tunnel pointed at the wrong port would
+     open everything, and one of the programs looked at replaces the name the page is asked
+     for with `localhost`, so that the old check of the name alone would have let it
+     through. A connection passed on unmarked cannot be told apart, and `REFERENCE.md` says
+     so. Somebody who is not let in is answered from the first lines of what they send, and
+     the rest is not read. No more than 64 requests from elsewhere are dealt with at once.
+     The owner asked for the page "working remotely and possibly multiple people providing
+     feedback".
+196. Who someone is comes from their link, and what they may do comes from the seat they
+     hold. A link ends in 32 characters drawn at random, and is made, shown and taken back
+     only at the computer. `roles.md` already says whose each question is, so no second
+     list of rights is kept that could drift from it. One table of the actions decides both
+     what is taken from a person and which forms they are shown as theirs. An action that
+     is not in it is closed to everyone elsewhere, so that one added later stays closed
+     until someone lists it. An id that a form sends is a letter and digits, and a path
+     made from a name never leaves the application's state: before, the id of a request was
+     put into a path as it came, which nobody at the computer had a reason to misuse. What
+     types commands into the computer (the command lines a build is started with, the
+     machine file, setting up or opening an application) and what says who has which power
+     (the seats, the links) is taken from nobody elsewhere, not even an owner, since a link
+     can be passed on or copied. That closes the direct way only. Every role works with
+     tools on the owner's computer, so whoever directs the work reaches that computer
+     through what the roles are told. A seat, or an owner's link, is therefore for someone
+     the owner would let direct the work at the computer, and the page says so. Each
+     person's forms carry a mark of their own, worked out from their key, and the page at
+     the computer keeps its own: otherwise someone let in could have a form sent to the
+     page at the computer from another site, in its owner's name. What the page said last
+     is kept for each person, so that what it says at the computer is not read elsewhere.
+     The links are kept on the owner's computer and outside the application, whose folder
+     goes into git. They are kept as they are and not as a mark of them, so that the owner
+     can read a link out again when the address changes, as it does each time with a tunnel
+     that needs no account: whoever can read that file can already do everything at the
+     computer. The list goes by the application's folder and by how its history begins, so
+     that another application made in the same folder later has none of its links. No
+     count is kept of keys that are nobody's: a key cannot be found by trying, and a count
+     would let a stranger keep everyone out. What is not someone's to do is still shown to
+     them, greyed, because they may read all of it and the texts on the page are written to
+     whoever answers.
+197. What someone who is not an owner writes down in their own words is a report. Nothing
+     waits on it, and no role is given it, until an owner takes it up or drops it. As first
+     built, an issue from anyone let in was recorded as the owner's own, so that no model
+     would drop what a person saw. A review of that showed what it meant. Triage is given
+     every issue that is to be weighed, a builder is given every issue it is to fix, and
+     every role works with tools on the owner's computer. An owner's issue cannot be
+     dropped by a model. So the words of someone the owner had given no say in the work,
+     or of whoever came by that person's link, would have been put before those roles as
+     the owner's. Now such an issue is `reported`. It keeps no build from being kept, the
+     stand-in does not decide it, the board and a notice name who wrote it and not what,
+     and one that an owner drops is left off the owner's record, which the stand-in is
+     given. Once an owner takes it up it counts as the owner's own, and the roles are told
+     that someone else wrote it. Tenet 7 holds: nothing waits on a report, and it asks only
+     for the owner's eye. Someone who is to have issues weighed without that is named as an
+     owner. How a walk-through went is said by anyone let in, under their own name, and
+     what several people say of one walk-through is kept side by side on the build: before,
+     the last word took the place of the one before, whoever had given it. The words of
+     someone who is not an owner go on their report and not on the build's record, because
+     roles are given that record.
+198. A notice of what waits says by name whom it waits for, where that is not the owner. The
+     notice still goes where the `NOTIFY` line sends it, to the owner alone: the line is one
+     command on the owner's computer. With a seat held by someone else, "waits for you" was
+     no longer true of everything it was said of.

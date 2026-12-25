@@ -143,13 +143,13 @@ static partial class Ask
         string back = Regex.IsMatch(one("at"), @"^/(?!/)[\w./%-]*\z") ? one("at") : "/running";
         if (one("do") == "who")
         {
-            Owner.WhoDecides(a, one("who"));
+            Owner.WhoDecides(a, one("who"), By);
             r.Told = $"From now on, while you are away, {Deciding(a)}.";
             return $"{back}?done=APP.told";
         }
         if (one("do") == "again")
         {
-            r.Told = Owner.TryAgain(a);
+            r.Told = Owner.TryAgain(a, By);
             return $"{back}?done=APP.told";
         }
         if (r.Persisting != null) throw new EspalierError("Building is just being started. It can be paused once it has begun.");
@@ -161,12 +161,12 @@ static partial class Ask
                 string to = one("time") is { Length: > 0 } given ? given : throw new EspalierError("Say until when it is to be paused.");
                 var at = Persistent.When(to, DateTimeOffset.Now, orKept: false);
                 if (r.Roles) (r.Paused, r.Every) = (new Pausing(at), false);
-                else Owner.Pause(a, to);
+                else Owner.Pause(a, to, By);
                 r.Told = $"Building is paused until {When(at)}, and then goes on by itself. The calls that are running finish, and your own answers are still dealt with.";
                 return $"{back}?done=APP.told";
             }
             if (r.Roles) (r.Every, r.Paused) = (false, null);
-            else Owner.Stop(a);
+            else Owner.Stop(a, By);
             return $"{back}?done=APP.pause";
         }
         if (one("do") == "resume")
@@ -181,9 +181,9 @@ static partial class Ask
         string until = one("until") == "time" ? one("time") is { Length: > 0 } t ? t : throw new EspalierError("Say at what time it is to pause.") : one("until");
         _ = new Persistent(a, until);
         if (!CanPersist && !r.Roles) throw new EspalierError("This page was opened to record only. Start it from a console: espalier run --persist");
-        if (one("who").Length > 0) Owner.WhoDecides(a, one("who"));
+        if (one("who").Length > 0) Owner.WhoDecides(a, one("who"), By);
         // Whoever starts it wants all of it done, so what gave up before is tried again.
-        Owner.TryAgain(a);
+        Owner.TryAgain(a, By);
         (r.NotBegun, r.Paused) = (null, null);
         if (CanPersist) r.Persisting = until;
         else r.Every = true;

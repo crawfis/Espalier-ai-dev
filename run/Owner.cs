@@ -281,7 +281,7 @@ static class Owner
         words = T.OneLine(words);
         if (words.Length == 0) throw new EspalierError("Say what the maintainer said, in quotes: espalier request <request> say \"<their words>\"");
         var file = a.Rel($"requests/{id}.md");
-        if (!File.Exists(file)) throw new EspalierError($"No request {id}.");
+        if (!Regex.IsMatch(id, @"^R\d+$") || !File.Exists(file)) throw new EspalierError($"No request {id}.");
         using (a.Lock())
         {
             var l = T.Read(file);
@@ -321,7 +321,12 @@ static class Owner
     /// Something the owner found, in their own words. It becomes an issue and is weighed like any
     /// other. A piece they name is where it starts; triage says where the change goes.
     /// </summary>
-    public static string NewIssue(App a, string words, string? on, string? by = null, string? weight = null)
+    /// <param name="standing">
+    /// Null for an owner. For anyone else, what they are here: the seat they hold, or "guest". What they wrote down is
+    /// then a report, which holds nothing up and which no role is given until an owner takes it up. Every role works
+    /// with tools on the owner's computer, and the owner gave this person no say in what is built.
+    /// </param>
+    public static string NewIssue(App a, string words, string? on, string? by = null, string? weight = null, string? standing = null)
     {
         words = T.OneLine(words);
         if (words.Length == 0) throw new EspalierError("Say what is wrong, in quotes: espalier issue \"<what you saw>\" [--on <piece>] [--weight <weight>]");
@@ -335,6 +340,13 @@ static class Owner
         string who = by ?? Environment.UserName;
         using (a.Lock())
         {
+            if (standing != null)
+            {
+                var report = a.NewIssue(words, $"{(standing.StartsWith("owner", StringComparison.OrdinalIgnoreCase) ? "guest" : standing)} ({who}, {DateTime.Now:yyyy-MM-dd})", "", pieces,
+                    a.FindNode("tree")?.Chosen ?? "", "", "reported", $"{who} wrote it down, and is not an owner. An owner takes it up or drops it. Until then nothing waits on it, and nothing is built from it.");
+                a.Ledger("owner", who, report.Id, "", 0, "reported an issue");
+                return $"{report.Id}: recorded under your name. An owner takes it up or drops it, and nothing is built from it until then.";
+            }
             var issue = a.NewIssue(words, $"owner ({who}, {DateTime.Now:yyyy-MM-dd})", "", pieces, a.FindNode("tree")?.Chosen ?? "", "");
             if (level != null) issue.Set(Issue.OwnerWeighs, level);
             a.Ledger("owner", who, issue.Id, "", 0, "raised an issue" + (level != null ? $", weighed as {level}" : ""));
@@ -353,7 +365,8 @@ static class Owner
     public static string DecideIssue(App a, string id, string what, string words, string? by = null)
     {
         what = what.ToLowerInvariant();
-        if (what is not ("fix" or "later" or "drop")) throw new EspalierError("An issue is decided as fix, later or drop: espalier issue <issue> fix|later|drop [\"<your words>\"]");
+        if (what is not ("fix" or "later" or "drop" or "weigh"))
+            throw new EspalierError("An issue is decided as fix, later or drop: espalier issue <issue> fix|later|drop [\"<your words>\"]. One that someone else reported is taken up, to be weighed, with: espalier issue <issue> weigh");
         using (a.Lock()) return DecideIssueHere(a, id.ToUpperInvariant(), what, words, by ?? Environment.UserName);
     }
 
@@ -361,10 +374,28 @@ static class Owner
     public static string DecideIssueHere(App a, string id, string what, string words, string who)
     {
         bool standIn = StandInWork.IsStandIn(who);
+        if (!Regex.IsMatch(id, @"^I\d+$")) throw new EspalierError($"No issue {id}.");
         var issue = new Issue(a, id);
         if (issue.L.Count == 0) throw new EspalierError($"No issue {id}.");
         if (issue.State is "merged") throw new EspalierError($"{id} was merged into {T.Get(issue.L, "MERGED INTO")}. Decide that one.");
+        bool reported = issue.Reported;
+        if (what == "weigh" && !reported) throw new EspalierError($"{id} is not a report that waits to be taken up: it is {issue.State}. Decide it as fix, later or drop.");
+        // What someone who is not an owner wrote down is an owner's own to take up or to drop. Nobody does that in their place.
+        if (reported && standIn) return $"ok (set aside: {id} waits for an owner themselves)";
         if (T.OneLine(words).Length > 0) T.Add(issue.L, "OWNER SAID", $"{T.OneLine(words)} ({who}, {DateTime.Now:yyyy-MM-dd})");
+        if (reported && what == "drop")
+        {
+            // No role was given it, and it is not put on the owner's record either, which the stand-in is given.
+            T.Set(issue.L, "BECAUSE", $"dropped by {who}, before any role was given it");
+            issue.Set("STATE", "dropped");
+            a.Ledger("owner", who, id, "", 0, "issue: drop");
+            return $"{id}: dropped. No role was given it.";
+        }
+        if (reported)
+        {
+            T.Set(issue.L, Issue.TakenUp, $"{who}, {DateTime.Now:yyyy-MM-dd}");
+            T.Remove(issue.L, "BECAUSE");
+        }
         StandInWork.Clear(issue.L);
         if (!standIn)
         {
@@ -374,6 +405,10 @@ static class Owner
         string said;
         switch (what)
         {
+            case "weigh":
+                issue.Set("STATE", "found");
+                said = $"{id}: taken up. It is weighed at the next run, like an issue of your own.";
+                break;
             case "later":
                 T.Set(issue.L, "RANK", (a.Issues().Count(i => i.State == "later") + 1).ToString());
                 issue.Set("STATE", "later");
@@ -600,7 +635,7 @@ static class Owner
     public static string DecideHere(App a, bool flag, string id, string decided, string by, string because = "")
     {
         var file = a.Rel($"{(flag ? "flags" : "requests")}/{id}.md");
-        if (!File.Exists(file)) throw new EspalierError($"No {(flag ? "flag" : "request")} {id}.");
+        if (!Regex.IsMatch(id, flag ? @"^F\d+$" : @"^R\d+$") || !File.Exists(file)) throw new EspalierError($"No {(flag ? "flag" : "request")} {id}.");
         var l = T.Read(file);
         bool standIn = StandInWork.IsStandIn(by);
         bool takenBack = flag && !standIn && decided == "confirmed" && T.Get(l, "STATE") == "overturned" && T.Get(l, StandInWork.Said) != null;

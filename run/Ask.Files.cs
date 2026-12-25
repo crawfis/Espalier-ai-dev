@@ -88,6 +88,8 @@ static partial class Ask
         text = text.Replace("\r\n", "\n").Trim();
         string file = a.Rel("roles.md"), who = a.PeopleFor("owner").FirstOrDefault() ?? Environment.UserName;
         if (T.Get(text.Split('\n').ToList(), "owner") is not { Length: > 0 }) throw new EspalierError("It has to keep a line that says who the owner is, such as: owner: Ada. Nothing was changed.");
+        // Who came in from elsewhere by a link and held a seat until now.
+        var seated = People.All(a).Select(x => x.Name).Where(n => People.SeatsOf(a, n).Count > 0).ToList();
         using (a.Lock())
         {
             if (Print(ReadShared(file)) != was) throw new EspalierError("roles.md was changed by something else since this page was drawn, so nothing was written. What you wrote is still below: check it against the file as it is now, then save again.");
@@ -96,13 +98,17 @@ static partial class Ask
             a.Ledger("owner", who, "app", "roles.md", 0, "changed who holds the seats");
         }
         var people = Holders(a).Where(h => !a.Machine.Models.ContainsKey(h.Holder)).GroupBy(h => h.Holder).Select(g => $"{g.Key} ({string.Join(", ", g.Select(x => x.Seat))})").ToList();
-        return $"Saved. Read as people: {(people.Count > 0 ? string.Join("; ", people) : "nobody")}. Every other holder is a model.";
+        // A link is taken back by its owner, and not by a change to the seats. So it is said where someone keeps one.
+        var still = seated.Where(n => People.SeatsOf(a, n).Count == 0).ToList();
+        return $"Saved. Read as people: {(people.Count > 0 ? string.Join("; ", people) : "nobody")}. Every other holder is a model." +
+               (still.Count > 0 ? $" {string.Join(" and ", still)} {(still.Count == 1 ? "holds no seat now and still has a link" : "hold no seat now and still have links")}: " +
+                                  "they can come in, read, report an issue and say how a walk-through went. A link is taken back under People." : "");
     }
 
     static readonly System.Text.RegularExpressions.Regex SeatLine = new(@"^([a-z][a-z-]*(?: small| plan)?):\s*(\S.*)$");
 
     /// <summary>Every seat that is held, with each of its holders. The settings among the lines, and the notes under them, are left out.</summary>
-    static List<(string Seat, string Holder)> Holders(App a) =>
+    internal static List<(string Seat, string Holder)> Holders(App a) =>
         a.Seats.Select(l => SeatLine.Match(l)).Where(m => m.Success && m.Groups[1].Value is not ("ask" or "wait" or "hold" or "small plan"))
             .SelectMany(m => m.Groups[2].Value.Split(',').Select(h => (m.Groups[1].Value, h.Trim()))).Where(x => x.Item2.Length > 0).ToList();
 }

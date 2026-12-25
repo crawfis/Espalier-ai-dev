@@ -23,6 +23,7 @@ static partial class Ask
         "fix" => $"{(Flow.WorkedOn(i, running) ? "being fixed now" : "to be fixed")}, {i.Weight}",
         "later" => $"kept for later{(i.Weight.Length > 0 ? ", " + i.Weight : "")}",
         "asked" => WaitsOnOwner(i) ? "waits on you" : "the stand-in is deciding it",
+        "reported" => $"reported by {i.Finder}, for an owner to take up",
         "gone" => "fixed, and seen to be gone",
         "merged" => $"merged into {T.Get(i.L, "MERGED INTO")}",
         var other => other,
@@ -30,8 +31,8 @@ static partial class Ask
 
     /// <summary>The issues in the list: what waits on the person, what is being dealt with, and what is kept for later, most serious first.</summary>
     static IEnumerable<Item> IssueItems(List<Issue> issues, List<(string Role, string Target)> running) =>
-        issues.Where(i => i.Open).OrderBy(i => i.Level).ThenBy(i => i.State == "later" ? i.Rank : 0).ThenBy(i => i.Id, StringComparer.Ordinal)
-            .Select(i => new Item(i.Id, i.About, WaitsOnOwner(i) ? "issue" : i.State == "later" ? "later" : "inhand",
+        issues.Where(i => i.Open || i.Reported).OrderBy(i => i.Level).ThenBy(i => i.State == "later" ? i.Rank : 0).ThenBy(i => i.Id, StringComparer.Ordinal)
+            .Select(i => new Item(i.Id, i.About, WaitsOnOwner(i) || i.Reported ? "issue" : i.State == "later" ? "later" : "inhand",
                 i.State == "asked" && WaitsOnOwner(i) || i.State == "later" ? i.Weight : IssueStands(i, running)));
 
     /// <summary>An issue, a request or a guess that is not in the list, by its id, since its page is still there to open. Null where there is none.</summary>
@@ -58,6 +59,7 @@ static partial class Ask
         {
             "asked" when standIn != null => $"The stand-in decides it in your place, since {E(standIn)}. You can decide it yourself instead.",
             "asked" => "It waits for you. It is serious, or could not be placed, and no good fix is known, or it is an aim of yours that was missed. Nothing is built from it until you say.",
+            "reported" => $"{E(i.Finder)} wrote it down, and is not an owner. It waits for an owner to take it up or drop it. Nothing waits on it, and no role is given it until then.",
             "found" => $"It is {(now ? "being" : "to be")} weighed: how much it matters, and where the change goes.",
             "fix" when Flow.WaitsForPublish(a, i) => "What it names was built again. It is looked at once more when the application is published.",
             "fix" => now ? $"It is being fixed now, as {E(i.Weight)}." : $"It is to be fixed, as {E(i.Weight)}. No call is on it at the moment.",
@@ -73,10 +75,11 @@ static partial class Ask
         string decide = i.State == "merged" ? "" :
             $"<form method=\"post\" action=\"/issue\">{Hidden(token, ("id", id))}\n" +
             $"<textarea name=\"more\" rows=\"3\" placeholder=\"What to do about it, in your own words. Optional. It is kept on the issue, and whoever fixes it is given it.\"></textarea>\n" +
-            (i.State == "fix" ? "" : "<button name=\"decided\" value=\"fix\">Fix it now</button> ") +
+            (i.Reported ? "<button name=\"decided\" value=\"weigh\">Take it up</button> " : "") +
+            (i.State == "fix" ? "" : $"<button name=\"decided\" value=\"fix\"{(i.Reported ? " class=\"quiet\"" : "")}>Fix it now</button> ") +
             (i.State == "later" ? "" : "<button name=\"decided\" value=\"later\" class=\"quiet\">Keep it for later</button> ") +
             (i.State == "dropped" ? "" : "<button name=\"decided\" value=\"drop\" class=\"quiet\">Drop it</button>") +
-            $"\n<p class=\"hint\">{(i.State == "fix" ? "" : i.On.Count > 0 ? $"Fixing it sends it to {string.Join(", ", i.On.Select(p => LinkedName(a, p)))}. " : "It names no piece yet, so fixing it has it weighed again first, to find where the change goes. ")}You can decide otherwise later.</p>\n</form>\n";
+            $"\n<p class=\"hint\">{(i.Reported ? "Taking it up has it weighed at the next run, like an issue of your own. " : "")}{(i.State == "fix" ? "" : i.On.Count > 0 ? $"Fixing it sends it to {string.Join(", ", i.On.Select(p => LinkedName(a, p)))}. " : "It names no piece yet, so fixing it has it weighed again first, to find where the change goes. ")}You can decide otherwise later.</p>\n</form>\n";
 
         // An aim that was missed: what it says, what was kept to do when it cannot be met, and what triage would take.
         var aim = i.Aim.Length > 0 ? a.FrameSentences().FirstOrDefault(x => x.Number.ToString() == i.Aim) : null;
@@ -89,8 +92,9 @@ static partial class Ask
             ("To change the aim itself", aim is { Points.Count: > 0 } ? $"Answer {Linked(a, aim.Points[0])} with the aim as you want it." : null),
             ("Weighed as", E(i.Weight)),
             ("In", string.Join(", ", i.On.Select(p => LinkedName(a, p)))),
-            ("Why it waits", i.State == "asked" ? Inline(a, Get("BECAUSE")) : null),
-            ("Because", i.State == "asked" ? null : Inline(a, Get("BECAUSE"))),
+            ("Why it waits", i.State is "asked" or "reported" ? Inline(a, Get("BECAUSE")) : null),
+            ("Because", i.State is "asked" or "reported" ? null : Inline(a, Get("BECAUSE"))),
+            ("Taken up by", E(Get(Issue.TakenUp))),
             ("Put to you because", Inline(a, Get(StandInWork.Put))),
             ("A fix that was proposed", Inline(a, Get("TO FIX"))),
             ("Triage thinks the rule is wrong, not the code", Get("NEW RULE") is { Length: > 0 } rule ? $"It proposes: {Inline(a, rule)}. The rule is yours: to change it, open it and answer it again." : null),
@@ -103,7 +107,7 @@ static partial class Ask
             ("You decided", E(Get(StandInWork.OwnerDecided))),
             ("What the stand-in said", Lines(StandInWork.Said) + Lines(StandInWork.HadSaid)),
         });
-        if (WaitsOnOwner(i)) sb.Append($"<div class=\"two\">\n<section class=\"focus\">\n<h2>What is done about it</h2>\n{decide}</section>\n<aside class=\"prior\">\n<h2>What was found</h2>\n{what}</aside>\n</div>\n");
+        if (WaitsOnOwner(i) || i.Reported) sb.Append($"<div class=\"two\">\n<section class=\"focus\">\n<h2>What is done about it</h2>\n{decide}</section>\n<aside class=\"prior\">\n<h2>What was found</h2>\n{what}</aside>\n</div>\n");
         else sb.Append($"<section class=\"focus\">\n{what}{(decide.Length > 0 ? $"<details class=\"again\"><summary>Decide what is done about it</summary>\n{decide}</details>\n" : "")}</section>\n");
         if (IdAddress(a, i.Evidence.Length > 0 ? i.Evidence : "E0000") is { } shown)
             sb.Append($"<details class=\"again\" open><summary>The evidence</summary>\n<p><a href=\"{shown}\">{E(i.Evidence)}</a> on a page of its own</p>\n{EvidenceBody(a, i.Evidence)}</details>\n");

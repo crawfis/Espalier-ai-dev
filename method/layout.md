@@ -358,7 +358,7 @@ TO BUILD: <command>                     on the application, from its builder: ho
 TO START: <command>                     the same, to start it
 TO TEST: <command>                      the same, to run its checks
 OPENS: <address>                        the same: where it is used in a browser, on this machine
-OWNER TRIED: <frame statement> | works or does not | <time> by <who>     kept by Espalier: how a walk-through went when a person tried it. One that does not work names its issue
+OWNER TRIED: <frame statement> | works or does not | <time> by <who>     kept by Espalier: how a walk-through went when a person tried it, one line for each person who did. One that does not work names its issue
 SUPERSEDED: <why>                       once its spec has been written again, or a fault was found in it
 WAS CHOSEN: yes                         kept by Espalier: it was the chosen version when it was set aside
 BUILT AT: <time>                        kept by Espalier: when the version was built. Where it is missing, the time of this file stands in
@@ -548,17 +548,19 @@ overturned can still be confirmed by the owner.
 
 An issue is something found wrong with what was built. Every fault the examiner names
 becomes one, and so does what the owner writes down with `espalier issue`. Nothing is
-built again from an issue until triage has weighed it.
+built again from an issue until triage has weighed it. What someone who is not an owner
+writes down on the page is kept here as a report, and no role is given it until an owner
+takes it up.
 
 ```
 ISSUE: I0007
 ABOUT: <what is wrong, in one sentence>
-FOUND BY: examiner on <piece>            or owner (<who>, <date>), or Espalier, when <version path> was chosen
+FOUND BY: examiner on <piece>            or owner (<who>, <date>), or Espalier, when <version path> was chosen. From someone who is not an owner: <their seat> or guest (<who>, <date>)
 NAMED: <what its finder named: a piece, BETWEEN two pieces, or UNKNOWN>
 ON: <pieces>                             the pieces whose code or spec must change: its finder's at first, then triage's
 SEEN ON: <version>                       the version that was tried
 EVIDENCE: <evidence id>
-STATE: found | fix | later | asked | gone | merged | dropped
+STATE: reported | found | fix | later | asked | gone | merged | dropped
 WEIGHT: blocking | serious | minor | nice to have      from triage, or from the owner
 OWNER WEIGHS: <weight>                   only where the owner gave the weight. It stands
 TO FIX: <what to change>                 from triage
@@ -574,7 +576,8 @@ OPTION: <which kept option>              on such an issue: the option triage tak
 WAITS ON: <request>                      from triage: the open request to the platform whose change must come first
 WAITED ON: <request> declined            kept by Espalier, on one whose request was declined
 OWNER SAID: <words> (<who>, <date>)
-OWNER DECIDED: fix | later | drop (<who>, <date>)
+OWNER DECIDED: fix | later | drop | weigh (<who>, <date>)
+TAKEN UP: <who>, <date>                  the owner who took up what someone else reported
 OWNER WANTS: fixed now                   until triage has said where the change goes
 STAND-IN SAID: <fix, later, drop or rule <point>> | <why> | <from> | <sure> | <who>, <date>
 STAND-IN HAD SAID: <the same>            once the owner has decided it themselves
@@ -582,6 +585,9 @@ ASKED: <time>                            kept by Espalier: when it began to wait
 PUT TO OWNER: <why>                      the stand-in left it to the owner
 ```
 
+- `reported`: someone who is not an owner wrote it down. Nothing waits on it, it keeps no
+  build from being kept, and no role is given it or decides it. An owner takes it up, and
+  it is then `found`, `fix` or `later` and counts as the owner's own. Or an owner drops it.
 - `found`: not weighed yet.
 - `fix`: blocking or serious, with a piece and a fix, or taken up from those kept for
   later. A piece with no parts is mended by its builder, who is given every issue being

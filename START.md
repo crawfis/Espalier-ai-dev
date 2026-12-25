@@ -117,7 +117,9 @@ In Git Bash, and in Claude Code's Bash tool, the program is `<espalier>/espalier
 
 ## The page, view by view
 
-The page is served from this computer only. It keeps the same address for each
+The page is served from this computer only. Other people, and you when you are away, come
+in at a second address, each by a link of their own: see
+[People elsewhere](#people-elsewhere). It keeps the same address for each
 application, so a bookmark to it holds. When something changes, the page changes in place:
 a section you opened stays open, what you are writing stays, and the lists stay where you
 scrolled them.
@@ -140,6 +142,8 @@ scrolled them.
   the versions of a piece side by side, and give your verdict.
 - **History.** Everything that happened, newest first, for everyone, for people, or for
   one role, piece or id. By each day is about how long people spent.
+- **People.** Who is let in from elsewhere, and how they reach this computer. See
+  [People elsewhere](#people-elsewhere).
 
 **Other applications**, at the top, opens another one you have in a window of its own, or
 sets up a new one.
@@ -197,6 +201,31 @@ A question not put to you is answered by a model in your place, the *stand-in*, 
 description and what you have answered before. Its answers are on the list To check. To give
 it more to go on, write `owner.md`, as
 [`REFERENCE.md` says](REFERENCE.md#who-holds-each-seat-rolesmd-and-ownermd).
+
+### People elsewhere
+
+Other people can answer and say what they see from their own computers and phones, and so
+can you when you are away. Both steps are under **People**:
+
+1. **Pass the second address on.** The page has a second address on this computer, which
+   lets nobody in without a link. A program of your choosing makes it reachable: Tailscale,
+   a Cloudflare tunnel, Microsoft dev tunnels or Visual Studio Code. The view has what to
+   type for each. Write the address that program prints into the box.
+2. **Give each person a link.** A link says who its holder is, so send it to that person
+   and to nobody else. It works until you take it back.
+
+What a person may do follows from the seat they hold in `roles.md`. Anyone with a link
+reads everything, says how a walk-through went, and reports an issue, which waits for you
+to take it up. Someone who holds a seat also answers the questions for that seat. An owner
+does everything that directs the work. What types commands into this computer is done only
+at this computer. Whatever is recorded bears the name of whoever recorded it.
+
+The models act on what an owner says and on what a seat's holder answers, and they work
+with a console on this computer. So give a seat, or an owner's link, only to someone you
+would let direct the work here.
+
+The second address is open while the page is, so leave its console window open for as long
+as people are to come in. [`REFERENCE.md`](REFERENCE.md#people-elsewhere) has the rest.
 
 ### Stopping the page
 

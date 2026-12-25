@@ -104,10 +104,21 @@ static class Scheduler
         foreach (var f in Directory.GetFiles(outDir, "*", SearchOption.AllDirectories).OrderBy(f => f))
         {
             var rel = Path.GetRelativePath(outDir, f).Replace('\\', '/');
+            string kept = Path.Combine(callDir, "out", rel.Replace('/', Path.DirectorySeparatorChar));
+            // A picture or a recording left beside evidence is not text. Read as text and written again it no longer
+            // opens, which is how every picture of the first application with a screen was lost. Its bytes are kept as
+            // they are, and the reply says only where.
+            if (rel.StartsWith("evidence/", StringComparison.Ordinal) && !T.IsText(f))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
+                File.Copy(f, kept, true);
+                sb.Append($"=== FILE: {rel} ===\n{T.KeptAsWritten}out/{rel}\n=== END FILE ===\n");
+                continue;
+            }
             // A program the tool started may still hold a file for a moment after the tool has ended.
             string text = T.ReadTextWhenFree(f);
             sb.Append($"=== FILE: {rel} ===\n{text.TrimEnd()}\n=== END FILE ===\n");
-            T.WriteText(Path.Combine(callDir, "out", rel.Replace('/', Path.DirectorySeparatorChar)), text);
+            T.WriteText(kept, text);
         }
         try { Directory.Delete(outDir, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         return sb.ToString();

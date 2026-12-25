@@ -185,5 +185,31 @@ static partial class SelfCheck
               && after63.IndexOf("<h2>Looked at</h2>", StringComparison.Ordinal) is > 0 and var mine63 && after63.IndexOf("href=\"/looks/tree\"", StringComparison.Ordinal) > mine63,
             "what a model in the looks seat said is a verdict marked as its own: the version it picks is chosen, a piece with no parts is built again once and its builder is given the words, " +
             "a second time and a piece made of others are left to the owner, and the owner's own verdict stands above it");
+
+        // 64. A picture a role leaves beside its evidence is stored byte for byte. Read as text and written again it would
+        // no longer open. A log stays text, also one that says by its first bytes that it is UTF-16.
+        byte[] picture = { 0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0xFF, 0xC3, 0x28, (byte)'N', (byte)'E', (byte)'W', (byte)'-', (byte)'1', 0x0A };
+        string left = Path.Combine(tmp, "left-out"), leftCall = D().NewCallDir("comparer", "tree/stage/marks", "s-opus");
+        void Left(string file, byte[] bytes)
+        {
+            string at = Path.Combine(left, file.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(at)!);
+            File.WriteAllBytes(at, bytes);
+        }
+        Left("evidence/NEW-1/evidence.md", System.Text.Encoding.UTF8.GetBytes("Ran the only version. It is NEW-1.\r\n"));
+        Left("evidence/NEW-1/marks-v3.png", picture);
+        Left("evidence/NEW-1/drop-v3.frames/1.png", picture);
+        Left("evidence/NEW-1/drop-v3.frames/frames.md", System.Text.Encoding.UTF8.GetBytes("SHOWS: A mark drops.\nEVERY: 50 ms\n"));
+        Left("evidence/NEW-1/run.log", System.Text.Encoding.Unicode.GetPreamble().Concat(System.Text.Encoding.Unicode.GetBytes("it ran\r\n")).ToArray());
+        string blocks = Scheduler.TakeOut(left, leftCall);
+        string stored = Roles.Apply(D(), new Job("comparer", "tree/stage/marks", "s-opus"),
+            blocks + "EVIDENCE: NEW-1\nINPUTS: 0 real, 1 generated\nDIFFERENCE: NONE\nFORWARD: stage/marks/v3\nPOINTS: NONE\n", leftCall);
+        string into = Directory.GetDirectories(D().Rel("evidence")).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).Last()!;
+        byte[] Stored(string file) => File.Exists(D().Rel($"evidence/{into}/{file}")) ? File.ReadAllBytes(D().Rel($"evidence/{into}/{file}")) : Array.Empty<byte>();
+        Check(stored.StartsWith("ok") && blocks.Contains("=== FILE: evidence/NEW-1/marks-v3.png ===\nKEPT AS WRITTEN: out/evidence/NEW-1/marks-v3.png\n=== END FILE ===") && !blocks.Contains("PNG")
+              && Stored("marks-v3.png").SequenceEqual(picture) && Stored("drop-v3.frames/1.png").SequenceEqual(picture) && File.ReadAllBytes(Path.Combine(leftCall, "out", "evidence", "NEW-1", "marks-v3.png")).SequenceEqual(picture)
+              && Text($"evidence/{into}/evidence.md") == $"Ran the only version. It is {into}.\n" && Text($"evidence/{into}/run.log") == "it ran\n" && Text($"evidence/{into}/drop-v3.frames/frames.md").StartsWith("SHOWS: A mark drops.")
+              && !Directory.Exists(left) && T.KeptAt("KEPT AS WRITTEN: out/../reply.md", leftCall) == null && T.KeptAt("KEPT AS WRITTEN: out/evidence/NEW-1/none.png", leftCall) == null,
+            "a picture or a recording a role leaves beside its evidence is stored byte for byte, in the evidence and in the call's folder, and what is text beside it is stored as text");
     }
 }

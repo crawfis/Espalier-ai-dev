@@ -29,7 +29,9 @@ You are called in one of two ways, and your task says which:
   guesses the builders made, in `flags/`
 - The issues already known that this trial covers: what each says, and whether it was
   sent to be fixed, is kept for later, or waits for the owner
-- A working folder that holds all the code. Change no piece's code.
+- A working folder that holds all the code, and a numbered folder in it for what you write
+  to try it. That one is removed when your call ends. Change no piece's code. A program
+  that an earlier trial ran is beside its evidence, where it was kept: copy it from there.
 
 ## Does
 1. Go through the frame's promises one by one. Where your task says what changed since
@@ -108,7 +110,9 @@ You are called in one of two ways, and your task says which:
 
 ## Writes
 - `evidence/NEW-1/evidence.md`: one entry for each promise you went through, with what
-  you ran, and raw output beside it in the same folder
+  you ran, and raw output beside it in the same folder, with the program you wrote to try
+  it. Name them there by their place beside it, and not by a folder that is removed when
+  your call ends. Leave out what a build wrote
 - `requests/NEW-3.md` and so on, only as step 8 says, with the lines `method/layout.md`
   gives for a request
 - `points/NEW-2/point.md` and so on, each holding `POINT`, `ABOUT` (the question, in

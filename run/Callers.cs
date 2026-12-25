@@ -51,10 +51,10 @@ static class Callers
         var reply = Script?.Invoke(job, prep.Message) ?? "";
         if (!prep.Tools) return new CallResult(0, 0, reply, "scripted");
         // A scripted model that has tools behaves as a real one should: it leaves its files under
-        // _out/ in its working folder, and replies with its labeled lines only.
+        // the _out/ folder its task names, and replies with its labeled lines only.
         if (job.Role == "builder") File.WriteAllText(Path.Combine(prep.Cwd, "Piece.cs"), "// scripted\n");
         var (files, lines) = T.SplitReply(reply);
-        foreach (var f in files) T.WriteText(Path.Combine(prep.Cwd, "_out", f.Path.Replace('/', Path.DirectorySeparatorChar)), f.Content);
+        foreach (var f in files) T.WriteText(Path.Combine(prep.Out, f.Path.Replace('/', Path.DirectorySeparatorChar)), f.Content);
         return new CallResult(0, 0, lines, "scripted");
     }
 
@@ -468,7 +468,11 @@ static class Callers
         foreach (var arg in args) psi.ArgumentList.Add(arg);
         foreach (var k in a.Machine.List("STRIP", DefaultStrip)) psi.Environment.Remove(k);
         foreach (var (k, v) in env ?? new()) psi.Environment[k] = v;
-        File.WriteAllText(Path.Combine(Path.GetDirectoryName(outFile)!, "command.txt"),
+        // What the tool, and everything it starts, puts in the temporary folder goes in one of the call's own.
+        string callDir = Path.GetDirectoryName(outFile)!, temp = Scratch.Temp(a, callDir), command = Path.Combine(callDir, "command.txt");
+        Directory.CreateDirectory(temp);
+        foreach (var k in new[] { "TMP", "TEMP", "TMPDIR" }) psi.Environment[k] = temp;
+        File.WriteAllText(command,
             exe + " " + string.Join(" ", args.Select(x => x.Contains(' ') ? $"\"{x}\"" : x)) + $"\n(working folder: {cwd})\n");
 
         var sw = Stopwatch.StartNew();
@@ -482,6 +486,7 @@ static class Callers
         }
         using (p)
         {
+            Leftovers.Note(command, p);
             // Opened so that the log can be read while the call is still running.
             await using var fo = new FileStream(outFile, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
             await using var fe = new FileStream(errFile, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);

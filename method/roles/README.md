@@ -8,7 +8,7 @@ orchestration makes it:
    the folder to work in, and where to write. For a model that can only read and reply,
    it holds those files in full. `espalier begin <role> <target>` writes both into
    the call's folder as `role.md` and `task.md`.
-3. The role's files, left under `_out/` in its working folder, are moved into place, and
+3. The role's files, left under the `_out/` folder its task names, are moved into place, and
    the labeled lines of its reply are copied into the state. `espalier apply` does this
    for a call that something other than the scheduler did.
 

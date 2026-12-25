@@ -11,8 +11,11 @@ static partial class SelfCheck
 {
     public static async Task<int> Run(string root)
     {
+        // The state each check makes is kept, to look at on the page. Those of days before are not.
+        Scratch.OldTries();
         // Three folders, as in real use: a copy of Espalier, a platform with its pack, and the application.
         var tmp = Path.Combine(Path.GetTempPath(), "espalier-selfcheck-" + Guid.NewGuid().ToString("N")[..8]);
+        Scratch.TempRoot = Path.Combine(tmp, "temp");
         var espalier = Path.Combine(tmp, "espalier");
         CopyDir(Path.Combine(root, "method"), Path.Combine(espalier, "method"));
         T.Write(Path.Combine(espalier, "machine.md"), new[]
@@ -3411,6 +3414,8 @@ static partial class SelfCheck
         LookedAt(tmp, espalier, Check);
         // 65 to 70 are in SelfCheck.Elsewhere.cs.
         await Elsewhere(tmp, espalier, Check);
+        // 71 to 75 are in SelfCheck.Scratch.cs.
+        await Cleaned(tmp, espalier, Check);
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

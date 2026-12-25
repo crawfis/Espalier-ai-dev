@@ -90,7 +90,7 @@ issues/         what was found wrong with what was built, weighed, and what is d
 requests/       change requests to the platform
 requests.md     generated: every open request in full, to hand to whoever changes the platform
 evidence/       comparisons, round trips and runs
-calls/          the record of every role call: task, reply, logs, result, scratch
+calls/          the record of every role call: task, reply, logs, result. Its working folder is there only while it runs
 ledger.md       one line per role call and per owner action
 board.md        generated: what is waiting on whom
 run.md          while a persistent run goes: what it is doing, and what it waits on

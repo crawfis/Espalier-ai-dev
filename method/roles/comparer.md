@@ -10,7 +10,8 @@ need only do what the spec OFFERS. They are free to differ in what it LEAVES OPE
 - `rubric.md`, where there is one: how the owner wants the application to look and feel
 - The piece's `spec.md`, and any different spec written for the same piece
 - Each version: what built it, where its code is, what it assumed
-- A working folder that holds the versions' code
+- A working folder that holds the versions' code, and a numbered folder in it for what you
+  write to run them. That one is removed when your call ends
 
 ## Does
 1. Run every version on the same inputs, twice, and report any version that does not
@@ -64,7 +65,9 @@ first in FORWARD the one the evidence favors. Where nothing in the evidence sepa
 two that go forward, say so in the evidence.
 
 ## Writes
-- `evidence/NEW-1/evidence.md`, with raw output beside it in the same folder
+- `evidence/NEW-1/evidence.md`, with raw output beside it in the same folder, and the
+  program you ran with its input. Name them there by their place beside it, and not by a
+  folder that is removed when your call ends. Leave out what a build wrote
 - `points/NEW-2/point.md` and so on for each difference of the third kind. Each holds
   `POINT`, `ABOUT` (the question, in plain words), `LEVEL` and `PROPOSED`, then the
   choices as lettered lines. A point you mark `LEVEL: detail` is built on as you

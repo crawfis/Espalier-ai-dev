@@ -955,3 +955,47 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      notice still goes where the `NOTIFY` line sends it, to the owner alone: the line is one
      command on the owner's computer. With a seat held by someone else, "waits for you" was
      no longer true of everything it was said of.
+199. What a role call makes on the way to its result is removed when the call ends. On
+     2026-12-25 the first web application filled the disk of the computer it was built on.
+     About 113 GB had gathered, most of it in one day: some 72 GB were the profiles of 1,250
+     browsers that roles had opened to look at a page, 35 to 70 MB each time, and 41 GB were
+     what builds write. A third of it was in the application's folder, under `compare/`,
+     `examine/` and the calls' working folders, which nothing ever emptied. The rest was in
+     the computer's temporary folder, among what every other program keeps there, where
+     nothing could tell afterwards what had been a role's. Calls then failed with "not
+     enough space on the disk", each counted as a try, and the run ended. So each call now
+     has a temporary folder of its own, which `TMP`, `TEMP` and `TMPDIR` name for all that
+     it runs, and a numbered folder to try code in. A name that only one call has is what
+     makes it safe to remove. The roles are told as well, because Git Bash gives `/tmp` its
+     own meaning whatever those three say. Nothing is kept for a call that failed: its logs,
+     its reply and the files it wrote are with its record, and a new try starts anew.
+     Evidence had named programs in folders that are removed now, so the comparer and the
+     examiner put the program they ran beside it. Two calls that both fetch a package for
+     the first time may now get in each other's way, where the tool that fetches keeps its
+     locks in the temporary folder. That has not been seen.
+200. What a call started and left running is ended with it, and so is the call's own tool
+     where the run that waited for it is gone. Three calls went on for up to twenty minutes
+     after the run above had ended, with nobody to take their replies, and one was at work
+     in the same folder as the call that had been started in its place. Web servers and
+     browsers held folders open, which kept them from being removed. A program counts as the
+     call's where the tool started it itself, or where it names one of the call's folders,
+     began during the call, and has nothing older above it that still runs. The last part
+     leaves alone an editor that a person opened on such a folder. Ending all that a call
+     had started was looked at and not done: on some platforms the first build starts a
+     server that the builds of every other call then use, and ending it would break them.
+     For the same reason a program found by the folder it names is ended by itself, and only
+     the tool and what the tool started directly go with all that is under them, as at a time
+     limit. So a program that names no folder of its call and was started by another that has
+     ended is not found. What it holds is removed once it ends. Tried on Windows with a web
+     server, a browser and a built program left running: all of them ended and the folders
+     were gone in 4 seconds, while a run in another application had browsers of its own open,
+     which were left. The list of programs that other systems give is read, and has not been
+     tried there.
+201. A self-check keeps the state it made, to be looked at on the page, and removes what
+     self-checks of more than a day ago left. There were 359 of them.
+202. A comparer and an examiner leave their results in the folder that has the call's number.
+     Before, every examiner left them in one place, `code/_out/`, and several systems are
+     tried at the same time. In the first web application 5 of 109 trials took files that
+     another one had written, and the evidence of one trial was the whole report on another
+     system: `board-games` stood as tried with no faults, on the report on `speed-game`.
+     Nothing had shown it, since each had an evidence file and a FAULT line.

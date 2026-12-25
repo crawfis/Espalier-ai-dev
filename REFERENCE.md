@@ -42,10 +42,25 @@ own changes after that, as with a new model's name, every command says so. The v
 `espalier computer` shows what was found. With `--save` it keeps the seats it suggests, or
 the ones you saved before, and with `--try` it first sends each model one line.
 
-Scratch stays with the application. Each role call works in a folder of its own,
-`.espalier\calls\<call>\work\`, which git ignores. A builder works in the folder of the
-version it is building, under `code\`. A build you try is copied to a folder beside
-`code\`, such as `code-try-v3\`, which git ignores too. The copy before it is removed.
+What a role call makes on the way to its result is removed when the call ends:
+
+- its temporary folder, `espalier\<application>-<call>\` in this computer's own temporary
+  folder. `TMP`, `TEMP` and `TMPDIR` name it for everything the call runs
+- its working folder, `.espalier\calls\<call>\work\`
+- the folder a comparer or an examiner tries the code in, `compare\<call>\` beside a
+  piece's versions or `examine\<call>\` under `code\`
+- the programs it started and left running, such as a web server or a browser. A build
+  server that other calls use as well is left, and ends by itself
+
+The call's record stays: its task, reply, logs, and the files it wrote for its role. What
+could not be removed, because a program held it, goes when a later call ends or the next
+run starts. A run that starts also empties `examine\` and every `compare\` of what calls
+that have ended left there, so keep nothing of your own in those. In an application from
+before Espalier did this, the first run can take some minutes over it.
+
+A builder works in the folder of the version it is building, under `code\`. A build you
+try is copied to a folder beside `code\`, such as `code-try-v3\`, which git ignores. The
+copy before it is removed.
 
 ## Who holds each seat: roles.md and owner.md
 

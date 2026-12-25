@@ -28,7 +28,7 @@ where to write.
 9. Work with files when you have file tools. Read the files your task lists, and
    anything else in the application's state or the pack that you need. Search a long
    file for what you need; do not read it whole. Write each file your role names under
-   `_out/` in your working folder, at its own path: `_out/frame.md`,
+   the `_out/` folder your task names, at its own path: `_out/frame.md`,
    `_out/tree/<system>/spec.md`, `_out/pack/vocabulary.md`. A path is relative to the
    application's folder, and `pack/` means its pack. Espalier moves the files into
    place when you finish, so never write into the state or the pack yourself. Your reply

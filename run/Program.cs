@@ -373,10 +373,12 @@ static class Program
                 var replyFile = Path.Combine(callDir, "reply.md");
                 if (!File.Exists(replyFile)) throw new EspalierError($"Write your reply to {replyFile} first.");
                 var reply = T.ReadText(replyFile);
-                var outDir = Path.Combine(T.Get(c, "WORK") ?? "", "_out");
+                string outDir;
+                using (a.Lock()) outDir = Scratch.Out(a, job.Role, job.Target, callDir, T.Get(c, "WORK") ?? "");
                 if (job.Role != "repair" && (T.Get(c, "WORK") ?? "").Length > 0 && Directory.Exists(outDir)) reply = Scheduler.TakeOut(outDir, callDir) + reply;
                 double took = DateTimeOffset.TryParse(T.Get(c, "STARTED"), out var t0) ? (DateTimeOffset.Now - t0).TotalSeconds : 0;
                 Console.WriteLine(Scheduler.Finish(a, job, callDir, new CallResult(0, took, reply, "handed in")));
+                Scratch.Clear(a, callDir);
                 return 0;
             }
 

@@ -4,7 +4,11 @@ using System.Text.RegularExpressions;
 namespace Espalier;
 
 /// <summary>What a role call is given: its message, where it works, and what it may reach.</summary>
-record Prepared(string Message, string Cwd, List<string> AddDirs, List<string> Protect, bool Tools, bool OwnRules);
+record Prepared(string Message, string Cwd, List<string> AddDirs, List<string> Protect, bool Tools, bool OwnRules)
+{
+    /// <summary>Where the files its role writes are left, to be taken up when it ends.</summary>
+    public string Out { get; init; } = Path.Combine(Cwd, "_out");
+}
 
 /// <summary>
 /// The two halves of a role call that do not depend on which model runs it: putting the
@@ -678,7 +682,7 @@ static class Roles
             {
                 var n = Need();
                 cwd = Path.GetDirectoryName(n.CodeDir("v1"))!;
-                work = "It holds each version's code. Put what you write to run the comparison under compare/ here.";
+                work = $"It holds each version's code. Put what you write to run the comparison under compare/{Scratch.Number(callDir)}/ here.";
                 Reach();
                 GivePack("pack.md", "how an application on the platform is written, built and run");
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit);
@@ -746,8 +750,7 @@ static class Roles
                 bool whole = tried.Key == "tree";
                 if (!whole && !Flow.IsSystem(tried)) throw new EspalierError($"{tried.Piece} is not a system. The examiner tries the whole application (tree) or one system.");
                 cwd = a.Code;
-                work = whole ? "It holds the code of every piece. Put what you write to try the application under examine/ here."
-                    : $"It holds the code of every piece. Put what you write to try the system under examine/{tried.Piece}/ here.";
+                work = $"It holds the code of every piece. Put what you write to try the {(whole ? "application" : "system")} under examine/{Scratch.Number(callDir)}/ here.";
                 Reach();
                 if (!whole)
                     head.Add($"ONE SYSTEM: you are trying {tried.Piece} on its own, apart from what is built on it. Use it through its code, from a program of your own that prints what it did. " +
@@ -890,6 +893,12 @@ static class Roles
         if (files)
         {
             text.Append($"WORKING FOLDER: {Slash(cwd)}. {work}\n");
+            text.Append($"TEMPORARY FOLDER: {Slash(Scratch.Temp(a, callDir))}. It is this call's own. Where TMP, TEMP and TMPDIR do not name it in your shell, set them to it. Give a browser its profile there, " +
+                        "and write nothing to /tmp, which is another folder, or anywhere else outside your working folder.\n" +
+                        $"REMOVED WHEN YOUR CALL ENDS: the temporary folder{(job.Role is "comparer" or "examiner" ? $", {(job.Role == "comparer" ? "compare" : "examine")}/{Scratch.Number(callDir)}/" : cwd == Path.Combine(callDir, "work") ? ", the working folder" : "")} " +
+                        "and any program you started and left running. " + (job.Role is "comparer" or "examiner"
+                            ? "Put what your evidence rests on beside it under _out/: the program you wrote, its input and its output, and not what a build wrote.\n"
+                            : "What is to be kept goes where your role writes its files.\n"));
             text.Append($"APPLICATION STATE (read only): {Slash(a.Dir)}\n");
             if (Directory.Exists(a.PackDir)) text.Append($"PACK (read only): {Slash(a.PackDir)}\n");
             if (toRead.Count > 0)
@@ -913,7 +922,7 @@ static class Roles
                 "binder" => "_out/tree/<system>/<piece>/binding.md, the spec beside it if a line of it changes, _out/requests/NEW-1.md, _out/points/NEW-2/point.md",
                 _ => "_out/frame.md, _out/tree/<system>/spec.md, _out/points/NEW-1/point.md, _out/pack/vocabulary.md",
             };
-            text.Append($"WRITE the files your role names under {Slash(Path.Combine(cwd, "_out"))}/ , each at its own path. For example:\n" +
+            text.Append($"WRITE the files your role names under {Slash(Scratch.Out(a, job.Role, job.Target, callDir, cwd))}/ , each at its own path. For example:\n" +
                         $"{examples}.\n" +
                         "They are moved into place when you finish. Do not write into the application state or the pack.\n" +
                         "Your reply is then only the labeled lines your role lists.\n");
@@ -921,7 +930,7 @@ static class Roles
         else if (!files)
             text.Append("Everything you are given is above, in full. Put each file your role writes in your reply as a FILE block.\n");
 
-        return new Prepared(text.ToString(), cwd, add.Distinct().ToList(), protect.Distinct().ToList(), files, ownRules);
+        return new Prepared(text.ToString(), cwd, add.Distinct().ToList(), protect.Distinct().ToList(), files, ownRules) { Out = Scratch.Out(a, job.Role, job.Target, callDir, cwd) };
     }
 
     /// <summary>

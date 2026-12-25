@@ -34,6 +34,42 @@ static class T
         }
     }
 
+    static readonly UTF8Encoding Strict = new(false, true);
+
+    /// <summary>
+    /// Whether a file can be read as text and written again without loss: it is UTF-8, or says by its first bytes that
+    /// it is UTF-16. A picture or a recording is not, and neither is anything that holds a zero byte.
+    /// </summary>
+    public static bool IsText(string path)
+    {
+        var until = DateTime.UtcNow + HeldFor;
+        while (true)
+        {
+            try
+            {
+                var raw = File.ReadAllBytes(path);
+                if (raw.Length >= 2 && ((raw[0] == 0xFF && raw[1] == 0xFE) || (raw[0] == 0xFE && raw[1] == 0xFF))) return true;
+                if (Array.IndexOf(raw, (byte)0) >= 0) return false;
+                try { Strict.GetString(raw); return true; } catch (DecoderFallbackException) { return false; }
+            }
+            catch (IOException) when (DateTime.UtcNow < until) { Thread.Sleep(250); }
+        }
+    }
+
+    /// <summary>What stands in a reply for a file that is not text: where in the call's folder its bytes are kept.</summary>
+    public const string KeptAsWritten = "KEPT AS WRITTEN: ";
+
+    /// <summary>The file in a call's folder that a FILE block stands for, where the block holds no text of its own.</summary>
+    public static string? KeptAt(string content, string callDir)
+    {
+        string line = content.Trim();
+        if (!line.StartsWith(KeptAsWritten, StringComparison.Ordinal) || line.Contains('\n')) return null;
+        string rel = line[KeptAsWritten.Length..].Trim();
+        if (!rel.StartsWith("out/", StringComparison.Ordinal) || rel.Split('/').Contains("..")) return null;
+        string file = Path.Combine(callDir, rel.Replace('/', Path.DirectorySeparatorChar));
+        return File.Exists(file) ? file : null;
+    }
+
     public static void Write(string path, IEnumerable<string> lines) => WriteText(path, string.Join("\n", lines));
 
     public static void WriteText(string path, string text)

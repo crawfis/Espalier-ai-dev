@@ -3390,7 +3390,7 @@ static partial class SelfCheck
         await Paused(tmp, espalier, Check);
         // 53 to 57 are in SelfCheck.Computer.cs.
         await OnThisComputer(tmp, Check);
-        // 58 to 63 are in SelfCheck.Looks.cs.
+        // 58 to 64 are in SelfCheck.Looks.cs.
         LookedAt(tmp, espalier, Check);
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");

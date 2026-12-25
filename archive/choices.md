@@ -868,3 +868,13 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      Once is the stand-in's limit for building a piece again, taken over here so that a
      model's taste cannot keep a piece going round. It does not raise issues: what it says
      of the whole application changes nothing by itself.
+194. A file a role leaves beside its evidence that is not text is stored byte for byte. The
+     program took up everything a role left as text: it read each file, put it in the
+     reply, and wrote it again. A picture read that way no longer opens, and it cannot be
+     put right afterwards. The first application with a screen showed it: every one of its
+     828 stored pictures and recordings was damaged, the owner's page showed none of them,
+     and the model in the looks seat judged four pieces without seeing them and went
+     looking for the originals in the working folders for the rest. Now the bytes are kept
+     in the call's folder under `out/`, and the reply holds a line that says where. This
+     is done only under `evidence/`, and only for a file that is not UTF-8 or holds a zero
+     byte: a state file is always text, and a log that is UTF-16 is still read as text.

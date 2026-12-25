@@ -1292,7 +1292,8 @@ static class Roles
         // it means the first thing that was given the number.
         string Real(string s, string kind = "") => Regex.Replace(s, @"\bNEW-\d+\b",
             m => ids.TryGetValue(kind + m.Value, out var own) ? own : firstId.TryGetValue(m.Value, out var id) ? id : m.Value);
-        files = files.Select(f => new FileBlock(Real(f.Path, Kind(f.Path)), Real(f.Content, Kind(f.Path)))).ToList();
+        // A block that stands for a file kept as it was written names where, and that is no number to change.
+        files = files.Select(f => new FileBlock(Real(f.Path, Kind(f.Path)), T.KeptAt(f.Content, callDir) != null ? f.Content : Real(f.Content, Kind(f.Path)))).ToList();
         rest = Real(rest);
         var created = ids.Values.ToHashSet();
 
@@ -1352,7 +1353,12 @@ static class Roles
             // So is how often each piece it uses has sent it back.
             var specWas = f.Path.EndsWith("/spec.md") && File.Exists(dest) ? T.Read(dest) : null;
             string? revised = specWas == null ? null : T.Get(specWas, "REVISED");
-            T.WriteText(dest, f.Content);
+            if (T.KeptAt(f.Content, callDir) is { } bytes)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                File.Copy(bytes, dest, true);
+            }
+            else T.WriteText(dest, f.Content);
             written.Add(f.Path);
 
             // What Espalier, not the role, decides about a new file.

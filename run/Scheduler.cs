@@ -81,9 +81,9 @@ static class Scheduler
         {
             var result = await Callers.Run(a, job, m, prep, Path.Combine(callDir, "role.md"), callDir, ct);
 
-            // A role with file tools may leave state files under _out/ in its working folder instead of
+            // A role with file tools may leave state files under the _out/ its task names instead of
             // putting them in its reply. They are taken up as if they had been in the reply.
-            var outDir = Path.Combine(prep.Cwd, "_out");
+            var outDir = prep.Out;
             if (prep.Tools && !prep.OwnRules && Directory.Exists(outDir))
             {
                 var blocks = TakeOut(outDir, callDir);
@@ -95,6 +95,8 @@ static class Scheduler
         // In the first persistent run on a model, a file an examiner left was held by another program when it was taken
         // up. The record stayed as running, and the piece it read was not written in place for the rest of the run.
         catch (Exception e) when (e is not CallBroke) { throw Broke(a, job, callDir, clock.Elapsed.TotalSeconds, e, ct.IsCancellationRequested); }
+        // Its reply and its files are with its record by now. What it made on the way there goes, however it ended.
+        finally { Scratch.Clear(a, callDir); }
     }
 
     /// <summary>Takes the files a role left under _out/ and returns them as FILE blocks. The folder is emptied into the call folder.</summary>
@@ -156,7 +158,8 @@ static class Scheduler
     /// was cut off: the page was closed, or the console was. Such a call is ready again, and is not
     /// counted against its two tries. A call opened for someone else to do and hand in is left alone.
     /// </summary>
-    public static int MarkStopped(App a)
+    /// <param name="cut">Given the folder of each call that was marked.</param>
+    public static int MarkStopped(App a, List<string>? cut = null)
     {
         var dir = a.Rel("calls");
         if (!Directory.Exists(dir)) return 0;
@@ -173,6 +176,7 @@ static class Scheduler
             if (LaunchedBy(note) is { } pid && pid != Environment.ProcessId && Alive(pid)) continue;
             T.Set(l, "RESULT", "stopped: the run that started it ended before it finished");
             T.Write(file, l);
+            cut?.Add(d);
             n++;
         }
         return n;
@@ -276,10 +280,14 @@ static class Scheduler
         if (!dry && heedStop && File.Exists(a.Rel(StopFile))) File.Delete(a.Rel(StopFile));
         if (keep != null) File.Delete(a.Rel(Persistent.PauseFile));
         var asked = only;
+        var cutOff = new List<string>();
         if (!dry)
             using (a.Lock())
-                if (MarkStopped(a) is > 0 and var cut)
+                if (MarkStopped(a, cutOff) is > 0 and var cut)
                     log.WriteLine($"  note    {(cut == 1 ? "1 call was" : cut + " calls were")} cut off when an earlier run ended. {(cut == 1 ? "It is" : "They are")} marked as stopped, and what {(cut == 1 ? "it was" : "they were")} doing is ready again.");
+        // The tool of a call that was cut off may still be going, with nobody to take its reply, in folders the same call is about to use again.
+        foreach (string d in cutOff) Scratch.Clear(a, d);
+        if (!dry && Scratch.Sweep(a, () => log.WriteLine("  note    Removing what calls that have ended left behind. The first time, this can take some minutes.")) is > 0 and var left) log.WriteLine($"  note    Removed: {left} {(left == 1 ? "folder or file" : "folders and files")}.");
         if (under != null && under is not ("app" or "pack") && !under.StartsWith("tree")) under = "tree/" + under;
         static bool OfPack(Job j) => j.Target == "pack" || j.Target.StartsWith("pack/");
         bool InScope(Job j) => under == null

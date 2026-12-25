@@ -421,3 +421,13 @@ After the owner asked for the page to be used from elsewhere and by several peop
     from before has one for each walk-through, and is read as it is. Who is let in from
     elsewhere is kept on the owner's computer, beside the list of their applications, and
     not under `.espalier`. Nothing else changed.
+
+After the first web application filled the disk, on 2026-12-25.
+
+91. `calls/<call>/work/` is there only while the call runs. What a comparer and an examiner
+    write to try code is in `compare/<call number>/` and `examine/<call number>/` under
+    `code/`, and is removed with it. Their `_out/` is in there too, and no longer beside the
+    versions or in `code/`. What lies in those places from before is removed when a run
+    starts. The last line of a call's `command.txt` says which process the tool
+    was and when it began. Nothing else changed, and an application from before is read as
+    it is.

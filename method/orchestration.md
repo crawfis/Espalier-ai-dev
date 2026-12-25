@@ -33,15 +33,22 @@ Every call has a folder under `calls/`, and everything passes through files in i
    role does not go looking for the form of what it writes. The role opens them itself and
    may read anything else in the state and the pack. Only short things worked out for this
    call are written into the task: the rules in force, and what to write.
-2. **The work.** The role writes its files under `_out/` in its working folder, at the
-   paths its role names. It never writes into the state, and never chooses an id: it
-   writes `NEW-1` where an id would go. Its reply is only its labeled lines.
+2. **The work.** The role writes its files under the `_out/` folder its task names, at
+   the paths its role names. That is in its working folder, and for a comparer or an
+   examiner in its numbered folder, since others work beside it. It never writes into
+   the state, and never chooses an id: it writes `NEW-1` where an id would go. Its reply
+   is only its labeled lines.
 3. **The state.** `espalier apply --call <folder>` gives the real ids, moves each
    file the role is allowed to write into place, sets every STATE line, and adds a line
    to the ledger. A file the role may not write stays in the call folder, unused.
 
-The scheduler does all three for each call. A Project's thread runs the two commands,
-and a subagent does step 2.
+4. **What is left over.** The call's temporary folder, its working folder under `calls/`,
+   the numbered folder a comparer or an examiner tried the code in, and the programs it
+   left running all go, however the call ended. A run that starts does the same for calls
+   that were cut off.
+
+The scheduler does all four for each call. A Project's thread runs the two commands,
+of which the second does the last two steps, and a subagent does step 2.
 
 A model with no file tools cannot work this way. Its task holds the files in full, and
 its reply holds the files it writes, as blocks. The three roles that read one point and
@@ -360,6 +367,7 @@ changing it, and add a new one there with its reason.
 | Subject | Choices |
 |---|---|
 | What a role call is, what it may write, tries, broken calls | 1, 6, 9-12, 22, 45, 50, 56, 67-70, 81, 97, 112, 159, 167 |
+| What a call leaves behind, and what is removed | 199-202 |
 | Tools, models, limits, effort, local models | 68, 71, 80, 85, 86, 88, 101, 122, 123, 164, 184, 188, 191 |
 | The platform, its pack and requests to it | 8, 13-19, 49, 51, 61, 63-65, 77, 126, 161, 168, 182, 183 |
 | The frame, what is asked, changing course | 20, 21, 28, 29, 32, 40-43, 47, 93, 95, 138 |
@@ -367,7 +375,7 @@ changing it, and add a new one there with its reason.
 | The stand-in, and what still reaches the owner | 132-137, 139-145, 160, 193 |
 | Architecture and outfit | 57-60, 62, 73-76, 82-84, 87, 89, 91, 92, 94, 102, 119 |
 | Specs, order of building, mending, versions, `src` | 7, 52-55, 66, 78, 79, 98-100, 103, 110, 120, 127-129, 131, 154, 157, 162, 192 |
-| Trying, issues and triage | 72, 90, 104-106, 108, 109, 114, 121, 155, 165, 189, 192, 193, 194, 197 |
+| Trying, issues and triage | 72, 90, 104-106, 108, 109, 114, 121, 155, 165, 189, 192, 193, 194, 197, 202 |
 | How fast, how big, how many | 115-118, 163, 166 |
 | Keeping, publishing, git | 107, 130, 156, 158, 175, 177, 181 |
 | Runs that go on by themselves | 25, 44, 111, 146-150, 153, 176, 178, 179, 190 |

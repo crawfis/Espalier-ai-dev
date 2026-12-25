@@ -343,6 +343,7 @@ static class Computer
     /// <summary>Sends each model one line, as a role call is made, and tells of each as it answers. Every model that is not on this computer itself is tried at once.</summary>
     public static async Task Try(string root, IReadOnlyCollection<Model> models, CancellationToken ct, Action<Model, Tried> each, Action<string>? note = null)
     {
+        Scratch.OldTries();
         string tmp = Path.Combine(Path.GetTempPath(), "espalier-models-" + Guid.NewGuid().ToString("N")[..8]);
         async Task One(Model m)
         {
@@ -371,6 +372,7 @@ static class Computer
                 finally
                 {
                     if (server is { HasExited: false }) try { server.Kill(true); } catch (InvalidOperationException) { }
+                    Scratch.Clear(a, callDir);
                 }
             }
             catch (Exception e) when (e is EspalierError or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or OperationCanceledException)

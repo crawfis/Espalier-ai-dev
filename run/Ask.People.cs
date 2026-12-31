@@ -19,6 +19,7 @@ static partial class Ask
             {
                 "platform-maintainer" => "decides requests to the platform",
                 Looks.Seat => "says how each piece looks",
+                Design.Seat => "answers the questions about how it looks, and writes or changes the design",
                 _ => $"answers the questions for the {SeatName(seat)}",
             });
         string own = does.Count > 0 ? char.ToUpperInvariant(does[0][0]) + string.Join(", ", does)[1..] + ". Also reads" : "Reads";
@@ -78,7 +79,7 @@ static partial class Ask
 
         sb.Append("<section class=\"focus wide\">\n<h2>What each may do from elsewhere</h2>\n<ul>\n" +
                   "<li><b>Anyone with a link</b> reads all of this application's page: the questions and answers, the pieces, what the models were sent and what they replied. They say how a walk-through went, and report an issue. What they report waits for an owner, and no model is given it until an owner takes it up.</li>\n" +
-                  "<li><b>Someone who holds a seat</b> also answers the questions that are for that seat, and their answers are built on as yours are. The platform's maintainer decides requests to the platform. Whoever holds the looks seat says how a piece looks.</li>\n" +
+                  "<li><b>Someone who holds a seat</b> also answers the questions that are for that seat, and their answers are built on as yours are. The platform's maintainer decides requests to the platform. Whoever holds the looks seat says how a piece looks, and whoever holds the designer seat may change the design.</li>\n" +
                   "<li><b>An owner</b> does everything that directs the work: answers any question, decides issues and guesses, chooses versions, accepts a build, starts and pauses building, and starts a build to try.</li>\n" +
                   "<li><b>Only at this computer:</b> the command lines a build is started with, who holds the seats, who is let in, other applications, and this computer's models.</li>\n</ul>\n" +
                   "<p class=\"hint\">The models work with a console on this computer, and they act on what an owner says and on what a seat's holder answers. " +

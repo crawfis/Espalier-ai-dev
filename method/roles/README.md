@@ -34,7 +34,7 @@ what its reply holds.
 | comparer | run | Runs the versions on the same inputs and says which go forward |
 | examiner | run, and open a screen where it can | Tries a system, or the whole application, against the frame |
 | looks | open pictures | Gives a verdict on how a piece looks, in the owner's place. Only where a model was given the seat |
-| designer | open pictures | Writes what has to look the same on every screen, before anything is built, and reports what is weak on the whole screens of an assembled version, for the owner to take up or drop. Where several models hold the seat each writes a design, and one is chosen from what was built to each. Only where a model was given the seat |
+| designer | open pictures | Writes what has to look the same on every screen, before anything is built, and reports what is weak on the whole screens of an assembled version, for the owner to take up or drop. Answers a question about how something looks in the owner's place, where no person holds the seat. Where several models hold the seat each writes a design, and one is chosen from what was built to each. Only where a model was given the seat |
 | triage | read; none when the evidence is attached | Weighs what was found wrong |
 | follow-up | read the platform | Says which open requests a changed platform now meets |
 | repair | write in the platform, under its own rules | Changes the platform for a request. A person starts it |

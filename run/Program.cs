@@ -408,6 +408,9 @@ static class Program
         var node = role is "decomposer" or "binder" or "builder" or "comparer" or "examiner" or Looks.Seat or Design.Seat ? a.FindNode(target) : null;
         if (node != null) target = node.Key;
         if (role is "question-writer" or "pushback" or "answer-writer" or "repair") target = target.ToUpperInvariant();
+        // The designer is called on the application, on the assembled tree, or on a question that is for its seat.
+        bool asked = role == Design.Seat && Regex.IsMatch(target, @"^P\d{4}$", RegexOptions.IgnoreCase);
+        if (asked) target = target.ToUpperInvariant();
         // The stand-in answers a point, decides an issue, says what is done with a piece, or looks over what was decided (app).
         if (role == Flow.StandInName && target != "app")
             target = Regex.IsMatch(target, @"^[PI]\d{4}$", RegexOptions.IgnoreCase) ? target.ToUpperInvariant()
@@ -443,6 +446,7 @@ static class Program
                 Flow.StandInName when target == "app" => StandInWork.Look,
                 Flow.StandInName when target.StartsWith('P') && FindPoint(a, target).Last is { ByStandIn: true, Status: "sent back" } sentBack => $"a{sentBack.N}",
                 "triage" => Flow.IssueBatch(a.Issues().Where(i => i.State == "found").ToList()),
+                Design.Seat when asked => FindPoint(a, target).Last is { ByDesigner: true, Status: "sent back" } objected ? $"a{objected.N}" : Design.Answering,
                 Design.Seat => node?.Key == "tree" ? Design.Review : Design.Write,
                 Looks.Seat when target == "app" => Design.Choose,
                 _ => "",
@@ -457,6 +461,7 @@ static class Program
             "outfitter" => Flow.Outfitter(a)?.Name,
             "examiner" => Flow.Examiner(a)?.Name,
             Looks.Seat => (variant == Design.Choose ? Design.Judge(a) : Looks.Holder(a))?.Name,
+            Design.Seat when asked => (FindPoint(a, target).Last is { ByDesigner: true } mine ? Design.Gave(a, mine) : Design.Answerer(a))?.Name,
             Design.Seat => (variant == Design.Review ? Design.Looker(a) : Design.Writers(a).FirstOrDefault(m => !Design.HandedIn(a, m.Name)) ?? Design.Holder(a))?.Name,
             "triage" => Flow.Triage(a)?.Name,
             "architect" => Flow.Architect(a)?.Name,

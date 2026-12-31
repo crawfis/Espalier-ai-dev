@@ -455,7 +455,8 @@ DECIDED: <why> (<model>, <date>)              on a point the overseer decided
 DROPPED: <why> (<date>)                       on a dropped point
 SET ASIDE: <date>                             on a dropped point that was set aside at a change of course
 ASKED: <time>                                 kept by Espalier: when it began to wait for a person
-PUT TO OWNER: <why>                           on a point the stand-in answered that goes to the person all the same
+PUT TO OWNER: <why>                           on a point the stand-in or the designer answered that goes to the person all the same
+DESIGNER LEFT IT: <why>                       kept by Espalier: no model in the designer seat could answer it
 LOOKED OVER: <rule> <time>                    on a decided detail the stand-in has looked over, with a name for the rule it saw
 STATE: open | answered | dropped | closed
 ```
@@ -544,6 +545,11 @@ An answer the stand-in gave says so on its BY line, `BY: stand-in (claude-opus)`
 carries `FROM:` (where it came from: a point in the owner's record, the description, a
 tenet, or its own judgment), `SURE:` (high, medium or low) and `WHY:`. A `PUT TO OWNER` line
 on its point says that the owner is asked as well. The owner's own answer replaces it.
+
+An answer a model in the designer seat gave, to a point `FOR: designer` that no person
+holds the seat for, says so the same way, `BY: designer (claude-opus)`, with the same
+lines. Its `FROM:` is the owner's words, the design, a quality of the rubric, or its own
+judgment.
 
 An answer with `DEFERS: yes` left the
 choice open: what was proposed stands, it is `current` at once, and nobody pushes back

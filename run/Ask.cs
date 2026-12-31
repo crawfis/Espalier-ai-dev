@@ -259,7 +259,8 @@ static partial class Ask
             "/start" => "/start",
             "/people" => "/people",
             "/roles" => "/files/roles",
-            "/rubric" or "/design" or "/design-choose" => "/looks",
+            "/rubric" => "/looks",
+            "/design" or "/design-choose" => "/designer",
             "/verdict" => "/looks/" + (Sent("piece") is { Length: > 5 } looked && looked.StartsWith("tree/") ? looked[5..] : "tree"),
             "/accept" when Sent("back") != "try" => "/now",
             "/accept" or "/build" or "/tried" or "/commands" => "/try",
@@ -329,6 +330,7 @@ static partial class Ask
                 return ("200 OK", "text/html", PiecesView(a, token, r, Uri.UnescapeDataString(path["/pieces".Length..]), said), null);
             if (method == "GET" && path == "/history") return ("200 OK", "text/html", HistoryView(a, r, target), null);
             if (method == "GET" && path == "/recordings") return ("200 OK", "text/html", RecordingsView(a, r), null);
+            if (method == "GET" && path == "/designer") return ("200 OK", "text/html", DesignerView(a, token, r, said), null);
             if (method == "GET" && path == "/looks") return ("200 OK", "text/html", LooksView(a, token, r, said), null);
             if (method == "GET" && path.StartsWith("/looks/")) return ("200 OK", "text/html", LooksPieceView(a, token, r, Uri.UnescapeDataString(path["/looks".Length..]), said), null);
             if (method == "GET" && path == "/search")
@@ -412,17 +414,17 @@ static partial class Ask
                 {
                     if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was changed. This one is current.");
                     r.Told = SetDesign(a, One("text"), One("had"));
-                    return ("303 See Other", "text/plain", "Recorded.", "/looks?done=APP.told");
+                    return ("303 See Other", "text/plain", "Recorded.", "/designer?done=APP.told");
                 }
-                catch (EspalierError e) { return ("200 OK", "text/html", LooksView(a, token, r, problem: e.Message, design: One("text")), null); }
+                catch (EspalierError e) { return ("200 OK", "text/html", DesignerView(a, token, r, problem: e.Message, design: One("text")), null); }
             if (path == "/design-choose")
                 try
                 {
                     if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was changed. This one is current.");
                     r.Told = ChooseDesign(a, One("model"));
-                    return ("303 See Other", "text/plain", "Recorded.", "/looks?done=APP.told");
+                    return ("303 See Other", "text/plain", "Recorded.", "/designer?done=APP.told");
                 }
-                catch (EspalierError e) { return ("200 OK", "text/html", LooksView(a, token, r, problem: e.Message), null); }
+                catch (EspalierError e) { return ("200 OK", "text/html", DesignerView(a, token, r, problem: e.Message), null); }
             if (path == "/verdict")
             {
                 string looked = One("piece") is { Length: > 5 } key && key.StartsWith("tree/") ? key[5..] : "tree";
@@ -567,6 +569,7 @@ static partial class Ask
         "examiner" => "trying the assembled application",
         Looks.Seat when c.Variant == Design.Choose => "choosing between the designs of how the screens are to look, in your place",
         Looks.Seat => $"looking at how {c.Target} came out, in your place",
+        Design.Seat when c.Target.StartsWith('P') => $"answering {c.Target}, a question about how it looks, in your place",
         Design.Seat => c.Variant == Design.Review ? "looking at the whole screens of the assembled application" : "writing how the screens are to look",
         "triage" => "weighing what was found",
         "architect" => "setting the layers and what each system offers",
@@ -620,15 +623,15 @@ static partial class Ask
         foreach (var p in points)
         {
             string stage = Board.Stage(p);
-            bool stood = p.Last is { ByStandIn: true }, now = running.Any(c => c.Target == p.Id);
+            bool stood = p.Last is { InPlace: true }, now = running.Any(c => c.Target == p.Id);
             string group = stage is "reading" or "preparing" or "standing in" ? now ? "working" : "queued"
                 : stage != "decided" ? stage
                 : !stood && left.TryGetValue(p.Id, out var rule) && rule == T.OneLine(p.RuleNow) ? "looked" : "check";
             items.Add(new Item(p.Id, p.About, group,
                 stage == "reading" ? $"your answer is {(now ? "being" : "to be")} read back" : stage == "preparing" ? (p.Route == "settle" ? $"two models agree, and a third {(now ? "is checking" : "is to check")}" : $"a brief is {(now ? "being" : "to be")} written")
-                : stage == "standing in" ? (stood ? $"the stand-in's answer is {(now ? "being" : "to be")} read back" : $"the stand-in {(now ? "is answering" : "answers")} it in your place")
-                : stage == "question" && stood && p.PutToOwner.Length > 0 ? "the stand-in's answer is built on meanwhile"
-                : group == "check" ? (stood ? "the stand-in answered it" : $"{Owner.DecidedBy(p)} decided it") : "", p.For, p.Answers.Count));
+                : stage == "standing in" ? (stood ? $"the {p.Last!.Role}'s answer is {(now ? "being" : "to be")} read back" : $"the {(Design.Answers(p.App, p) ? Design.Seat : Flow.StandInName)} {(now ? "is answering" : "answers")} it in your place")
+                : stage == "question" && stood && p.PutToOwner.Length > 0 ? $"the {p.Last!.Role}'s answer is built on meanwhile"
+                : group == "check" ? (stood ? $"the {p.Last!.Role} answered it" : $"{Owner.DecidedBy(p)} decided it") : "", p.For, p.Answers.Count));
         }
         items.AddRange(held.Select(f => new Item(f.Id, T.Get(f.L, "ASSUMED") ?? "", "check", "a guess made while building")));
         items.AddRange(IssueItems(issues, running));
@@ -948,10 +951,10 @@ static partial class Ask
                     : "<p class=\"stage\">A question for you. Your answer is read back to you before it is settled.</p>\n");
                 if (p.Touches.Count > 0)
                     sb.Append($"<p class=\"aside\">This arises between your answers to {string.Join(", ", p.Touches.Select(t => $"<a href=\"/{t}\">{t}</a>"))}. Those stay as they are until you answer this.</p>\n");
-                if (p.Last is { ByStandIn: true } stood && p.PutToOwner.Length > 0)
+                if (p.Last is { InPlace: true } stood && p.PutToOwner.Length > 0)
                     sb.Append($"<div class=\"banner\"><p><b>Built on until you answer:</b> {E(p.RuleNow)}</p>" +
-                              $"<p>The stand-in answered “{E(stood.Get("AS TYPED"))}”. Why: {E(stood.Get("WHY"))} From: {E(stood.Get("FROM"))}. Sure: {E(stood.Get("SURE"))}.</p>" +
-                              $"<p>It is put to you because {E(p.PutToOwner)}. Answer it below, or leave it as the stand-in answered it.</p>" +
+                              $"<p>The {stood.Role} answered “{E(stood.Get("AS TYPED"))}”. Why: {E(stood.Get("WHY"))} From: {E(stood.Get("FROM"))}. Sure: {E(stood.Get("SURE"))}.</p>" +
+                              $"<p>It is put to you because {E(p.PutToOwner)}. Answer it below, or leave it as the {stood.Role} answered it.</p>" +
                               $"<form method=\"post\" action=\"/leave\">{hidden}<input type=\"hidden\" name=\"id\" value=\"{p.Id}\"><button class=\"quiet\">Leave as is</button></form></div>\n");
                 else if (p.Last is { Status: "sent back" } back)
                     sb.Append($"<div class=\"banner problem\"><p>You answered “{E(back.Get("AS TYPED"))}”. It was read as: {E(back.Get("RULE AS READ"))}</p><p>It was sent back and is not built on.</p></div>\n");
@@ -969,7 +972,7 @@ static partial class Ask
                 var ans = p.Last!;
                 var asks = Board.Asks(p, ans);
                 bool objected = asks.Any(x => x.Objects);
-                var toCome = ans.Status == "new" ? a.SeatModels("pushback").Where(m => !ans.PushedBy(m.Name)).Select(m => m.Name).ToList() : new List<string>();
+                var toCome = ans.Status == "new" ? Design.Pushers(a, ans).Where(m => !ans.PushedBy(m.Name)).Select(m => m.Name).ToList() : new List<string>();
                 string things = asks.Count == 1 ? "one thing" : $"{asks.Count} things", was = asks.Count == 1 ? "was" : "were";
                 sb.Append("<p class=\"stage\">" + (objected ? "Your answer was read back, and a model objected. It is not built on until you reply."
                     : ans.Status == "sent back" ? $"Your answer was read back and then sent back, with {things} asked about it. It is not built on until you reply."
@@ -1014,9 +1017,9 @@ static partial class Ask
             {
                 var p = point!;
                 string why = T.Get(p.L, "DECIDED") ?? "";
-                var stood = p.Last is { ByStandIn: true } s0 ? s0 : null;
+                var stood = p.Last is { InPlace: true } s0 ? s0 : null;
                 if (stood != null) why = $"{stood.Get("WHY")} From: {stood.Get("FROM")}. Sure: {stood.Get("SURE")}.".Trim();
-                sb.Append($"<p class=\"stage\">{(stood != null ? "Answered by the stand-in, as you would" : why.Length > 0 ? "Decided when the questions were looked over together" : "A detail")}. It was decided for you and not asked, and it is built on as below. Leave it as it is, or overturn it if it is wrong.</p>\n<section class=\"focus\">\n");
+                sb.Append($"<p class=\"stage\">{(stood != null ? (stood.ByDesigner ? "Answered by the designer, in your place" : "Answered by the stand-in, as you would") : why.Length > 0 ? "Decided when the questions were looked over together" : "A detail")}. It was decided for you and not asked, and it is built on as below. Leave it as it is, or overturn it if it is wrong.</p>\n<section class=\"focus\">\n");
                 sb.Append($"<dl><dt>Built on</dt><dd class=\"rule\">{E(p.RuleNow)}</dd>{(why.Length > 0 ? $"<dt>Why</dt><dd>{E(why)}</dd>" : "")}</dl>\n");
                 sb.Append(here!.Group == "looked"
                     ? "<p class=\"aside\">You looked it over and left it as it is. It is put on the list to check again if its rule changes.</p>\n"
@@ -1050,14 +1053,15 @@ static partial class Ask
                 bool now = here!.Group == "working";
                 if (p.Last is { Status: "new" } ans)
                 {
-                    var toCome = a.SeatModels("pushback").Where(m => !ans.PushedBy(m.Name)).Select(m => m.Name).ToList();
+                    var toCome = Design.Pushers(a, ans).Where(m => !ans.PushedBy(m.Name)).Select(m => m.Name).ToList();
                     sb.Append($"<p class=\"stage\">Your answer is {(now ? "being" : "to be")} read back.{(now ? "" : " That has not started yet.")} Nothing is needed from you yet.</p>\n<section class=\"focus\">\n" + Given(ans, true));
                     if (ans.Get("RULE AS READ").Length > 0 && toCome.Count > 0) sb.Append($"<p class=\"hint\">Still reading it: {E(string.Join(", ", toCome))}.</p>\n");
                     sb.Append(Before(p, ans, true) + Again(p, "Give a different answer instead", "Record a new answer") + "</section>\n");
                 }
                 else
                 {
-                    sb.Append($"<p class=\"stage\">{(p.Route == "settle" ? $"Two models agree on this, and a third {(now ? "is checking" : "is to check it")}. It comes to you only if they differ." : $"A brief is {(now ? "being" : "to be")} written for this.{(now ? "" : " That has not started yet.")} It comes to you when there is a question to put.")}</p>\n");
+                    sb.Append(Design.Answers(a, p) ? $"<p class=\"stage\">A question about how it looks. A model in the designer seat {(now ? "is answering" : "answers")} it in your place. Nothing is needed from you.</p>\n"
+                        : $"<p class=\"stage\">{(p.Route == "settle" ? $"Two models agree on this, and a third {(now ? "is checking" : "is to check it")}. It comes to you only if they differ." : $"A brief is {(now ? "being" : "to be")} written for this.{(now ? "" : " That has not started yet.")} It comes to you when there is a question to put.")}</p>\n");
                     if (p.RuleNow.Length > 0) sb.Append($"<p class=\"meanwhile\"><b>Built on meanwhile:</b> {E(p.RuleNow)}</p>\n");
                 }
                 break;
@@ -1068,7 +1072,7 @@ static partial class Ask
                 var p = point!;
                 var ans = p.Answers.LastOrDefault(x => x.Status == "current");
                 string by = ans == null ? "" : ans.ByMethod ? $" without you, by {ans.By}" : ans.Deferred ? $" as proposed, because {ans.By} left the choice open"
-                    : ans.ByStandIn ? $" by the {ans.By}{(ans.Get("CONFIRMED") is { Length: > 0 } leftBy ? $", and left as it was by {(leftBy.Contains(' ') ? leftBy[..leftBy.LastIndexOf(' ')] : leftBy)}" : "")}" : $" by {ans.By}";
+                    : ans.InPlace ? $" by the {ans.By}{(ans.Get("CONFIRMED") is { Length: > 0 } leftBy ? $", and left as it was by {(leftBy.Contains(' ') ? leftBy[..leftBy.LastIndexOf(' ')] : leftBy)}" : "")}" : $" by {ans.By}";
                 sb.Append($"<p class=\"stage\">Settled{E(by)}. Nothing is final: you can overturn it.</p>\n<section class=\"focus\">\n");
                 // The rule is shown by itself unless it is, word for word, how the person's answer was read.
                 if (ans is not { ByMethod: false } || ans.Get("RULE AS READ") != p.RuleNow) sb.Append($"<dl><dt>The rule</dt><dd class=\"rule\">{E(p.RuleNow)}</dd></dl>\n");

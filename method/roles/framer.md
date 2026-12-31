@@ -44,7 +44,9 @@ correct, and putting to the owner the few questions that change what is built.
    lettered, with what follows from each, and say which one the frame builds on. The
    owner may be asked this before anyone else has looked at it, so leave nothing out
    that they need in order to answer. Its PROPOSED line holds the statement that is
-   built on until the owner answers. A detail always has one.
+   built on until the owner answers. A detail always has one. A question about how something
+   looks, moves or is laid out on a screen, such as a size, a color, the type, where things
+   sit or what a part looks like, is `FOR: designer`. What the application does is not.
 8. Where two of the owner's statements cannot both hold, do not pick one. Raise a point
    of shape.
 9. Raise a point of shape for anything you cannot propose, and leave its PROPOSED line

@@ -443,3 +443,11 @@ After the owner asked for a designer role, on 2026-12-30.
     version may have an `ON SCREEN` line, and a `BUILT TO` line that names the model whose
     design its builder was given. Nothing else changed, and an application from before is
     read as it is.
+
+After the owner asked for questions about how it looks to go to the designer, on 2026-12-31.
+
+93. An answer may be `BY: designer (<model>)`, with `FROM:`, `SURE:` and `WHY:` as the
+    stand-in's has, on a point `FOR: designer` that only models hold the seat of. Such a
+    point may have a `PUT TO OWNER` line, and a `DESIGNER LEFT IT` line where no model in
+    the seat could answer it. Nothing else changed, and an application from before is read
+    as it is.

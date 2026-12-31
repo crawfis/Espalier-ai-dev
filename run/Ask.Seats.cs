@@ -5,8 +5,8 @@ namespace Espalier;
 /// <summary>Who each question is for. What waits is kept apart by seat, so that a person who holds one of them sees what is theirs.</summary>
 static partial class Ask
 {
-    /// <summary>The order the seats are asked in: what it is, then how it is built, then any other, then the platform.</summary>
-    static int SeatOrder(string seat) => seat switch { "owner" => 0, "tech-lead" => 1, "platform-maintainer" => 3, _ => 2 };
+    /// <summary>The order the seats are asked in: what it is, then how it is built, then how it looks, then any other, then the platform.</summary>
+    static int SeatOrder(string seat) => seat switch { "owner" => 0, "tech-lead" => 1, Design.Seat => 2, "platform-maintainer" => 4, _ => 3 };
 
     static string SeatName(string seat) => seat.Replace('-', ' ');
 
@@ -15,6 +15,7 @@ static partial class Ask
     {
         "owner" => "what it is to do, and for whom",
         "tech-lead" => "how it is built, and with what",
+        Design.Seat => "how it looks and feels on a screen",
         "platform-maintainer" => "changes to the platform itself",
         _ => "",
     };

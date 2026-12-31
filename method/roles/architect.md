@@ -77,7 +77,8 @@ is in words.
 ## Writes
 - `architecture.md`, in full each time, in the form the layout gives
 - `points/NEW-1/point.md` and so on: `POINT`, `ABOUT`, `PROPOSED`, then the choices as
-  lettered lines
+  lettered lines. A question about how something looks, moves or is laid out on a screen,
+  and not about how the application is built, also holds `FOR: designer`
 
 ## Reply ends with
 ```

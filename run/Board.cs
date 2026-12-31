@@ -21,8 +21,8 @@ static class Board
     /// what it answered and was put to the person all the same is listed apart.
     /// </summary>
     public static List<Point> Asking(List<Point> points) =>
-        points.Where(p => p.State == "open" && p.Route == "ask" && p.Last?.Status is not ("new" or "read back") && p.Last is not { ByStandIn: true }
-                          && Flow.ForStandIn(p.App, p) == null).ToList();
+        points.Where(p => p.State == "open" && p.Route == "ask" && p.Last?.Status is not ("new" or "read back") && p.Last is not { InPlace: true }
+                          && Flow.ForStandIn(p.App, p) == null && !Design.Answers(p.App, p)).ToList();
 
     /// <summary>The stand-in is answering it, or its answer is being read back or replied about: nothing waits on the person.</summary>
     public static List<Point> StandingIn(List<Point> points) =>
@@ -32,7 +32,7 @@ static class Board
     public static List<Point> Early(List<Point> points) =>
         points.Where(p => p.State == "open" && p.Route == "" && p.Last == null && (p.Text().Count > 0 || p.RaisedByRole == "collision")).ToList();
 
-    public static List<Point> ReadBack(List<Point> points) => points.Where(p => p.State == "open" && p.Last is { Status: "read back", ByStandIn: false }).ToList();
+    public static List<Point> ReadBack(List<Point> points) => points.Where(p => p.State == "open" && p.Last is { Status: "read back", InPlace: false }).ToList();
 
     /// <summary>The question as a person is shown it: what each question writer wrote for them, or the point's own text.</summary>
     public static List<string> Question(Point p)
@@ -148,7 +148,7 @@ static class Board
     /// answer is being read back, or it is about to answer), "settled", or "dropped".
     /// </summary>
     public static string Stage(Point p) =>
-        StageBefore(p) is "question" && p.Last is not { ByStandIn: true } && Flow.ForStandIn(p.App, p) != null ? "standing in" : StageBefore(p);
+        StageBefore(p) is "question" && p.Last is not { InPlace: true } && (Flow.ForStandIn(p.App, p) != null || Design.Answers(p.App, p)) ? "standing in" : StageBefore(p);
 
     /// <summary>The stage, before asking whether the stand-in answers the point in the person's place.</summary>
     public static string StageBefore(Point p)
@@ -159,7 +159,7 @@ static class Board
         var last = p.Last;
         // Answered by the stand-in: decided for the person once read back. Where it was put to them all the same,
         // it is a question for them, and the stand-in's answer is what is built on until they answer.
-        if (last is { ByStandIn: true })
+        if (last is { InPlace: true })
             return p.PutToOwner.Length > 0 ? "question" : last.Status is "read back" or "current" ? "decided" : "standing in";
         // While the read-back is being written again there is nothing to show yet.
         bool again = last is { Status: "new" } && last.NeedsReread;
@@ -411,7 +411,7 @@ static class Board
             foreach (var p in pending)
                 L($"- {p.Id}: {p.About} ({(p.Last?.Status == "new" ? $"your answer is {Being(p)} read back" : p.Route == "settle" ? $"the briefs agree; a third model {(Being(p) == "being" ? "is pushing back" : "is to push back")}" : $"briefs are {Being(p)} written")})");
             foreach (var p in standing)
-                L($"- {p.Id}: {p.About} ({(Flow.ForStandIn(a, p) is { } why ? $"the stand-in answers it: {why}" : p.Last!.Status == "sent back" ? "the stand-in replies to an objection to its answer" : $"the stand-in's answer is {Being(p)} read back")})");
+                L($"- {p.Id}: {p.About} ({(Flow.ForStandIn(a, p) is { } why ? $"the stand-in answers it: {why}" : Design.Answers(a, p) ? "a model in the designer seat answers it" : p.Last!.Status == "sent back" ? $"the {p.Last!.Role} replies to an objection to its answer" : $"the {p.Last!.Role}'s answer is {Being(p)} read back")})");
         }
 
         var decided = points.Where(p => Stage(p) == "decided").ToList();
@@ -419,22 +419,21 @@ static class Board
         {
             H("Decided for you");
             L("These were not asked. Each is built on as below. To overturn one: `espalier answer <point> \"<your answer>\"`. " +
-              "To leave one the stand-in answered as it is: `espalier confirm <point>`");
+              "To leave one the stand-in or the designer answered as it is: `espalier confirm <point>`");
             L();
             foreach (var p in decided)
             {
                 L($"- {p.Id}: {p.About}");
                 L($"    - Built on: {p.RuleNow}");
                 if (T.Get(p.L, "DECIDED") is { Length: > 0 } why) L($"    - Decided when the questions were looked over: {why}");
-                if (p.Last is { ByStandIn: true } si)
+                if (p.Last is { InPlace: true } si)
                     L($"    - Answered by the {si.By}, sure: {(si.Get("SURE") is { Length: > 0 } sure ? sure : "not said")}. From: {si.Get("FROM")}. {si.Get("WHY")}".TrimEnd());
             }
         }
-        var put = points.Where(p => p.State == "open" && p.PutToOwner.Length > 0).ToList();
-        if (put.Count > 0)
+        foreach (var put in points.Where(p => p.State == "open" && p.PutToOwner.Length > 0).GroupBy(p => p.Last?.Role ?? Flow.StandInName))
         {
-            H("Answered by the stand-in, and put to you");
-            L("The stand-in's answer is built on until you give yours: `espalier answer <point> \"<your answer>\"`, or `espalier confirm <point>` to leave it.");
+            H($"Answered by the {put.Key}, and put to you");
+            L($"The {put.Key}'s answer is built on until you give yours: `espalier answer <point> \"<your answer>\"`, or `espalier confirm <point>` to leave it.");
             L();
             foreach (var p in put) L($"- {p.Id}: {p.About}\n    - Built on: {p.RuleNow}\n    - Put to you because {p.PutToOwner}");
         }
@@ -448,7 +447,7 @@ static class Board
                 var ans = p.Answers.LastOrDefault(x => x.Status == "current");
                 string by = ans == null ? "" : ans.ByMethod ? $"without you, by {ans.By}; pushback: {string.Join("; ", ans.Pushbacks)}"
                     : ans.Deferred ? $"as proposed, because {ans.By} left the choice open"
-                    : ans.ByStandIn ? $"by the {ans.By}{(ans.Get("CONFIRMED") is { Length: > 0 } leftBy ? $", and left as it was by {(leftBy.Contains(' ') ? leftBy[..leftBy.LastIndexOf(' ')] : leftBy)}" : "")}" : $"by {ans.By}";
+                    : ans.InPlace ? $"by the {ans.By}{(ans.Get("CONFIRMED") is { Length: > 0 } leftBy ? $", and left as it was by {(leftBy.Contains(' ') ? leftBy[..leftBy.LastIndexOf(' ')] : leftBy)}" : "")}" : $"by {ans.By}";
                 L($"- {p.Id}: {p.About}");
                 L($"    - Rule: {p.RuleNow}");
                 L($"    - Settled {by}. To overturn it: `espalier answer {p.Id} \"<your answer>\"`");

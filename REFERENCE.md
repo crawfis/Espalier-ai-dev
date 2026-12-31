@@ -93,7 +93,8 @@ stand-in: claude-opus
   plan` steps or fewer goes to the `builder small` seat first.
 - A point marked `FOR: <seat>` waits for the people in that seat and is built on
   meanwhile. If the seat holds only models, the point is settled without anyone, by the
-  briefs and a pushback. A seat that is not listed falls to the owner.
+  briefs and a pushback, or for the `designer` seat by an answer from one of its models. A
+  seat that is not listed falls to the owner.
 - A role listed after `hold:` is never started by an orchestration. Someone starts it.
 - Where `overseer` is not listed, the framer seat's first model looks the questions over.
   The same holds for `outfitter`.
@@ -104,6 +105,8 @@ stand-in: claude-opus
 - `tech-lead` answers how the application is built: its language, its tools and its
   libraries. Give it a model in place of a person where the owner should not be asked
   such things.
+- `designer` answers how it looks and feels on a screen: sizes, colors, type, where things
+  sit and what a part looks like. See "A model can design the screens", below.
 - `ask` says which points still reach a person in a seat. `shape`, the default: every
   point of shape. `critical`: a point of shape from the framer or the architect, from
   the outfitter for the owner, from a collision check or the overseer, and one with
@@ -588,7 +591,7 @@ at is the platform's matter: where the roles do not find a way themselves, say i
 the pack's `pack.md`, under "Building on it".
 
 **How it looks** is a page of its own, `/looks`, which **Now**, **Pieces** and **Try it**
-link to. It has three parts.
+link to. It has three parts. The design of the screens is on the **Designer** tab, below.
 
 - *What you want.* A few qualities, one on a line, with what you want and what you do
   not: `quick: an effect is over before the next move | it holds the game up`. This is
@@ -618,19 +621,36 @@ stands above it. Take the line out to stop it.
 
 **A model can design the screens.** The looks seat sees one piece at a time. Nobody sees a
 whole screen, and builders that work apart each pick their own sizes and colors. To have a
-model do both, give one the `designer` seat: add a line such as `designer: claude-opus`
+model do both, and answer what is asked about how it looks, give one the `designer` seat: add a line such as `designer: claude-opus`
 under **Files**, **Roles**. It needs a model that opens pictures and has tools.
 
 - **Before anything is built** it writes `design.md`: what has to look the same on every
   screen, in sizes, type, colors and the parts that come back, using what the platform
   already has for that. Every builder of something a person sees is given it. It is on
-  **How it looks**, marked as a model's until you change it and save: it is then yours,
+  the **Designer** tab, marked as a model's until you change it and save: it is then yours,
   and no model writes over it. Nothing is built for the few minutes this takes.
 - **After a build is assembled and tried** it looks at the pictures that trial left of
   whole screens, once for each build, and reports at most five things that are weak, each
   with what would mend it. A report is listed with the issues and waits for you: take it
   up and it is weighed and fixed like any issue, or drop it. Nothing is built from a
   report until then, and nothing waits for one.
+
+**Questions about how it looks go to this seat.** A role that raises a question about how
+something looks, moves or is laid out on a screen marks it `FOR: designer`.
+
+- Where a person holds the seat, the question waits for that person, as one for the tech
+  lead waits for theirs. Models in the seat beside them still write the design and look at
+  whole screens.
+- Where only models hold it, one of them answers in your place, from the design, your
+  rubric and your words. Another model pushes back, the designer replies once, and the
+  answer is listed for you, to leave or to overturn. It comes to you as well where the
+  designer was unsure or a model still objects, unless you asked to be asked nothing. While
+  several designs are compared, the model whose design is built to answers. Where the call
+  cannot run, the question is settled by its briefs, as for any seat only models hold.
+- With nobody in the seat it comes to you.
+
+The **Designer** tab holds all of it: who has the seat, the questions about how it looks,
+the design, and what the designer reported.
 
 It sees only what the trial took pictures of, and says what it could not see. Where you
 change the rubric after the design was written, the run says so, and
@@ -642,7 +662,7 @@ the one yet. A piece that draws something is built in a version to each, so that
 the same piece in both. Until one is chosen the first is the one to go by, and nothing
 waits.
 
-- **You choose** under **How it looks**, at any time: each design can be read there, with
+- **You choose** on the **Designer** tab, at any time: each design can be read there, with
   the pieces that were built to more than one, and a button under each.
 - **Or a model does, in your place**: one in the `looks` seat that wrote neither, once
   three pieces show both. Its reason is kept in `design.md`. Without such a model the

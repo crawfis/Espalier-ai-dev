@@ -66,7 +66,8 @@ You are called in one of two ways, and your task says which:
    do what their spec offers and the fault is between them, say so and name both.
 6. Where the application does something the frame does not speak of and a person should
    settle it, raise a point. Never raise one that asks how fast or how large something
-   must be.
+   must be. A question about how something looks, moves or is laid out on a screen, and not
+   about what the application does, is `FOR: designer`.
 7. Fix nothing. Each FAULT line becomes an issue. It is weighed before anything is built
    again from it: a serious one is sent to be fixed, and a lesser one is kept for
    later. So name every promise you saw broken, large or small, and do not weigh them

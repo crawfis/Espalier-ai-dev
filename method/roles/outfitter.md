@@ -78,7 +78,9 @@ as a point.
   Each line names the point it rests on. Espalier keeps an `AFTER SURVEY` line on the
   file.
 - `points/NEW-1/point.md` and so on, with the lines the layout gives. Each is for the
-  `tech-lead` seat: Espalier sets that.
+  `tech-lead` seat: Espalier sets that. A choice about how something looks, moves or is laid
+  out on a screen, such as a typeface or a set of pictures, is for the designer instead:
+  write `FOR: designer` on it.
 
 ## Reply ends with
 ```

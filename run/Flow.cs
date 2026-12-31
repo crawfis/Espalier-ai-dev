@@ -262,7 +262,7 @@ static class Flow
             if (T.Label(reply, "FORWARD") is not { } forward) continue;
             // It waits only while a question the comparer raised is still open and with someone. One the stand-in answered is built on.
             bool asked = System.Text.RegularExpressions.Regex.Matches(T.OneLine(T.Label(reply, "POINTS")), @"P\d{4}")
-                .Select(m => new Point(a, m.Value)).Any(p => p.L.Count > 0 && p.State == "open" && !p.Decided && p.Last is not { ByStandIn: true, Status: "read back" or "current" });
+                .Select(m => new Point(a, m.Value)).Any(p => p.L.Count > 0 && p.State == "open" && !p.Decided && p.Last is not { InPlace: true, Status: "read back" or "current" });
             Compared(a, n, T.OneLine(forward), evidence, asked);
             // Its comparisons ran out: from now on it waits for a person, or for the stand-in in their place.
             if (n.State == "compared" && !asked && T.Get(n.L, StandInWork.Asked) == null) n.Set(StandInWork.Asked, T.Now());
@@ -1523,7 +1523,6 @@ static class Flow
             }
 
             var writers = a.SeatModels("question-writer").Where(m => m.Tools).ToList();
-            var pushers = a.SeatModels("pushback");
             var reader = a.SeatModels("answer-writer").FirstOrDefault();
             foreach (var p in a.Points())
             {
@@ -1537,7 +1536,7 @@ static class Flow
                     bool read = last.Get("RULE AS READ").Length > 0 || reader == null
                                 || Stuck(calls, new Job("answer-writer", p.Id, reader.Name, v));
                     // Left to the application: what was proposed stands, and there is nothing to push back on.
-                    bool pushed = last.Deferred || pushers.All(m => last.PushedBy(m.Name) || Down(m) || Stuck(calls, new Job("pushback", p.Id, m.Name, v)));
+                    bool pushed = last.Deferred || Design.Pushers(a, last).All(m => last.PushedBy(m.Name) || Down(m) || Stuck(calls, new Job("pushback", p.Id, m.Name, v)));
                     if (!read || !pushed) continue;
                     // A model objected to the read-back, not to the answer. The answer writer writes it
                     // again, once, and the person is shown the second one.
@@ -1557,10 +1556,10 @@ static class Flow
                         else last.Put("STATUS", "read back");
                         // An answer by the stand-in that a model still objects to after its reply, or that it was unsure
                         // of, is put to the person all the same, except where they asked to be asked nothing. It is built on meanwhile.
-                        if (last.ByStandIn && a.Asks != "nothing")
+                        if (last.InPlace && a.Asks != "nothing")
                         {
-                            string why = last.Get("SURE").StartsWith("low", StringComparison.OrdinalIgnoreCase) ? "the stand-in was unsure of its answer"
-                                : last.Replied && last.Objections.Any(o => !o.ReadBack) ? "a model still objects to the stand-in's answer, after its reply" : "";
+                            string why = last.Get("SURE").StartsWith("low", StringComparison.OrdinalIgnoreCase) ? $"the {last.Role} was unsure of its answer"
+                                : last.Replied && last.Objections.Any(o => !o.ReadBack) ? $"a model still objects to the {last.Role}'s answer, after its reply" : "";
                             if (why.Length > 0) T.Set(p.L, "PUT TO OWNER", why);
                         }
                         if (differs) Spread(a, p.Id, $"answer {last.N}"); else Settled(a, p, $"answer {last.N}");
@@ -1568,6 +1567,34 @@ static class Flow
                     T.Set(p.L, "ROUTE", "ask");
                     p.Save();
                     p.SaveAnswers();
+                    changed = true;
+                    continue;
+                }
+
+                // The designer's answer was objected to, and it cannot reply: the owner is asked, and nothing waits on a call.
+                if (last is { ByDesigner: true, Status: "sent back" } && p.PutToOwner.Length == 0
+                    && Design.WhyNot(Design.Gave(a, last), p, $"a{last.N}", calls, down) is { } mute)
+                {
+                    p.Set("PUT TO OWNER", $"a model objected to the designer's answer, and it could not reply: {mute}");
+                    changed = true;
+                    continue;
+                }
+
+                // A question for the designer that no model in the seat can answer just now is settled as any other that
+                // only models hold the seat of: the first brief's rule is taken, or else it is left for the owner.
+                if (Design.Answers(a, p) && Design.WhyNot(Design.Answerer(a), p, Design.Answering, calls, down) is { } cannot)
+                {
+                    T.Set(p.L, Design.LeftIt, cannot);
+                    var written = p.Briefs();
+                    var rule = written.Select(b => T.OneLine(T.Label(b.Text, "RULE"))).FirstOrDefault(r => r.Length > 0) ?? "";
+                    if (rule.Length > 0 && p.Answers.Count == 0)
+                    {
+                        T.Set(p.L, "ROUTE", "settle");
+                        var taken = p.NewAnswer($"method ({string.Join(", ", written.Select(b => b.Writer))})", rule, "proposed");
+                        taken.Put("RULE AS READ", rule);
+                        p.SaveAnswers();
+                    }
+                    p.Save();
                     changed = true;
                     continue;
                 }
@@ -1595,7 +1622,9 @@ static class Flow
                 var first = briefs.Select(b => T.OneLine(T.Label(b.Text, "RULE"))).FirstOrDefault(r => r.Length > 0) ?? "";
                 if (first.Length > 0 && p.RuleNow.Length == 0) T.Set(p.L, "RULE NOW", first);
                 bool agree = briefs.Count >= 2 && kinds.Distinct().Count() == 1 && kinds[0] is "DEFECT" or "SETTLED";
-                if (first.Length > 0 && (agree || a.ModelsOnly(p.For)))
+                // A question for the designer is not settled by the first brief where a model in that seat can answer it.
+                bool designers = Design.ForModels(a, p) && Design.WhyNot(Design.Answerer(a), p, Design.Answering, calls, down) == null;
+                if (first.Length > 0 && (agree || (a.ModelsOnly(p.For) && !designers)))
                 {
                     T.Set(p.L, "ROUTE", "settle");
                     var ans = p.NewAnswer($"method ({string.Join(", ", briefs.Select(b => b.Writer))})", first, "proposed");
@@ -1953,10 +1982,10 @@ static class Flow
             if (shown.Count >= Design.EnoughPieces || (shown.Count > 0 && allBuilt))
             {
                 if (Design.Judge(a) is { } judge) Add(Looks.Seat, "app", judge, Design.Choose);
-                else notes.Add($"{these}. {(shown.Count == 1 ? "1 piece was" : shown.Count + " pieces were")} built to more than one of them, and no model in the {Looks.Seat} seat wrote none of them. Choose one under How it looks on the page.");
+                else notes.Add($"{these}. {(shown.Count == 1 ? "1 piece was" : shown.Count + " pieces were")} built to more than one of them, and no model in the {Looks.Seat} seat wrote none of them. Choose one under Designer on the page.");
             }
-            else if (allBuilt) notes.Add($"{these}. No piece was built to more than one of them, so there is nothing to choose by. Choose one under How it looks on the page.");
-            else notes.Add($"{these}. That is done once {Design.EnoughPieces} pieces have been built to more than one of them and pictures taken ({shown.Count} so far), or by you at any time, under How it looks on the page.");
+            else if (allBuilt) notes.Add($"{these}. No piece was built to more than one of them, so there is nothing to choose by. Choose one under Designer on the page.");
+            else notes.Add($"{these}. That is done once {Design.EnoughPieces} pieces have been built to more than one of them and pictures taken ({shown.Count} so far), or by you at any time, under Designer on the page.");
         }
         if (noDesign) notes.Add($"Nothing is built until {(Design.Writers(a).Count > 1 ? "each designer" : "the designer")} has written how the screens are to look.");
         if (a.Code.Length > 0 && a.BuildOutput() == null && nodes.Any(x => x.State == "chosen" && x.Key != "tree"))
@@ -1993,6 +2022,13 @@ static class Flow
             // stand-in. An answer of its own that a model objected to goes back to it once, as a reply.
             if (last is { ByStandIn: true, Status: "sent back" }) { Add(StandInName, p.Id, StandIn(a), $"a{last.N}"); continue; }
             if (ForStandIn(a, p) != null) { Add(StandInName, p.Id, StandIn(a)); continue; }
+            // A question about how it looks that only models hold the seat of is answered by one of them, in the same way.
+            if (last is { ByDesigner: true, Status: "sent back" })
+            {
+                if (p.PutToOwner.Length == 0) Add(Design.Seat, p.Id, Design.Gave(a, last), $"a{last.N}");
+                continue;
+            }
+            if (Design.Answers(a, p)) { Add(Design.Seat, p.Id, Design.Answerer(a), Design.Answering); continue; }
             if (last != null && last.Status == "new")
             {
                 string v = $"a{last.N}";
@@ -2001,11 +2037,11 @@ static class Flow
                 if (!readBack) Add("answer-writer", p.Id, reader, v);
                 // Pushback judges the answer as it was read back, so it comes after the read-back.
                 if ((readBack || reader == null || Stuck(calls, new Job("answer-writer", p.Id, reader.Name, v))) && !last.Deferred)
-                    foreach (var m in a.SeatModels("pushback"))
+                    foreach (var m in Design.Pushers(a, last))
                         if (!last.PushedBy(m.Name)) Add("pushback", p.Id, m, v);
                 // Every model has judged it, and one objected to the read-back: it is written again, once.
                 if (readBack && !last.Deferred && last.NeedsReread
-                    && a.SeatModels("pushback").All(m => last.PushedBy(m.Name) || Stuck(calls, new Job("pushback", p.Id, m.Name, v))))
+                    && Design.Pushers(a, last).All(m => last.PushedBy(m.Name) || Stuck(calls, new Job("pushback", p.Id, m.Name, v))))
                     Add("answer-writer", p.Id, reader, v + "r");
             }
             else if (p.Route == "")

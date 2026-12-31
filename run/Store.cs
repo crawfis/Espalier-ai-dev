@@ -264,8 +264,14 @@ class Answer
     public bool ByMethod => By.StartsWith("method", StringComparison.OrdinalIgnoreCase);
     /// <summary>Given by the stand-in, a model that answers as the owner would, and not by a person.</summary>
     public bool ByStandIn => By == Flow.StandInName || By.StartsWith(Flow.StandInName + " ", StringComparison.Ordinal);
-    /// <summary>Given by a person: not the rule taken from the briefs, and not the stand-in's.</summary>
-    public bool ByPerson => !ByMethod && !ByStandIn;
+    /// <summary>Given by a model in the designer seat, to a question about how something looks that no person holds the seat for.</summary>
+    public bool ByDesigner => By.StartsWith(Design.Seat + " (", StringComparison.Ordinal);
+    /// <summary>Given by a model in the owner's place, the stand-in or the designer: decided for the owner, who may overturn it.</summary>
+    public bool InPlace => ByStandIn || ByDesigner;
+    /// <summary>Which of the two gave it, as a person reads it.</summary>
+    public string Role => ByDesigner ? Design.Seat : Flow.StandInName;
+    /// <summary>Given by a person: not the rule taken from the briefs, and not one a model gave in their place.</summary>
+    public bool ByPerson => !ByMethod && !InPlace;
     public List<string> Pushbacks => T.All(L, "PUSHBACK");
     /// <summary>
     /// The objections to this answer, and what each is against: the person's own answer, or the

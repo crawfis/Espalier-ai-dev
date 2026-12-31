@@ -82,7 +82,10 @@ In every spec:
    `SETS: 2 versions : one to each design that is being compared`. Where the
    design itself is unsure, add a different spec for the same piece as
    `tree/<piece path>/alt-2/spec.md`.
-8. Raise a point for anything you cannot settle. Do not invent a requirement.
+8. Raise a point for anything you cannot settle. Do not invent a requirement. A question
+   about how something looks, moves or is laid out on a screen (sizes, colors, type, where
+   things sit, what a part looks like), and not about what the application does, is
+   `FOR: designer`.
 
 ## Writes
 - `tree/spec.md` at the first level, and `tree/<piece path>/spec.md` for each node

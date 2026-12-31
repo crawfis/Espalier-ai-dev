@@ -220,6 +220,7 @@ static partial class Ask
         .setup label { display:block; } .setup input:not([type=checkbox]), .setup select { width:100%; max-width:44rem; display:block; font:inherit; padding:.4rem .5rem; margin:.2rem 0; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); }
         main > .focus.wide { max-width:72rem; } table.seats input { width:100%; min-width:16rem; box-sizing:border-box; font:inherit; padding:.3rem .5rem; border:1px solid var(--line); border-radius:6px; background:var(--card); color:inherit; } td .spin { display:inline-block; vertical-align:-.1em; }
         .setup .hint { display:block; max-width:44rem; } ul.known { list-style:none; padding:0; } ul.known li { margin:.4rem 0; } textarea.code { font-family:ui-monospace, Consolas, monospace; font-size:.86rem; }
+        details.qr svg { display:block; width:15rem; height:auto; margin:.4rem 0; }
         ol.walks { list-style:none; padding:0; } ol.walks li { padding:.2rem 1rem .8rem; border:1px solid var(--line); border-left-width:4px; border-radius:10px; background:var(--page); margin:1.2rem 0; }
         ol.walks li.works { border-left-color:#2e8b57; } ol.walks li.not { border-left-color:#c0392b; } ol.walks details.again { border-top:0; padding-top:0; margin-top:.6rem; }
         nav.views { display:flex; gap:.15rem; padding:0 1rem; background:var(--card); border-bottom:1px solid var(--line); overflow-x:auto; }

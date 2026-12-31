@@ -384,5 +384,5 @@ changing it, and add a new one there with its reason.
 | Runs that go on by themselves | 25, 44, 111, 146-150, 153, 176, 178, 179, 190 |
 | The documents themselves | 185, 186 |
 | The page and the board | 26, 33, 38, 39, 46, 48, 124, 125, 151, 152, 169-174, 180, 187, 189, 192, 195, 196 |
-| More than one person, and people elsewhere | 195-198 |
+| More than one person, and people elsewhere | 195-198, 209 |
 | How it looks: the rubric, verdicts, the looks seat, the designer seat | 192-194, 203-207 |

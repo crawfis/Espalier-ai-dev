@@ -59,6 +59,15 @@ its builders, whoever had asked for the promise and however little it mattered.
      it should read. A rule a role decided is changed at once and what rests on it is
      read again. A rule the owner stated or answered is theirs to change, and the issue
      waits for them with your wording beside it.
+   An issue the reviewer found is about how the code is written. It breaks no promise
+   of the frame, and is weighed by what it costs whoever changes the code next. Open
+   the files it names before you weigh it. `BLOCKING`: the code builds on one computer
+   only. `SERIOUS`: the same type or rule is written in more than one piece, a name is
+   the platform's name for something else, a type or member that other pieces use has
+   more than one job or a name that could mean several things, or a piece is unused or
+   empty, where pieces are still to be built on it. `MINOR`: the same once everything
+   is built on it, and what is hard to read. `NICE TO HAVE`: the rest. `NOT AN ISSUE` where the files do
+   not show it.
 5. An aim that was missed is not a broken promise. An aim is a degree to strive for,
    and nobody is owed it. Do not send it back to be met. Choose what is done instead,
    from the options that were kept with it, and say which on the `OPTION` line. Say on

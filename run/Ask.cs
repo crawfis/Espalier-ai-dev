@@ -572,6 +572,8 @@ static partial class Ask
         Design.Seat when c.Target.StartsWith('P') => $"answering {c.Target}, a question about how it looks, in your place",
         Design.Seat => c.Variant == Design.Review ? "looking at the whole screens of the assembled application" : "writing how the screens are to look",
         "triage" => "weighing what was found",
+        Review.Seat => c.Target == "tree" ? "reading the code of the whole application" : $"reading the code of {(c.Target.StartsWith("tree/") ? c.Target["tree/".Length..] : c.Target)}",
+        Documents.Role => "writing the documents of the build that was kept",
         "architect" => "setting the layers and what each system offers",
         "follow-up" => "looking at a request again",
         "question-writer" => $"preparing {c.Target} ({c.Model})",

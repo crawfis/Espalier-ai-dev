@@ -20,7 +20,7 @@ static class Roles
     {
         "cataloger", "framer", "surveyor", "decomposer", "binder", "question-writer", "pushback", "collision",
         "answer-writer", "overseer", "outfitter", "architect", "builder", "comparer", "examiner", "triage", "follow-up", "repair",
-        Flow.StandInName, Looks.Seat, Design.Seat,
+        Flow.StandInName, Looks.Seat, Design.Seat, Review.Seat, Documents.Role,
     };
 
     public static string RoleText(App a, string role)
@@ -856,6 +856,82 @@ static class Roles
                 break;
             }
 
+            case Review.Seat:
+            {
+                if (a.Code.Length == 0) throw new EspalierError("The application has no code folder.");
+                var read = Need();
+                bool whole = read.Key == "tree";
+                if (!whole && !Flow.IsSystem(read)) throw new EspalierError($"{read.Piece} is not a system. The reviewer reads the whole application (tree) or one system.");
+                string version = whole
+                    ? Design.Assembled(a)?.Version ?? throw new EspalierError("No assembled version has been examined yet, so there is nothing to read as a whole.")
+                    : T.Get(read.L, "CHOSEN") is { Length: > 0 } chosen ? chosen : throw new EspalierError($"{read.Piece} has no chosen version yet, so there is no code to read.");
+                Reach();
+                // It reads the code and changes none of it.
+                protect.Add(a.Code);
+                T.Write(Path.Combine(callDir, Review.GivenFile), new[] { read.Key, version });
+                head.Add(whole
+                    ? $"THE WHOLE APPLICATION: you are reading {version} as it was assembled. Each system was read by itself. Look for what shows only across systems, by searching, and do not read every file again."
+                    : $"ONE SYSTEM: you are reading {read.Piece}, which has been tried on its own. Nothing is built on it until what you report has been weighed. Read all of its code.");
+                head.Add("The application code is read only for you. Each piece has a folder there, and its chosen code is in the folder named below.");
+                GivePack("pack.md", "how an application on the platform is written and built");
+                GivePack("vocabulary.md", "the platform's own words for things. A name the platform uses is taken");
+                if (a.Has("outfit.md")) Give("outfit.md", Outfit + ", and how its code is written");
+                if (a.Has("architecture.md")) Give("architecture.md", Architecture);
+                if (whole) Give("tree/spec.md", "THE APPLICATION'S OWN SPEC: what it offers as a whole, and the systems it is assembled from");
+                else Give($"{read.Key}/spec.md", $"THE SPEC OF {read.Piece}: what it offers, and the pieces it is made of and uses");
+                var pieces = a.Nodes().Where(x => !x.IsAlt && T.Get(x.L, "CHOSEN") is { Length: > 0 }).ToList();
+                string CodeAt(Node x) => $"{(x.Key == "tree" ? "the application" : x.Piece)}: {Slash(ChosenCode(a, x, T.Get(x.L, "CHOSEN")!))}";
+                bool Inside(Node x) => whole || x.Key == read.Key || x.Key.StartsWith(read.Key + "/", StringComparison.Ordinal);
+                Body(whole ? "the chosen code of the application and of every piece" : "the chosen code of the system and of its parts: read all of it",
+                    string.Join("\n", pieces.Where(Inside).Select(CodeAt)));
+                if (!whole && pieces.Where(x => !Inside(x) && read.UsesPieces.Contains(x.Piece)).Select(CodeAt).ToList() is { Count: > 0 } used)
+                    Body("the chosen code of the pieces it uses, to see what it could have taken from them", string.Join("\n", used));
+                var before = Review.Reports(a).Where(i => whole || Flow.Covers(read, i)).ToList();
+                if (before.Count > 0)
+                    Body("what was reported from this seat before",
+                        string.Join("\n", before.Select(i => $"{i.Id} ({(i.State == "dropped" ? "dropped as no issue" : i.State == "gone" ? "fixed, and seen to be gone" : i.State)}){(i.On.Count > 0 ? " in " + string.Join(", ", i.On) : "")}: {i.About}")) + "\n" +
+                        "Do not report one of these again, unless it was fixed and is there once more: then say so.");
+                var known = a.Issues().Where(i => i.State is "found" or "fix" or "later" or "asked" && !i.ByReviewer && (whole || Flow.Covers(read, i))).ToList();
+                if (known.Count > 0)
+                    Body("issues already known", string.Join("\n", known.Select(i => $"{i.Id} ({i.State}): {i.About}")) + "\nDo not report one of these again.");
+                break;
+            }
+
+            case Documents.Role:
+            {
+                if (a.Code.Length == 0) throw new EspalierError("The application has no code folder.");
+                var root = a.FindNode("tree") ?? throw new EspalierError("The application is not broken down yet.");
+                var kept = Flow.LatestKept(a) ?? throw new EspalierError("No build has been kept yet, so there is nothing to describe.");
+                string name = kept.Version.Split('/')[^1];
+                var record = T.Read(root.VersionFile(name));
+                Reach();
+                // It reads the code and changes none of it. Its two documents are put there when it is done.
+                protect.Add(a.Code);
+                T.Write(Path.Combine(callDir, Documents.GivenFile), new[] { kept.Version });
+                head.Add($"THE BUILD: {kept.Version}, which was kept. Name it so on your DOCUMENTED line.");
+                head.Add("The application code is read only for you. The documents are put at the top of that folder, so give every path from there.");
+                Give("description.md", "what the owner asked for, in their own words");
+                Give("frame.md", Frame + ". Its walk-throughs say what a person does with the application");
+                GivePack("pack.md", "how an application on the platform is written and built");
+                if (a.Has("outfit.md")) Give("outfit.md", Outfit);
+                if (a.Has("architecture.md")) Give("architecture.md", Architecture + ". It says what was meant. Describe what the code is");
+                Give("tree/spec.md", "THE APPLICATION'S OWN SPEC: what it offers as a whole, and the systems it is assembled from");
+                string Said(string label) => T.Get(record, label) is { Length: > 0 } said ? T.OneLine(said) : "not given";
+                Body("how this build is built, started and checked, as its builder gave it",
+                    $"From the folder: {Slash(root.CodeOf(name))}\nTo build: {Said(Tryout.Build)}\nTo start: {Said(Tryout.Start)}\nTo run its checks: {Said(Tryout.Test)}\nOpened at: {Said(Tryout.Opens)}");
+                var pieces = a.Nodes().Where(x => !x.IsAlt && x.Key != "tree" && T.Get(x.L, "CHOSEN") is { Length: > 0 }).ToList();
+                string Shortly(Node x) => T.OneLine(T.Get(x.L, "OFFERS")) is var o && o.Length > 160 ? o[..160].TrimEnd() + " ..." : T.OneLine(T.Get(x.L, "OFFERS"));
+                Body("every piece, with the folder its code is in and the start of what it offers. Its spec is tree/<piece>/spec.md under the application state",
+                    string.Join("\n", pieces.Select(x => $"{x.Piece}{(Flow.IsSystem(x) ? " (a system)" : "")}: {Slash(ChosenCode(a, x, T.Get(x.L, "CHOSEN")!))} : {Shortly(x)}")));
+                var later = a.Issues().Where(i => i.State is "later" or "asked").ToList();
+                if (later.Count > 0)
+                    Body("what is known to be wrong in this build and was kept for later", string.Join("\n", later.Select(i => $"{(i.On.Count > 0 ? string.Join(", ", i.On) + ": " : "")}{i.About}")));
+                foreach (string file in Documents.Files)
+                    if (File.Exists(Documents.PathOf(a, file)))
+                        GiveFile(Documents.PathOf(a, file), $"{file} AS IT IS NOW, written for an earlier build. Write it again whole: keep what still holds, and change what the code no longer does");
+                break;
+            }
+
             case "follow-up":
             {
                 Reach(code: false);
@@ -1035,7 +1111,7 @@ static class Roles
                     .Append(string.Join("\n", toRead)).Append('\n');
         }
         text.Append('\n').Append(sb);
-        if (files && (job.Role is "triage" or Looks.Seat || (job.Role == Design.Seat && (job.Variant == Design.Review || Design.IsAnswer(job)))))
+        if (files && (job.Role is "triage" or Looks.Seat or Review.Seat || (job.Role == Design.Seat && (job.Variant == Design.Review || Design.IsAnswer(job)))))
             text.Append("You write no files. Your reply is only the labeled lines your role lists.\n");
         else if (files && !ownRules)
         {
@@ -1048,6 +1124,7 @@ static class Roles
                 "outfitter" => "_out/outfit.md, _out/points/NEW-1/point.md",
                 "architect" => "_out/architecture.md, _out/points/NEW-1/point.md",
                 Design.Seat => "_out/design.md, and no other file",
+                Documents.Role => "_out/README.md and _out/ARCHITECTURE.md, and no other file",
                 "binder" => "_out/tree/<system>/<piece>/binding.md, the spec beside it if a line of it changes, _out/requests/NEW-1.md, _out/points/NEW-2/point.md",
                 _ => "_out/frame.md, _out/tree/<system>/spec.md, _out/points/NEW-1/point.md, _out/pack/vocabulary.md",
             };
@@ -1385,6 +1462,7 @@ static class Roles
         if (job.Role == "examiner" && (noEvidence || T.Label(rest, "FAULT") == null)) return "unusable: no evidence file or no FAULT line";
         if (job.Role == "architect" && !files.Any(f => f.Path == "architecture.md")) return "unusable: no architecture.md in the reply";
         if (job.Role == "follow-up" && T.Label(rest, "MET") == null) return "unusable: no MET line";
+        if (job.Role == Documents.Role && !files.Any(f => f.Path == Documents.Files[0])) return $"unusable: no {Documents.Files[0]} in the reply";
         bool hadArchitecture = a.Has("architecture.md");
 
         // What a call on a piece was given may have changed while it ran. Another call's reply wrote the spec again:
@@ -1469,6 +1547,7 @@ static class Roles
                 "builder" => raised || f.Path.StartsWith("code/"),
                 "comparer" or "examiner" => raised || (mine && EvidenceFile.IsMatch(f.Path)),
                 Design.Seat => !Design.IsAnswer(job) && job.Variant != Design.Review && f.Path == Design.FileName && Design.Take(a, f.Content, job.Model),
+                Documents.Role => Documents.Take(a, f.Path, f.Content),
                 _ => false,
             };
             if (!ok)
@@ -1483,6 +1562,8 @@ static class Roles
             if (f.Path == Looks.RubricFile) { written.Add(f.Path); continue; }
             // So was a design, with who wrote it, and only where the owner has none of their own.
             if (f.Path == Design.FileName) { written.Add(f.Path); continue; }
+            // So were the documents of a kept build, at the top of the code folder.
+            if (job.Role == Documents.Role) { written.Add(f.Path); continue; }
             // A role never replaces a file of the pack. It hands in a section or some lines.
             if (f.Path.StartsWith("pack/"))
             {
@@ -1510,7 +1591,7 @@ static class Roles
             {
                 var n = new Node(a, f.Path[..^"/spec.md".Length]);
                 T.Remove(n.L, "CHOSEN"); T.Remove(n.L, "EVIDENCE"); T.Remove(n.L, "STALE BECAUSE"); T.Remove(n.L, "STATE BEFORE");
-                T.Remove(n.L, "REVISED"); T.Remove(n.L, Flow.StaleFor); T.Remove(n.L, Flow.Tried);
+                T.Remove(n.L, "REVISED"); T.Remove(n.L, Flow.StaleFor); T.Remove(n.L, Flow.Tried); T.Remove(n.L, Review.Read);
                 if (revised != null) T.Set(n.L, "REVISED", revised);
                 // Its code is still in src, whatever the new spec says: that version is what the next one is chosen in place
                 // of. Without the line the next would pass for a first build, and no piece that calls it would be told.
@@ -2186,6 +2267,12 @@ static class Roles
 
             case Design.Seat when !Design.IsAnswer(job):
                 return Design.Took(a, job, rest, callDir, written.Contains(Design.FileName)) + extra;
+
+            case Review.Seat:
+                return Review.Took(a, job, rest, callDir) + extra;
+
+            case Documents.Role:
+                return Documents.Took(a, job, rest, callDir, written) + extra;
 
             case Flow.StandInName when StandInWork.Takes(job):
                 return StandInWork.Took(a, job, rest, callDir) + extra;

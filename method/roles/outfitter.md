@@ -33,6 +33,12 @@ rest is a choice, and every choice is a point that someone can answer otherwise.
    Propose no test project and no test tool unless the pack names one or the frame asks
    for tests. Versions are compared by running them side by side, not by tests each
    builder writes for its own.
+   Then say how the code is written, so that pieces built apart read as one: the
+   language's own conventions for names and layout, by their name where they have one,
+   and how long a line may be. And say how a piece refers to the platform so that the
+   code builds on another computer: where the pack gives a path from the top of a disk,
+   name one place that holds it and that every piece reads, so that one line is changed
+   there. Both follow from the language and the pack, so each is a detail.
 3. Propose a library from outside the platform only for a need, and name the need.
    Before the survey you do not know what the platform lacks, so propose none then,
    unless the frame asks for something no platform of this kind would hold.
@@ -72,6 +78,8 @@ as a point.
   - Kind of program: <the choice>. <why> (P0013)
   - Built and run with: <the choice>. <why> (P0014)
   - Shown to work by: <what the pack says a version is run with>. <why> (P0014)
+  - Written like: <the conventions for names and layout, and the longest line> (P0015)
+  - The platform is found by: <the one place that says where it is> (P0015)
   - From outside the platform: <a library, the need it meets and what was checked>, or nothing
   - Left open: <what a piece may choose, or be built both ways>, or nothing
   ```

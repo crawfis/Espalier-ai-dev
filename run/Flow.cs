@@ -16,7 +16,7 @@ record Job(string Role, string Target, string Model, string Variant = "")
 /// </summary>
 static class Flow
 {
-    public static readonly string[] NeedTools = { "cataloger", "surveyor", "outfitter", "binder", "question-writer", "comparer", "examiner", "follow-up", "repair", Looks.Seat, Design.Seat };
+    public static readonly string[] NeedTools = { "cataloger", "surveyor", "outfitter", "binder", "question-writer", "comparer", "examiner", "follow-up", "repair", Looks.Seat, Design.Seat, Review.Seat, Documents.Role };
 
     /// <summary>
     /// Tries of this call that came to nothing since it last worked. A call that could not run at
@@ -1655,6 +1655,7 @@ static class Flow
         }
         // A kept build is committed as it was kept, before what was chosen since is put in the src folders.
         TidyCommit(a);
+        Documents.TidyCommit(a);
         TidySrc(a);
     }
 
@@ -1852,7 +1853,10 @@ static class Flow
         bool canWeigh = unweighed.Count > 0 && weigher != null && down?.Contains(weigher.Via) != true && !Stuck(calls, new Job("triage", "app", weigher.Name, IssueBatch(unweighed)));
         bool CanTry(Node system) => a.Code.Length > 0 && tester is { Tools: true } && down?.Contains(tester.Via) != true && !Stuck(calls, new Job("examiner", system.Key, tester.Name));
         bool In(Issue i, Node system) => i.On.Any(p => SystemOf("tree/" + p) == system.Key) || (i.On.Count == 0 && T.Get(i.L, "FOUND BY") == $"examiner on {system.Piece}");
-        var unsettled = nodes.Where(IsSystem).Where(x => x.State != "chosen" || (NeedsTrial(x, issues) && CanTry(x)) || (canWeigh && unweighed.Any(i => In(i, x))))
+        // A model holds the reviewer seat: a system's code is read once it has been tried, before anything is built on it.
+        var codeReader = Review.Holder(a);
+        bool CanRead(Node system) => a.Code.Length > 0 && codeReader is { Tools: true } && down?.Contains(codeReader.Via) != true && !Stuck(calls, new Job(Review.Seat, system.Key, codeReader.Name));
+        var unsettled = nodes.Where(IsSystem).Where(x => x.State != "chosen" || (NeedsTrial(x, issues) && CanTry(x)) || (Review.Due(x, issues) && CanRead(x)) || (canWeigh && unweighed.Any(i => In(i, x))))
             .Select(x => x.Key).ToHashSet();
         string? Untried(Node n)
         {
@@ -1940,6 +1944,10 @@ static class Flow
         if (a.Code.Length > 0)
             foreach (var system in nodes.Where(x => IsSystem(x) && x.State == "chosen" && NeedsTrial(x, issues)))
                 Add("examiner", system.Key, Examiner(a));
+        // Its code is read once the trial is done, where a model holds the reviewer seat. What it reports is weighed as any issue is.
+        if (a.Code.Length > 0 && codeReader != null)
+            foreach (var system in nodes.Where(x => Review.Due(x, issues)))
+                Add(Review.Seat, system.Key, codeReader);
         // What was found is weighed before anything is built again from it: all that is waiting, in one call.
         if (unweighed.Count > 0) Add("triage", "app", weigher, IssueBatch(unweighed));
         // One that waits for a person, and that the owner's setting does not put to them, is decided by the stand-in.
@@ -1971,6 +1979,10 @@ static class Flow
             if (Looks.PicturesIn(a, toSee.Evidence).Count > 0) Add(Design.Seat, "tree", reviewer, Design.Review);
             else notes.Add($"The designer has nothing to look at: the trial of {toSee.Version} left no pictures or recordings ({toSee.Evidence}).");
         }
+        // The code of an assembled version is read as a whole once, where a model holds the reviewer seat: for what shows
+        // only across systems. And each build that is kept is given its documents, written from its code.
+        if (a.Code.Length > 0 && codeReader != null && Review.Assembled(a) != null) Add(Review.Seat, "tree", codeReader);
+        if (Documents.Due(a) != null) Add(Documents.Role, "app", Documents.Writer(a));
         // Several designs are being compared. One is chosen from what was built to each: by a model in the looks seat that
         // wrote none of them, once enough pieces show more than one, or by the owner on the page at any time. Nothing
         // waits for it: the first is built to meanwhile.

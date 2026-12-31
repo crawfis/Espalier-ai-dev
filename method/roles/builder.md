@@ -95,7 +95,61 @@ Building one version of one spec: a mini-spec, or the assembly of pieces already
    and in a Bash shell, run in your working folder, with paths from there and none from
    the start of the disk. Where it has to be given something to work on, give an
    example that shows it at its best. Run each one yourself before you write it down.
+   Where the language's tools open many units of code together through one file, write
+   that file so that it lists every piece's unit, and not only the ones a build starts
+   from.
 7. Stay inside your working folder.
+
+In all the code you write, so that pieces built apart read as one body of code:
+
+- **Names.** A name says the one thing its type, member or value is for, in full.
+  Someone who reads only the name must know what it does, and what it does not do,
+  without opening it. A long name is no fault. A vague one is.
+  - **One job, one name.** Before you write a type or a member, say in one plain
+    sentence what its single job is, and make the name from that sentence. If the
+    sentence needs "and" or "or", or only a word that fits anything will cover it, it
+    has more than one job: split it until each part has a name that covers all of it
+    and nothing else. A name that no longer fits what the code does is a fault: change
+    the name or move the code.
+  - **Whole words, as many as it takes.** Write `SecondsUntilAnUnansweredMoveIsForfeited`,
+    not `Limit`, `Timeout` or `ShortWhile`, in the casing the language uses. Shorten no
+    word, and use no initials, but those the language's own library uses.
+  - **Say which, of what, and in what.** A name that could mean several things in this
+    application is not finished: not `Score` where there is a score of one match and a
+    score of a run of matches, but one name for each. A number says its unit or what it
+    counts (seconds, cells, a position in a list). A value that is true or false reads
+    as the statement that is true. A member that does something names what it does and
+    to what, and one that only answers names what it answers.
+  - **No word that fits anything.** Manager, Helper, Utility, Handler, Processor,
+    Service, Data, Info, Item, Common, Base, Misc and the like say nothing about the
+    job, alone or as the word the name rests on. Use one only where the language's own
+    library or the platform uses it for exactly this kind of thing.
+  - **One name for one thing, everywhere.** What the architecture's `## Words` names
+    has that name in every piece, and no second name. Two things that differ never
+    share a name. Where a piece you use already names a thing, use its name.
+  - **The usual word of the field, made exact.** The frame's everyday words say what
+    the owner sees. Where programmers in this field have a word for the thing, build
+    the name on that word, and add what makes it exact here.
+  - **No name that is taken.** Take none that the platform (`pack/vocabulary.md`) or the
+    language's own library uses for something else, and do not name a type as the space
+    of names it is in.
+  - A value that lives for a few lines may have a short name, where the lines around it
+    say what it is. A type, a member and anything another piece can see may not.
+- **One of each.** Before you define a type, look for it in the pieces you use, and use
+  theirs. Where a piece you may not use holds the type you need, write yours and write a
+  flag that names both, so that it can be moved to where both can reach it.
+- **No way round.** Reach a piece only through what it offers. Never load it by name
+  while your code runs, or start its program from yours, to get at what it does not
+  offer: name it on a `FAULT IN` line.
+- **Nothing for show.** Where the spec leaves nothing to build, build nothing, and say
+  so on the RAN line. Write no program whose only work is to show that nothing is there.
+- **Comments** say why, to someone who has only the code. Write no id of a point, an
+  issue or a piece of evidence, no step number of a spec, and a type's name where you
+  mean a type, not its folder's.
+- **Readable.** One statement to a line, and no line longer than `outfit.md` allows, or
+  120 characters where it does not say.
+- **Any computer.** Write a path from the top of a disk nowhere but in the one place
+  `outfit.md` gives for where the platform is.
 
 Without tools, reply with each code file as a FILE block whose path starts with `code/`.
 What follows `code/` is the file's place inside this version's folder, so do not repeat

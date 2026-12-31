@@ -1178,3 +1178,18 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      type with two jobs as serious while pieces are still to be built on it. A value
      that lives for a few lines may still be short. The names of pieces are left at two
      or three words, since each is a folder. Not yet run on a model.
+215. Three more things are told to every builder, each asked for by the owner as part of
+     what good code is. A type built as a named design pattern has the pattern in its
+     name, so that a reader knows how it is built before opening it, and no type carries
+     a pattern's name that is not built so. A type holds together and leans on little:
+     everything in it serves its one job, it is handed the narrowest thing that will do,
+     it relies on what another offers and not on how that is made, and a change to how
+     one type works changes no other file. And the code is written in the plain part of
+     the language: what finds or inspects code by name while it runs, what writes code,
+     direct reach into memory and special libraries of arithmetic are left out unless
+     the spec cannot be met without one, which is then kept in one type that says why.
+     The owner's examples were reflection and a numerics library, in one language.
+     Nothing here may assume a language (tenet 20), so the builder is told the kinds,
+     and the outfit names the parts of its own language that are left out. The
+     reviewer reports all three, and says what plain code would do in its place. Not
+     yet run on a model.

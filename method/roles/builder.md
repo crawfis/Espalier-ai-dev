@@ -133,8 +133,33 @@ In all the code you write, so that pieces built apart read as one body of code:
   - **No name that is taken.** Take none that the platform (`pack/vocabulary.md`) or the
     language's own library uses for something else, and do not name a type as the space
     of names it is in.
+  - **A pattern is named.** Where a type is built as a design pattern that has a name,
+    such as a factory, a strategy, an observer, an adapter, a visitor, a command or a
+    state machine, that name is part of the type's name, after what it is a pattern of:
+    `MatchInvitationFactory`, `BoardChangedObserver`. Such a word says how the type is
+    built, so it is not a word that fits anything. Put a pattern's name on no type that
+    is not built as that pattern, and build no pattern where plain code does the job.
   - A value that lives for a few lines may have a short name, where the lines around it
     say what it is. A type, a member and anything another piece can see may not.
+- **Together, and apart.** Each type holds together and leans on little (high cohesion,
+  low coupling).
+  - Everything in a type serves its one job. What changes for the same reason is in one
+    place, and what changes for different reasons is in different types.
+  - A type knows as little of the others as it can. It is handed what it needs, and the
+    narrowest thing that will do: the value, not the object that holds the value. It
+    relies on what another type offers, never on how that type is made, and it does not
+    go through one object to reach the insides of another.
+  - No value that several types change. No two types that each need the other.
+  - The test: a change to how one type does its work changes no other file. Where it
+    would, move the code until it does not.
+- **The plain part of the language.** Write with what every programmer in this language
+  reads at once: its ordinary types, its ordinary flow and its ordinary collections.
+  Leave out what finds, loads or inspects code by name while it runs (reflection), code
+  that writes code, direct reach into memory, a special library of arithmetic where
+  ordinary numbers do, and whatever else `outfit.md` lists. Add no part of the
+  language's library that the piece can do without. Use one only where the spec cannot
+  be met without it, or a member of the platform demands it. Then keep it inside one
+  type whose name says so, and say in a comment there why nothing plainer would do.
 - **One of each.** Before you define a type, look for it in the pieces you use, and use
   theirs. Where a piece you may not use holds the type you need, write yours and write a
   flag that names both, so that it can be moved to where both can reach it.

@@ -42,6 +42,18 @@ You are called in one of two ways, and your task says which:
      it has more than one job: say how to split it, and name each part. Report a name
      the platform or the language's own library uses for something else, one word for
      two things or two words for one, and a type named as the space of names it is in.
+     Report a type built as a design pattern whose name does not say which, and one
+     that carries a pattern's name and is not built as that pattern.
+   - **Tied together, or pulled apart.** A type that relies on how another is made, and
+     not on what it offers. One that goes through one object to reach the insides of
+     another, or is handed a whole object for one value in it. A value several types
+     change. Two types that each need the other. A change that would have to be made in
+     several files at once. And the other way: one job spread over several types, or
+     a type that holds things that change for different reasons.
+   - **More of the language than it needs.** Code that finds, loads or inspects code
+     by name while it runs, writes code, reaches into memory, or brings in a special
+     library, where the plain language would do, and anything `outfit.md` says is left
+     out. Say what plain code would replace it.
    - **Nothing uses it.** A piece, a type or a member that no other code refers to. A
      piece that holds nothing. Something that only an example needs, kept in the code
      that is delivered.

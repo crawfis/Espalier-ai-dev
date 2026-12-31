@@ -102,11 +102,39 @@ Building one version of one spec: a mini-spec, or the assembly of pieces already
 
 In all the code you write, so that pieces built apart read as one body of code:
 
-- **Names.** The architecture's words say what a thing is in this application. In
-  code, give a type or a member the name a programmer in this language would look for,
-  formed the way the language forms names: what the frame calls a short while is a
-  timeout there. Take no name that the platform (`pack/vocabulary.md`) or the language's
-  own library uses for something else. Do not name a type as the space of names it is in.
+- **Names.** A name says the one thing its type, member or value is for, in full.
+  Someone who reads only the name must know what it does, and what it does not do,
+  without opening it. A long name is no fault. A vague one is.
+  - **One job, one name.** Before you write a type or a member, say in one plain
+    sentence what its single job is, and make the name from that sentence. If the
+    sentence needs "and" or "or", or only a word that fits anything will cover it, it
+    has more than one job: split it until each part has a name that covers all of it
+    and nothing else. A name that no longer fits what the code does is a fault: change
+    the name or move the code.
+  - **Whole words, as many as it takes.** Write `SecondsUntilAnUnansweredMoveIsForfeited`,
+    not `Limit`, `Timeout` or `ShortWhile`, in the casing the language uses. Shorten no
+    word, and use no initials, but those the language's own library uses.
+  - **Say which, of what, and in what.** A name that could mean several things in this
+    application is not finished: not `Score` where there is a score of one match and a
+    score of a run of matches, but one name for each. A number says its unit or what it
+    counts (seconds, cells, a position in a list). A value that is true or false reads
+    as the statement that is true. A member that does something names what it does and
+    to what, and one that only answers names what it answers.
+  - **No word that fits anything.** Manager, Helper, Utility, Handler, Processor,
+    Service, Data, Info, Item, Common, Base, Misc and the like say nothing about the
+    job, alone or as the word the name rests on. Use one only where the language's own
+    library or the platform uses it for exactly this kind of thing.
+  - **One name for one thing, everywhere.** What the architecture's `## Words` names
+    has that name in every piece, and no second name. Two things that differ never
+    share a name. Where a piece you use already names a thing, use its name.
+  - **The usual word of the field, made exact.** The frame's everyday words say what
+    the owner sees. Where programmers in this field have a word for the thing, build
+    the name on that word, and add what makes it exact here.
+  - **No name that is taken.** Take none that the platform (`pack/vocabulary.md`) or the
+    language's own library uses for something else, and do not name a type as the space
+    of names it is in.
+  - A value that lives for a few lines may have a short name, where the lines around it
+    say what it is. A type, a member and anything another piece can see may not.
 - **One of each.** Before you define a type, look for it in the pieces you use, and use
   theirs. Where a piece you may not use holds the type you need, write yours and write a
   flag that names both, so that it can be moved to where both can reach it.

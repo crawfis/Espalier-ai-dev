@@ -34,10 +34,14 @@ You are called in one of two ways, and your task says which:
      else that another computer would not have.
    - **The same thing twice.** A type, a table or a rule that is written in more than
      one piece, and code whose only work is to turn one of them into the other.
-   - **Names.** A name the platform or the language's own library uses for something
-     else. One word for two things, or two words for one. A type named as the space of
-     names it is in. A name no programmer in this language would look for, where the
-     field has a usual one: say the usual one.
+   - **Names.** A name says the one thing its type or member is for, in full, so that
+     reading the name alone tells what it does and what it does not. Report a name that
+     could mean several things here, that is shortened, or that rests on a word that
+     fits anything (Manager, Helper, Data, Handler and the like): say the name it
+     should have. Report a type or a member whose honest name would need "and", since
+     it has more than one job: say how to split it, and name each part. Report a name
+     the platform or the language's own library uses for something else, one word for
+     two things or two words for one, and a type named as the space of names it is in.
    - **Nothing uses it.** A piece, a type or a member that no other code refers to. A
      piece that holds nothing. Something that only an example needs, kept in the code
      that is delivered.

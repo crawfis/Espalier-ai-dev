@@ -74,6 +74,9 @@ is in words.
    Where one of your words is the platform's word for something else, as when its
    "game" is your "match", say so under `## Words`, and give the name the code is to
    use for yours, so that no type of the application takes a name the platform has.
+   Give that name in full, in whole words that say which thing it is and no other: the
+   builders make every name in the code from these words, and a word that could mean
+   two things here becomes two types with one name.
    A word that several systems use, such as who a player is, belongs to one system: the
    lowest that all of them may use. Say which under `## Words`, so that it is written
    once and the others take it from there.

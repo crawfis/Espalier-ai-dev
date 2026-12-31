@@ -1110,7 +1110,7 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      so does the only design of a seat that holds one model. Not yet run on a real
      application.
 211. Every builder is told how code is written, so that pieces built apart read as one
-     body of code: what to name things, to use a type a piece below already has, never to
+     body of code: what to name things (214), to use a type a piece below already has, never to
      reach a piece by loading it by name, to build nothing where nothing is to be built,
      what a comment says, how long a line is, and where a path from the top of a disk may
      stand. The outfit says the language's conventions and the one place that says where
@@ -1166,3 +1166,15 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      kept, they describe the code as it is when they are written. The whole application's
      builder, and not the documenter, writes the file that opens every piece's project
      together, since that is code. Not yet run on a model.
+214. A name in code says the one thing its type or member is for, in full. The builder
+     says the single job in one sentence and makes the name from it, in whole words and
+     as many as it takes. Where the sentence needs "and", the thing is split. No name may
+     rest on a word that fits anything, and a name that could mean several things in the
+     application is not finished. The owner read what 211 first told builders about
+     names, which was to use the name a programmer would look for, and said it was too
+     loose: they want verbose, well defined names that support single responsibility. So
+     the name is made the test of the one job, since a builder that cannot name a thing
+     exactly has usually given it two. The reviewer reports the same, and triage weighs a
+     type with two jobs as serious while pieces are still to be built on it. A value
+     that lives for a few lines may still be short. The names of pieces are left at two
+     or three words, since each is a folder. Not yet run on a model.

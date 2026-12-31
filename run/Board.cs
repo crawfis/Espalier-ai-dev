@@ -277,10 +277,10 @@ static class Board
         if (reported.Count > 0)
         {
             H($"Reported by others, for {Who(a, "owner")} to take up");
-            L("Someone who is not an owner wrote each of these down. They are for an owner alone: nothing waits on one, and no role reads one or decides one, until an owner has taken it up.");
+            L("Someone who is not an owner wrote each of these down, or a model in the designer seat did. They are for an owner alone: nothing waits on one, nothing is built from one, and no role decides one, until an owner has taken it up.");
             L();
             foreach (var i in reported)
-                L($"- {i.Id}, by {i.Finder}. It is read on the page, under Decisions. To take it up: `espalier issue {i.Id} weigh`, `fix` or `later`. To drop it: `espalier issue {i.Id} drop`");
+                L($"- {i.Id}, by {(i.ByDesigner ? "the designer, " : "")}{i.Finder}. It is read on the page, under Decisions. To take it up: `espalier issue {i.Id} weigh`, `fix` or `later`. To drop it: `espalier issue {i.Id} drop`");
             L();
         }
         if (StandInWork.Deciding(a) is { Count: > 0 } deciding)

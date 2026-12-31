@@ -76,6 +76,11 @@ static partial class Ask
                 return owner && IsId('F', id);
             case "/issue":
                 return owner && IsId('I', id);
+            case "/design":
+                return owner || Holds(a, v, Design.Seat);
+            // Choosing between designs is done in the owner's place, as a verdict is.
+            case "/design-choose":
+                return owner || Holds(a, v, Looks.Seat);
             case "/say": case "/oversee": case "/start": case "/accept": case "/choose": case "/again": case "/work": case "/single": case "/build":
                 return owner;
             // The application's command lines, who holds the seats, who is let in, other applications, and this computer's models.

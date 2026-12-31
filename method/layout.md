@@ -82,6 +82,8 @@ roles.md        who holds each seat for this application, and what still reaches
 start.md        only where a person gave them: how the application is built, started and checked, in place of what its builder said
 owner.md        written by the owner, where they want: who they are, how they decide, and other applications whose answers count
 rubric.md       where there is one: how the owner wants it to look and feel, as a few named qualities
+design.md       where there is one: what has to look the same on every screen, written by a model in the designer seat or by the owner
+designs/        only where the designer seat holds several models: one design from each, as <model>.md, to choose from
 survey.md       what the platform already provides for each need
 tree/           the spec tree
 points/         open points, briefs, and answers with their history
@@ -258,6 +260,34 @@ page. Where there is none, the framer drafts one, and it then begins with a `DRA
 line until the owner saves it. A role that builds or tries something a person sees is
 given it.
 
+### design.md
+
+What has to look the same on every screen, in at most 80 lines of everyday words, under
+headings that each begin `## `: Sizes, Type, Color, Space and shape, Parts, Each screen,
+Movement, Left open. Every size and color is a value. A line that rests on the owner's
+words ends with `(the owner's)`. What need not be the same everywhere is named under Left
+open, so that the versions of a piece may differ in it.
+
+It is something to build to. It is no promise: no role names a fault from it. A model
+writes it only where `roles.md` has a `designer:` line that names it, and the file then
+begins with a `WRITTEN BY` line until the owner saves it on Espalier's page. From then on
+it is the owner's and no model writes over it. Where the designer found that nothing is
+shown on a screen, the file holds a `NOTHING TO DESIGN` line with the reason, and no
+design. A role that builds or tries something a person sees is given it.
+
+Where the `designer:` line names several models, each writes a design, and they are kept
+as `designs/<model>.md`, each with its `WRITTEN BY` line. There is no `design.md` while
+they are compared: the design of the model named first is the one to go by, and the
+versions of one piece are built to the designs in turn. One is chosen from what was built,
+by the owner on the page or by a model in the looks seat that wrote none of them. It is
+then copied to `design.md`, with a second line that says who chose it:
+
+```
+CHOSEN BY: <who>, <date>, from <number> designs : <why, where a model chose>
+```
+
+The files in `designs/` stay as they were.
+
 ### survey.md
 
 Per need: EXISTS, PARTIAL or MISSING; the member; the types it takes; its limits. It is
@@ -364,6 +394,9 @@ WAS CHOSEN: yes                         kept by Espalier: it was the chosen vers
 BUILT AT: <time>                        kept by Espalier: when the version was built. Where it is missing, the time of this file stands in
 KEPT: <time> : <why>                    kept by Espalier, on an assembled version: it was examined and nothing was left to fix
 ACCEPTED: <time> : by <who> : <words>   on an assembled version the owner accepted
+DESIGNER SAW: <time> : <call> : <the issues it reported, or "nothing reported">     kept by Espalier, on an assembled version a model in the designer seat looked at
+ON SCREEN: <what it draws for a person to see, or NOTHING>     as its builder said, where the builder was given a design
+BUILT TO: <model>                       kept by Espalier, on a version that draws something: whose design its builder was given
 MEASURED: <frame statement> | met, missed or measured in part | <what was measured> | <evidence id>     kept by Espalier, on a version that was tried: one line per aim
 SAW: <frame statement> | <what was seen> | <evidence id>                             the same, where a degree is left open
 ```
@@ -585,7 +618,8 @@ ASKED: <time>                            kept by Espalier: when it began to wait
 PUT TO OWNER: <why>                      the stand-in left it to the owner
 ```
 
-- `reported`: someone who is not an owner wrote it down. Nothing waits on it, it keeps no
+- `reported`: someone who is not an owner wrote it down, or a model in the designer seat
+  did, as `FOUND BY: designer (<model>, <date>)`. Nothing waits on it, it keeps no
   build from being kept, and no role is given it or decides it. An owner takes it up, and
   it is then `found`, `fix` or `later` and counts as the owner's own. Or an owner drops it.
 - `found`: not weighed yet.

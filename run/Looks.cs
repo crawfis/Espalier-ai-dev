@@ -160,13 +160,19 @@ static class Looks
         var found = new List<(string Id, List<string> Files)>();
         foreach (string id in new[] { "EVIDENCE", "EXAMINED", "TRIED" }.SelectMany(label => T.All(n.L, label)).SelectMany(l => Regex.Matches(l, @"\bE\d{4}\b").Select(m => m.Value)).Distinct())
         {
-            string dir = a.Rel($"evidence/{id}");
-            if (!Directory.Exists(dir)) continue;
-            var files = Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Where(f => Seen.Contains(Path.GetExtension(f).ToLowerInvariant()))
-                .Select(f => Path.GetRelativePath(dir, f).Replace('\\', '/')).OrderBy(f => Regex.Replace(f, @"\d+", m => m.Value.PadLeft(12, '0')), StringComparer.OrdinalIgnoreCase).ToList();
+            var files = PicturesIn(a, id);
             if (files.Count > 0) found.Add((id, files));
         }
         return found.OrderByDescending(f => f.Id, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>The pictures and recordings one piece of evidence holds, in the order a person would count them.</summary>
+    public static List<string> PicturesIn(App a, string id)
+    {
+        string dir = a.Rel($"evidence/{id}");
+        if (!Directory.Exists(dir)) return new();
+        return Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Where(f => Seen.Contains(Path.GetExtension(f).ToLowerInvariant()))
+            .Select(f => Path.GetRelativePath(dir, f).Replace('\\', '/')).OrderBy(f => Regex.Replace(f, @"\d+", m => m.Value.PadLeft(12, '0')), StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>The evidence with pictures that nobody has given a verdict on yet, the owner or a model. A model looks at a piece once it is chosen.</summary>

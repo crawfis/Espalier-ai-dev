@@ -616,6 +616,44 @@ leaves to you in words. The page marks its verdicts as a model's, with a link to
 it saw, and lists those pieces apart from the ones you looked at. Your own verdict
 stands above it. Take the line out to stop it.
 
+**A model can design the screens.** The looks seat sees one piece at a time. Nobody sees a
+whole screen, and builders that work apart each pick their own sizes and colors. To have a
+model do both, give one the `designer` seat: add a line such as `designer: claude-opus`
+under **Files**, **Roles**. It needs a model that opens pictures and has tools.
+
+- **Before anything is built** it writes `design.md`: what has to look the same on every
+  screen, in sizes, type, colors and the parts that come back, using what the platform
+  already has for that. Every builder of something a person sees is given it. It is on
+  **How it looks**, marked as a model's until you change it and save: it is then yours,
+  and no model writes over it. Nothing is built for the few minutes this takes.
+- **After a build is assembled and tried** it looks at the pictures that trial left of
+  whole screens, once for each build, and reports at most five things that are weak, each
+  with what would mend it. A report is listed with the issues and waits for you: take it
+  up and it is weighed and fixed like any issue, or drop it. Nothing is built from a
+  report until then, and nothing waits for one.
+
+It sees only what the trial took pictures of, and says what it could not see. Where you
+change the rubric after the design was written, the run says so, and
+`espalier call designer app` has it written again.
+
+**Several designs to choose from.** With two models on the line, such as
+`designer: claude-opus, codex`, each writes a design, apart from the other. Neither is
+the one yet. A piece that draws something is built in a version to each, so that you see
+the same piece in both. Until one is chosen the first is the one to go by, and nothing
+waits.
+
+- **You choose** under **How it looks**, at any time: each design can be read there, with
+  the pieces that were built to more than one, and a button under each.
+- **Or a model does, in your place**: one in the `looks` seat that wrote neither, once
+  three pieces show both. Its reason is kept in `design.md`. Without such a model the
+  choice stays with you.
+
+A piece whose chosen version was built to the other design then takes its version built
+to the chosen one, or is built again to it. A version you chose by hand stays. The model
+that did not write the chosen design is the one that looks at the whole screens. This
+costs the pieces that draw something one more version each, and one more call to write a
+design.
+
 ## What else comes back to you
 
 Three kinds of thing can come back to you while pieces are built:

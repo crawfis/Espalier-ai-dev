@@ -16,7 +16,7 @@ record Job(string Role, string Target, string Model, string Variant = "")
 /// </summary>
 static class Flow
 {
-    public static readonly string[] NeedTools = { "cataloger", "surveyor", "outfitter", "binder", "question-writer", "comparer", "examiner", "follow-up", "repair", Looks.Seat };
+    public static readonly string[] NeedTools = { "cataloger", "surveyor", "outfitter", "binder", "question-writer", "comparer", "examiner", "follow-up", "repair", Looks.Seat, Design.Seat };
 
     /// <summary>
     /// Tries of this call that came to nothing since it last worked. A call that could not run at
@@ -61,7 +61,7 @@ static class Flow
     public static CallRecord? InHand(List<CallRecord> elsewhere, Job job) => elsewhere.FirstOrDefault(c =>
         c.Role == job.Role && c.Target == job.Target
         && (c.Variant == job.Variant || job.Role is not ("builder" or "pushback" or "collision"))
-        && (c.Model == job.Model || job.Role is not ("pushback" or "collision" or "question-writer")));
+        && (c.Model == job.Model || job.Role is not ("pushback" or "collision" or "question-writer" or Design.Seat)));
 
     /// <summary>
     /// The model that pushes back on a rule taken from the briefs: one that wrote neither brief. A
@@ -1468,6 +1468,7 @@ static class Flow
         TidyCompared(a);
         StandInWork.TidyIssues(a);
         TidyKept(a);
+        Design.Follow(a);
         var calls = a.Calls();
         for (int round = 0; round < 20; round++)
         {
@@ -1752,6 +1753,23 @@ static class Flow
                 notes.Add("The pack's notes were changed after what the application is built with was chosen, so the two may disagree. To choose again: espalier call outfitter app");
         }
 
+        // ---- how its screens are to look ----
+        // A model holds the designer seat and there is no design: it writes one once it is known what the application is
+        // built with, and nothing is built meanwhile. Not where its call cannot run just now, or stopped after two tries.
+        // Where the seat holds several models each writes one, apart from the others, and what is built decides between them.
+        bool designing = false, noDesign = false;
+        if (Design.Holder(a) != null && !a.Has(Design.FileName) && a.Has("frame.md") && Outfitted(a) && a.OutfitStale().Count == 0)
+        {
+            if (frameStale) notes.Add("The design is written once the frame has been written again.");
+            else
+                foreach (var designer in Design.Writers(a).Where(m => !Design.HandedIn(a, m.Name)))
+                {
+                    int before = jobs.Count;
+                    Add(Design.Seat, "app", designer, Design.Write);
+                    designing |= jobs.Count > before && down?.Contains(designer.Via) != true;
+                }
+        }
+
         // ---- the tree ----
         // The breakdown names what each piece uses, so it starts once the outfit says what comes from outside the platform.
         var nodes = a.Nodes();
@@ -1865,6 +1883,8 @@ static class Flow
             if (kids.Any(k => k.State != "chosen")) continue;          // its parts are not built yet
             // Nothing is built before it is known what the application is built with, or while that is being written again.
             if (!Outfitted(a) || a.OutfitStale().Count > 0) { noOutfit = true; continue; }
+            // A designer is writing how the screens are to look: what is built is given it, so it is written first.
+            if (designing) { noDesign = true; continue; }
             // It is built against the code of the pieces it uses, so they are built first.
             if (UnbuiltUses(n, nodes) is { Count: > 0 } first) { afterOthers.Add((n.Piece, first[0].Piece)); continue; }
             if (Untried(n) is { } below) { afterTrial.Add((n.Piece, below["tree/".Length..])); continue; }
@@ -1912,6 +1932,33 @@ static class Flow
             else if (examined[(assembled.Length + 1)..].Split(' ') is [var evidence, "faults", var count])
                 notes.Add($"The assembled application was examined, and {(count == "1" ? "1 fault was" : count + " faults were")} named. What was tried, and what could not be, is in evidence/{evidence}/evidence.md");
         }
+        // A model holds the designer seat: it looks at each assembled version once, when that version has been examined,
+        // and what it finds weak waits for the owner. It goes by the design, so that is written first.
+        if (Design.BehindRubric(a))
+            notes.Add($"The rubric was changed after the design was written, so the two may disagree. To have the design written again: espalier call {Design.Seat} app");
+        if (Design.Looker(a) is { } reviewer && Design.NothingBecause(a) == null && !designing && Design.Assembled(a) is { } toSee && !Design.Looked(a, toSee.Version))
+        {
+            if (Looks.PicturesIn(a, toSee.Evidence).Count > 0) Add(Design.Seat, "tree", reviewer, Design.Review);
+            else notes.Add($"The designer has nothing to look at: the trial of {toSee.Version} left no pictures or recordings ({toSee.Evidence}).");
+        }
+        // Several designs are being compared. One is chosen from what was built to each: by a model in the looks seat that
+        // wrote none of them, once enough pieces show more than one, or by the owner on the page at any time. Nothing
+        // waits for it: the first is built to meanwhile.
+        if (Design.Open(a) && !designing)
+        {
+            var between = Design.Candidates(a);
+            var shown = Design.ShownInSeveral(a, nodes);
+            bool allBuilt = nodes.Where(x => !x.IsAlt && x.Key != "tree").All(x => x.State == "chosen");
+            string these = $"{between.Count} designs of how the screens are to look are being compared ({string.Join(", ", between)}), and the design of {between[0]} is the one built to until one is chosen";
+            if (shown.Count >= Design.EnoughPieces || (shown.Count > 0 && allBuilt))
+            {
+                if (Design.Judge(a) is { } judge) Add(Looks.Seat, "app", judge, Design.Choose);
+                else notes.Add($"{these}. {(shown.Count == 1 ? "1 piece was" : shown.Count + " pieces were")} built to more than one of them, and no model in the {Looks.Seat} seat wrote none of them. Choose one under How it looks on the page.");
+            }
+            else if (allBuilt) notes.Add($"{these}. No piece was built to more than one of them, so there is nothing to choose by. Choose one under How it looks on the page.");
+            else notes.Add($"{these}. That is done once {Design.EnoughPieces} pieces have been built to more than one of them and pictures taken ({shown.Count} so far), or by you at any time, under How it looks on the page.");
+        }
+        if (noDesign) notes.Add($"Nothing is built until {(Design.Writers(a).Count > 1 ? "each designer" : "the designer")} has written how the screens are to look.");
         if (a.Code.Length > 0 && a.BuildOutput() == null && nodes.Any(x => x.State == "chosen" && x.Key != "tree"))
             notes.Add("pack.md has no BUILD OUTPUT line, so no piece's chosen code is put in its src folder, and a piece is built again whenever a piece it uses is. " +
                       "Name the folders a build writes inside a version's folder, such as `BUILD OUTPUT: bin, obj`, or `BUILD OUTPUT: NONE`.");

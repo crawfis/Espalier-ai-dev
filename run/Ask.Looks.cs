@@ -87,7 +87,7 @@ static partial class Ask
             $"<dt>{E(q.Name)}</dt><dd>{E(q.Wanted)}{(q.Not.Length > 0 ? $"<br><span class=\"hint\">Not: {E(q.Not)}</span>" : "")}</dd>\n")) + "</dl>\n";
 
     /// <summary>The rubric, with the form that writes it, and every piece there is something to look at.</summary>
-    static string LooksView(App a, string token, PageRuns r, string? said = null, string? problem = null, string? typed = null)
+    static string LooksView(App a, string token, PageRuns r, string? said = null, string? problem = null, string? typed = null, string? design = null)
     {
         var sb = new StringBuilder("<h1>How it looks</h1>\n<p class=\"stage\">Whether the application looks and feels right is yours to say. A role can say that something is drawn, or that it moved. " +
                                    "None says that it is good. Here you say what you want, look at what was built, and give your verdict.</p>\n");
@@ -104,6 +104,7 @@ static partial class Ask
                   "<code>quick: an effect is over before the next move | it holds the game up</code><br><code>readable: whose turn it is shows at a glance | you have to look for it</code></p>\n" +
                   $"<textarea name=\"text\" rows=\"7\" spellcheck=\"true\">{E(text)}</textarea>\n<button>Save them</button> " +
                   $"<span class=\"hint\">They are kept in <code>{E(a.Rel(Looks.RubricFile))}</code>. A quality is something to build toward, and never a fault a role can name.</span></form></details>\n</section>\n");
+        sb.Append(DesignCard(a, token, design));
 
         var all = LooksOf(a);
         string Row((Node Piece, List<Shot> Shots, string Stands) x)
@@ -196,6 +197,70 @@ static partial class Ask
             : "<p><label><input type=\"checkbox\" name=\"again\" value=\"yes\"> Build it again with what I said, starting from the version chosen</label></p>\n");
         sb.Append("<button>Give the verdict</button> <span class=\"hint\">Your words are kept as you typed them, beside the piece's spec, and are given to whoever builds it next.</span></form></section>\n");
         return Shell(a, r, "", $"{name}, side by side", sb.ToString(), said, problem);
+    }
+
+    /// <summary>
+    /// The design: how the screens are to look, in sizes, type, color and parts. A model in the designer seat writes it,
+    /// or the owner does. Whoever wrote it, the owner reads it here and may write it over, and it is theirs from then on.
+    /// </summary>
+    static string DesignCard(App a, string token, string? typed)
+    {
+        var holder = Design.Holder(a);
+        string text = typed ?? Design.Text(a);
+        var sb = new StringBuilder("<section class=\"card wide\"><h2>How its screens are to look</h2>\n");
+        if (Design.Has(a) && Design.WrittenBy(a) is { } by)
+            sb.Append($"<div class=\"banner\"><p>A model in the designer seat wrote this ({E(by.Split('.')[0])}). What shows something on a screen is built to it as it is. Change what is wrong and save, and it is yours.</p></div>\n");
+        else if (Design.Has(a))
+            sb.Append("<p>This is your own. Every piece that shows something on a screen is built to it, and no model writes over it.</p>\n");
+        else if (Design.NothingBecause(a) is { } nothing)
+            sb.Append($"<p>The designer said that nothing here is shown on a screen: {E(nothing)} To have a design all the same, write one below.</p>\n");
+        else if (Design.Candidates(a) is { Count: > 0 } between)
+        {
+            // Several designs, one from each model in the seat, and none chosen: each can be read, and one chosen here.
+            var nodes = a.Nodes();
+            var shown = Design.ShownInSeveral(a, nodes);
+            sb.Append(between.Count > 1
+                ? $"<div class=\"banner\"><p><b>{between.Count} designs are being compared</b>, one from each model in the designer seat. Pieces that show something are built to each, so that you can see them side by side. " +
+                  $"Until one is chosen, the design of {E(between[0])} is the one built to, and nothing waits. " +
+                  (Design.Judge(a) is { } judge ? $"{E(judge.Name)} chooses in your place once {Design.EnoughPieces} pieces show more than one of them ({shown.Count} so far). You can choose first, here." : "Choose one here.") + "</p></div>\n"
+                : $"<p>{E(between[0])} has written its design, and it is the one built to. {(Design.Writers(a).Count > 1 ? "The other has not been written yet." : "")}</p>\n");
+            if (shown.Count > 0)
+                sb.Append("<p>Built to more than one of them, with pictures: " + string.Join("; ", shown.Take(8).Select(k => $"<b>{E(k.Piece)}</b> ({E(Design.BuiltLine(a, k, nodes))})")) + ". Their pictures are with each piece, above.</p>\n");
+            foreach (string m in between)
+                sb.Append($"<details class=\"again\" data-keep=\"design-{E(m)}\"><summary>The design of {E(m)}</summary>\n<pre class=\"file\">{E(Design.TextOf(a, m))}</pre>\n" +
+                          (between.Count > 1 ? $"<form method=\"post\" action=\"/design-choose\">{Hidden(token, ("model", m))}<button>Build to this one</button> " +
+                                               "<span class=\"hint\">A piece whose chosen version was built to another takes its version built to this one, or is built again to it.</span></form>" : "") +
+                          "</details>\n");
+        }
+        else
+            sb.Append(holder != null
+                ? $"<p>Nothing is written yet. <b>{E(string.Join(" and ", Design.Writers(a).Select(m => m.Name)))}</b> {(Design.Writers(a).Count > 1 ? "each write one" : "writes it")} once it is known what the application is built with, and nothing is built until then.</p>\n"
+                : "<p>Nothing is written, so each builder picks its own sizes and colors. To have a model write it, give it the designer seat: add a line such as <code>designer: &lt;a model&gt;</code> under <a href=\"/files/roles\">Files, Roles</a>. Or write it yourself below.</p>\n");
+        if (Design.Chooser(a) is { } chooser)
+            sb.Append($"<p class=\"hint\">It was chosen from several: {E(chooser)}. The others are kept in <code>{E(a.Rel(Design.Folder))}</code>.</p>\n");
+        if (Design.BehindRubric(a))
+            sb.Append("<p>What you want it to look and feel like was changed after this was written, so the two may disagree. Change it below, or have it written again: <code>espalier call designer app</code></p>\n");
+        if (Design.Looker(a) is { } looker)
+            sb.Append($"<p class=\"hint\">{E(looker.Name)} looks at the whole screens of each assembled build, once it has been tried. What it finds weak is listed with the issues as a report, and nothing is built from one until you take it up. " +
+                      (Design.Writers(a).Count == 1 ? "It also writes the design. To have several designs to choose from, and another model look at what was built, give the seat two: <code>designer: &lt;one&gt;, &lt;another&gt;</code>. Each then writes one."
+                          : Design.AuthorInForce(a) is { } author && author != looker.Name ? $"{E(author)} wrote the design that is built to, so what is built to it is looked at by another model." : "") + "</p>\n");
+        sb.Append($"<details class=\"again\" data-keep=\"design\"{(typed != null ? " open" : "")}><summary>{(Design.Has(a) ? "Read it, or change it" : "Write it")}</summary>\n" +
+                  $"<form method=\"post\" action=\"/design\">{Hidden(token, ("had", Print(Design.Text(a))))}\n" +
+                  $"<textarea name=\"text\" rows=\"18\" spellcheck=\"true\">{E(text)}</textarea>\n<button>Save it</button> " +
+                  $"<span class=\"hint\">It is kept in <code>{E(a.Rel(Design.FileName))}</code>. What is built already stays as it is until you have it built again.</span></form></details>\n</section>\n");
+        return sb.ToString();
+    }
+
+    /// <summary>One of several designs is the one to build to, as the person chose.</summary>
+    static string ChooseDesign(App a, string model) =>
+        Design.DecideByOwner(a, model, By ?? a.PeopleFor("owner").FirstOrDefault() ?? Environment.UserName);
+
+    /// <summary>The design as the person wrote it over, unless it was changed since it was shown.</summary>
+    static string SetDesign(App a, string text, string had)
+    {
+        if (Print(Design.Text(a)) != had)
+            throw new EspalierError("The design was changed by something else since this page was drawn, so nothing was written. What you wrote is still below: check it against what is there now, then save again.");
+        return Design.Save(a, text, By ?? a.PeopleFor("owner").FirstOrDefault() ?? Environment.UserName);
     }
 
     /// <summary>The rubric as the person wrote it over, unless it was changed since it was shown.</summary>

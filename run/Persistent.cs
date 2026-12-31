@@ -231,7 +231,7 @@ class Persistent
             .Select(p => new Yours(p.Id, p.About, holding.Contains(p.Id), Board.Stage(p) != "question", p.For)).ToList();
         l.AddRange(a.Issues().Where(i => i.State == "asked" && StandInWork.For(a, i) == null).Select(i => new Yours(i.Id, i.About, true)));
         // What someone who is not an owner reported holds nothing up, and a notice of it does not repeat their words.
-        l.AddRange(a.Issues().Where(i => i.Reported).Select(i => new Yours(i.Id, $"{i.Finder} reported an issue, for you to take up or drop", false)));
+        l.AddRange(a.Issues().Where(i => i.Reported).Select(i => new Yours(i.Id, $"{(i.ByDesigner ? $"The designer ({i.Finder})" : i.Finder)} reported an issue, for you to take up or drop", false)));
         l.AddRange(a.Nodes().Where(n => StandInWork.RanOut(n) && StandInWork.For(a, n) == null).Select(n => new Yours(n.Piece, "no version was good enough", true)));
         return l;
     }

@@ -999,3 +999,67 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      another one had written, and the evidence of one trial was the whole report on another
      system: `board-games` stood as tried with no faults, on the report on `speed-game`.
      Nothing had shown it, since each had an evidence file and a FAULT line.
+203. A model may hold a seat of its own, `designer`. It then does two things: it writes what
+     has to look the same on every screen, before anything is built, and it looks at whole
+     screens once the application is assembled. In the first web application a model in the
+     looks seat gave its verdicts one piece at a time, and what the owner then saw on the
+     page fell between the pieces: the line that says whose turn it is was too small, a
+     button was reached only by scrolling, and the cards all looked alike and plain. No
+     role saw a whole screen, the looks seat raises no issue, and nothing told builders who
+     worked apart what a card looks like. A rubric names qualities and gives no sizes.
+     Adding lines to the rubric was looked at and is not enough alone: it helps one
+     application, and only after the owner has found each thing themselves. Nobody holds
+     the seat unless `roles.md` says so, as with the looks seat (193).
+204. The design fixes only what has to be the same on every screen, and says what it leaves
+     open: sizes, type, colors and the parts that come back. What one piece draws stays
+     open, so that its versions may differ and be compared (tenets 12 and 13). It uses what
+     the platform has for how things look, and the designer is given the survey and the
+     pack's index to find it (14, 15). It is something to build to and no promise: no role
+     names a fault from it, as with the rubric (17, 22). It is marked as a model's until
+     the owner saves it, and then no model writes over it (1). With one model in the seat
+     one design is written, and not several to choose from: 207 is how several are. The
+     design is written once.
+     Where the rubric is changed afterwards the run says so and writes nothing by itself,
+     as it does when the frame is newer than the survey. Writing the design again builds
+     nothing again: a changed sentence once had a whole application built again (162).
+205. What the designer finds weak is a report, as from a person who is not an owner (197):
+     five at most for one look, each to be read by itself, with what would mend it and
+     whether the screen or the design is what is wrong (2, 3, 16). An owner takes it up or
+     drops it, nothing is built from it until then, and nothing waits for it (7). A model's
+     taste alone would otherwise send builds round. It looks once at each assembled version
+     that was examined, and the version's record says so. Where the application waits to be
+     published it looks at the build kept last, since such an application is assembled only
+     when it is published and would not be looked at before. It sees the pictures the trial
+     left and starts nothing itself: calls that each opened a browser are what filled a
+     disk (199), and the examiner opens the application already. So the examiner is told
+     to take a picture of each whole screen at each size the design names. What had no
+     picture the designer says it did not see.
+206. Where the seat holds several models, whole screens are looked at by one that did not
+     write the design they were built to, so that no model checks its own work alone (18).
+     With one model in the seat it looks at screens built to its own design, and the page
+     says so. Nothing is built while a design is being written, which is one call for each
+     model. That holds only while the call can run: not where its tool is down, and not
+     where it stopped after two tries (7). Not yet run on a real application.
+207. Where the seat holds several models, each writes a design, apart from the others, and
+     one is chosen late, from what was built to each (12). The owner asked for this when
+     shown that one design, written once, was a model's first idea with nothing to compare
+     it by. The designs are kept side by side and none is the one. The versions of one
+     piece are built to them in turn, which uses the versions a piece has anyway: the
+     decomposer is told to plan one for each design where a piece draws something. A
+     builder says what its version draws, and the record says whose design it was given,
+     so that the program need not guess which pieces show anything. The design is chosen
+     by the owner on the page at any time, or in their place by a model in the looks seat
+     that wrote none of them, once three pieces show more than one design, or one where
+     nothing more is being built. A designer never chooses between its own design and
+     another's (18). The program counts pieces and pictures and judges neither design.
+     Nothing waits for the choice: the first design is the one to go by meanwhile (7).
+     Once one is chosen, a piece whose chosen version was built to another takes its
+     version built to this one, as a version chosen by hand in the looks seat is (193),
+     or is built again where it has none. A version the owner chose by hand stays, and so
+     does one that anybody chose by hand after the design was chosen. Looked at and left:
+     building the whole application once to each design, which costs every piece again
+     and compares two applications that differ in more than their design; and a model
+     choosing between the designs as written, which is choosing by how they read. A
+     design is chosen whole, so what was good in the other is lost unless the owner writes
+     it in. The cost is one more version of each piece that draws something, and one more
+     call to write. Not yet run on a real application.

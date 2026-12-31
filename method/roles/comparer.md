@@ -58,7 +58,10 @@ need only do what the spec OFFERS. They are free to differ in what it LEAVES OPE
    quality this piece has a part in. Look at the pictures yourself before you sort a
    difference, and say in the evidence what differs to the eye. How it looks is no bug
    where the spec leaves that open, and it is no point either: do not rank the versions
-   by it, and raise nothing for it.
+   by it, and raise nothing for it. Where your task says that several designs are being
+   compared, each version's record says whose design it was built to. Take a picture of
+   each showing the same thing, and do not rank the versions by their design: which
+   design stays is chosen from your pictures, by the owner or in their place.
 
 The order the versions are given in means nothing, and neither do their names. Put
 first in FORWARD the one the evidence favors. Where nothing in the evidence separates

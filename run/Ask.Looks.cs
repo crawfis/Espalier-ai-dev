@@ -87,7 +87,7 @@ static partial class Ask
             $"<dt>{E(q.Name)}</dt><dd>{E(q.Wanted)}{(q.Not.Length > 0 ? $"<br><span class=\"hint\">Not: {E(q.Not)}</span>" : "")}</dd>\n")) + "</dl>\n";
 
     /// <summary>The rubric, with the form that writes it, and every piece there is something to look at.</summary>
-    static string LooksView(App a, string token, PageRuns r, string? said = null, string? problem = null, string? typed = null)
+    static string LooksView(App a, string token, PageRuns r, string? said = null, string? problem = null, string? typed = null, string? design = null)
     {
         var sb = new StringBuilder("<h1>How it looks</h1>\n<p class=\"stage\">Whether the application looks and feels right is yours to say. A role can say that something is drawn, or that it moved. " +
                                    "None says that it is good. Here you say what you want, look at what was built, and give your verdict.</p>\n");
@@ -104,6 +104,7 @@ static partial class Ask
                   "<code>quick: an effect is over before the next move | it holds the game up</code><br><code>readable: whose turn it is shows at a glance | you have to look for it</code></p>\n" +
                   $"<textarea name=\"text\" rows=\"7\" spellcheck=\"true\">{E(text)}</textarea>\n<button>Save them</button> " +
                   $"<span class=\"hint\">They are kept in <code>{E(a.Rel(Looks.RubricFile))}</code>. A quality is something to build toward, and never a fault a role can name.</span></form></details>\n</section>\n");
+        sb.Append(DesignCard(a, token, design));
 
         var all = LooksOf(a);
         string Row((Node Piece, List<Shot> Shots, string Stands) x)
@@ -196,6 +197,46 @@ static partial class Ask
             : "<p><label><input type=\"checkbox\" name=\"again\" value=\"yes\"> Build it again with what I said, starting from the version chosen</label></p>\n");
         sb.Append("<button>Give the verdict</button> <span class=\"hint\">Your words are kept as you typed them, beside the piece's spec, and are given to whoever builds it next.</span></form></section>\n");
         return Shell(a, r, "", $"{name}, side by side", sb.ToString(), said, problem);
+    }
+
+    /// <summary>
+    /// The design: how the screens are to look, in sizes, type, color and parts. A model in the designer seat writes it,
+    /// or the owner does. Whoever wrote it, the owner reads it here and may write it over, and it is theirs from then on.
+    /// </summary>
+    static string DesignCard(App a, string token, string? typed)
+    {
+        var holder = Design.Holder(a);
+        string text = typed ?? Design.Text(a);
+        var sb = new StringBuilder("<section class=\"card wide\"><h2>How its screens are to look</h2>\n");
+        if (Design.Has(a) && Design.WrittenBy(a) is { } by)
+            sb.Append($"<div class=\"banner\"><p>A model in the designer seat wrote this ({E(by.Split('.')[0])}). What shows something on a screen is built to it as it is. Change what is wrong and save, and it is yours.</p></div>\n");
+        else if (Design.Has(a))
+            sb.Append("<p>This is your own. Every piece that shows something on a screen is built to it, and no model writes over it.</p>\n");
+        else if (Design.NothingBecause(a) is { } nothing)
+            sb.Append($"<p>The designer said that nothing here is shown on a screen: {E(nothing)} To have a design all the same, write one below.</p>\n");
+        else
+            sb.Append(holder != null
+                ? $"<p>Nothing is written yet. <b>{E(holder.Name)}</b> writes it once it is known what the application is built with, and nothing is built until then.</p>\n"
+                : "<p>Nothing is written, so each builder picks its own sizes and colors. To have a model write it, give it the designer seat: add a line such as <code>designer: &lt;a model&gt;</code> under <a href=\"/files/roles\">Files, Roles</a>. Or write it yourself below.</p>\n");
+        if (Design.BehindRubric(a))
+            sb.Append("<p>What you want it to look and feel like was changed after this was written, so the two may disagree. Change it below, or have it written again: <code>espalier call designer app</code></p>\n");
+        if (Design.Looker(a) is { } looker)
+            sb.Append($"<p class=\"hint\">{E(looker.Name)} looks at the whole screens of each assembled build, once it has been tried. What it finds weak is listed with the issues as a report, and nothing is built from one until you take it up. " +
+                      (looker.Name == holder?.Name ? "It also writes the design. To have another model look at what was built to it, give the seat two: <code>designer: &lt;one&gt;, &lt;another&gt;</code>. The first writes and the last looks."
+                          : $"{E(holder!.Name)} writes the design, so what is built to it is looked at by another model.") + "</p>\n");
+        sb.Append($"<details class=\"again\" data-keep=\"design\"{(typed != null ? " open" : "")}><summary>{(Design.Has(a) ? "Read it, or change it" : "Write it")}</summary>\n" +
+                  $"<form method=\"post\" action=\"/design\">{Hidden(token, ("had", Print(Design.Text(a))))}\n" +
+                  $"<textarea name=\"text\" rows=\"18\" spellcheck=\"true\">{E(text)}</textarea>\n<button>Save it</button> " +
+                  $"<span class=\"hint\">It is kept in <code>{E(a.Rel(Design.FileName))}</code>. What is built already stays as it is until you have it built again.</span></form></details>\n</section>\n");
+        return sb.ToString();
+    }
+
+    /// <summary>The design as the person wrote it over, unless it was changed since it was shown.</summary>
+    static string SetDesign(App a, string text, string had)
+    {
+        if (Print(Design.Text(a)) != had)
+            throw new EspalierError("The design was changed by something else since this page was drawn, so nothing was written. What you wrote is still below: check it against what is there now, then save again.");
+        return Design.Save(a, text, By ?? a.PeopleFor("owner").FirstOrDefault() ?? Environment.UserName);
     }
 
     /// <summary>The rubric as the person wrote it over, unless it was changed since it was shown.</summary>

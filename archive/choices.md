@@ -999,3 +999,45 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      another one had written, and the evidence of one trial was the whole report on another
      system: `board-games` stood as tried with no faults, on the report on `speed-game`.
      Nothing had shown it, since each had an evidence file and a FAULT line.
+203. A model may hold a seat of its own, `designer`. It then does two things: it writes what
+     has to look the same on every screen, before anything is built, and it looks at whole
+     screens once the application is assembled. In the first web application a model in the
+     looks seat gave its verdicts one piece at a time, and what the owner then saw on the
+     page fell between the pieces: the line that says whose turn it is was too small, a
+     button was reached only by scrolling, and the cards all looked alike and plain. No
+     role saw a whole screen, the looks seat raises no issue, and nothing told builders who
+     worked apart what a card looks like. A rubric names qualities and gives no sizes.
+     Adding lines to the rubric was looked at and is not enough alone: it helps one
+     application, and only after the owner has found each thing themselves. Nobody holds
+     the seat unless `roles.md` says so, as with the looks seat (193).
+204. The design fixes only what has to be the same on every screen, and says what it leaves
+     open: sizes, type, colors and the parts that come back. What one piece draws stays
+     open, so that its versions may differ and be compared (tenets 12 and 13). It uses what
+     the platform has for how things look, and the designer is given the survey and the
+     pack's index to find it (14, 15). It is something to build to and no promise: no role
+     names a fault from it, as with the rubric (17, 22). It is marked as a model's until
+     the owner saves it, and then no model writes over it (1). One design is written, and
+     not several to choose from, so tenet 12 is not met for the design itself: to compare
+     designs by what they did, the screens would have to be built to each, which is most of
+     the application more than once. That has not been tried. The design is written once.
+     Where the rubric is changed afterwards the run says so and writes nothing by itself,
+     as it does when the frame is newer than the survey. Writing the design again builds
+     nothing again: a changed sentence once had a whole application built again (162).
+205. What the designer finds weak is a report, as from a person who is not an owner (197):
+     five at most for one look, each to be read by itself, with what would mend it and
+     whether the screen or the design is what is wrong (2, 3, 16). An owner takes it up or
+     drops it, nothing is built from it until then, and nothing waits for it (7). A model's
+     taste alone would otherwise send builds round. It looks once at each assembled version
+     that was examined, and the version's record says so. Where the application waits to be
+     published it looks at the build kept last, since such an application is assembled only
+     when it is published and would not be looked at before. It sees the pictures the trial
+     left and starts nothing itself: calls that each opened a browser are what filled a
+     disk (199), and the examiner opens the application already. So the examiner is told
+     to take a picture of each whole screen at each size the design names. What had no
+     picture the designer says it did not see.
+206. Where the seat holds two models, the first writes the design and the last looks at
+     what was built to it, so that neither checks its own work alone (18). With one model
+     in the seat it looks at screens built to its own design, and the page says so. Nothing
+     is built while the design is being written, which is one call. That holds only while
+     the call can run: not where its tool is down, and not where it stopped after two
+     tries (7). Not yet run on a real application.

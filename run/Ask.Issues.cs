@@ -59,6 +59,7 @@ static partial class Ask
         {
             "asked" when standIn != null => $"The stand-in decides it in your place, since {E(standIn)}. You can decide it yourself instead.",
             "asked" => "It waits for you. It is serious, or could not be placed, and no good fix is known, or it is an aim of yours that was missed. Nothing is built from it until you say.",
+            "reported" when i.ByDesigner => $"A model in the designer seat ({E(i.Finder)}) saw it in the pictures of an assembled build. It waits for an owner to take it up or drop it. Nothing waits on it, and nothing is built from it until then.",
             "reported" => $"{E(i.Finder)} wrote it down, and is not an owner. It waits for an owner to take it up or drop it. Nothing waits on it, and no role is given it until then.",
             "found" => $"It is {(now ? "being" : "to be")} weighed: how much it matters, and where the change goes.",
             "fix" when Flow.WaitsForPublish(a, i) => "What it names was built again. It is looked at once more when the application is published.",

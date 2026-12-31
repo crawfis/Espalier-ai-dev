@@ -405,7 +405,7 @@ static class Program
     static Job JobFor(App a, string role, string target, Dictionary<string, string> opt)
     {
         if (!Roles.All.Contains(role)) throw new EspalierError($"Unknown role '{role}'. Roles: {string.Join(", ", Roles.All)}");
-        var node = role is "decomposer" or "binder" or "builder" or "comparer" or "examiner" or Looks.Seat ? a.FindNode(target) : null;
+        var node = role is "decomposer" or "binder" or "builder" or "comparer" or "examiner" or Looks.Seat or Design.Seat ? a.FindNode(target) : null;
         if (node != null) target = node.Key;
         if (role is "question-writer" or "pushback" or "answer-writer" or "repair") target = target.ToUpperInvariant();
         // The stand-in answers a point, decides an issue, says what is done with a piece, or looks over what was decided (app).
@@ -443,6 +443,7 @@ static class Program
                 Flow.StandInName when target == "app" => StandInWork.Look,
                 Flow.StandInName when target.StartsWith('P') && FindPoint(a, target).Last is { ByStandIn: true, Status: "sent back" } sentBack => $"a{sentBack.N}",
                 "triage" => Flow.IssueBatch(a.Issues().Where(i => i.State == "found").ToList()),
+                Design.Seat => node?.Key == "tree" ? Design.Review : Design.Write,
                 _ => "",
             };
         string? model = opt.GetValueOrDefault("model") ?? opt.GetValueOrDefault("by");
@@ -455,6 +456,7 @@ static class Program
             "outfitter" => Flow.Outfitter(a)?.Name,
             "examiner" => Flow.Examiner(a)?.Name,
             Looks.Seat => Looks.Holder(a)?.Name,
+            Design.Seat => (variant == Design.Review ? Design.Looker(a) : Design.Holder(a))?.Name,
             "triage" => Flow.Triage(a)?.Name,
             "architect" => Flow.Architect(a)?.Name,
             "follow-up" => Flow.FollowUp(a)?.Name,

@@ -110,6 +110,8 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | The stand-in's answer, sent back | stand-in, once more, with the objections | Its reply. Where a model still objects after it, or the stand-in was unsure, the point is put to the owner as well, unless `ask: nothing`. The answer is built on meanwhile |
 | An issue that is `asked`, that the `ask` line does not put to the owner or that has waited longer than the `wait` line | stand-in | `fix`, `later` or `drop`, done as when the owner says it, or a new wording of a rule the owner did not give. What it may not decide is put to the owner |
 | A chosen piece with pictures or recordings nobody gave a verdict on, where `roles.md` gives a model the `looks` seat | looks | A verdict marked as a model's: a version chosen as if by hand, and a piece with no parts built again, once |
+| What the application is built with is chosen and there is no `design.md`, where `roles.md` gives a model the `designer` seat | designer, on the seat's first model | `design.md`, marked as a model's until the owner saves it, or a line that says nothing is shown on a screen. Nothing is built while this call can run and has not |
+| An assembled version that was examined, or else the build kept last, that the designer has not looked at and whose trial left pictures, where a model holds the `designer` seat | designer, on the seat's last model | At most five issues that are `reported`: an owner takes each up or drops it, and nothing is built from one until then. The version is marked as looked at |
 | A piece no version of which went forward after it was built again twice, by the same two lines | stand-in | One of its versions, chosen as if by hand, or the piece built again, once, with what to do differently |
 | Ten or more decided details and guesses the stand-in has not looked over, or any where nothing else is ready or running, and something on the owner's record | stand-in, one look at a time | Each one that goes against the record is overturned: a detail gets the stand-in's answer, and the piece a guess was made in has its spec read again. The rest are marked as looked over |
 | A person's answer, just typed | answer-writer | The rule as read, what was added, and whether the person left the choice open. What the answer said about more than its point goes into the description |
@@ -382,3 +384,4 @@ changing it, and add a new one there with its reason.
 | The documents themselves | 185, 186 |
 | The page and the board | 26, 33, 38, 39, 46, 48, 124, 125, 151, 152, 169-174, 180, 187, 189, 192, 195, 196 |
 | More than one person, and people elsewhere | 195-198 |
+| How it looks: the rubric, verdicts, the looks seat, the designer seat | 192-194, 203-206 |

@@ -84,6 +84,7 @@ owner.md        written by the owner, where they want: who they are, how they de
 rubric.md       where there is one: how the owner wants it to look and feel, as a few named qualities
 design.md       where there is one: what has to look the same on every screen, written by a model in the designer seat or by the owner
 designs/        only where the designer seat holds several models: one design from each, as <model>.md, to choose from
+pictures/       only where a person put some there: pictures of their own, for a document to show
 survey.md       what the platform already provides for each need
 tree/           the spec tree
 points/         open points, briefs, and answers with their history
@@ -237,9 +238,18 @@ LAYER, SYSTEM and FLOW lines of its own, with no interfaces
 - <point id>, option <number>: open | ruled out by <what in this shape>
 ```
 
-Espalier draws `architecture.html` from the PART, LAYER, SYSTEM, EXTERNAL, STORE and FLOW
-lines, for the shape proposed and for each other shape. A flow at the top level names the
-application itself, or one of its parts.
+Espalier draws `architecture.html` from the PART, LAYER, SYSTEM, USES, EXTERNAL, STORE and
+FLOW lines, for the shape proposed and for each other shape. A flow at the top level names
+the application itself, or one of its parts. The page draws the same lines where it shows
+`architecture.md`: the systems under their layers, and which uses which.
+
+### A picture in a document
+
+A line `![what it shows](pictures/board.png)` in any document of the state names a picture.
+The place is given from the state folder, and the page draws the picture there wherever it
+shows the document. Only a picture kept in the state is drawn: one a person put in
+`pictures/`, or one a trial left in `evidence/`. A role that is given the document opens the
+file at that place to see it.
 
 The outfit and the breakdown both work inside it: the outfit takes the targets from it,
 and the systems of the first level are the ones it names. The point on which targets the

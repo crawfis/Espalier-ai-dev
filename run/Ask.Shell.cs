@@ -198,12 +198,51 @@ static partial class Ask
         return sb.ToString();
     }
 
-    /// <summary>One line of a state file as HTML: escaped, with code, bold, and the ids that have a page made links.</summary>
+    /// <summary>A picture named in a document, as "![what it shows](where it is)", or the same words between backticks, which are left as they are.</summary>
+    static readonly Regex Pictured = new(@"`[^`]+`|!\[([^\]]*)\]\(\s*([^)\s]+)\s*\)");
+    /// <summary>The folder of the application's state where a person puts pictures of their own for a document to show.</summary>
+    public const string PicturesFolder = "pictures";
+    /// <summary>The largest picture that is drawn in a document.</summary>
+    const long LargestPicture = 8 << 20;
+
+    /// <summary>One line of a state file as HTML: escaped, with code, bold, pictures, and the ids that have a page made links.</summary>
     static string Inline(App a, string? s)
     {
-        string html = Regex.Replace(E(s), @"`([^`]+)`", "<code>$1</code>");
+        // A picture is taken out first and put back last, so that nothing in it is escaped or made a link.
+        var pictures = new List<string>();
+        string text = Pictured.Replace(s ?? "", m =>
+        {
+            if (!m.Groups[2].Success) return m.Value;
+            pictures.Add(Picture(a, m.Groups[1].Value.Trim(), m.Groups[2].Value));
+            return $"\u0001{pictures.Count - 1}\u0001";
+        });
+        string html = Regex.Replace(E(text), @"`([^`]+)`", "<code>$1</code>");
         html = Regex.Replace(html, @"\*\*([^*]+)\*\*", "<b>$1</b>");
-        return Linked(a, html);
+        html = Linked(a, html);
+        return pictures.Count == 0 ? html : Regex.Replace(html, "\u0001(\\d+)\u0001", m => pictures[int.Parse(m.Groups[1].Value)]);
+    }
+
+    /// <summary>
+    /// A picture that a document names, drawn where it is named. Its place is given from the application's state
+    /// folder, and only a picture kept in that folder is drawn: it is put into the page itself, so that nothing is
+    /// loaded from elsewhere. One that cannot be drawn says why, in the words the document gave for it.
+    /// </summary>
+    static string Picture(App a, string shows, string where)
+    {
+        string Not(string why) => $"<span class=\"hint\">[{E(shows.Length > 0 ? shows : "a picture")}: {E(why)}]</span>";
+        string place = where.Replace('\\', '/');
+        while (place.StartsWith("./")) place = place[2..];
+        if (place.StartsWith(App.StateFolder + "/")) place = place[(App.StateFolder.Length + 1)..];
+        if (place.Contains(':') || place.StartsWith('/') || place.Split('/').Contains(".."))
+            return Not($"{where} is not drawn. Only a picture kept in the application's state is, such as pictures/<its name>");
+        string kind = Path.GetExtension(place).ToLowerInvariant();
+        if (!Pictures.Contains(kind)) return Not($"{where} is not a picture this page draws");
+        string path = Path.GetFullPath(a.Rel(place));
+        if (!path.StartsWith(Path.GetFullPath(a.Dir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
+            return Not($"there is no {place} in {a.Dir}");
+        if (new FileInfo(path).Length > LargestPicture) return Not($"{place} is larger than {LargestPicture >> 20} MB, so it is not drawn");
+        try { return $"<img class=\"shot\" alt=\"{E(shows)}\"{(shows.Length > 0 ? $" title=\"{E(shows)}\"" : "")} src=\"{DataAddress(path, kind)}\">"; }
+        catch (IOException) { return Not($"{place} could not be read just now"); }
     }
 
     /// <summary>A time from a record, short: the hour today, or the day and hour before today.</summary>

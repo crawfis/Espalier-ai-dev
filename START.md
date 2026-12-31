@@ -136,7 +136,8 @@ scrolled them.
 - **Running.** Each call that is running, what is ready next, why the rest waits, and the
   last calls. A call opens on a page of its own, with its log, its task and its files.
 - **Files.** The description, the frame, the architecture and the rest of what has been
-  written. Who holds each **seat**, and how much reaches you, is changed here too, under
+  written. The architecture is drawn there: the systems in their layers, and which uses
+  which. Who holds each **seat**, and how much reaches you, is changed here too, under
   **Roles**.
 - **Pieces.** Every piece, where it stands, and what holds it back. From there you can
   choose another version, have the piece built again, or report an issue in it.

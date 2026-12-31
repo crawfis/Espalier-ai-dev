@@ -50,7 +50,14 @@ static partial class Ask
                 sb.Append("<div class=\"banner\"><p>" + (now == null ? "It waits to be written again, because:" : "Because:") + "</p><ul>" +
                           string.Join("", stale.Select(l => $"<li>{Linked(a, E(l))}</li>")) + "</ul></div>\n");
             if (key == "architecture" && a.Has("architecture.md"))
-                sb.Append("<p><a href=\"/files/architecture.html\">The architecture in short, with a diagram of each shape</a>, on a page of its own.</p>\n");
+            {
+                // The systems under their layers and which uses which, drawn from the file. Each system leads to its own page.
+                var shape = Architecture.Parse(T.Read(a.Rel("architecture.md"))).Proposed;
+                string drawn = Architecture.UsesSvg(shape, "uses", name => PieceAddress(a, name));
+                if (drawn.Length > 0)
+                    sb.Append($"<h2>Which system uses which</h2>\n<div class=\"scroll\">{drawn}</div>\n<p class=\"hint\">{E(Architecture.UsesKey(shape))} A system that is broken down leads to its page.</p>\n");
+                sb.Append("<p><a href=\"/files/architecture.html\">What passes between the systems, the application from outside, and each other shape it could take</a>, on a page of its own.</p>\n");
+            }
             if (key == "description" && Unstarted(a))
                 sb.Append("<p class=\"hint\">Nothing is written here yet. Write it on <a href=\"/start\">Start</a>, or in this file.</p>\n");
             else if (key == "description")

@@ -306,6 +306,8 @@ static partial class Ask
         .side figure.film { margin:0; } .side figure.film figcaption { font-size:.9rem; }
         table.calls form, table.calls button { margin:0; } table.calls button { padding:.15rem .6rem; font-size:.88rem; } main .card h2 + p { margin-top:0; }
         td.when { white-space:nowrap; } main code { overflow-wrap:anywhere; } .focus + .doc { margin-top:1.2rem; }
-        @media (max-width: 800px) { nav.views { flex-wrap:wrap; } .find { margin:.2rem 0 .5rem; } .two.files { grid-template-columns:minmax(0, 1fr); } main.view { padding:1rem; } }
+        @media (max-width: 800px) { nav.views { flex-wrap:wrap; } .find { margin:.2rem 0 .5rem; } .two.files { grid-template-columns:minmax(0, 1fr); } main.view { padding:1rem; }
+          .two.files > nav.list:not(.pieces) { order:0; } .two.files > nav.list:not(.pieces) ul { display:flex; flex-wrap:wrap; gap:.35rem; }
+          .two.files > nav.list:not(.pieces) a, .two.files > nav.list:not(.pieces) span { padding:.25rem .65rem; border:1px solid var(--line); border-radius:999px; } .two.files > nav.list:not(.pieces) i { display:none; } }
         """;
 }

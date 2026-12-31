@@ -25,6 +25,20 @@ static partial class Ask
         return $"{own} everything, says how a walk-through went, and reports an issue for an owner to take up.";
     }
 
+    /// <summary>
+    /// A person's link as a code to scan with a phone, folded away under the link. It is drawn here, by this program, since
+    /// whoever has the link is taken to be that person. Without the address the link is not complete, and no code is drawn.
+    /// </summary>
+    static string CodeOf(string name, string reached, string key)
+    {
+        if (reached.Length == 0)
+            return "<br><span class=\"hint\">For a code to scan with a phone, first fill in the address it is reached at from elsewhere, above.</span>";
+        string link = $"{reached}/in/{key}";
+        if (!Qr.Holds(link)) return "<br><span class=\"hint\">The address is too long to be shown as a code.</span>";
+        return $"<details class=\"qr\" data-keep=\"code-{E(name)}\"><summary>Show it as a code to scan with a phone</summary>\n{Qr.Svg(link, $"The link for {name}, as a code to scan")}\n" +
+               $"<span class=\"hint\">Whoever scans it is taken to be {E(name)}, so let nobody else do so.</span></details>\n";
+    }
+
     static string PeopleView(App a, string token, PageRuns r, string? said = null, string? problem = null, string typed = "")
     {
         string reached = People.ReachedAt(a), build = People.BuildAt(a);
@@ -66,7 +80,7 @@ static partial class Ask
             sb.Append($"<tr><td><b>{E(name)}</b><br><span class=\"hint\">{E(seats)}</span></td><td>{E(MayDo(a, name))}");
             if (has != null)
                 sb.Append($"<br><input class=\"line\" readonly size=\"64\" aria-label=\"The link for {E(name)}\" value=\"{E(reached)}/in/{has.Key}\" onfocus=\"this.select()\"><br>" +
-                          $"<span class=\"hint\">Made {E(When(has.Made))}. {(now ? "<b>At the page now.</b>" : has.Came.Length > 0 ? $"Came in by it last {E(When(has.Came))}." : "Has not come in by it yet.")}</span>");
+                          $"<span class=\"hint\">Made {E(When(has.Made))}. {(now ? "<b>At the page now.</b>" : has.Came.Length > 0 ? $"Came in by it last {E(When(has.Came))}." : "Has not come in by it yet.")}</span>" + CodeOf(name, reached, has.Key));
             sb.Append("</td><td>" + (has != null
                 ? $"<form method=\"post\" action=\"/people\">{Hidden(token, ("do", "back"), ("name", name))}<button class=\"quiet\">Take it back</button></form>" +
                   $"<form method=\"post\" action=\"/people\">{Hidden(token, ("do", "let"), ("name", name))}<button class=\"quiet\" title=\"The link they have now stops working.\">Make a new one</button></form>"

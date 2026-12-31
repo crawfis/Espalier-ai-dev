@@ -1063,3 +1063,13 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      design is chosen whole, so what was good in the other is lost unless the owner writes
      it in. The cost is one more version of each piece that draws something, and one more
      call to write. Not yet run on a real application.
+209. A person's link is also shown as a code to scan with a phone, folded away under the
+     link. The owner asked for it, to get the address onto a phone without typing 32
+     characters. The program makes the code itself, on this computer, and loads no script
+     or picture from elsewhere: whoever has the link is taken to be that person (195), so
+     it is given to no service that draws codes. That is some three hundred lines to keep,
+     the program still has no packages, and the self-check compares the squares with what
+     another program made of the same text. It is black on white whatever the page's
+     colors, since a phone often does not read a code drawn light on dark. There is none
+     until the address is written down, since without it the link is not complete. Not yet
+     scanned from a real screen.

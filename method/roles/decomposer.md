@@ -76,7 +76,10 @@ In every spec:
    piece LEAVES OPEN is how something looks, moves or sounds, and the piece is the one
    that decides it, ask for two or three versions:
    `SETS: 3 versions : how a burst looks is left open, and the owner chooses from what
-   they see`. The owner is shown them side by side. Where the
+   they see`. The owner is shown them side by side. Where your task says that several
+   designs of how the screens are to look are being compared, a piece that draws
+   something for a person to see has at least one version for each:
+   `SETS: 2 versions : one to each design that is being compared`. Where the
    design itself is unsure, add a different spec for the same piece as
    `tree/<piece path>/alt-2/spec.md`.
 8. Raise a point for anything you cannot settle. Do not invent a requirement.

@@ -130,7 +130,7 @@ static partial class SelfCheck
         var quiet = Jobs();
         string nothingPage = Get("/looks").Content, nothingFile = Text("design.md");
         bool noDesign = !Design.Has(D());
-        // Where the seat holds two models, the first writes the design and the last looks at what was built to it.
+        // Where the seat holds two models, what was built to the design of one is looked at by the other.
         Design.Take(D(), "## Sizes\nA desk.", "s-opus");
         W("roles.md", seats.Append("designer: s-opus, s-codex").ToArray());
         var two = Jobs();
@@ -142,9 +142,9 @@ static partial class SelfCheck
               && nothing.StartsWith("ok (nothing here is shown on a screen, so there is no design)") && nothingFile.Contains($"\n{Design.Nothing}: it only prints a report\n") && noDesign
               && !quiet.Any(j => j.StartsWith(Design.Seat)) && nothingPage.Contains("The designer said that nothing here is shown on a screen: it only prints a report")
               && Design.Take(D(), "## Sizes\nA desk.", "s-opus") && Design.Has(D()) && Jobs().Contains(look) && two.Contains("designer tree review [s-codex]") && !two.Contains(look)
-              && twoPage.Contains("s-opus writes the design, so what is built to it is looked at by another model."),
+              && twoPage.Contains("s-opus wrote the design that is built to, so what is built to it is looked at by another model."),
             "a report is the owner's to take up or to drop, and the next look is told which; a build that was kept is looked at while the application waits to be published, and not where its trial left no pictures; " +
-            "where the seat holds two models the first writes the design and the last looks at what was built to it; " +
+            "where the seat holds two models, what was built to the design of one is looked at by the other; " +
             "where the designer says nothing is shown on a screen, that is kept and it is not asked again");
     }
 }

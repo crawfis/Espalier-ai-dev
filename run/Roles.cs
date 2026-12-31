@@ -92,9 +92,10 @@ static class Roles
         // How the screens are to look, where a designer wrote it or the owner did. A role is given it, and none names a fault from it.
         void Designed(string use)
         {
-            if (Design.Has(a))
-                Give(Design.FileName, "how the application's screens are to look: its sizes, type, color and parts" + (Design.WrittenBy(a) != null ? ", written by a model in the designer seat" : ", the owner's own") +
-                                      $". {use}. Where it and what the owner said differ, the owner's words are the ones to follow");
+            if (Design.InForce(a) is { } design)
+                Give(design, "how the application's screens are to look: its sizes, type, color and parts" + (Design.AuthorInForce(a) != null ? ", written by a model in the designer seat" : ", the owner's own") +
+                             (Design.Open(a) ? $", and one of {Design.Candidates(a).Count} that are being compared. It is the one to go by until one is chosen" : "") +
+                             $". {use}. Where it and what the owner said differ, the owner's words are the ones to follow");
         }
         const string Architecture = "the layers, the systems in each, what each system offers the others, and the names the code keeps to";
 
@@ -332,6 +333,9 @@ static class Roles
                 Give("frame.md", Frame);
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit);
                 Rubric("A piece that decides how one of these comes out is built in several versions for the owner to look at");
+                if (Design.Comparing(a) is > 1 and var designs)
+                    head.Add($"DESIGNS: {designs} designs of how the screens are to look are being compared, one from each model in the designer seat. A piece that draws something for a person to see is built in at least {designs} versions, " +
+                             $"each to another design, so that they can be looked at side by side: say so on its SETS line, such as `SETS: {designs} versions : one to each design that is being compared`. A piece that draws nothing is not.");
                 if (a.Has("architecture.md")) Give("architecture.md", Architecture + ". The breakdown works inside it");
                 Give("survey.md", Survey);
                 Body("current rules", a.RulesText());
@@ -585,7 +589,21 @@ static class Roles
                 GivePack("pack.md", "how the platform is worked with, and how an application on it is written and built: its language, what it targets, how it refers to the platform");
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit + ". Where it and pack.md differ, it is the one to follow");
                 Rubric("Build toward it where this piece shows something to a person or answers their touch");
-                Designed("Build to it where this piece shows something on a screen, so that it looks of a kind with the rest");
+                // Several designs are being compared: the versions of one set are built to them in turn, so that what was
+                // built to each can be looked at side by side. Otherwise every version is built to the design in force.
+                if (Design.For(a, n, k) is { } theirs)
+                {
+                    Give(Design.CandidateRel(theirs), $"THE DESIGN THIS VERSION IS BUILT TO, written by {theirs}: how the screens are to look. It is one of {Design.Candidates(a).Count} that are being compared, " +
+                                                      "and the other versions of this piece are built to the others. Build to it, and to no other, where this piece shows something on a screen");
+                    T.WriteText(Path.Combine(callDir, Design.BuiltToFile), theirs);
+                }
+                else
+                {
+                    Designed("Build to it where this piece shows something on a screen, so that it looks of a kind with the rest");
+                    if (Design.AuthorInForce(a) is { } author) T.WriteText(Path.Combine(callDir, Design.BuiltToFile), author);
+                }
+                if (Design.InForce(a) != null)
+                    head.Add($"{Design.OnScreen}: end your reply with one more line, `{Design.OnScreen}: <what this version draws for a person to see, in a few words; or NOTHING>`.");
                 // A model that is given text gets the part of the architecture its piece needs: its own system, the systems
                 // it may use, the layers and the words. In the builds that did not fit a local model, the whole of it was
                 // 29 KB of a limit of 64, and the spec to build was 3 to 14.
@@ -695,6 +713,10 @@ static class Roles
                 GivePack("pack.md", "how an application on the platform is written, built and run");
                 if (a.Has("outfit.md")) Give("outfit.md", Outfit);
                 Rubric("Take a picture or a recording of each version that shows each quality this piece has a part in. Do not rank the versions by them");
+                if (Design.Open(a))
+                    head.Add($"DESIGNS: {Design.Candidates(a).Count} designs of how the screens are to look are being compared, and a version's record says on its {Design.BuiltTo} line whose design it was built to. " +
+                             "Where the versions draw something, take a picture of each showing the same thing, with the version in the file's name, so that they can be looked at side by side. " +
+                             "Do not rank the versions by their design: which design stays is chosen from the pictures, by the owner or in their place.");
                 Give($"{n.Key}/spec.md", "THE SPEC THE VERSIONS WERE BUILT FROM");
                 foreach (var s in a.Nodes().Where(x => x.Key == n.Key || (x.ParentKey == n.Key && x.IsAlt)))
                 {
@@ -714,6 +736,28 @@ static class Roles
                         "If it does, send forward a version without the fault, or NONE: the piece is then built again and its builder is given your evidence.");
                 if (a.RestsOn(n).Except(n.RestsOn).ToList() is { Count: > 0 } since)
                     Body("rules settled since the spec was written", a.RulesText(since));
+                break;
+            }
+
+            // Several designs of how the screens are to look are being compared: one is chosen in the owner's place, from
+            // what was built to each. A model that wrote one of them is never asked.
+            case Looks.Seat when job.Variant == Design.Choose:
+            {
+                var between = Design.Candidates(a);
+                if (between.Count < 2) throw new EspalierError("There are not several designs to choose from now.");
+                if (between.Contains(job.Model)) throw new EspalierError($"{job.Model} wrote one of the designs, so it does not choose between them.");
+                var all = a.Nodes();
+                var shown = Design.ShownInSeveral(a, all);
+                if (shown.Count == 0) throw new EspalierError("No piece has been built to more than one of the designs and had its picture taken, so there is nothing to choose by.");
+                head.Add($"CHOOSING BETWEEN {between.Count} DESIGNS of how the screens are to look. You are not looking at one piece: you choose the design that everything is built to from now on.");
+                Give("description.md", "what the owner wants, in their own words");
+                if (Looks.HasRubric(a)) Rubric("Choose by it, quality by quality");
+                else head.Add("NO RUBRIC is written. Go by what the owner says in description.md of how it should look and feel, and say in WHY that no rubric was there.");
+                foreach (string m in between) Give(Design.CandidateRel(m), $"THE DESIGN OF {m}. To choose it, reply CHOOSE: {m}");
+                Body("what was built to each",
+                    string.Join("\n\n", shown.Take(8).Select(k => $"{k.Piece}: {Design.BuiltLine(a, k, all)}\n{Looks.ToLookAt(a, k, Looks.Pictured(a, k))}")) + "\n" +
+                    "A file whose name holds a version, such as board-v2.png or burst-v2.frames, shows that version. Look at the same piece built to each design, side by side.\n" +
+                    "Choose by what was built, and not by which design reads better. Where the pictures do not tell the designs apart, say so in WHY and choose the one that leaves the builders more room.");
                 break;
             }
 
@@ -758,6 +802,14 @@ static class Roles
                     if (a.Has("architecture.md")) Give("architecture.md", Architecture + ". It says which systems show something to a person");
                     if (a.Has("tree/spec.md")) Give("tree/spec.md", "the application's own spec: the systems it is assembled from");
                     if (Design.Has(a)) Give(Design.FileName, "THE DESIGN AS IT IS NOW, written by a model. Write it again whole, from what the owner wants now. Keep a value where it is still right, and not because pieces were built to it");
+                    else if (Design.Writers(a).Count > 1)
+                    {
+                        // Each writes apart from the others, so that there are designs to choose between and not one design twice.
+                        head.Add($"ONE OF {Design.Writers(a).Count} DESIGNS. Each model in the designer seat writes one, apart from the others, and you are not shown theirs. " +
+                                 "Pieces are built to each, and one is chosen from what was built. Write the design you would stand behind, and not a safe middle.");
+                        if (a.Has(Design.CandidateRel(job.Model))) Give(Design.CandidateRel(job.Model), "YOUR DESIGN AS IT IS NOW. Write it again whole, from what the owner wants now");
+                        head.Add($"Write {Design.FileName}, or say that nothing here is shown on a screen.");
+                    }
                     else head.Add($"NO DESIGN is written yet. Write {Design.FileName}, or say that nothing here is shown on a screen.");
                     break;
                 }
@@ -766,7 +818,7 @@ static class Roles
                 if (pictures.Count == 0) throw new EspalierError($"The trial of {seen.Version} left no pictures or recordings ({seen.Evidence}), so there is nothing to look at.");
                 T.Write(Path.Combine(callDir, Design.GivenFile), new[] { seen.Version, seen.Evidence });
                 head.Add($"LOOKING AT: {seen.Version}, the application as it was assembled and tried");
-                if (Design.Has(a)) Designed("The builders were given it. Say where a screen does not keep to it, and where the design itself should change");
+                if (Design.InForce(a) != null) Designed("The builders were given it. Say where a screen does not keep to it, and where the design itself should change");
                 else head.Add("NO DESIGN is written. Go by the rubric and by what the owner says in description.md.");
                 Body("what to look at", Looks.ToLookAt(a, a.FindNode("tree")!, new() { (seen.Evidence, pictures) }) + "\n" +
                     "These are of the whole application, from its trial. Pictures of one system or one piece are in the other folders of evidence/ under the application state: open one where you need it.");
@@ -2105,7 +2157,7 @@ static class Roles
             }
 
             case Looks.Seat:
-                return Looks.Took(a, job, rest, callDir) + extra;
+                return (job.Variant == Design.Choose ? Design.Took(a, job, rest, callDir, false) : Looks.Took(a, job, rest, callDir)) + extra;
 
             case Design.Seat:
                 return Design.Took(a, job, rest, callDir, written.Contains(Design.FileName)) + extra;
@@ -2177,6 +2229,12 @@ static class Roles
                 // How its code was told to refer to the pieces it uses: their src folders, or numbered versions.
                 if (T.ReadText(Path.Combine(callDir, "refers.txt")).Trim() == "src") v.Add($"{Node.RefersTo}: src");
                 v.AddRange(T.Read(Path.Combine(callDir, "made-of.txt")).Select(x => x.Trim()).Where(x => x.Length > 0).Select(x => $"{Node.MadeOf}: {x}"));
+                // What it draws for a person to see, and whose design it was given. A version that draws nothing was built to none.
+                if (One(Design.OnScreen) is { Length: > 0 } draws)
+                {
+                    v.Add($"{Design.OnScreen}: {(None(draws) ? "NOTHING" : draws)}");
+                    if (!None(draws) && T.ReadText(Path.Combine(callDir, Design.BuiltToFile)).Trim() is { Length: > 0 } builtTo) v.Add($"{Design.BuiltTo}: {builtTo}");
+                }
                 // The spec was written again while this version was being built: it was built from the older writing.
                 if (specWrittenSince)
                 {

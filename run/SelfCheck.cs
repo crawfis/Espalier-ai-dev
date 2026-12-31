@@ -3434,6 +3434,7 @@ static partial class SelfCheck
         await Cleaned(tmp, espalier, Check);
         // 76 to 79 are in SelfCheck.Design.cs.
         Designed(tmp, espalier, Check);
+        DesignsCompared(tmp, espalier, Check);
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

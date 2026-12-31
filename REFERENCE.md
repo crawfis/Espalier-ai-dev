@@ -632,10 +632,27 @@ under **Files**, **Roles**. It needs a model that opens pictures and has tools.
   up and it is weighed and fixed like any issue, or drop it. Nothing is built from a
   report until then, and nothing waits for one.
 
-With two models on the line, such as `designer: claude-opus, codex`, the first writes the
-design and the last looks at what was built to it. It sees only what the trial took
-pictures of, and says what it could not see. Where you change the rubric after the design
-was written, the run says so, and `espalier call designer app` has it written again.
+It sees only what the trial took pictures of, and says what it could not see. Where you
+change the rubric after the design was written, the run says so, and
+`espalier call designer app` has it written again.
+
+**Several designs to choose from.** With two models on the line, such as
+`designer: claude-opus, codex`, each writes a design, apart from the other. Neither is
+the one yet. A piece that draws something is built in a version to each, so that you see
+the same piece in both. Until one is chosen the first is the one to go by, and nothing
+waits.
+
+- **You choose** under **How it looks**, at any time: each design can be read there, with
+  the pieces that were built to more than one, and a button under each.
+- **Or a model does, in your place**: one in the `looks` seat that wrote neither, once
+  three pieces show both. Its reason is kept in `design.md`. Without such a model the
+  choice stays with you.
+
+A piece whose chosen version was built to the other design then takes its version built
+to the chosen one, or is built again to it. A version you chose by hand stays. The model
+that did not write the chosen design is the one that looks at the whole screens. This
+costs the pieces that draw something one more version each, and one more call to write a
+design.
 
 ## What else comes back to you
 

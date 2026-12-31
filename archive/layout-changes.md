@@ -437,5 +437,9 @@ After the owner asked for a designer role, on 2026-12-30.
 92. `design.md` is there where a model in the designer seat, or the owner, has written what
     has to look the same on every screen. `roles.md` may have a `designer:` line. The record
     of an assembled version may have a `DESIGNER SAW` line. An issue that is `reported` may
-    be from the designer, as `FOUND BY: designer (<model>, <date>)`. Nothing else changed,
-    and an application from before is read as it is.
+    be from the designer, as `FOUND BY: designer (<model>, <date>)`. Where the `designer:`
+    line names several models there is a `designs/` folder with one design from each, and
+    `design.md` comes only once one is chosen, with a `CHOSEN BY` line. The record of a
+    version may have an `ON SCREEN` line, and a `BUILT TO` line that names the model whose
+    design its builder was given. Nothing else changed, and an application from before is
+    read as it is.

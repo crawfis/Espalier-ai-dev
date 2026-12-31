@@ -259,7 +259,7 @@ static partial class Ask
             "/start" => "/start",
             "/people" => "/people",
             "/roles" => "/files/roles",
-            "/rubric" or "/design" => "/looks",
+            "/rubric" or "/design" or "/design-choose" => "/looks",
             "/verdict" => "/looks/" + (Sent("piece") is { Length: > 5 } looked && looked.StartsWith("tree/") ? looked[5..] : "tree"),
             "/accept" when Sent("back") != "try" => "/now",
             "/accept" or "/build" or "/tried" or "/commands" => "/try",
@@ -415,6 +415,14 @@ static partial class Ask
                     return ("303 See Other", "text/plain", "Recorded.", "/looks?done=APP.told");
                 }
                 catch (EspalierError e) { return ("200 OK", "text/html", LooksView(a, token, r, problem: e.Message, design: One("text")), null); }
+            if (path == "/design-choose")
+                try
+                {
+                    if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was changed. This one is current.");
+                    r.Told = ChooseDesign(a, One("model"));
+                    return ("303 See Other", "text/plain", "Recorded.", "/looks?done=APP.told");
+                }
+                catch (EspalierError e) { return ("200 OK", "text/html", LooksView(a, token, r, problem: e.Message), null); }
             if (path == "/verdict")
             {
                 string looked = One("piece") is { Length: > 5 } key && key.StartsWith("tree/") ? key[5..] : "tree";
@@ -557,6 +565,7 @@ static partial class Ask
         "overseer" => "looking the questions over together",
         "outfitter" => "choosing what the application is built with",
         "examiner" => "trying the assembled application",
+        Looks.Seat when c.Variant == Design.Choose => "choosing between the designs of how the screens are to look, in your place",
         Looks.Seat => $"looking at how {c.Target} came out, in your place",
         Design.Seat => c.Variant == Design.Review ? "looking at the whole screens of the assembled application" : "writing how the screens are to look",
         "triage" => "weighing what was found",

@@ -1016,10 +1016,9 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      the platform has for how things look, and the designer is given the survey and the
      pack's index to find it (14, 15). It is something to build to and no promise: no role
      names a fault from it, as with the rubric (17, 22). It is marked as a model's until
-     the owner saves it, and then no model writes over it (1). One design is written, and
-     not several to choose from, so tenet 12 is not met for the design itself: to compare
-     designs by what they did, the screens would have to be built to each, which is most of
-     the application more than once. That has not been tried. The design is written once.
+     the owner saves it, and then no model writes over it (1). With one model in the seat
+     one design is written, and not several to choose from: 207 is how several are. The
+     design is written once.
      Where the rubric is changed afterwards the run says so and writes nothing by itself,
      as it does when the frame is newer than the survey. Writing the design again builds
      nothing again: a changed sentence once had a whole application built again (162).
@@ -1035,9 +1034,32 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      disk (199), and the examiner opens the application already. So the examiner is told
      to take a picture of each whole screen at each size the design names. What had no
      picture the designer says it did not see.
-206. Where the seat holds two models, the first writes the design and the last looks at
-     what was built to it, so that neither checks its own work alone (18). With one model
-     in the seat it looks at screens built to its own design, and the page says so. Nothing
-     is built while the design is being written, which is one call. That holds only while
-     the call can run: not where its tool is down, and not where it stopped after two
-     tries (7). Not yet run on a real application.
+206. Where the seat holds several models, whole screens are looked at by one that did not
+     write the design they were built to, so that no model checks its own work alone (18).
+     With one model in the seat it looks at screens built to its own design, and the page
+     says so. Nothing is built while a design is being written, which is one call for each
+     model. That holds only while the call can run: not where its tool is down, and not
+     where it stopped after two tries (7). Not yet run on a real application.
+207. Where the seat holds several models, each writes a design, apart from the others, and
+     one is chosen late, from what was built to each (12). The owner asked for this when
+     shown that one design, written once, was a model's first idea with nothing to compare
+     it by. The designs are kept side by side and none is the one. The versions of one
+     piece are built to them in turn, which uses the versions a piece has anyway: the
+     decomposer is told to plan one for each design where a piece draws something. A
+     builder says what its version draws, and the record says whose design it was given,
+     so that the program need not guess which pieces show anything. The design is chosen
+     by the owner on the page at any time, or in their place by a model in the looks seat
+     that wrote none of them, once three pieces show more than one design, or one where
+     nothing more is being built. A designer never chooses between its own design and
+     another's (18). The program counts pieces and pictures and judges neither design.
+     Nothing waits for the choice: the first design is the one to go by meanwhile (7).
+     Once one is chosen, a piece whose chosen version was built to another takes its
+     version built to this one, as a version chosen by hand in the looks seat is (193),
+     or is built again where it has none. A version the owner chose by hand stays, and so
+     does one that anybody chose by hand after the design was chosen. Looked at and left:
+     building the whole application once to each design, which costs every piece again
+     and compares two applications that differ in more than their design; and a model
+     choosing between the designs as written, which is choosing by how they read. A
+     design is chosen whole, so what was good in the other is lost unless the owner writes
+     it in. The cost is one more version of each piece that draws something, and one more
+     call to write. Not yet run on a real application.

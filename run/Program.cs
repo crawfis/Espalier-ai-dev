@@ -444,6 +444,7 @@ static class Program
                 Flow.StandInName when target.StartsWith('P') && FindPoint(a, target).Last is { ByStandIn: true, Status: "sent back" } sentBack => $"a{sentBack.N}",
                 "triage" => Flow.IssueBatch(a.Issues().Where(i => i.State == "found").ToList()),
                 Design.Seat => node?.Key == "tree" ? Design.Review : Design.Write,
+                Looks.Seat when target == "app" => Design.Choose,
                 _ => "",
             };
         string? model = opt.GetValueOrDefault("model") ?? opt.GetValueOrDefault("by");
@@ -455,8 +456,8 @@ static class Program
             "overseer" => Flow.Overseer(a)?.Name,
             "outfitter" => Flow.Outfitter(a)?.Name,
             "examiner" => Flow.Examiner(a)?.Name,
-            Looks.Seat => Looks.Holder(a)?.Name,
-            Design.Seat => (variant == Design.Review ? Design.Looker(a) : Design.Holder(a))?.Name,
+            Looks.Seat => (variant == Design.Choose ? Design.Judge(a) : Looks.Holder(a))?.Name,
+            Design.Seat => (variant == Design.Review ? Design.Looker(a) : Design.Writers(a).FirstOrDefault(m => !Design.HandedIn(a, m.Name)) ?? Design.Holder(a))?.Name,
             "triage" => Flow.Triage(a)?.Name,
             "architect" => Flow.Architect(a)?.Name,
             "follow-up" => Flow.FollowUp(a)?.Name,

@@ -34,6 +34,10 @@ Building one version of one spec: a mini-spec, or the assembly of pieces already
   feel, as named qualities. Where your piece shows something to a person, or answers
   their touch, build toward them. Where the spec leaves a look open, they settle it
   before your own taste does. A quality is no promise, so write no flag for one.
+- A design, where there is one: what has to look the same on every screen. Where your
+  piece shows something, build to it. Where several designs are being compared, your
+  task names the one this version is built to: keep to that one, and do not look at the
+  others. A design is no promise either, so write no flag for it.
 - Where the owner looked at earlier versions of this piece: what they said, in their
   own words, the oldest first. The last is what they want now. Do what it says where
   the spec allows, and say on the RAN line what you changed for it.
@@ -122,4 +126,5 @@ TO BUILD: <the command that builds it; or NONE>              these four only for
 TO START: <the command that starts it, with an example where it needs one>
 TO TEST: <the command that runs its checks; or NONE>
 OPENS: <the address it is used at in a browser, such as http://localhost:5000; or NONE>
+ON SCREEN: <what this version draws for a person to see, in a few words; or NOTHING>     only where your task gives you a design
 ```

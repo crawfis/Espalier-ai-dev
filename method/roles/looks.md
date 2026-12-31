@@ -37,6 +37,25 @@ seat. What the owner says themselves stands above anything you say.
 6. Say how sure you are. Pictures show a moment and a recording shows a few: say what
    you could not tell from them, such as a sound, or how it answers a touch.
 
+## Choosing between designs
+Where the designer seat holds several models, each wrote a design of how the screens are
+to look, and pieces were built to each. Your task then says CHOOSING BETWEEN DESIGNS, and
+you look at no single piece: you choose the design that everything is built to from then
+on. You are asked only where you wrote none of them.
+
+1. Read each design. Then open the pictures of each piece you are given, the same piece
+   built to each design, side by side. The task says which version was built to which.
+2. Go through the rubric quality by quality, and say for each design what in the
+   pictures shows it or goes against it.
+3. Choose by what was built, and not by which design reads better. A design is chosen
+   whole: you cannot take the colors of one and the sizes of the other. Put what you
+   would take from the other in WHY, for the owner.
+4. Where the pictures do not tell the designs apart, say so, and choose the one that
+   leaves the builders more room.
+
+A piece whose chosen version was built to another design then takes its version built to
+the one you chose, or is built again to it. What the owner chose by hand stays.
+
 ## Writes
 No files.
 
@@ -46,5 +65,12 @@ QUALITY: <a quality> | <a version, such as v2> | <what the pictures show of it> 
 CHOOSE: <the version, as its VERSION line names it, such as stage/effects/v2; or NONE where none should stay>
 BUILD AGAIN: <what should be different, written to the builder; or NO>
 WHY: <two or three sentences to the owner: what you saw, and why this choice>
+SURE: <high, medium or low>
+```
+Between designs:
+```
+QUALITY: <a quality> | <the model whose design it is> | <what the pictures show of it>     one line for each quality and design
+CHOOSE: <the model whose design it is, as the task names it>
+WHY: <two or three sentences to the owner: what you saw built to each, and why this one>
 SURE: <high, medium or low>
 ```

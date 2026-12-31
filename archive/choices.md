@@ -1126,8 +1126,9 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      the web page's. Each piece is built by a call that sees only what is below it, and
      nothing told it any of this. These are told to the builder and not checked by the
      program, which judges no work. Two things were left as they are. No test tool is
-     added (62, and tenet 17), though a programmer would expect one: that is
-     the owner's to change. And a piece that turns out to hold nothing is still not
+     added (62, and tenet 17), though a programmer would expect one. The owner said, when
+     shown this, that testing should wait until the architecture choices and the designs
+     are close to final, so it is no part of this. And a piece that turns out to hold nothing is still not
      removed, since nothing in the program removes a piece: its builder builds nothing and
      says so. Not yet run on a model.
 212. A model can read the code. Where `roles.md` has a `reviewer:` line, its first model

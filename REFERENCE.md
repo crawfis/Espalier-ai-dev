@@ -130,6 +130,10 @@ stand-in: claude-opus
 - `wait`, where it is given, is how long a point waits for a person before the stand-in
   answers it, such as `2h` or `90m`. With no line, it waits as long as it takes. It holds
   for an issue and for a piece whose comparisons ran out as well.
+- `new build`, where it is given, has the whole application built again by itself once a
+  build is kept: `when quiet`, whenever pieces have been built again and the work in hand
+  is done; `every 3h`, after that long; `at 02:00`, each day at that time. With no line,
+  or `when asked`, one is made only when you ask. See [Publishing](#how-the-building-goes).
 - `stand-in` is the model that answers as the owner would. Where it is not listed, the
   framer seat's first model does. What reads back the owner's own words, or what the
   overseer did, stays theirs.
@@ -536,6 +540,13 @@ for the application to be assembled again from what is chosen now, and examined.
 is building then does it once the work in hand is done, before the issues kept for later.
 Where nothing is building, building starts for it and pauses when the new build is kept.
 **Do not make it** takes the asking back.
+
+Below it, **New builds are made ...** says when one is made without your asking, and
+changes it: only when you ask, whenever pieces have been built again and the work in
+hand is done, every so many hours, or each day at a time. It is the `new build` line of
+`roles.md`. One is made only where pieces have been built again since the last build, and
+only while building is going. While the whole application is tried, which takes about an
+hour, the issues kept for later wait. What you record is still taken up.
 
 From a console, the same is:
 

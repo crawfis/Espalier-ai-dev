@@ -36,9 +36,11 @@ static partial class Ask
                 : building == "start" ? "Nothing is being built, so it is not being made. Start building, at the top of the page."
                 : building == "resume" ? "Building is paused. It is made once building goes on and the work in hand is done."
                 : "It is made once the work in hand is done: the whole application is put together from the pieces as they are now, and examined.";
+            // Where one is made whenever pieces have changed, taking it back would only have it asked for again.
+            bool always = asked.By == NewBuild.BySetting && NewBuild.Setting(a).Kind == "quiet";
             return $"<div id=\"new-build\"><p><b>A new build is asked for</b>{(asked.At.Length > 0 ? $", {E(When(asked.At))} by {E(asked.By)}" : "")}. {stands}</p>\n" +
                    (since.Length > 0 ? $"<p class=\"hint\">{since}</p>\n" : "") +
-                   $"<form method=\"post\" action=\"/work\">{Hidden(token, ("do", "nobuild"), ("at", back))}<button class=\"quiet\">Do not make it</button></form></div>\n";
+                   (always ? "" : $"<form method=\"post\" action=\"/work\">{Hidden(token, ("do", "nobuild"), ("at", back))}<button class=\"quiet\">Do not make it</button></form>") + "</div>\n";
         }
         if (NewBuild.Newer(a) is { } later)
             return $"<div id=\"new-build\"><p>A later build, <a href=\"/try?build={E(later.Split('/')[^1])}\">{E(later)}</a>, has been put together and is not kept yet: it is being examined, or what was found in it is being fixed.</p></div>\n";
@@ -46,10 +48,32 @@ static partial class Ask
         string what = since.Length > 0 ? since : "The application has changed since this build, and has not been put together again.";
         string then = building == "start" ? $"Building starts for it, and pauses once the new build is kept. While you are away, {E(Deciding(a))}."
             : "It is made once the work in hand is done, before the issues kept for later.";
-        return $"<div id=\"new-build\"><p>{what} The pieces are mended one by one, and a new build is made only when you ask for one.</p>\n" +
+        var when = NewBuild.Setting(a);
+        return $"<div id=\"new-build\"><p>{what} The pieces are mended one by one, and a new build is made {(when.Kind == "asked" ? "only when you ask for one" : E(when.Says))}.</p>\n" +
                $"<details class=\"again\"><summary>Make a new build</summary>\n<form method=\"post\" action=\"/work\">{Hidden(token, ("do", "newbuild"), ("at", back))}\n" +
                $"<p class=\"hint\">The whole application is put together from the pieces as they are now, and examined whole. It is the longest step there is. {then}</p>\n" +
                "<button>Make a new build</button></form></details></div>\n";
+    }
+
+    /// <summary>
+    /// When new builds are made, and the way to change it: only when the person asks, whenever pieces have been built
+    /// again, after so many hours, or at a time of day. Shown wherever a build has been kept.
+    /// </summary>
+    static string NewBuildsSetting(App a, string token, string back)
+    {
+        if (Flow.LatestKept(a) == null) return "";
+        var now = NewBuild.Setting(a);
+        string Tick(string kind) => now.Kind == kind ? " checked" : "";
+        string hours = now.Kind == "every" ? now.Every.TotalHours.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "3";
+        string time = now.Kind == "at" ? now.At.ToString("hh\\:mm") : "02:00";
+        return $"<details class=\"again\" id=\"new-builds\"><summary>New builds are made {E(now.Says)}</summary>\n<form method=\"post\" action=\"/work\">{Hidden(token, ("do", "builds"), ("at", back))}\n" +
+               "<fieldset><legend>Make a new build</legend>\n" +
+               $"<label><input type=\"radio\" name=\"when\" value=\"asked\"{Tick("asked")}> <span>only when I ask</span></label>\n" +
+               $"<label><input type=\"radio\" name=\"when\" value=\"quiet\"{Tick("quiet")}> <span>whenever pieces have been built again and the work in hand is done</span></label>\n" +
+               $"<label><input type=\"radio\" name=\"when\" value=\"every\"{Tick("every")}> <span>every <input type=\"number\" name=\"hours\" min=\"1\" max=\"168\" step=\"any\" style=\"width:4.5rem\" value=\"{hours}\" aria-label=\"Every how many hours\"> hours</span></label>\n" +
+               $"<label><input type=\"radio\" name=\"when\" value=\"at\"{Tick("at")}> <span>each day at <input type=\"time\" name=\"time\" value=\"{time}\" aria-label=\"The time of day\"></span></label>\n</fieldset>\n" +
+               "<p class=\"hint\">One is made only where pieces have been built again since the last, and only while building is going. " +
+               "Each is the longest step there is: the whole application is put together and examined, and the issues kept for later wait for it.</p>\n<button>Keep it</button></form></details>\n";
     }
 
     /// <summary>Why the application itself is not being assembled, for the views that say what waits. It links to where a new build is asked for.</summary>

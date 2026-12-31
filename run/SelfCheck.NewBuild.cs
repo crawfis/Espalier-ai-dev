@@ -94,6 +94,43 @@ static partial class SelfCheck
         Check(offered.Contains("Building starts for it, and pauses once the new build is kept.") && begun.Status.StartsWith("303") && started && back.Status.StartsWith("303") && !a.Has(NewBuild.AskedFile)
               && (quiet ?? "").Contains("issues kept for later") && N("tree").State == "chosen" && Ready().All(j => j.Target != "tree"),
             "a new build asked for while nothing is being built starts building until that build is kept; taken back, the application is left as it was assembled and the issues kept for later are taken up as before");
+
+        // 99. New builds made by themselves. A line of roles.md says when: whenever pieces have changed, after so many
+        // hours, or at a time of day. A run then asks for one as a person would, and not again at once where it was taken back.
+        new Issue(a, later.Id).Set("STATE", "dropped");
+        Build("house", "v3", $"{Node.CallersSee}: NOTHING");
+        Flow.TidySrc(a);
+        Settle("house");
+        Flow.Tidy(a);
+        var read = new[] { "every 3h", "every 90 minutes", "at 02:00", "at 2:30", "when quiet", "when asked", "at 25:00", "now and then", "" }.Select(w => NewBuild.Read(w).Line).ToList();
+        bool unset = NewBuild.Setting(a).Kind == "asked" && !NewBuild.Due(a, DateTimeOffset.Now.AddYears(1));
+        var set = Ask.Respond(new App(espalier, home), "POST", "/work", "token=tok&do=builds&when=every&hours=3&at=%2Fnow", "tok", building);
+        var tooOften = Ask.Respond(new App(espalier, home), "POST", "/work", "token=tok&do=builds&when=every&hours=0.5&at=%2Fnow", "tok", building);
+        a.RereadSeats(always: true);
+        // A new build was asked for after this one a moment ago, and taken back: the time is counted from then.
+        var built = DateTimeOffset.Now;
+        bool early = !NewBuild.Due(a, built.AddHours(2)), late = NewBuild.Due(a, built.AddHours(3.1));
+        string? made = NewBuild.OnSetting(a, built.AddHours(4));
+        var bySetting = NewBuild.Asked(a);
+        string? again = NewBuild.OnSetting(a, built.AddHours(8));
+        string settingPage = Get(building, "/now");
+        NewBuild.TakeBack(a, "Tester");
+        // Taken back just now: not asked for again until three hours from now.
+        bool rested = !NewBuild.Due(a, DateTimeOffset.Now.AddHours(1)) && NewBuild.Due(a, DateTimeOffset.Now.AddHours(4));
+        NewBuild.Set(a, new NewBuild.Timing("at", At: new TimeSpan(2, 0, 0)), "Tester");
+        var tonight = new DateTimeOffset(DateTime.Today.AddDays(1).AddHours(1), DateTimeOffset.Now.Offset);
+        bool nightly = !NewBuild.Due(a, tonight) && NewBuild.Due(a, tonight.AddHours(2)) && T.Read(a.Rel("roles.md")).Count(l => l.StartsWith("new build:")) == 1;
+        NewBuild.Set(a, new NewBuild.Timing("quiet"), "Tester");
+        string? always = NewBuild.OnSetting(a, DateTimeOffset.Now);
+        string quietPage = Get(building, "/now");
+        Check(read.SequenceEqual(new[] { "every 3h", "every 90m", "at 02:00", "at 02:30", "when quiet", "when asked", "when asked", "when asked", "when asked" }) && unset
+              && set.Status.StartsWith("303") && tooOften.Content.Contains("a number from 1 to 168") && early && late && (made ?? "").Contains("new builds are made every 3 hours")
+              && bySetting is { By: NewBuild.BySetting, Since: "rebuilt/v2" } && again == null
+              && settingPage.Contains("<summary>New builds are made every 3 hours, where pieces have been built again</summary>") && settingPage.Contains("Do not make it</button>")
+              && rested && nightly && always != null && quietPage.Contains("<b>A new build is asked for</b>") && !quietPage.Contains("Do not make it</button>")
+              && quietPage.Contains("<summary>New builds are made whenever pieces have been built again and the work in hand is done</summary>"),
+            "a line of roles.md, set on the page, says when new builds are made by themselves: whenever pieces have been built again, after so many hours, or at a time of day; " +
+            "a run then asks for one as a person would, once, counted from when the kept build was assembled or one was last asked for, so one that was taken back is not asked for again at once; without the line none is");
         Ask.StartsRun = starts;
     }
 }

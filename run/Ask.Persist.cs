@@ -152,6 +152,20 @@ static partial class Ask
             r.Told = Owner.TryAgain(a, By);
             return $"{back}?done=APP.told";
         }
+        if (one("do") == "builds")
+        {
+            var when = one("when") switch
+            {
+                "quiet" => new NewBuild.Timing("quiet"),
+                "every" => double.TryParse(one("hours"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double hours) && hours is >= 1 and <= 168
+                    ? new NewBuild.Timing("every", Every: TimeSpan.FromHours(hours)) : throw new EspalierError("Say every how many hours: a number from 1 to 168."),
+                "at" => TimeSpan.TryParseExact(one("time"), "hh\\:mm", System.Globalization.CultureInfo.InvariantCulture, out var time)
+                    ? new NewBuild.Timing("at", At: time) : throw new EspalierError("Say at what time of day new builds are made."),
+                _ => new NewBuild.Timing("asked"),
+            };
+            r.Told = NewBuild.Set(a, when, By);
+            return $"{back}?done=APP.told";
+        }
         if (one("do") == "nobuild")
         {
             r.Told = NewBuild.TakeBack(a, By);

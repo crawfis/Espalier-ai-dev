@@ -211,7 +211,7 @@ static class Board
             int since = NewBuild.Since(a).Count;
             if (NewBuild.Asked(a) is { } asked) L($"A new build is asked for, by {asked.By}{(asked.At.Length >= 16 ? $" on {asked.At[..10]} at {asked.At[11..16]}" : "")}. It is made once the work in hand is done.");
             else if (NewBuild.Newer(a) is { } newer) L($"A later build, `{newer}`, is assembled and not kept yet.");
-            else if (since > 0) L($"{since} {(since == 1 ? "piece has" : "pieces have")} been built again since, and this build does not hold {(since == 1 ? "it" : "them")}. A new build is made when it is asked for: `espalier run --publish`, or **Make a new build** on the page.");
+            else if (since > 0) L($"{since} {(since == 1 ? "piece has" : "pieces have")} been built again since, and this build does not hold {(since == 1 ? "it" : "them")}. A new build is made {(NewBuild.Setting(a) is { Kind: not "asked" } timing ? $"{timing.Says} (`{NewBuild.SettingLine}: {timing.Line}` in roles.md), or " : "")}when it is asked for: `espalier run --publish`, or **Make a new build** on the page.");
             if (!accepted) L($"When you have tried it: `espalier accept {name} \"<your words>\"`. What you find: `espalier issue \"<what you saw>\"`");
             // What was measured against an aim, and what was seen where a degree is left open. None of it is a fault.
             var record = T.Read(root.VersionFile(name));

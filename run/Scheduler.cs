@@ -350,6 +350,8 @@ static class Scheduler
                     // What builds the application has it on a branch of its own first, also where nothing is ready: calls that
                     // gave up because the default branch may not be written to are ready again after it.
                     if (!dry && only == null && Branch.Ensure(a) is { } moved) log.WriteLine("  note    " + moved);
+                    // Where new builds are made by themselves, one is asked for when its time has come. Only a full run makes one.
+                    if (!dry && only == null && under == null && NewBuild.OnSetting(a, DateTimeOffset.Now) is { } due) log.WriteLine("  note    " + due);
                     Flow.Tidy(a, downNow);
                     ready = Flow.Ready(a, notes, downNow, publish, gaveUp);
                     if (keep != null)

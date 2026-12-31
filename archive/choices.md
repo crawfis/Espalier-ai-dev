@@ -1243,3 +1243,23 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      console keep the word, which is the name of the option. Rule 130 stands: no run
      assembles the application again unasked, since trying it whole is the longest call
      there is. Tenet 3.
+
+219. New builds of the whole application can be made by themselves. After choice 218
+     the owner made one, saw that the rest stood still for the hour it was being
+     tried, and said it might make sense to build whole continuously, or every night,
+     or every three hours. A `new build` line in `roles.md`, set on the page beside the
+     build, says when: whenever pieces have been built again and the work in hand is
+     done, after so many hours, or at a time of day. A full run then asks as a person
+     would, through the same `.build`, and only where pieces have been built again
+     since the kept build, so a quiet application is not built over and over. The time
+     is counted from when the kept build was assembled or a new one was last asked for,
+     so a build the person took back is not asked for again at once. Builds closer than
+     an hour apart are refused: trying the whole application takes about that long.
+     Without the line nothing changes, and rule 130 stands for such an application.
+     This does not make the rest go on while a whole build is tried. The application
+     is assembled in place from each piece's `src`, so a piece built meanwhile would
+     change the code under the trial, and the changes that waited and the issues kept
+     for later are taken up only when nothing runs. To lift that, the trial would have
+     to work on a copy of the code as it was assembled, and a kept build be committed
+     from that copy. Not done here: it changes rule 130's "in place" and when a build is
+     committed, which is the owner's to decide. Tenet 3.

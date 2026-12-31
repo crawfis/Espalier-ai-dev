@@ -298,7 +298,8 @@ board leads with it, and the work goes on. Open **Try it** whenever you like.
 
 After that the pieces are mended one by one, and the build stays as it was. **Now** and
 **Try it** say which pieces have been built again since. To have them in a build, press
-**Make a new build** there.
+**Make a new build** there. Below it you can have one made by itself: whenever pieces have
+changed, every few hours, or at a time each night.
 
 - **Start it** runs the build in a console window of its own. **Run its checks** runs its
   tests there. Where the build is used in a browser, a link to it appears once it is up.

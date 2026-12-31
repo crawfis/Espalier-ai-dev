@@ -78,7 +78,7 @@ architecture.md the layers, the systems in each, and what each system offers the
 architecture-stale.md only while the architecture waits to be written again: why it must be
 architecture.html written by Espalier from architecture.md, for a person: in short, with a diagram of each shape
 oversee.md      only while the questions wait to be looked over together: who asked
-roles.md        who holds each seat for this application, and what still reaches a person
+roles.md        who holds each seat for this application, what still reaches a person, and when new builds are made
 start.md        only where a person gave them: how the application is built, started and checked, in place of what its builder said
 owner.md        written by the owner, where they want: who they are, how they decide, and other applications whose answers count
 rubric.md       where there is one: how the owner wants it to look and feel, as a few named qualities
@@ -413,6 +413,7 @@ WAS CHOSEN: yes                         kept by Espalier: it was the chosen vers
 BUILT AT: <time>                        kept by Espalier: when the version was built. Where it is missing, the time of this file stands in
 KEPT: <time> : <why>                    kept by Espalier, on an assembled version: it was examined and nothing was left to fix
 ACCEPTED: <time> : by <who> : <words>   on an assembled version the owner accepted
+NEW BUILD ASKED: <time> : by <who>      on a kept build: when a new build was last asked for after it
 DESIGNER SAW: <time> : <call> : <the issues it reported, or "nothing reported">     kept by Espalier, on an assembled version a model in the designer seat looked at
 ON SCREEN: <what it draws for a person to see, or NOTHING>     as its builder said, where the builder was given a design
 BUILT TO: <model>                       kept by Espalier, on a version that draws something: whose design its builder was given

@@ -477,7 +477,7 @@ Read what each one wrote before the next goes:
 | After | Read |
 |---|---|
 | surveyor | `.espalier\survey.md` |
-| architect | `.espalier\architecture.html` in a browser: the architecture in short, a diagram of the shape proposed and of each other shape it could take, and the questions on it. For the detail, `.espalier\architecture.md`: the layers, the systems, what each offers the others, and the questions it raised on interfaces that could take more than one form |
+| architect | `.espalier\architecture.html` in a browser: the architecture in short, which system uses which, a diagram of the shape proposed and of each other shape it could take, and the questions on it. For the detail, `.espalier\architecture.md`: the layers, the systems, what each offers the others, and the questions it raised on interfaces that could take more than one form |
 | outfitter | `.espalier\outfit.md`: the language, what each target is written with, how it is built and tested, and which needs the survey marks missing are met by a library from outside the platform |
 | decomposer | The specs under `.espalier\tree\`: one `spec.md` for the application, one per system, one per piece |
 | binder | The `binding.md` beside each spec |
@@ -554,6 +554,23 @@ examined and nothing is left to fix in it, or that you accept, is committed: the
 each `src` folder, and a `code\.gitignore` that leaves out what `BUILD OUTPUT` names and
 what the examiner and the comparer write to try the code. The build's record names the
 commit, so what later runs change does not lose it.
+
+### Pictures and drawings on the page
+
+- **The architecture is drawn.** Under **Files**, **Architecture**, the systems stand in
+  the bands of their layers, the highest at the top, with an arrow from each system to the
+  ones it uses. It is drawn from the file each time, so it is never behind. Point at a
+  system to see only its own arrows: solid to what it uses, dashed from what uses it. A
+  system that is broken down leads to its page. What passes between the systems, and the
+  application from outside, are on a page of their own, linked under the drawing.
+- **A document can show a picture.** Put the file in `.espalier\pictures\`, and write a
+  line in the document such as `![the board on a phone](pictures/board.png)`. The words in
+  the brackets say what it shows. The page draws it wherever it shows that document: the
+  design on the **Designer** tab, anything under **Files**, an issue, a spec. Pictures a
+  trial left can be shown the same way, as `evidence/E0012/home.png`. Only a picture inside
+  `.espalier\` is drawn, of 8 MB at most, as PNG, JPEG, GIF, WebP, BMP or SVG. A role
+  that is given the document is told where such a file is. Whether a model then opens it
+  has not been tried.
 
 ## Issues and aims
 

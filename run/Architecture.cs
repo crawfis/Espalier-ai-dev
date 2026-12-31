@@ -11,7 +11,7 @@ namespace Espalier;
 /// of a data flow diagram: a circle for a system, a box for someone or something outside, an open box for
 /// something kept, and an arrow for what passes. Nothing here judges an architecture.
 /// </summary>
-static class Architecture
+static partial class Architecture
 {
     public const string PageName = "architecture.html";
 
@@ -25,6 +25,7 @@ static class Architecture
         public List<(string From, string To, string What)> Flows = new();
         public List<string> Parts = new();                                    // the parts that run separately, where there is more than one
         public Dictionary<string, string> PartOf = new(StringComparer.OrdinalIgnoreCase);   // a layer, to the part it belongs to
+        public Dictionary<string, string> Does = new(StringComparer.OrdinalIgnoreCase);     // a system, to what its line says it does
     }
 
     static readonly Regex Labeled = new(@"^(PART|LAYER|SYSTEM|EXTERNAL|STORE|FLOW|USES|SHAPE):\s*(.*)$");
@@ -68,7 +69,10 @@ static class Architecture
                     if (of.Length > 0) cur.PartOf[layer] = of;
                     break;
                 }
-                case "SYSTEM": cur.Systems.Add((parts[0].Trim(), parts.Length > 1 ? Regex.Replace(parts[1].Trim(), @"^LAYER\s+", "") : "", new())); break;
+                case "SYSTEM":
+                    cur.Systems.Add((parts[0].Trim(), parts.Length > 1 ? Regex.Replace(parts[1].Trim(), @"^LAYER\s+", "") : "", new()));
+                    if (parts.Length > 2) cur.Does[parts[0].Trim()] = parts[2].Trim();
+                    break;
                 case "USES": if (cur.Systems.Count > 0) cur.Systems[^1].Uses.AddRange(Regex.Matches(value, @"[\w\-]+").Select(x => x.Value)); break;
                 case "EXTERNAL": cur.Externals.Add(parts[0].Trim()); break;
                 case "STORE": cur.Stores.Add(parts[0].Trim()); break;
@@ -270,7 +274,7 @@ static class Architecture
         var (brief, proposed, others) = Parse(T.Read(a.Rel("architecture.md")));
         var sb = new StringBuilder();
         sb.Append("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>" + E(a.Name) + ": architecture</title><style>" +
-                  "body{font:15px/1.5 Segoe UI,Arial,sans-serif;color:#1d2530;max-width:980px;margin:24px auto;padding:0 16px}h1{font-size:22px}h2{font-size:17px;margin-top:28px}" +
+                  OwnColors + "body{font:15px/1.5 Segoe UI,Arial,sans-serif;color:#1d2530;max-width:980px;margin:24px auto;padding:0 16px}h1{font-size:22px}h2{font-size:17px;margin-top:28px}" +
                   "svg{width:100%;height:auto;border:1px solid #d3d9e0;border-radius:8px;background:#fff}.key{color:#5a6675;font-size:13px}.q{border-left:3px solid #1f4e79;padding:2px 12px;margin:12px 0}code{background:#f3f5f8;padding:1px 4px;border-radius:3px}table{border-collapse:collapse}td,th{border-bottom:1px solid #e3e7ec;padding:3px 12px 3px 0;text-align:left;font-size:13.5px}" +
                   "</style></head><body>");
         sb.Append($"<h1>{E(a.Name)}: the architecture</h1>");
@@ -278,6 +282,8 @@ static class Architecture
         if (brief.Count > 0) { sb.Append("<h2>In short</h2>"); foreach (string p in brief) sb.Append($"<p>{E(p)}</p>"); }
         if (Context(proposed, a.Name) is { Length: > 0 } outside)
             sb.Append("<h2>From outside</h2>").Append(outside).Append("<p class=\"key\">The application as one circle. A box is someone or something outside it, an open box is something kept, and an arrow is what passes.</p>");
+        if (UsesSvg(proposed, "uses") is { Length: > 0 } uses)
+            sb.Append("<h2>Inside: which system uses which</h2>").Append(uses).Append($"<p class=\"key\">{E(UsesKey(proposed))}</p>");
         sb.Append("<h2>Inside: the shape proposed</h2>").Append(Svg(proposed));
         sb.Append("<p class=\"key\">A circle is a system and a band is a layer, the highest at the top. " +
                   (proposed.Parts.Count > 0 ? "A dashed outline is a part that runs on its own. " : "") +

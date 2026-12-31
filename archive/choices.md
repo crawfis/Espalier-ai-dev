@@ -1178,3 +1178,46 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      type with two jobs as serious while pieces are still to be built on it. A value
      that lives for a few lines may still be short. The names of pieces are left at two
      or three words, since each is a folder. Not yet run on a model.
+215. Three more things are told to every builder, each asked for by the owner as part of
+     what good code is. A type built as a named design pattern has the pattern in its
+     name, so that a reader knows how it is built before opening it, and no type carries
+     a pattern's name that is not built so. A type holds together and leans on little:
+     everything in it serves its one job, it is handed the narrowest thing that will do,
+     it relies on what another offers and not on how that is made, and a change to how
+     one type works changes no other file. And the code is written in the plain part of
+     the language: what finds or inspects code by name while it runs, what writes code,
+     direct reach into memory and special libraries of arithmetic are left out unless
+     the spec cannot be met without one, which is then kept in one type that says why.
+     The owner's examples were reflection and a numerics library, in one language.
+     Nothing here may assume a language (tenet 20), so the builder is told the kinds,
+     and the outfit names the parts of its own language that are left out. The
+     reviewer reports all three, and says what plain code would do in its place. Not
+     yet run on a model.
+216. A document can show a picture. A line `![what it shows](pictures/board.png)` names
+     one by its place in the state folder, and the page draws it wherever it shows the
+     document: the design, anything under Files, an issue, a spec. The owner asked
+     whether the Designer tab and the architecture could have images. Until now the page
+     drew headings, lists, tables and code from a document, and pictures only from what a
+     trial left as evidence. The form is the one Markdown has, so the document reads the
+     same in an editor or on GitHub. Only a picture inside the state is drawn, and it is
+     put into the page itself, as the evidence pictures are: the page loads nothing from
+     elsewhere, and whoever reaches it by a link (195) is shown no file from the rest of
+     the disk. The person puts the file in `pictures/` by hand. A way to attach one on
+     the page, and to have a role given the picture as something to build to, was
+     offered and not asked for. The design is now drawn as a document on the Designer
+     tab, where it was only text in a box. Tried on a made-up application, not yet by
+     the owner.
+217. The architecture is drawn as layers where the page shows `architecture.md`: a band
+     for each layer, a box for each system, and an arrow from a system to each one it
+     uses. The owner asked for it. There was a drawing already, on a page of its own
+     behind one line of text, of what passes between the systems: for the second
+     application, with 25 systems and some 65 flows, its arrows and their words lie over
+     each other and little can be read from it. Which system uses which is fewer lines
+     and no words. Even so 42 arrows cross, and one may pass behind a box on its way, so
+     the arrows are faint until a system is pointed at: then only its own are shown,
+     solid to what it uses and dashed from what uses it, and the other systems are
+     dimmed. That is done by the page's style alone, with no script. It is drawn from the
+     file each time it is shown, so it cannot be behind, and nothing is kept. It takes
+     the page's colors, light or dark. The older drawing stays on its own page, with
+     the new one above it. Seen on a copy of the second application's file, not yet by
+     the owner.

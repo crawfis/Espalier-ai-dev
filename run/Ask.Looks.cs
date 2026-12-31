@@ -227,7 +227,7 @@ static partial class Ask
             if (shown.Count > 0)
                 sb.Append("<p>Built to more than one of them, with pictures: " + string.Join("; ", shown.Take(8).Select(k => $"<b>{E(k.Piece)}</b> ({E(Design.BuiltLine(a, k, nodes))})")) + ". Their pictures are with each piece, under <a href=\"/looks\">How it looks</a>.</p>\n");
             foreach (string m in between)
-                sb.Append($"<details class=\"again\" data-keep=\"design-{E(m)}\"><summary>The design of {E(m)}</summary>\n<pre class=\"file\">{E(Design.TextOf(a, m))}</pre>\n" +
+                sb.Append($"<details class=\"again\" data-keep=\"design-{E(m)}\"><summary>The design of {E(m)}</summary>\n<article class=\"doc\">{Md(a, Design.TextOf(a, m))}</article>\n" +
                           (between.Count > 1 ? $"<form method=\"post\" action=\"/design-choose\">{Hidden(token, ("model", m))}<button>Build to this one</button> " +
                                                "<span class=\"hint\">A piece whose chosen version was built to another takes its version built to this one, or is built again to it.</span></form>" : "") +
                           "</details>\n");
@@ -244,10 +244,13 @@ static partial class Ask
             sb.Append($"<p class=\"hint\">{E(looker.Name)} looks at the whole screens of each assembled build, once it has been tried. What it finds weak is listed with the issues as a report, and nothing is built from one until you take it up. " +
                       (Design.Writers(a).Count == 1 ? "It also writes the design. To have several designs to choose from, and another model look at what was built, give the seat two: <code>designer: &lt;one&gt;, &lt;another&gt;</code>. Each then writes one."
                           : Design.AuthorInForce(a) is { } author && author != looker.Name ? $"{E(author)} wrote the design that is built to, so what is built to it is looked at by another model." : "") + "</p>\n");
-        sb.Append($"<details class=\"again\" data-keep=\"design\"{(typed != null ? " open" : "")}><summary>{(Design.Has(a) ? "Read it, or change it" : "Write it")}</summary>\n" +
+        // The design is drawn as a document, so that a picture it names is seen. Its text is under it, to change.
+        if (Design.Has(a)) sb.Append($"<article class=\"doc\">{Md(a, Design.Text(a))}</article>\n");
+        sb.Append($"<details class=\"again\" data-keep=\"design\"{(typed != null ? " open" : "")}><summary>{(Design.Has(a) ? "Change it" : "Write it")}</summary>\n" +
                   $"<form method=\"post\" action=\"/design\">{Hidden(token, ("had", Print(Design.Text(a))))}\n" +
                   $"<textarea name=\"text\" rows=\"18\" spellcheck=\"true\">{E(text)}</textarea>\n<button>Save it</button> " +
-                  $"<span class=\"hint\">It is kept in <code>{E(a.Rel(Design.FileName))}</code>. What is built already stays as it is until you have it built again.</span></form></details>\n</section>\n");
+                  $"<span class=\"hint\">It is kept in <code>{E(a.Rel(Design.FileName))}</code>. What is built already stays as it is until you have it built again. " +
+                  $"To show a picture in it, put the file in <code>{E(a.Rel(PicturesFolder))}</code> and write a line such as <code>![the board on a phone]({PicturesFolder}/board.png)</code>.</span></form></details>\n</section>\n");
         return sb.ToString();
     }
 

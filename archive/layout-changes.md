@@ -468,3 +468,9 @@ After the owner read the code of an application and asked for a role that docume
     the one place that says where the platform is. Nothing else changed, and an
     application from before is read as it is: its last kept build is given its documents
     in the next run.
+
+After the owner asked whether the page can show pictures, on 2026-12-31.
+
+96. `pictures/` may hold pictures a person put there. A line `![what it shows](<place>)`
+    in a document names a picture by its place in the state folder, and the page draws
+    it. Nothing else changed, and an application from before is read as it is.

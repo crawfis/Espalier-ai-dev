@@ -390,7 +390,7 @@ changing it, and add a new one there with its reason.
 | Keeping, publishing, git | 107, 130, 156, 158, 175, 177, 181 |
 | Runs that go on by themselves | 25, 44, 111, 146-150, 153, 176, 178, 179, 190 |
 | The documents themselves | 185, 186 |
-| The page and the board | 26, 33, 38, 39, 46, 48, 124, 125, 151, 152, 169-174, 180, 187, 189, 192, 195, 196 |
+| The page and the board | 26, 33, 38, 39, 46, 48, 124, 125, 151, 152, 169-174, 180, 187, 189, 192, 195, 196, 216, 217 |
 | More than one person, and people elsewhere | 195-198, 209 |
 | How it looks: the rubric, verdicts, the looks seat, the designer seat | 192-194, 203-208, 210 |
-| How the code reads: what builders are told, the reviewer seat, the documents of a kept build | 211-214 |
+| How the code reads: what builders are told, the reviewer seat, the documents of a kept build | 211-215 |

@@ -218,10 +218,10 @@ static partial class SelfCheck
             "how the application is delivered and what each system offers were set once, after the survey and before the outfit and the breakdown, and the outfitter, the breakdown and the builders were given the architecture");
         string page2 = File.Exists(a.Rel(Architecture.PageName)) ? T.ReadText(a.Rel(Architecture.PageName)) : "";
         var drawn2 = Architecture.Parse(T.Read(a.Rel("architecture.md")));
-        Check(page2.Contains("A maze is made as cells") && page2.Split("<svg").Length == 4 && page2.Split("<circle").Length == 5 && page2.Contains("<h2>From outside</h2>") && page2.Contains("<td>player</td><td>draw</td><td>a size</td>") && page2.Split("<path d=\"M").Length >= 5 && page2.Contains(">the cells</text>") && page2.Contains(">player</text>")
+        Check(page2.Contains("A maze is made as cells") && page2.Split("<svg").Length == 5 && page2.Contains("<h2>Inside: which system uses which</h2>") && page2.Split("<rect class=\"box\"").Length == 3 && page2.Split("<circle").Length == 5 && page2.Contains("<h2>From outside</h2>") && page2.Contains("<td>player</td><td>draw</td><td>a size</td>") && page2.Split("<path d=\"M").Length >= 5 && page2.Contains(">the cells</text>") && page2.Contains(">player</text>")
               && page2.Contains("layer: view") && page2.IndexOf("layer: view") < page2.IndexOf("layer: model") && page2.Contains("<h3>one system</h3>") && page2.Contains("Less to join up.")
               && drawn2.Proposed.Systems.Count == 2 && drawn2.Proposed.Flows.Count == 3 && drawn2.Others.Count == 1 && drawn2.Others[0].Systems.Count == 1,
-            "the architecture is also written for a person: in short, a diagram with a circle for each system and an arrow for what passes, the highest layer at the top, and the other shape it could take");
+            "the architecture is also written for a person: in short, a drawing of which system uses which, a diagram with a circle for each system and an arrow for what passes, the highest layer at the top, and the other shape it could take");
         Check(a.Items("flags", "F").Count == 1, "one builder guessed and wrote a flag");
 
         // 3. The owner answers P0001 differently from what was built on.
@@ -3463,6 +3463,8 @@ static partial class SelfCheck
         QrCodes(tmp, espalier, Check);
         // 91 to 93 are in SelfCheck.Quality.cs.
         ReadAndDocumented(tmp, espalier, Check);
+        // 94 and 95 are in SelfCheck.Pictures.cs.
+        PicturesDrawn(tmp, espalier, Check);
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

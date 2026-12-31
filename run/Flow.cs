@@ -1468,6 +1468,7 @@ static class Flow
         TidyCompared(a);
         StandInWork.TidyIssues(a);
         TidyKept(a);
+        Design.SetAsideLeft(a);
         Design.Follow(a);
         var calls = a.Calls();
         for (int round = 0; round < 20; round++)

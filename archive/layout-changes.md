@@ -451,3 +451,9 @@ After the owner asked for questions about how it looks to go to the designer, on
     point may have a `PUT TO OWNER` line, and a `DESIGNER LEFT IT` line where no model in
     the seat could answer it. Nothing else changed, and an application from before is read
     as it is.
+
+After the owner asked for a design to be removed when its model leaves the seat, on 2026-12-31.
+
+94. `designs/left/` holds the design of a model that `roles.md` no longer names on the
+    `designer:` line. Espalier moves it there. Nothing else changed, and an application
+    from before is read as it is.

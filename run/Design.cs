@@ -17,6 +17,8 @@ static class Design
     public const string FileName = "design.md";
     /// <summary>The folder that holds one design from each model in the seat, where there are several to choose from.</summary>
     public const string Folder = "designs";
+    /// <summary>The folder under it where the design of a model that no longer holds the seat is set aside.</summary>
+    public const string Left = "left";
     /// <summary>The line that says a model wrote the design and the owner has not saved it since.</summary>
     public const string Written = "WRITTEN BY";
     /// <summary>The line of design.md that says who chose it from several, and why.</summary>
@@ -80,15 +82,39 @@ static class Design
     static bool Owners(App a) => a.Has(FileName) && WrittenBy(a) == null;
 
     /// <summary>
-    /// The models whose designs there are to choose from, where none has been chosen: those in the seat first, in its
-    /// order. Empty once there is a design.md.
+    /// The models whose designs there are to choose from, where none has been chosen, in the order of the seat. A design
+    /// counts only while roles.md names its model on the designer line. Empty once there is a design.md.
     /// </summary>
     public static List<string> Candidates(App a)
     {
         if (a.Has(FileName) || !Directory.Exists(a.Rel(Folder))) return new();
-        var seat = Writers(a).Select(m => m.Name).ToList();
         var files = Directory.GetFiles(a.Rel(Folder), "*.md").Select(f => Path.GetFileNameWithoutExtension(f)!).Where(m => TextOf(a, m).Length > 0).ToList();
-        return seat.Where(files.Contains).Concat(files.Where(f => !seat.Contains(f)).OrderBy(f => f, StringComparer.Ordinal)).ToList();
+        return a.Seat(Seat).Select(h => files.FirstOrDefault(f => Named(f, h))).Where(f => f != null).Select(f => f!).Distinct().ToList();
+    }
+
+    static bool Named(string file, string holder) => string.Equals(file, holder, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A design belongs to a model in the seat. Where roles.md no longer names its model on the designer line, the design
+    /// is set aside, in a folder of its own: it is not compared, built to or chosen, and nothing of it is lost. The
+    /// design that was chosen is in design.md, and stays. Returns the models whose designs were set aside.
+    /// </summary>
+    public static List<string> SetAsideLeft(App a)
+    {
+        var gone = new List<string>();
+        if (!Directory.Exists(a.Rel(Folder))) return gone;
+        var seat = a.Seat(Seat);
+        foreach (string file in Directory.GetFiles(a.Rel(Folder), "*.md"))
+        {
+            string model = Path.GetFileNameWithoutExtension(file);
+            if (seat.Any(h => Named(model, h))) continue;
+            string kept = $"{Folder}/{Left}/{model}.md";
+            Directory.CreateDirectory(Path.GetDirectoryName(a.Rel(kept))!);
+            File.Move(file, a.Rel(kept), overwrite: true);
+            a.Ledger(Seat, model, "app", kept, 0, $"set aside: {model} no longer holds the {Seat} seat");
+            gone.Add(model);
+        }
+        return gone;
     }
 
     /// <summary>Whether several designs are being compared, and none has been chosen.</summary>
@@ -238,13 +264,21 @@ static class Design
             .SelectMany(s => s.Versions().Select(v => ($"{s.Piece}/{v.Name}", v.L, T.Get(v.L, "SUPERSEDED") == null))).ToList();
 
     /// <summary>The pieces that have pictures and versions built to more than one design: what there is to choose by.</summary>
-    public static List<Node> ShownInSeveral(App a, List<Node> nodes) =>
-        nodes.Where(n => !n.IsAlt && n.Key != "tree" && Family(a, n, nodes).Select(v => T.Get(v.L, BuiltTo)).Where(x => x != null).Distinct().Count() > 1
-                         && Looks.Pictured(a, n).Count > 0).ToList();
+    public static List<Node> ShownInSeveral(App a, List<Node> nodes)
+    {
+        // A version built to a design that was set aside shows nothing there is to choose.
+        var between = Candidates(a);
+        return nodes.Where(n => !n.IsAlt && n.Key != "tree" && Family(a, n, nodes).Select(v => T.Get(v.L, BuiltTo)).Where(x => x != null && between.Contains(x)).Distinct().Count() > 1
+                                && Looks.Pictured(a, n).Count > 0).ToList();
+    }
 
     /// <summary>Which design each version of a piece was built to, for whoever chooses: one line.</summary>
-    public static string BuiltLine(App a, Node n, List<Node> nodes) =>
-        string.Join(", ", Family(a, n, nodes).Where(v => T.Get(v.L, BuiltTo) != null).Select(v => $"{v.Full} to the design of {T.Get(v.L, BuiltTo)}{(v.Full == n.Chosen ? " (the version chosen now)" : "")}"));
+    public static string BuiltLine(App a, Node n, List<Node> nodes)
+    {
+        var between = Candidates(a);
+        return string.Join(", ", Family(a, n, nodes).Where(v => T.Get(v.L, BuiltTo) is { } to && between.Contains(to))
+            .Select(v => $"{v.Full} to the design of {T.Get(v.L, BuiltTo)}{(v.Full == n.Chosen ? " (the version chosen now)" : "")}"));
+    }
 
     /// <summary>
     /// One of several designs is chosen, by the owner or by a model in the looks seat in their place. It becomes

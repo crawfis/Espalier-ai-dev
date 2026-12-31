@@ -286,7 +286,9 @@ then copied to `design.md`, with a second line that says who chose it:
 CHOSEN BY: <who>, <date>, from <number> designs : <why, where a model chose>
 ```
 
-The files in `designs/` stay as they were.
+The files in `designs/` stay as they were. A design there belongs to a model in the seat:
+where `roles.md` no longer names its model on the `designer:` line, Espalier moves the file
+to `designs/left/`, where it is not compared, built to or chosen.
 
 ### survey.md
 

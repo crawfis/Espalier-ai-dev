@@ -1087,3 +1087,25 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      owner gave to another model; and giving the answering model the owner's record, as the
      stand-in is, when what it is to keep to is the design. The program judges neither the
      question nor the answer. Not yet run on a real application.
+209. A person's link is also shown as a code to scan with a phone, folded away under the
+     link. The owner asked for it, to get the address onto a phone without typing 32
+     characters. The program makes the code itself, on this computer, and loads no script
+     or picture from elsewhere: whoever has the link is taken to be that person (195), so
+     it is given to no service that draws codes. That is some three hundred lines to keep,
+     the program still has no packages, and the self-check compares the squares with what
+     another program made of the same text. It is black on white whatever the page's
+     colors, since a phone often does not read a code drawn light on dark. There is none
+     until the address is written down, since without it the link is not complete. Not yet
+     scanned from a real screen.
+210. A design that is being compared belongs to a model in the designer seat. Where the
+     owner takes its model off the `designer:` line, the design is no longer compared,
+     built to or chosen, and a version that was built to it is not counted as showing a
+     design. The owner asked for this after changing the line in the first application
+     that compared designs: the design of the model that had left was still one of three
+     to choose from, and nothing on the line said so. The file is moved to
+     `designs/left/` and not deleted, though the owner's word was to remove it: a line of
+     `roles.md` that is mistyped for a moment would otherwise cost the call that wrote
+     the design, and the owner can move it back by hand. A model put on the line writes
+     its own. A design that was chosen is in `design.md` and stays, whoever wrote it, and
+     so does the only design of a seat that holds one model. Not yet run on a real
+     application.

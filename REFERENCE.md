@@ -306,6 +306,11 @@ computer that is not theirs asks you for a new link afterwards, which ends the o
 The link is all that says who someone is, so send it to that person and to nobody else.
 Take it back when in doubt and make a new one.
 
+To get a link onto a phone, open **Show it as a code to scan with a phone** under it, and
+point the phone's camera at the screen. The code holds the whole link, so there is one only
+once the address is written in the box above, and whoever scans it is taken to be that
+person. The program draws it on this computer: the link is sent nowhere to be drawn.
+
 The links are kept in `%LOCALAPPDATA%\Espalier\people\`, one file for each application, and
 never with the application, whose folder goes into git. The variable `ESPALIER_PEOPLE`
 names another folder. A list goes by the application's folder: links made for one
@@ -673,6 +678,11 @@ to the chosen one, or is built again to it. A version you chose by hand stays. T
 that did not write the chosen design is the one that looks at the whole screens. This
 costs the pieces that draw something one more version each, and one more call to write a
 design.
+
+A design belongs to a model on the line. Take a model off the line and its design is no
+longer compared: it is moved to `designs/left/` in the application's state, and a model
+you put on the line writes its own. A design that was already chosen is in `design.md`
+and stays, whoever wrote it.
 
 ## What else comes back to you
 

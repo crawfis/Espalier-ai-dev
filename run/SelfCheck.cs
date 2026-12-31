@@ -3437,6 +3437,8 @@ static partial class SelfCheck
         DesignsCompared(tmp, espalier, Check);
         // 84 to 87 are in SelfCheck.DesignerAsks.cs.
         DesignerAsked(tmp, espalier, Check);
+        // 88 to 90 are in SelfCheck.Qr.cs.
+        QrCodes(tmp, espalier, Check);
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

@@ -87,7 +87,7 @@ static partial class Ask
             $"<dt>{E(q.Name)}</dt><dd>{E(q.Wanted)}{(q.Not.Length > 0 ? $"<br><span class=\"hint\">Not: {E(q.Not)}</span>" : "")}</dd>\n")) + "</dl>\n";
 
     /// <summary>The rubric, with the form that writes it, and every piece there is something to look at.</summary>
-    static string LooksView(App a, string token, PageRuns r, string? said = null, string? problem = null, string? typed = null, string? design = null)
+    static string LooksView(App a, string token, PageRuns r, string? said = null, string? problem = null, string? typed = null)
     {
         var sb = new StringBuilder("<h1>How it looks</h1>\n<p class=\"stage\">Whether the application looks and feels right is yours to say. A role can say that something is drawn, or that it moved. " +
                                    "None says that it is good. Here you say what you want, look at what was built, and give your verdict.</p>\n");
@@ -104,7 +104,7 @@ static partial class Ask
                   "<code>quick: an effect is over before the next move | it holds the game up</code><br><code>readable: whose turn it is shows at a glance | you have to look for it</code></p>\n" +
                   $"<textarea name=\"text\" rows=\"7\" spellcheck=\"true\">{E(text)}</textarea>\n<button>Save them</button> " +
                   $"<span class=\"hint\">They are kept in <code>{E(a.Rel(Looks.RubricFile))}</code>. A quality is something to build toward, and never a fault a role can name.</span></form></details>\n</section>\n");
-        sb.Append(DesignCard(a, token, design));
+        sb.Append("<section class=\"card wide\"><h2>How its screens are to look</h2>\n<p>The design, the questions about how it looks and what the designer reported are under <a href=\"/designer\">Designer</a>.</p>\n</section>\n");
 
         var all = LooksOf(a);
         string Row((Node Piece, List<Shot> Shots, string Stands) x)
@@ -225,7 +225,7 @@ static partial class Ask
                   (Design.Judge(a) is { } judge ? $"{E(judge.Name)} chooses in your place once {Design.EnoughPieces} pieces show more than one of them ({shown.Count} so far). You can choose first, here." : "Choose one here.") + "</p></div>\n"
                 : $"<p>{E(between[0])} has written its design, and it is the one built to. {(Design.Writers(a).Count > 1 ? "The other has not been written yet." : "")}</p>\n");
             if (shown.Count > 0)
-                sb.Append("<p>Built to more than one of them, with pictures: " + string.Join("; ", shown.Take(8).Select(k => $"<b>{E(k.Piece)}</b> ({E(Design.BuiltLine(a, k, nodes))})")) + ". Their pictures are with each piece, above.</p>\n");
+                sb.Append("<p>Built to more than one of them, with pictures: " + string.Join("; ", shown.Take(8).Select(k => $"<b>{E(k.Piece)}</b> ({E(Design.BuiltLine(a, k, nodes))})")) + ". Their pictures are with each piece, under <a href=\"/looks\">How it looks</a>.</p>\n");
             foreach (string m in between)
                 sb.Append($"<details class=\"again\" data-keep=\"design-{E(m)}\"><summary>The design of {E(m)}</summary>\n<pre class=\"file\">{E(Design.TextOf(a, m))}</pre>\n" +
                           (between.Count > 1 ? $"<form method=\"post\" action=\"/design-choose\">{Hidden(token, ("model", m))}<button>Build to this one</button> " +

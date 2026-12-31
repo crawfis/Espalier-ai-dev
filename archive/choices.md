@@ -1063,6 +1063,30 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      design is chosen whole, so what was good in the other is lost unless the owner writes
      it in. The cost is one more version of each piece that draws something, and one more
      call to write. Not yet run on a real application.
+208. A question about how something looks, moves or is laid out on a screen is for the
+     `designer` seat, and everything of that seat is on a tab of its own on the page. The
+     owner asked for both. The roles that raise points mark such a point `FOR: designer`. A
+     person in the seat is waited for as one in any seat is, and with nobody in it the point
+     reaches the owner. Where only models hold it, a model in the seat answers in the
+     owner's place, from the design, the rubric, the owner's words and the briefs. The owner
+     chose this over taking the first brief's rule, which is what happens for another seat
+     that only models hold: a brief writer has not been asked to keep to the design. The
+     answer takes the stand-in's path: it is read back, another model pushes back, the
+     designer replies once, it is listed as decided for the owner, who can overturn it, and
+     it goes to them as well where the designer was unsure or a model still objects (7, 17).
+     The model that answered is not one of those that push back on it, where another holds
+     that seat (18). While several designs are compared, the model whose design is built to
+     answers, so that the answer and the screens agree, and it is told to answer so that any
+     of them can be chosen. Nothing waits on the call: where the model cannot be called, has
+     no tools or stopped after two tries, the first brief's rule is taken as before and the
+     point says why. The page's Designer tab holds who has the seat, the questions about
+     how it looks, the design, moved there from How it looks, and what the designer
+     reported. Looked at and left: a filter on the list of questions alone, which the seat
+     buttons give already and which would leave the design under another page's name;
+     having the stand-in answer these from the design, which would answer for a seat the
+     owner gave to another model; and giving the answering model the owner's record, as the
+     stand-in is, when what it is to keep to is the design. The program judges neither the
+     question nor the answer. Not yet run on a real application.
 209. A person's link is also shown as a code to scan with a phone, folded away under the
      link. The owner asked for it, to get the address onto a phone without typing 32
      characters. The program makes the code itself, on this computer, and loads no script
@@ -1073,3 +1097,15 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      colors, since a phone often does not read a code drawn light on dark. There is none
      until the address is written down, since without it the link is not complete. Not yet
      scanned from a real screen.
+210. A design that is being compared belongs to a model in the designer seat. Where the
+     owner takes its model off the `designer:` line, the design is no longer compared,
+     built to or chosen, and a version that was built to it is not counted as showing a
+     design. The owner asked for this after changing the line in the first application
+     that compared designs: the design of the model that had left was still one of three
+     to choose from, and nothing on the line said so. The file is moved to
+     `designs/left/` and not deleted, though the owner's word was to remove it: a line of
+     `roles.md` that is mistyped for a moment would otherwise cost the call that wrote
+     the design, and the owner can move it back by hand. A model put on the line writes
+     its own. A design that was chosen is in `design.md` and stays, whoever wrote it, and
+     so does the only design of a seat that holds one model. Not yet run on a real
+     application.

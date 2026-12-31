@@ -17,6 +17,8 @@ static class Design
     public const string FileName = "design.md";
     /// <summary>The folder that holds one design from each model in the seat, where there are several to choose from.</summary>
     public const string Folder = "designs";
+    /// <summary>The folder under it where the design of a model that no longer holds the seat is set aside.</summary>
+    public const string Left = "left";
     /// <summary>The line that says a model wrote the design and the owner has not saved it since.</summary>
     public const string Written = "WRITTEN BY";
     /// <summary>The line of design.md that says who chose it from several, and why.</summary>
@@ -31,6 +33,10 @@ static class Design
     public const string OnScreen = "ON SCREEN";
     /// <summary>What the seat is called for: to write a design, to look at an assembled version, and to choose between designs.</summary>
     public const string Write = "design", Review = "review", Choose = "choose";
+    /// <summary>What it is called for besides: a question about how a screen looks, answered in the owner's place.</summary>
+    public const string Answering = "answer";
+    /// <summary>On a point: why no model in the seat answered it. It is then settled as if none did that.</summary>
+    public const string LeftIt = "DESIGNER LEFT IT";
     /// <summary>The file in a call's folder that names what the call was given to look at.</summary>
     public const string GivenFile = "design-given.txt";
     /// <summary>The file in a builder's call folder that names the model whose design its version was given.</summary>
@@ -76,15 +82,39 @@ static class Design
     static bool Owners(App a) => a.Has(FileName) && WrittenBy(a) == null;
 
     /// <summary>
-    /// The models whose designs there are to choose from, where none has been chosen: those in the seat first, in its
-    /// order. Empty once there is a design.md.
+    /// The models whose designs there are to choose from, where none has been chosen, in the order of the seat. A design
+    /// counts only while roles.md names its model on the designer line. Empty once there is a design.md.
     /// </summary>
     public static List<string> Candidates(App a)
     {
         if (a.Has(FileName) || !Directory.Exists(a.Rel(Folder))) return new();
-        var seat = Writers(a).Select(m => m.Name).ToList();
         var files = Directory.GetFiles(a.Rel(Folder), "*.md").Select(f => Path.GetFileNameWithoutExtension(f)!).Where(m => TextOf(a, m).Length > 0).ToList();
-        return seat.Where(files.Contains).Concat(files.Where(f => !seat.Contains(f)).OrderBy(f => f, StringComparer.Ordinal)).ToList();
+        return a.Seat(Seat).Select(h => files.FirstOrDefault(f => Named(f, h))).Where(f => f != null).Select(f => f!).Distinct().ToList();
+    }
+
+    static bool Named(string file, string holder) => string.Equals(file, holder, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A design belongs to a model in the seat. Where roles.md no longer names its model on the designer line, the design
+    /// is set aside, in a folder of its own: it is not compared, built to or chosen, and nothing of it is lost. The
+    /// design that was chosen is in design.md, and stays. Returns the models whose designs were set aside.
+    /// </summary>
+    public static List<string> SetAsideLeft(App a)
+    {
+        var gone = new List<string>();
+        if (!Directory.Exists(a.Rel(Folder))) return gone;
+        var seat = a.Seat(Seat);
+        foreach (string file in Directory.GetFiles(a.Rel(Folder), "*.md"))
+        {
+            string model = Path.GetFileNameWithoutExtension(file);
+            if (seat.Any(h => Named(model, h))) continue;
+            string kept = $"{Folder}/{Left}/{model}.md";
+            Directory.CreateDirectory(Path.GetDirectoryName(a.Rel(kept))!);
+            File.Move(file, a.Rel(kept), overwrite: true);
+            a.Ledger(Seat, model, "app", kept, 0, $"set aside: {model} no longer holds the {Seat} seat");
+            gone.Add(model);
+        }
+        return gone;
     }
 
     /// <summary>Whether several designs are being compared, and none has been chosen.</summary>
@@ -185,6 +215,47 @@ static class Design
         }
     }
 
+    // ---------- questions about how it looks ----------
+
+    /// <summary>A call of the seat on a point, to answer it or to reply about its answer.</summary>
+    public static bool IsAnswer(Job job) => job.Role == Seat && Regex.IsMatch(job.Target, @"^P\d{4}$");
+
+    /// <summary>
+    /// The model that answers a question: the one whose design is built to, or else the first in the seat. While several
+    /// designs are compared that is the author of the first, so the answer and what is built to agree.
+    /// </summary>
+    public static Model? Answerer(App a) => Writers(a).FirstOrDefault(m => m.Name == AuthorInForce(a)) ?? Holder(a);
+
+    /// <summary>Whether a point is one for the models in the seat to answer: it is for the designer, and no person holds the seat.</summary>
+    public static bool ForModels(App a, Point p) => p.State == "open" && p.For == Seat && a.ModelsOnly(Seat) && !p.ReadsBack;
+
+    /// <summary>Whether a question waits for a model in the designer seat now. Nobody has answered it, and it was not left.</summary>
+    public static bool Answers(App a, Point p) => ForModels(a, p) && p.Route == "ask" && p.Answers.All(x => x.ByMethod)
+                                                  && T.Get(p.L, LeftIt) == null && Board.StageBefore(p) == "question";
+
+    /// <summary>Why this model cannot be called on the point just now, or null where it can.</summary>
+    public static string? WhyNot(Model? m, Point p, string variant, List<CallRecord> calls, ISet<string>? down) =>
+        m == null ? "no model holds the seat now"
+        : !m.Tools ? $"{m.Name} has no tools"
+        : down?.Contains(m.Via) == true ? $"{m.Name} cannot be called just now"
+        : Flow.Failures(calls, new Job(Seat, p.Id, m.Name, variant).Key) >= 2 ? $"two tries of {m.Name} came to nothing"
+        : null;
+
+    /// <summary>The model that gave an answer of the designer's, which is the one that replies about it.</summary>
+    public static Model? Gave(App a, Answer ans) => Writers(a).FirstOrDefault(m => ans.By == $"{Seat} ({m.Name})") ?? Answerer(a);
+
+    /// <summary>
+    /// The models that push back on an answer. On the designer's, the model that gave it is left out where another holds
+    /// the pushback seat, so that no model's word is taken alone.
+    /// </summary>
+    public static List<Model> Pushers(App a, Answer ans)
+    {
+        var seat = a.SeatModels("pushback");
+        if (!ans.ByDesigner) return seat;
+        var others = seat.Where(m => ans.By != $"{Seat} ({m.Name})").ToList();
+        return others.Count > 0 ? others : seat;
+    }
+
     // ---------- several designs, and the choice between them ----------
 
     /// <summary>The records of every version of a piece and of the different specs for it, each with its full name.</summary>
@@ -193,13 +264,21 @@ static class Design
             .SelectMany(s => s.Versions().Select(v => ($"{s.Piece}/{v.Name}", v.L, T.Get(v.L, "SUPERSEDED") == null))).ToList();
 
     /// <summary>The pieces that have pictures and versions built to more than one design: what there is to choose by.</summary>
-    public static List<Node> ShownInSeveral(App a, List<Node> nodes) =>
-        nodes.Where(n => !n.IsAlt && n.Key != "tree" && Family(a, n, nodes).Select(v => T.Get(v.L, BuiltTo)).Where(x => x != null).Distinct().Count() > 1
-                         && Looks.Pictured(a, n).Count > 0).ToList();
+    public static List<Node> ShownInSeveral(App a, List<Node> nodes)
+    {
+        // A version built to a design that was set aside shows nothing there is to choose.
+        var between = Candidates(a);
+        return nodes.Where(n => !n.IsAlt && n.Key != "tree" && Family(a, n, nodes).Select(v => T.Get(v.L, BuiltTo)).Where(x => x != null && between.Contains(x)).Distinct().Count() > 1
+                                && Looks.Pictured(a, n).Count > 0).ToList();
+    }
 
     /// <summary>Which design each version of a piece was built to, for whoever chooses: one line.</summary>
-    public static string BuiltLine(App a, Node n, List<Node> nodes) =>
-        string.Join(", ", Family(a, n, nodes).Where(v => T.Get(v.L, BuiltTo) != null).Select(v => $"{v.Full} to the design of {T.Get(v.L, BuiltTo)}{(v.Full == n.Chosen ? " (the version chosen now)" : "")}"));
+    public static string BuiltLine(App a, Node n, List<Node> nodes)
+    {
+        var between = Candidates(a);
+        return string.Join(", ", Family(a, n, nodes).Where(v => T.Get(v.L, BuiltTo) is { } to && between.Contains(to))
+            .Select(v => $"{v.Full} to the design of {T.Get(v.L, BuiltTo)}{(v.Full == n.Chosen ? " (the version chosen now)" : "")}"));
+    }
 
     /// <summary>
     /// One of several designs is chosen, by the owner or by a model in the looks seat in their place. It becomes

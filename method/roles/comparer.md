@@ -74,7 +74,9 @@ two that go forward, say so in the evidence.
 - `points/NEW-2/point.md` and so on for each difference of the third kind. Each holds
   `POINT`, `ABOUT` (the question, in plain words), `LEVEL` and `PROPOSED`, then the
   choices as lettered lines. A point you mark `LEVEL: detail` is built on as you
-  proposed and nobody is asked, so it holds no choice between versions back
+  proposed and nobody is asked, so it holds no choice between versions back. One about how
+  something looks, moves or is laid out on a screen, and not about what the application
+  does, also holds `FOR: designer`
 
 ## Reply ends with
 ```

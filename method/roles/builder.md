@@ -110,7 +110,9 @@ run the code, so begin the RAN line with `NOT RUN`.
 - A point as well, only where a guess is something a person should settle. Number it on
   from the flags: after `flags/NEW-1.md` and `flags/NEW-2.md` the first point is
   `points/NEW-3/point.md`. It holds `POINT`, `ABOUT` (the question, in plain words),
-  `LEVEL: detail` and `PROPOSED` (the answer you built on).
+  `LEVEL: detail` and `PROPOSED` (the answer you built on). Where it is about how something
+  looks, moves or is laid out on a screen, and not about what the application does, it also
+  holds `FOR: designer`.
 
 ## Reply ends with
 ```

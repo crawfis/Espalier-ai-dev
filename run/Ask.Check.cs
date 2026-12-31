@@ -74,7 +74,7 @@ static partial class Ask
 
     static string PointRow(Point p, (int Specs, int Versions, int Users) rest, string token)
     {
-        var stood = p.Last is { ByStandIn: true } s ? s : null;
+        var stood = p.Last is { InPlace: true } s ? s : null;
         string who = stood != null ? $"The {E(stood.By)} answered it. Why: {E(stood.Get("WHY"))} From: {E(stood.Get("FROM"))}. Sure: {E(stood.Get("SURE"))}."
             : T.Get(p.L, "DECIDED") is { } why ? $"The overseer decided it: {E(why)}"
             : $"Proposed by {E(Owner.DecidedBy(p))}, and not asked: it is a detail.";

@@ -63,7 +63,8 @@ owner said about it. Their words outweigh what that look did.
 ## Writes
 - `points/NEW-1/point.md` for a wider question, with `LEVEL: shape` and a
   `REPLACES: <ids>` line naming the questions it stands in place of. Its text is the
-  question, with lettered choices and what follows from each.
+  question, with lettered choices and what follows from each. Where it is about how
+  something looks, moves or is laid out on a screen, it also holds `FOR: designer`.
 
 Nothing else. Espalier drops, decides and keeps the points your lines name, and reads
 back to the owner what was done. Anything dropped can be brought back, and anything

@@ -65,7 +65,7 @@ static partial class Ask
 
     /// <summary>The views across the top of every page, in order. A view is one address.</summary>
     static readonly (string Key, string Path, string Title)[] Views =
-        { ("now", "/now", "Now"), ("decisions", "/decisions", "Decisions"), ("try", "/try", "Try it"), ("running", "/running", "Running"), ("files", "/files/", "Files"),
+        { ("now", "/now", "Now"), ("decisions", "/decisions", "Decisions"), ("try", "/try", "Try it"), ("designer", "/designer", "Designer"), ("running", "/running", "Running"), ("files", "/files/", "Files"),
           ("pieces", "/pieces/", "Pieces"), ("history", "/history", "History") };
 
     /// <summary>Whether nothing is written yet of what the application is to be. Start is a view only until it is.</summary>

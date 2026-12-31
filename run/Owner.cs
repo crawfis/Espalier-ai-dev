@@ -153,7 +153,7 @@ static class Owner
             var ans = p.NewAnswer(by, text, "new");
             p.SaveAnswers();
             Undecide(p);
-            // An answer of the person's own replaces what the stand-in answered, and the point is no longer put to them.
+            // An answer of the person's own replaces what a model answered in their place, and the point is no longer put to them.
             T.Remove(p.L, "PUT TO OWNER");
             p.Set("STATE", "open");
             a.Ledger("owner", by, p.Id, $"answer {ans.N}", 0, "answered");
@@ -177,7 +177,7 @@ static class Owner
             p = new Point(a, p.Id);
             var last = p.Last;
             if (last == null || last.ByMethod) throw new EspalierError($"{p.Id} has no answer of yours to reply about. Answer it first.");
-            if (last.ByStandIn) throw new EspalierError($"{p.Id} was answered by the stand-in, not by you. Give your own answer, or confirm it to leave it as it is.");
+            if (last.InPlace) throw new EspalierError($"{p.Id} was answered by the {last.Role}, not by you. Give your own answer, or confirm it to leave it as it is.");
             if (shown is { } n && n != last.N) throw new EspalierError($"{p.Id}: a newer answer was recorded after that page was shown, so nothing was recorded now.");
             var asks = Board.Asks(p, last);
             var lines = last.Replies.Select(r => $"{r.To} | {r.Text}").ToList();
@@ -223,22 +223,22 @@ static class Owner
             ans.Put("STATUS", "current");
             ans.AddLine("CONFIRMED", $"{by} {DateTime.Now:yyyy-MM-dd}");
             p.SaveAnswers();
-            // Confirming what the stand-in answered leaves it as it is: it is the person's rule now, and the stand-in is shown so.
+            // Confirming what a model answered in their place leaves it as it is: it is the person's rule now, and the stand-in is shown so.
             T.Remove(p.L, "PUT TO OWNER");
             p.Set("STATE", "answered");
-            a.Ledger("owner", by, p.Id, $"answer {ans.N}", 0, ans.ByStandIn ? "left as the stand-in answered it" : "confirmed");
-            return ans.ByStandIn ? $"{p.Id}: the stand-in's answer stands, as yours. Rule: {p.RuleNow}" : $"{p.Id}: confirmed. Rule: {p.RuleNow}";
+            a.Ledger("owner", by, p.Id, $"answer {ans.N}", 0, ans.InPlace ? $"left as the {ans.Role} answered it" : "confirmed");
+            return ans.InPlace ? $"{p.Id}: the {ans.Role}'s answer stands, as yours. Rule: {p.RuleNow}" : $"{p.Id}: confirmed. Rule: {p.RuleNow}";
         }
     }
 
     /// <summary>
-    /// The owner looked over what was decided for them and leaves it as it is. On an answer the stand-in gave, that is
+    /// The owner looked over what was decided for them and leaves it as it is. On an answer a model gave in their place, that is
     /// confirming it. Otherwise it decides nothing: the point stays decided and can be overturned as before. Only the
     /// ledger says so, with the rule as it stood, so that the point is put on the list again if its rule changes.
     /// </summary>
     public static string Leave(App a, Point p, string? by = null)
     {
-        if (new Point(a, p.Id).Last is { ByStandIn: true, Status: "read back" or "current" }) return Confirm(a, p, by);
+        if (new Point(a, p.Id).Last is { InPlace: true, Status: "read back" or "current" }) return Confirm(a, p, by);
         by = Who(a, p.For, by);
         using (a.Lock())
         {

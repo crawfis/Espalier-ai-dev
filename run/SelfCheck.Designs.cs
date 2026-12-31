@@ -54,13 +54,13 @@ static partial class SelfCheck
         string oneTask = Task(writeOne, oneDir);
         string first = Roles.Apply(D(), writeOne, File_("design.md", "## Sizes", "A desk: 1280 by 800.", "## Color", "Dark, with one bright color.") + "DESIGN FOR: the board\nSURE: medium\n", oneDir);
         var half = Jobs();
-        string halfPage = Get("/looks").Content;
+        string halfPage = Get("/designer").Content;
         string twoDir = D().NewCallDir(Design.Seat, "app", "s-codex");
         string twoTask = Task(writeTwo, twoDir);
         string second = Roles.Apply(D(), writeTwo, File_("design.md", "## Sizes", "A phone first: 390 by 844.", "## Color", "Light, like paper.") + "DESIGN FOR: the board\nSURE: medium\n", twoDir);
         var both = Jobs();
         var bothNotes = notes;
-        string page = Get("/looks").Content;
+        string page = Get("/designer").Content;
         Check(none.Contains(one) && none.Contains(two) && !none.Any(j => j.StartsWith("builder")) && noneNotes.Any(n => n.StartsWith("Nothing is built until each designer has written"))
               && oneTask.Contains("ONE OF 2 DESIGNS.") && first.StartsWith("ok (its design is written, to be compared with the other)") && !File.Exists(D().Rel("design.md"))
               && Text("designs/s-opus.md").StartsWith($"{Design.Written}: s-opus, ") && half.Contains(two) && !half.Contains(one) && !half.Any(j => j.StartsWith("builder"))
@@ -134,7 +134,7 @@ static partial class SelfCheck
         string ownTask = Task(new Job(Looks.Seat, "app", "s-opus", Design.Choose), D().NewCallDir(Looks.Seat, "app", "s-opus"));
         string nobody = Post("/design-choose", ("model", "s-nobody")).Content;
         string chose = Roles.Apply(D(), chooseJob, "CHOOSE: s-codex\nWHY: its marks can be told apart on a phone\nSURE: medium\n", chooseDir);
-        string chosen = Text("design.md"), chosenPage = Get("/looks").Content;
+        string chosen = Text("design.md"), chosenPage = Get("/designer").Content;
         var followed = Jobs();
         string barDir = D().NewCallDir("builder", "tree/stage/bar", "s-opus");
         string barTask = Task(new Job("builder", "tree/stage/bar", "s-opus", "v2"), barDir);
@@ -168,11 +168,28 @@ static partial class SelfCheck
         var owners = Post("/design-choose", ("model", "s-opus"));
         string ownersPage = Get(owners.Location ?? "/").Content, ownersDesign = Text("design.md");
         Check(lateTaken.SequenceEqual(new[] { "stage/late" }) && lateChose == "stage/late/v2" && sinceChose == "stage/since/v1" && openAgain
-              && owners.Location == "/looks?done=APP.told" && ownersPage.Contains("The design of s-opus is the one to build to now.")
+              && owners.Location == "/designer?done=APP.told" && ownersPage.Contains("The design of s-opus is the one to build to now.")
               && ownersDesign.StartsWith($"{Design.Written}: s-opus, ") && ownersDesign.Contains($"\n{Design.ChosenBy}: Tester, ") && ownersDesign.Contains("\n\n## Sizes\nA desk: 1280 by 800.\n")
               && Line("tree/stage/marks/spec.md", "CHOSEN") == "stage/marks/v1" && Line("tree/stage/marks/spec.md", "CHOSEN BY").StartsWith("Tester, ")
               && Line("tree/stage/hand/spec.md", "CHOSEN") == "stage/hand/v1" && Last("chose the design of s-opus"),
             "a piece whose comparison chose a version after the design was chosen follows the design, and one that was chosen by hand since then is left as it was chosen; " +
             "the owner chooses one of several designs on the page at any time, it says that they chose it, and the pieces follow as they do for a model's choice");
+
+        // 91. A model that leaves the seat. A design belongs to a model in the seat: where roles.md no longer names its
+        // model, the design is set aside and is not compared, and a model that came into the seat writes its own.
+        File.Delete(D().Rel("design.md"));
+        int shownBefore = Design.ShownInSeveral(D(), D().Nodes()).Count;
+        W("roles.md", seats.Where(s => !s.StartsWith("designer:")).Append("designer: s-opus, s-far").ToArray());
+        var leftAtOnce = Design.Candidates(D());
+        var setAside = Design.SetAsideLeft(D());
+        bool ledgerSays = Last("set aside: s-codex no longer holds the designer seat");
+        var again = Design.SetAsideLeft(D());
+        var afterLeft = Jobs();
+        Check(shownBefore > 0 && leftAtOnce.SequenceEqual(new[] { "s-opus" }) && setAside.SequenceEqual(new[] { "s-codex" }) && again.Count == 0 && ledgerSays
+              && !File.Exists(D().Rel("designs/s-codex.md")) && Text("designs/left/s-codex.md").Contains("Light, like paper.") && Text("designs/s-opus.md").Contains("A desk: 1280 by 800.")
+              && Design.Candidates(D()).SequenceEqual(new[] { "s-opus" }) && !Design.Open(D()) && Design.ShownInSeveral(D(), D().Nodes()).Count == 0
+              && afterLeft.Contains("designer app design [s-far]") && !afterLeft.Contains(one) && !afterLeft.Any(j => j.StartsWith("looks app")),
+            "a design belongs to a model in the designer seat: where roles.md no longer names its model the design is set aside in a folder of its own, at once and one time only, " +
+            "it is no longer compared or built to, what was built to it is not counted, and a model that came into the seat is called to write its own");
     }
 }

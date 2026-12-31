@@ -26,7 +26,9 @@ needs. Then take the first of these that applies, in this order:
    Keep the piece's OFFERS line word for word unless the rebind or reshape makes it
    untrue: every spec that uses the piece is read again when that line changes.
 4. **Ask.** Only when a reshape would change what a system offers, or a current answer.
-   Raise a point, and leave the spec in the form you would build if nobody answered.
+   Raise a point, and leave the spec in the form you would build if nobody answered. A
+   point about how something looks, moves or is laid out on a screen, and not about what the
+   application does, is `FOR: designer`.
 5. **Adapter.** Only when the platform is right but shaped differently, and the
    conversion is specific to this application. Write a thin piece for it, under the
    piece that needs it.

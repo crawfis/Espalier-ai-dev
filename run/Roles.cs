@@ -97,6 +97,27 @@ static class Roles
                              (Design.Open(a) ? $", and one of {Design.Candidates(a).Count} that are being compared. It is the one to go by until one is chosen" : "") +
                              $". {use}. Where it and what the owner said differ, the owner's words are the ones to follow");
         }
+        // What a model that answers a point in the owner's place is shown last: what was proposed, what rests on it,
+        // and then why it answers, or on a later call its answer and the objections to it.
+        void InPlaceRest(Point p, string whyYou)
+        {
+            Body("what was proposed when the point was raised, which is built on until it is answered",
+                T.Get(p.L, "PROPOSED") is { Length: > 0 } proposed ? proposed : p.RuleNow.Length > 0 ? p.RuleNow : "Nothing was proposed.");
+            var resting = a.Nodes().Where(n => n.RestsOn.Contains(p.Id)).Take(12).Select(n => $"{n.Piece}: {T.Get(n.L, "PURPOSE")}");
+            Body("the pieces that rest on this point", string.Join("\n", resting.DefaultIfEmpty("None yet.")));
+            if (job.Variant.Length == 0 || job.Variant == Design.Answering)
+            {
+                Body("WHY YOU ANSWER IT", whyYou + $". The owner's setting is ask: {a.Asks}{(a.Asks == "nothing" ? ", so nothing you answer is put to them" : "")}." +
+                     (job.Role == Design.Seat && Design.Open(a) ? $" {Design.Candidates(a).Count} designs are being compared and none is chosen: answer so that it holds whichever of them is chosen." : ""));
+                return;
+            }
+            // A model objected to the answer: it replies once, as a person would.
+            var ans = AnswerFor(p, job.Variant) ?? throw new EspalierError($"{p.Id} has no answer of yours to reply about");
+            Body("YOUR ANSWER", $"ANSWER: {Typed(ans)}\nFROM: {ans.Get("FROM")}\nSURE: {ans.Get("SURE")}\nWHY: {ans.Get("WHY")}");
+            Body("YOUR ANSWER, AS IT WAS READ BACK", $"RULE AS READ: {ans.Get("RULE AS READ")}\nADDED: {(ans.Get("ADDED").Length > 0 ? ans.Get("ADDED") : "NONE")}");
+            Body("THE OBJECTIONS TO YOUR ANSWER. Reply to them once, as your role says",
+                string.Join("\n\n", ans.Objections.Where(o => !o.ReadBack).Select(o => $"{o.Model} objects:\n{Board.Reasons(p, ans, o.Model)}")));
+        }
         const string Architecture = "the layers, the systems in each, what each system offers the others, and the names the code keeps to";
 
         string cwd = Path.Combine(callDir, "work");
@@ -439,7 +460,7 @@ static class Roles
                 foreach (var b in p.Briefs()) Body($"brief by {b.Writer}", b.Text);
                 Body("THE ANSWER, AS TYPED", Typed(ans) + "\n\nGIVEN BY: " +
                     (ans.ByMethod ? "nobody yet. It is the RULE the briefs recommend, and it will be built on if you accept it." : ans.By));
-                if (ans.ByStandIn) Body("WHO GAVE IT", StandInNote(ans));
+                if (ans.InPlace) Body("WHO GAVE IT", InPlaceNote(ans));
                 // A person's answer is judged as it was read back to them, with what the read-back added.
                 if (!ans.ByMethod && ans.Get("RULE AS READ").Length > 0)
                     Body("THE ANSWER, AS READ BACK TO THE PERSON WHO GAVE IT",
@@ -514,7 +535,7 @@ static class Roles
                 var earlier = p.Answers.Where(x => x.N < ans.N).SelectMany(x => x.L.Append("")).ToList();
                 if (earlier.Count > 0) Body("earlier answers", string.Join("\n", earlier));
                 Body("THE ANSWER, AS TYPED", Typed(ans) + "\n\nGIVEN BY: " + ans.By);
-                if (ans.ByStandIn) Body("WHO GAVE IT", StandInNote(ans));
+                if (ans.InPlace) Body("WHO GAVE IT", InPlaceNote(ans));
                 if (job.Variant.EndsWith('r'))
                 {
                     Body("YOUR READ-BACK OF IT, WHICH WAS OBJECTED TO",
@@ -549,22 +570,7 @@ static class Roles
                 T.WriteText(record, Record(a));
                 GiveFile(record, "the owner's record: what they answered here and in the other applications owner.md names, and what they did with the stand-in's earlier answers");
                 if (other) break;
-                Body("what was proposed when the point was raised, which is built on until it is answered",
-                    T.Get(p.L, "PROPOSED") is { Length: > 0 } proposed ? proposed : p.RuleNow.Length > 0 ? p.RuleNow : "Nothing was proposed.");
-                var resting = a.Nodes().Where(n => n.RestsOn.Contains(p.Id)).Take(12).Select(n => $"{n.Piece}: {T.Get(n.L, "PURPOSE")}");
-                Body("the pieces that rest on this point", string.Join("\n", resting.DefaultIfEmpty("None yet.")));
-                if (job.Variant.Length == 0)
-                {
-                    Body("WHY YOU ANSWER IT", (Flow.ForStandIn(a, p) ?? "you were asked to") +
-                         $". The owner's setting is ask: {a.Asks}{(a.Asks == "nothing" ? ", so nothing you answer is put to them" : "")}.");
-                    break;
-                }
-                // A model objected to the stand-in's answer: it replies once, as a person would.
-                var ans = AnswerFor(p, job.Variant) ?? throw new EspalierError($"{p.Id} has no answer of the stand-in's to reply about");
-                Body("YOUR ANSWER", $"ANSWER: {Typed(ans)}\nFROM: {ans.Get("FROM")}\nSURE: {ans.Get("SURE")}\nWHY: {ans.Get("WHY")}");
-                Body("YOUR ANSWER, AS IT WAS READ BACK", $"RULE AS READ: {ans.Get("RULE AS READ")}\nADDED: {(ans.Get("ADDED").Length > 0 ? ans.Get("ADDED") : "NONE")}");
-                Body("THE OBJECTIONS TO YOUR ANSWER. Reply to them once, as your role says",
-                    string.Join("\n\n", ans.Objections.Where(o => !o.ReadBack).Select(o => $"{o.Model} objects:\n{Board.Reasons(p, ans, o.Model)}")));
+                InPlaceRest(p, Flow.ForStandIn(a, p) ?? "you were asked to");
                 break;
             }
 
@@ -779,6 +785,23 @@ static class Roles
                     (a.Nodes().Any(k => k.ParentKey == n.Key && !k.IsAlt) ? "This piece is made of other pieces. Nothing is built again from what you say of it: reply BUILD AGAIN: NO, and put what you would change in WHY."
                         : Looks.Verdicts(n).Count(v => v.ByModel && v.Again) >= Looks.MostAgain ? "It was built again for how it looks once already. It is not built again a second time: what you would change is kept for the owner."
                         : "It can be built again from what you say, once."));
+                break;
+            }
+
+            // A question about how something looks, which only models hold the seat of: answered in the owner's place.
+            case Design.Seat when Design.IsAnswer(job):
+            {
+                var p = NeedPoint();
+                Body($"points/{p.Id}/point.md", T.ReadText(p.File));
+                foreach (var b in p.Briefs()) Body($"brief by {b.Writer}", b.Text);
+                Give("description.md", "what the owner wants built, in their own words");
+                Rubric("Answer by it before anything else");
+                Designed("The builders are given it. Answer as it says, where it says");
+                if (Design.InForce(a) == null) head.Add("NO DESIGN is written. Go by the rubric and by what the owner says in description.md.");
+                Give("frame.md", Frame + ". Its walk-throughs say what a person sees and does, screen by screen");
+                var seenBy = a.Nodes().Where(k => !k.IsAlt).SelectMany(k => Looks.Verdicts(k).Where(v => !v.ByModel && v.Words.Length > 0).Select(v => $"{(k.Key == "tree" ? "the whole application" : k.Piece)}, {v.On}: {v.Words}")).ToList();
+                if (seenBy.Count > 0) Body("what the owner said when they looked at what was built, in their own words. Keep to it", string.Join("\n", seenBy.TakeLast(30)));
+                InPlaceRest(p, "nobody holds the designer seat but models, so the owner is not asked how it looks");
                 break;
             }
 
@@ -1012,7 +1035,7 @@ static class Roles
                     .Append(string.Join("\n", toRead)).Append('\n');
         }
         text.Append('\n').Append(sb);
-        if (files && (job.Role is "triage" or Looks.Seat || (job.Role == Design.Seat && job.Variant == Design.Review)))
+        if (files && (job.Role is "triage" or Looks.Seat || (job.Role == Design.Seat && (job.Variant == Design.Review || Design.IsAnswer(job)))))
             text.Append("You write no files. Your reply is only the labeled lines your role lists.\n");
         else if (files && !ownRules)
         {
@@ -1117,17 +1140,17 @@ static class Roles
         {
             var person = answers.LastOrDefault(x => x.ByPerson && !x.Status.StartsWith("superseded"))
                          ?? answers.LastOrDefault(x => x.ByPerson);
-            var left = answers.LastOrDefault(x => x.ByStandIn && x.Get("CONFIRMED").Length > 0);
+            var left = answers.LastOrDefault(x => x.InPlace && x.Get("CONFIRMED").Length > 0);
             if (person == null && left == null) return;
             ids?.Add(id);
             sb.Append($"{id}: {about}\n");
             if (person != null)
             {
-                if (answers.LastOrDefault(x => x.ByStandIn && x.N < person.N) is { } over)
-                    sb.Append($"  THE STAND-IN HAD ANSWERED: {over.Get("AS TYPED")}\n  THE OWNER ANSWERED INSTEAD: {Said(person)}\n");
+                if (answers.LastOrDefault(x => x.InPlace && x.N < person.N) is { } over)
+                    sb.Append($"  THE {over.Role.ToUpperInvariant()} HAD ANSWERED: {over.Get("AS TYPED")}\n  THE OWNER ANSWERED INSTEAD: {Said(person)}\n");
                 else sb.Append($"  {person.By} ANSWERED: {Said(person)}\n");
             }
-            else sb.Append($"  THE STAND-IN ANSWERED, AND THE OWNER LEFT IT AS IT WAS: {Said(left!)}\n");
+            else sb.Append($"  THE {left!.Role.ToUpperInvariant()} ANSWERED, AND THE OWNER LEFT IT AS IT WAS: {Said(left!)}\n");
         }
         int before = sb.Length;
         foreach (var p in a.Points().Where(p => !p.ReadsBack)) Point(p.Id, p.About, p.Answers);
@@ -1150,10 +1173,12 @@ static class Roles
         return sb.ToString();
     }
 
-    /// <summary>What the answer writer and pushback are told of an answer the stand-in gave.</summary>
-    static string StandInNote(Answer ans) =>
-        "The stand-in: a model answering as the owner would, from the owner's record, because the owner is not asked this point. " +
-        "Where it says \"the person\", your role means the stand-in here. Read it back, and judge it, as you would a person's answer. " +
+    /// <summary>What the answer writer and pushback are told of an answer a model gave in a person's place.</summary>
+    static string InPlaceNote(Answer ans) =>
+        (ans.ByDesigner
+            ? "The designer: a model in the designer seat, answering a question about how something looks in the owner's place, because no person holds that seat. "
+            : "The stand-in: a model answering as the owner would, from the owner's record, because the owner is not asked this point. ") +
+        $"Where it says \"the person\", your role means the {ans.Role} here. Read it back, and judge it, as you would a person's answer. " +
         $"It gave its answer FROM: {(ans.Get("FROM") is { Length: > 0 } from ? from : "not said")}, SURE: {(ans.Get("SURE") is { Length: > 0 } sure ? sure : "not said")}. " +
         "Words of its own about the whole application are not the owner's, and nothing it says goes into the description.";
 
@@ -1443,7 +1468,7 @@ static class Roles
                 "overseer" => raised && PointFile.IsMatch(f.Path),
                 "builder" => raised || f.Path.StartsWith("code/"),
                 "comparer" or "examiner" => raised || (mine && EvidenceFile.IsMatch(f.Path)),
-                Design.Seat => job.Variant != Design.Review && f.Path == Design.FileName && Design.Take(a, f.Content, job.Model),
+                Design.Seat => !Design.IsAnswer(job) && job.Variant != Design.Review && f.Path == Design.FileName && Design.Take(a, f.Content, job.Model),
                 _ => false,
             };
             if (!ok)
@@ -2143,7 +2168,7 @@ static class Roles
                     }
                     result = "ok (the read-back was written again)";
                 }
-                else if (!None(One("BEYOND")) && !ans.ByStandIn)
+                else if (!None(One("BEYOND")) && !ans.InPlace)
                 {
                     // The person said something about more than this point. It is not made into a rule
                     // here. It goes into the description in their own words, and the frame is written again.
@@ -2159,12 +2184,13 @@ static class Roles
             case Looks.Seat:
                 return (job.Variant == Design.Choose ? Design.Took(a, job, rest, callDir, false) : Looks.Took(a, job, rest, callDir)) + extra;
 
-            case Design.Seat:
+            case Design.Seat when !Design.IsAnswer(job):
                 return Design.Took(a, job, rest, callDir, written.Contains(Design.FileName)) + extra;
 
             case Flow.StandInName when StandInWork.Takes(job):
                 return StandInWork.Took(a, job, rest, callDir) + extra;
 
+            case Design.Seat:
             case Flow.StandInName:
             {
                 var p = new Point(a, job.Target);
@@ -2177,12 +2203,12 @@ static class Roles
                     x.Put("SURE", sure is "high" or "medium" or "low" ? sure : was?.Get("SURE") is { Length: > 0 } s ? s : "not said");
                     if ((why.Length > 0 ? why : was?.Get("WHY") ?? "") is { Length: > 0 } w) x.Put("WHY", w);
                 }
-                string by = $"{Flow.StandInName} ({job.Model})";
-                if (job.Variant.Length == 0)
+                string by = $"{job.Role} ({job.Model})";
+                if (job.Variant.Length == 0 || job.Variant == Design.Answering)
                 {
                     if (answer.Length == 0) return "unusable: no ANSWER line";
                     // A person answered while it worked, or the point no longer waits: the person's answer is what counts.
-                    if (p.State != "open" || p.Answers.Any(x => !x.ByMethod)) return "ok (set aside: the point was answered, or closed, while the stand-in worked)";
+                    if (p.State != "open" || p.Answers.Any(x => !x.ByMethod)) return $"ok (set aside: the point was answered, or closed, while the {job.Role} worked)";
                     var ans = p.NewAnswer(by, answer, "new");
                     Lines(ans, null);
                     p.SaveAnswers();
@@ -2191,7 +2217,7 @@ static class Roles
                 // Its reply to an objection. The answer is kept, or replaced where it gives a new one, with the reply under it.
                 string said = One("REPLY");
                 var last = AnswerFor(p, job.Variant);
-                if (last == null || last != p.Last || !last.ByStandIn || last.Status != "sent back")
+                if (last == null || last != p.Last || !last.InPlace || last.Status != "sent back")
                     return "ok (set aside: the answer it replied about is no longer the one being looked at)";
                 if (said.Length == 0) return "unusable: no REPLY line";
                 var objectors = last.Objections.Where(o => !o.ReadBack).Select(o => o.Model).ToList();
@@ -2199,7 +2225,7 @@ static class Roles
                 Lines(again, last);
                 again.AddLine("REPLY", $"{string.Join(", ", objectors)} objected | {said.Replace('|', '/')}");
                 p.SaveAnswers();
-                return "ok (the stand-in replied)";
+                return $"ok (the {job.Role} replied)";
             }
 
             case "builder":

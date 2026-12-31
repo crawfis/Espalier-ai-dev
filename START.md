@@ -131,6 +131,8 @@ scrolled them.
   last things that happened. The page opens on it when nothing waits to be answered.
 - **Decisions.** Each question and what was decided, one at a time. See below.
 - **Try it.** The build to try, started from here. See [Trying a build](#trying-a-build).
+- **Designer.** How it looks on a screen: who holds the designer seat, the questions about
+  it, the design, and what the designer reported.
 - **Running.** Each call that is running, what is ready next, why the rest waits, and the
   last calls. A call opens on a page of its own, with its log, its task and its files.
 - **Files.** The description, the frame, the architecture and the rest of what has been

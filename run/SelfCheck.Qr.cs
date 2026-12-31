@@ -13,7 +13,7 @@ static partial class SelfCheck
                 Enumerable.Range(4 * d, 4).Aggregate(0, (v, x) => v * 2 + (x < n && dark[y, x] ? 1 : 0)).ToString("x")))));
         }
 
-        // 87. The squares are those that another program gave for the same text: qrcode 8 for Python, at level M, choosing
+        // 88. The squares are those that another program gave for the same text: qrcode 8 for Python, at level M, choosing
         // the size and the pattern itself. The links are made up. The last is long enough to carry its size (7).
         const string first = "https://example.net/in/3f9c2a7b5d1e4f60", second = "https://exämple.net/in/é日本語",
             third = "https://a-computer.example.net/a/longer/way/to/the/page/than/most/have/in/3f9c2a7b5d1e4f603f9c2a7b5d1e4f600123456789";
@@ -42,7 +42,7 @@ static partial class SelfCheck
         Check(Rows(Qr.Modules(first)) == ofFirst && Rows(Qr.Modules(second)) == ofSecond && Rows(Qr.Modules(third)) == ofThird && Qr.Modules(third).GetLength(0) == 45,
             "a code made here is square for square the one another program makes of the same text: of a link, of one with letters beyond English ones, and of one long enough for a larger size");
 
-        // 88. On the page. Under a person's link is a code of the whole link, once the address is written down. Before that
+        // 89. On the page. Under a person's link is a code of the whole link, once the address is written down. Before that
         // the link is not complete, and no code is drawn.
         string home = Path.Combine(tmp, "codes"), dir = Path.Combine(home, App.StateFolder);
         void W(string file, params string[] lines) => T.Write(Path.Combine(dir, file), lines);
@@ -63,7 +63,7 @@ static partial class SelfCheck
               && with.Contains("Whoever scans it is taken to be Maria") && !with.Contains("first fill in the address"),
             "the owner sees under a person's link a code of that whole link, drawn in the page itself, once the address it is reached at is written down; before that there is no code, and the page says what to fill in");
 
-        // 89. The picture draws those squares and no others, black on white, with the white edge a phone needs.
+        // 90. The picture draws those squares and no others, black on white, with the white edge a phone needs.
         var squares = Qr.Modules(first);
         int size = squares.GetLength(0);
         string svg = Qr.Svg(first, "A <made-up> link");

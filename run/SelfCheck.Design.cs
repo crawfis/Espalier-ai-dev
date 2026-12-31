@@ -48,7 +48,7 @@ static partial class SelfCheck
         // 76. The designer seat. Nobody holds it unless roles.md says so. A model that holds it writes the design once it is
         // known what the application is built with, and nothing is built until it has.
         var unheld = Jobs();
-        string unheldPage = Get("/looks").Content;
+        string unheldPage = Get("/designer").Content;
         W("roles.md", seats.Append("designer: s-opus").ToArray());
         var held = Jobs();
         var heldNotes = notes;
@@ -57,14 +57,14 @@ static partial class SelfCheck
         Check(unheld.Contains(build) && !unheld.Any(j => j.StartsWith(Design.Seat)) && unheldPage.Contains("Nothing is written, so each builder picks its own sizes and colors.")
               && held.Contains(design) && !held.Contains(build) && !held.Contains(look) && heldNotes.Any(n => n.StartsWith("Nothing is built until the designer has written"))
               && designTask.Contains("NO DESIGN is written yet.") && designTask.Contains("frame.md, what is being built and why") && designTask.Contains("outfit.md, what the application is built with")
-              && designTask.Contains("_out/design.md, and no other file") && Get("/looks").Content.Contains("<b>s-opus</b> writes it once it is known what the application is built with"),
+              && designTask.Contains("_out/design.md, and no other file") && Get("/designer").Content.Contains("<b>s-opus</b> writes it once it is known what the application is built with"),
             "nobody holds the designer seat unless roles.md says so; a model that holds it is called to write the design once it is known what the application is built with, " +
             "it is given the owner's words, the frame and the outfit, and nothing is built until the design is written");
 
         // 77. The design. What the model wrote says so until the owner saves it. Then it is the owner's, and no model writes
         // over it. Whoever builds or tries what a person sees is given it.
         string wrote = Roles.Apply(D(), write, File_("design.md", "## Sizes", "A desk: 1280 by 800. A phone: 390 by 844.", "## Type", "Ordinary text is 16.") + "DESIGN FOR: the board and the list of games\nSURE: medium\n", designDir);
-        string designFile = Text("design.md"), written = Get("/looks").Content;
+        string designFile = Text("design.md"), written = Get("/designer").Content;
         var after = Jobs();
         string builderTask = Roles.Prepare(D(), new Job("builder", "tree/stage/marks", "s-opus", "v1"), D().NewCallDir("builder", "tree/stage/marks", "s-opus")).Message;
         string examinerTask = Roles.Prepare(D(), new Job("examiner", "tree/stage", "s-opus"), D().NewCallDir("examiner", "tree/stage", "s-opus")).Message;
@@ -80,7 +80,7 @@ static partial class SelfCheck
               && builderTask.Contains("design.md, how the application's screens are to look") && builderTask.Contains("written by a model in the designer seat") && builderTask.Contains("Build to it where this piece shows something on a screen")
               && examinerTask.Contains("Take a picture of each whole screen at each size it names, and name no fault from it")
               && stale.Content.Contains("The design was changed by something else since this page was drawn") && stale.Content.Contains(">## Sizes\nAny.</textarea>") && untouched == designFile
-              && saved.Location == "/looks?done=APP.told" && mine.Contains("Saved. It is yours now") && mine.Contains("This is your own.") && Text("design.md") == "## Sizes\nA desk: 1440 by 900.\n"
+              && saved.Location == "/designer?done=APP.told" && mine.Contains("Saved. It is yours now") && mine.Contains("This is your own.") && Text("design.md") == "## Sizes\nA desk: 1440 by 900.\n"
               && Last("changed the design") && kept && again.Contains("no model writes over it"),
             "the design a model wrote says so until the owner saves it, then it is the owner's and no model writes over it; one changed since the page was drawn is not written over, " +
             "and the roles that build and try what a person sees are given it");
@@ -128,13 +128,13 @@ static partial class SelfCheck
         string nothing = Roles.Apply(D(), write, "DESIGN FOR: NONE, it only prints a report\nSURE: high\n", nothingDir);
         W("tree/versions/v3/version.md", "VERSION: designed/v3", "BUILT BY: s-opus", "RAN: it ran", $"{Flow.Kept}: 2026-12-03T08:00:00-05:00 : it was examined (E0005) and nothing was left to fix; 0 issues were kept for later");
         var quiet = Jobs();
-        string nothingPage = Get("/looks").Content, nothingFile = Text("design.md");
+        string nothingPage = Get("/designer").Content, nothingFile = Text("design.md");
         bool noDesign = !Design.Has(D());
         // Where the seat holds two models, what was built to the design of one is looked at by the other.
         Design.Take(D(), "## Sizes\nA desk.", "s-opus");
         W("roles.md", seats.Append("designer: s-opus, s-codex").ToArray());
         var two = Jobs();
-        string twoPage = Get("/looks").Content;
+        string twoPage = Get("/designer").Content;
         W("roles.md", seats.Append("designer: s-opus").ToArray());
         Check(taken.Contains("taken up") && dropped.Contains("dropped") && !bare.Contains(look) && bareNotes.Any(n => n.StartsWith("The designer has nothing to look at: the trial of designed/v2 left no pictures"))
               && keptBuild.Contains(look) && nextTask.Contains("LOOKING AT: designed/v2") && nextTask.Contains($"{made[1].Id} (the owner dropped it)") && nextTask.Contains($"{made[0].Id} (the owner took it up: found)")

@@ -70,6 +70,8 @@ static class Setup
                 "only the frame, the targets and architecture, the kind of program and its language, and a change to what one",
                 "system offers another. 'nothing': no point. A detail never does. The stand-in answers the rest as the owner",
                 "would, from their record. Add 'wait: 2h' to have it answer, after that long, a point that waits for a person.",
+                "Add 'new build: when quiet', 'new build: every 3h' or 'new build: at 02:00' to have the whole application built again",
+                "by itself once a build is kept, where pieces have changed. Without it one is made when you ask.",
                 "Roles named after 'hold:' are never started by the scheduler; someone starts them by hand.",
                 "The cataloger reads the platform part by part, and the parts are shared out among the models in its seat.",
             });

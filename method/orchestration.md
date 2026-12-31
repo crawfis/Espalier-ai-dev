@@ -339,6 +339,14 @@ when. While it is there every run assembles the application as a run with `--pub
 It is taken away when a later build is kept, when nothing is left that a new build would
 change, and when the person takes the asking back.
 
+A `new build` line in `roles.md` has a full run ask in the same way, as `the setting`:
+`when quiet`, as soon as a piece has been built again since the kept build; `every <n>h`
+or `every <n>m`, that long after the kept build was assembled; `at <hh:mm>`, when that
+time of day has come since. The time is counted from the later of when the kept build was
+assembled and when a new one was last asked for after it, which the kept build's record
+says on its `NEW BUILD ASKED` line. A run that is paused, or that runs only some roles,
+does not ask.
+
 ### tries.md
 
 `COUNTED FROM: <time>`, `AFTER CALL: <number>` and `BECAUSE: <why>`. A call that came to
@@ -393,7 +401,7 @@ changing it, and add a new one there with its reason.
 | Specs, order of building, mending, versions, `src` | 7, 52-55, 66, 78, 79, 98-100, 103, 110, 120, 127-129, 131, 154, 157, 162, 192 |
 | Trying, issues and triage | 72, 90, 104-106, 108, 109, 114, 121, 155, 165, 189, 192, 193, 194, 197, 202 |
 | How fast, how big, how many | 115-118, 163, 166 |
-| Keeping, publishing, git | 107, 130, 156, 158, 175, 177, 181, 218 |
+| Keeping, publishing, git | 107, 130, 156, 158, 175, 177, 181, 218, 219 |
 | Runs that go on by themselves | 25, 44, 111, 146-150, 153, 176, 178, 179, 190 |
 | The documents themselves | 185, 186 |
 | The page and the board | 26, 33, 38, 39, 46, 48, 124, 125, 151, 152, 169-174, 180, 187, 189, 192, 195, 196, 216, 217 |

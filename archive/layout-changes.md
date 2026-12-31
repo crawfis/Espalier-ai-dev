@@ -481,3 +481,10 @@ After the owner saw a build that was a week old and no word of why, on 2026-12-3
     application. It names the latest kept build of that moment, and who asked. A new
     application leaves it out of git. One from before does not, which does no harm: it
     is gone again once the new build is kept. Nothing else changed.
+
+After the owner asked for whole builds to be made by themselves, on 2026-12-31.
+
+98. `roles.md` may have a `new build:` line that says when the whole application is
+    built again without being asked for. The record of a kept build may have a
+    `NEW BUILD ASKED` line: when a new build was last asked for after it, and by whom.
+    Nothing else changed, and an application without the line builds as before.

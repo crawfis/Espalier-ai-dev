@@ -207,6 +207,11 @@ static class Board
             L($"`{build.Version}`, in `{root.CodeOf(name)}`. {(accepted ? "Accepted" : "Kept")} {day.TrimEnd('.')}.");
             int forLater = issues.Count(i => i.State == "later");
             L($"Open against it: {forLater} {(forLater == 1 ? "issue" : "issues")} kept for later, and {held.Count} held {(held.Count == 1 ? "guess" : "guesses")}. The work goes on.");
+            // What the pieces have that this build does not. A new one is made only when someone asks for it.
+            int since = NewBuild.Since(a).Count;
+            if (NewBuild.Asked(a) is { } asked) L($"A new build is asked for, by {asked.By}{(asked.At.Length >= 16 ? $" on {asked.At[..10]} at {asked.At[11..16]}" : "")}. It is made once the work in hand is done.");
+            else if (NewBuild.Newer(a) is { } newer) L($"A later build, `{newer}`, is assembled and not kept yet.");
+            else if (since > 0) L($"{since} {(since == 1 ? "piece has" : "pieces have")} been built again since, and this build does not hold {(since == 1 ? "it" : "them")}. A new build is made when it is asked for: `espalier run --publish`, or **Make a new build** on the page.");
             if (!accepted) L($"When you have tried it: `espalier accept {name} \"<your words>\"`. What you find: `espalier issue \"<what you saw>\"`");
             // What was measured against an aim, and what was seen where a degree is left open. None of it is a fault.
             var record = T.Read(root.VersionFile(name));

@@ -88,7 +88,7 @@ static partial class Ask
                 if (n.IsAlt && t.Nodes.FirstOrDefault(x => x.Key == n.ParentKey) is { } main && Flow.InPlace(a, main))
                     l.Add($"{LinkedName(a, main.Piece)} is mended in place, so there is nothing to compare this with and it is not built.");
                 else if (requests.Count > 0) l.Add($"It waits on the platform: {string.Join("; ", requests.Select(r => $"{Linked(a, r.Id)} ({E(r.State)}), {E(r.Get("WHAT"))}"))}");
-                else if (n.Key == "tree" && Flow.Published(a)) l.Add(Inline(a, Flow.PublishNote(a)));
+                else if (n.Key == "tree" && Flow.Published(a)) l.Add(NewBuildNote(a));
                 else if (parts.Count > 0) l.Add($"Its parts are built first: {Names(parts)}.");
                 else if (!Flow.Outfitted(a)) l.Add("What the application is built with is not chosen yet.");
                 else if (a.OutfitStale().Count > 0) l.Add("What the application is built with is being chosen again.");

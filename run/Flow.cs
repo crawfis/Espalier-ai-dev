@@ -807,6 +807,9 @@ static class Flow
     /// </summary>
     public static string? WhenQuiet(App a, bool publish = false)
     {
+        // A new build that a person asked for is made as a run that publishes makes one, and before the issues kept for later.
+        bool asked = NewBuild.Asked(a) != null;
+        publish |= asked;
         // The changes that waited on pieces already built are taken first, all together.
         var took = a.Nodes().Where(TakeWaiting).Select(n => n.Piece).ToList();
         if (took.Count > 0)
@@ -828,7 +831,7 @@ static class Flow
         // One that waits on a request to the platform is passed over until the request is decided: nothing built before then can mend it.
         var later = issues.Where(i => i.State == "later" && i.Rounds < 2 && !i.Held && i.On.Any(Exists))
             .OrderBy(i => i.Level).ThenBy(i => i.Rank).ThenBy(i => i.Id, StringComparer.Ordinal).ToList();
-        if (later.Count == 0) return publish ? Publish(a) : null;
+        if (later.Count == 0 || asked) return publish ? Publish(a, asked) : null;
         // The most serious one is taken whatever it names. With it go the others whose pieces all lie in the systems
         // it names, so that each of those systems is read and built again once for all of them. The next systems are
         // taken the same way, each whole, while there is room: work in one seldom waits for work in another.
@@ -847,7 +850,7 @@ static class Flow
         foreach (var i in take)
             if (new Issue(a, i.Id) is { State: "later" } now) said.Add(Fix(a, now));
         string where = string.Join(", ", systems.Select(s => s is { Length: > 5 } ? s["tree/".Length..] : "the application"));
-        return said.Count == 0 ? (publish ? Publish(a) : null)
+        return said.Count == 0 ? (publish ? Publish(a, asked) : null)
             : $"Nothing more pressing is left, so the issues kept for later in {where} are taken up, most serious first: {string.Join("; ", said)}.";
     }
 
@@ -856,7 +859,7 @@ static class Flow
     /// now and examined. A piece that holds copies of code that has changed is gathered again first. Null where nothing
     /// was chosen since it was made, or it is already being made again.
     /// </summary>
-    static string? Publish(App a)
+    static string? Publish(App a, bool asked = false)
     {
         if (a.FindNode("tree") is not { State: "chosen" } root) return null;
         var since = SincePublished(a);
@@ -865,7 +868,8 @@ static class Flow
         root.Supersede(since.Count == 0 ? "published again: what it holds copies in was gathered again"
             : $"published again: {since.Count} {(since.Count == 1 ? "piece was" : "pieces were")} chosen since");
         root.Set("STATE", "bound");
-        return $"Nothing more pressing is left, so the application is published: it is assembled from what is chosen now, and examined whole." +
+        return (asked ? "A new build was asked for, and the work in hand is done, so the application is assembled from what is chosen now, and examined whole."
+                   : "Nothing more pressing is left, so the application is published: it is assembled from what is chosen now, and examined whole.") +
                (since.Count == 0 ? "" : $" Chosen since the last build: {string.Join(", ", since.Take(12))}{(since.Count > 12 ? $", and {since.Count - 12} more" : "")}.") +
                (gathered == null ? "" : $" Gathered again first, since they hold copies of other pieces' code: {gathered}.");
     }
@@ -927,7 +931,7 @@ static class Flow
         return since.Count == 0 && a.FindNode("tree") is { State: "chosen" }
             ? $"{build} is the published build, and nothing has been chosen since."
             : $"{build} is the published build. {(since.Count > 0 ? $"{since.Count} {(since.Count == 1 ? "piece has" : "pieces have")} been chosen since. " : "")}" +
-              "The whole application is assembled and examined when it is published: `espalier run --publish`.";
+              "The whole application is assembled and examined when it is published: `espalier run --publish`, or **Make a new build** on the page.";
     }
 
     /// <summary>The outfit has been written with the survey in hand: it says what comes from outside the platform.</summary>
@@ -1448,7 +1452,7 @@ static class Flow
         nodes.FirstOrDefault(h => h.IsAlt && h.ParentKey == x.Key && x.Chosen!.StartsWith(h.Piece + "/", StringComparison.Ordinal)) ?? x;
 
     /// <summary>Those of the pieces whose chosen code is not what a version was made of, by its record, or by when each was built where the record does not say.</summary>
-    static List<string> NotIn(List<Node> nodes, Node built, string version, IEnumerable<Node> pieces)
+    public static List<string> NotIn(List<Node> nodes, Node built, string version, IEnumerable<Node> pieces)
     {
         var madeOf = T.All(T.Read(built.VersionFile(version)), Node.MadeOf).ToHashSet();
         if (madeOf.Count > 0) return pieces.Where(x => !madeOf.Contains(x.Chosen!)).Select(x => x.Piece).ToList();
@@ -1468,6 +1472,7 @@ static class Flow
         TidyCompared(a);
         StandInWork.TidyIssues(a);
         TidyKept(a);
+        NewBuild.Tidy(a);
         Design.SetAsideLeft(a);
         Design.Follow(a);
         var calls = a.Calls();
@@ -1669,6 +1674,8 @@ static class Flow
     public static List<Job> Ready(App a, List<string> notes, ISet<string>? down = null, bool publish = false, List<Job>? gaveUp = null)
     {
         var jobs = new List<Job>();
+        // A new build that a person asked for: the application is assembled as in a run that publishes.
+        publish |= NewBuild.Asked(a) != null;
         var calls = a.Calls();
         // What another process has running: a call started by hand from another console, or by the page.
         // It is not started a second time here.

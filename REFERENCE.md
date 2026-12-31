@@ -530,8 +530,14 @@ folders stay, and a piece is built again whenever a piece it uses is.
 
 **Publishing.** The whole application is assembled and examined once, for a first build
 to try. After that a run works on the systems and leaves the application as it was, and
-the board says how much has been chosen since. To assemble it again from what is chosen
-now, and examine it:
+the board says how much has been chosen since. On the page, **Now** and **Try it** say
+beside the build which pieces have been built again since, and **Make a new build** asks
+for the application to be assembled again from what is chosen now, and examined. Whatever
+is building then does it once the work in hand is done, before the issues kept for later.
+Where nothing is building, building starts for it and pauses when the new build is kept.
+**Do not make it** takes the asking back.
+
+From a console, the same is:
 
 ```
 .espalier\espalier run --publish
@@ -540,8 +546,8 @@ now, and examine it:
 A piece that holds copies of other pieces' code, such as a package, is built again first
 if any of that code has changed. The board says when one is behind.
 
-It goes through the issues kept for later first, so it can take hours, and suits a run
-overnight. To start one at 1:00 each night from Windows Task Scheduler, in a console in
+From a console it goes through the issues kept for later first, so it can take hours, and
+suits a run overnight. To start one at 1:00 each night from Windows Task Scheduler, in a console in
 the application's folder:
 
 ```

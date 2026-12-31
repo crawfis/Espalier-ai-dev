@@ -67,6 +67,7 @@ static partial class Ask
             string day = why.Length < 2 ? build.Why : rest.StartsWith("by ") ? $"{When(why[0])} {rest}" : $"{When(why[0])}: {rest}";
             sb.Append($"<section class=\"card\"><h2>A build to try</h2>\n<p><b>{E(build.Version)}</b>, {(accepted ? "accepted" : "kept")} {Inline(a, day.TrimEnd('.'))}.</p>\n" +
                       $"<p><a class=\"go\" href=\"/try\">Try it</a></p>\n<p class=\"hint\">{Count(issues.Count(i => i.State == "later"), "issue")} kept for later, {(held.Count == 1 ? "1 guess" : $"{held.Count} guesses")} held.</p>\n" +
+                      NewBuildPart(a, r, token, "/now") +
                       (accepted ? "" : $"<details class=\"again\"><summary>Accept it</summary>\n<form method=\"post\" action=\"/accept\">{Hidden(token, ("version", name))}\n" +
                           "<p class=\"hint\">It marks a build you have tried. Nothing stops, and nothing is frozen.</p>\n" +
                           "<textarea name=\"words\" rows=\"2\" placeholder=\"What you say of it, in your own words. Optional.\"></textarea>\n<button>Accept this build</button>\n</form></details>\n") +

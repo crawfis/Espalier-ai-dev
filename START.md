@@ -296,6 +296,10 @@ When every system is built, the application is assembled and examined. When noth
 left to fix in it, that version is *kept*: the page tells you, the run prints `KEPT`, the
 board leads with it, and the work goes on. Open **Try it** whenever you like.
 
+After that the pieces are mended one by one, and the build stays as it was. **Now** and
+**Try it** say which pieces have been built again since. To have them in a build, press
+**Make a new build** there.
+
 - **Start it** runs the build in a console window of its own. **Run its checks** runs its
   tests there. Where the build is used in a browser, a link to it appears once it is up.
 - **It is started from a copy,** made from the git commit of that build, so that what runs

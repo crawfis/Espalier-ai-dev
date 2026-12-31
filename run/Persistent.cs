@@ -125,7 +125,7 @@ class Persistent
     }
 
     /// <summary>The files that change when a person says something, a call ends, or the run is asked to stop.</summary>
-    static readonly string[] Telling = { "ledger.md", "roles.md", "description.md", "owner.md", Scheduler.StopFile, PauseFile };
+    static readonly string[] Telling = { "ledger.md", "roles.md", "description.md", "owner.md", Scheduler.StopFile, PauseFile, NewBuild.AskedFile };
 
     string Stamp() => string.Join("|", Telling.Select(f => new FileInfo(_app.Rel(f))).Select(f => f.Exists ? $"{f.LastWriteTimeUtc.Ticks} {f.Length}" : "-"));
 

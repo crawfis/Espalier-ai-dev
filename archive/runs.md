@@ -1,6 +1,6 @@
 # The record of every run
 
-What was run up to 2026-12-24, on what, and what it showed, in full and in the order it was
+What was run up to 2026-12-31, on what, and what it showed, in full and in the order it was
 written. `RUNS.md` has the main results in short. "This machine" is the Windows machine the
 method is being developed on.
 
@@ -1076,7 +1076,45 @@ method is being developed on.
     them whole, at 60 KB. Rule 186.
   - **The board led with 13 interrupts, all of them already decided.** Rule 187.
   - **Trying a system in a browser takes room:** one folder of the examiner's was 1.2 GB.
-- **Not run:** rules 182 to 188 on a model; rules 177 to 181 on a model but for what the run
+- **The code of three applications, read as code:** 2026-12-31, on this machine, by reading
+  only. Nothing was built, run or changed in them. The owner had looked at the code of
+  TicTacToe-Blazor, found it overly complicated and badly named, and asked whether it is good
+  code to maintain. Four models each read one part of it whole, and what they said about
+  structure was checked by searching. The two applications before it were measured for
+  comparison, to tell what is the web page's doing from what is the method's.
+  - **What it does is careful, and how it is put together is not.** The rules of the games,
+    what is refused and why, and what happens when a connection drops are worked out with
+    care, and the comments say why. As code to maintain the readers put it near a C.
+  - **A piece is a project, so there are very many.** 162 project files for about 17,000
+    lines of the application's own code, 35 of them web pages that exist to show one piece.
+    The outfit says one project for each piece. The maze program has 27 for about 1,800
+    lines, and the graph tool 135 for about 34,000. None of the three has a file that opens
+    all of its projects together, and none has a test project.
+  - **Names the platform already has.** The application's `IGame` is not the platform's
+    `IGame`, its main interface, and a file that uses both has to say which each time. Words
+    from the frame became names as they stood, where a programmer would look for another.
+  - **The same type in several pieces.** One position on a board is declared five times, a
+    refusal four, a score and an answer three each, and the page's own code is mostly
+    converting one into another. Two interfaces in two systems have the same members. Each
+    piece was built by a call that saw only the pieces below it.
+  - **A piece with nothing in it.** `month-limit` is an empty project, and a program that
+    loads it by name to show that it holds no types. Its spec says a role cannot remove a
+    piece. One other is the same, and one system is used by nothing. The maze program's own
+    start loads another piece by name to run it.
+  - **It builds on this computer only.** Ten project files hold the platform's path from the
+    top of the disk. In the graph tool 42 do.
+  - **Comments cite the state.** 26 ids of points and issues in the code, and 224 in the
+    graph tool, which mean nothing to someone who has only the code.
+  - **No document for a programmer.** `architecture.md` is 54 KB, written before anything
+    was built, about choices and points. Nothing says how to build it, start it or find
+    one's way in it.
+  - So the pattern is in all three and is the method's: a piece is built alone, nothing
+    told its builder how the whole is to read, and no role read the code. Rules 211 to 213.
+  - **Not checked:** two faults the readers thought likely, in what a table says when a
+    player's own name is not known, and in one notice lying over another. What the roughly
+    100 files of the graph tool that use reflection use it for.
+  - The self-check with those rules: 393 of 393.
+- **Not run:** rules 211 to 213 on a model; rules 182 to 188 on a model; rules 177 to 181 on a model but for what the run
   above shows of the branch; rules 169 to 175 on a model: a builder giving the commands that start the application, and a
   whole application taken from the start page to a tried build; rules 164 to 168 on a model; rules 161 to 163 on a model; rules 154 to 156 and 158 on a model; rules 132 to 138 on a model: a
   point still objected to after the stand-in's reply, `wait`, the hold on a system's

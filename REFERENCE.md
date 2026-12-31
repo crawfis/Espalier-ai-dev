@@ -107,6 +107,19 @@ stand-in: claude-opus
   such things.
 - `designer` answers how it looks and feels on a screen: sizes, colors, type, where things
   sit and what a part looks like. See "A model can design the screens", below.
+- `reviewer` reads the code as the programmer who changes it next would. Nobody holds the
+  seat unless you add a line such as `reviewer: claude-opus`. It needs a model with tools.
+  Its first model then reads the code of each system once the system has been tried, and
+  the whole application once that is assembled and examined. It reports five things at
+  most each time: a type written twice, a name the platform already has, a piece nothing
+  uses, code that builds on this computer only. Each is an issue, weighed and fixed or
+  kept for later like any other. The pieces that use a system wait for its reading.
+- `documenter` writes `README.md` and `ARCHITECTURE.md` at the top of the code folder for
+  each build that is kept, from the code, for a programmer who did not build it. Where it
+  is not listed, the architect's model writes them. It changes no code and nothing waits
+  for it. The commands it gives are the ones the build's builder gave, and the build's
+  record says what the documenter could not check. In git the two files are committed by
+  themselves, after the build. `espalier call documenter app` has them written again.
 - `ask` says which points still reach a person in a seat. `shape`, the default: every
   point of shape. `critical`: a point of shape from the framer or the architect, from
   the outfitter for the owner, from a collision check or the overseer, and one with

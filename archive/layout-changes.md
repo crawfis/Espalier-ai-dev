@@ -457,3 +457,14 @@ After the owner asked for a design to be removed when its model leaves the seat,
 94. `designs/left/` holds the design of a model that `roles.md` no longer names on the
     `designer:` line. Espalier moves it there. Nothing else changed, and an application
     from before is read as it is.
+
+After the owner read the code of an application and asked for a role that documents it, on 2026-12-31.
+
+95. `roles.md` may have a `reviewer:` line and a `documenter:` line. A system's spec, and
+    the record of an assembled version, may have a `REVIEWED` line. An issue may be
+    `FOUND BY: reviewer on <piece>`. The record of a kept build may have a `DOCUMENTED`
+    line and a `DOCUMENTS COMMIT` line, and the top of the code folder may hold
+    `README.md` and `ARCHITECTURE.md`. `outfit.md` may say how the code is written and
+    the one place that says where the platform is. Nothing else changed, and an
+    application from before is read as it is: its last kept build is given its documents
+    in the next run.

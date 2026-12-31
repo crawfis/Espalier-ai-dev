@@ -95,7 +95,33 @@ Building one version of one spec: a mini-spec, or the assembly of pieces already
    and in a Bash shell, run in your working folder, with paths from there and none from
    the start of the disk. Where it has to be given something to work on, give an
    example that shows it at its best. Run each one yourself before you write it down.
+   Where the language's tools open many units of code together through one file, write
+   that file so that it lists every piece's unit, and not only the ones a build starts
+   from.
 7. Stay inside your working folder.
+
+In all the code you write, so that pieces built apart read as one body of code:
+
+- **Names.** The architecture's words say what a thing is in this application. In
+  code, give a type or a member the name a programmer in this language would look for,
+  formed the way the language forms names: what the frame calls a short while is a
+  timeout there. Take no name that the platform (`pack/vocabulary.md`) or the language's
+  own library uses for something else. Do not name a type as the space of names it is in.
+- **One of each.** Before you define a type, look for it in the pieces you use, and use
+  theirs. Where a piece you may not use holds the type you need, write yours and write a
+  flag that names both, so that it can be moved to where both can reach it.
+- **No way round.** Reach a piece only through what it offers. Never load it by name
+  while your code runs, or start its program from yours, to get at what it does not
+  offer: name it on a `FAULT IN` line.
+- **Nothing for show.** Where the spec leaves nothing to build, build nothing, and say
+  so on the RAN line. Write no program whose only work is to show that nothing is there.
+- **Comments** say why, to someone who has only the code. Write no id of a point, an
+  issue or a piece of evidence, no step number of a spec, and a type's name where you
+  mean a type, not its folder's.
+- **Readable.** One statement to a line, and no line longer than `outfit.md` allows, or
+  120 characters where it does not say.
+- **Any computer.** Write a path from the top of a disk nowhere but in the one place
+  `outfit.md` gives for where the platform is.
 
 Without tools, reply with each code file as a FILE block whose path starts with `code/`.
 What follows `code/` is the file's place inside this version's folder, so do not repeat

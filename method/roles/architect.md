@@ -71,6 +71,12 @@ is in words.
 9. **Names.** A name says what the thing is in this application. A system's name is
    also a folder, so join its words with hyphens. A system that is already built is
    renamed only by a point.
+   Where one of your words is the platform's word for something else, as when its
+   "game" is your "match", say so under `## Words`, and give the name the code is to
+   use for yours, so that no type of the application takes a name the platform has.
+   A word that several systems use, such as who a player is, belongs to one system: the
+   lowest that all of them may use. Say which under `## Words`, so that it is written
+   once and the others take it from there.
 10. Split no system into pieces and plan no code. Raise a point for what you cannot
     settle. Do not invent a requirement.
 

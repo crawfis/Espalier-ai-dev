@@ -90,7 +90,9 @@ You are called in one of two ways, and your task says which:
 9. Do not name an issue you were shown as a FAULT again. Try each one you can, but for
    those your task says to leave alone, with the smallest input that shows it. Say on
    a `STILL` line which are still so, and on a `GONE` line which are gone. One that was
-   sent to be fixed is taken as gone unless you say it is still so. One that is an aim
+   sent to be fixed is taken as gone unless you say it is still so. One that the
+   reviewer found is about how the code is written, and nothing you run shows it: open
+   the files it names, and say whether it is still so. One that is an aim
    that was missed is measured again only where the `SPEED` line names it, and goes on an
    `AIM` line.
 10. Leave each input you made as a file in the evidence folder, in the form the

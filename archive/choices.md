@@ -1109,3 +1109,59 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      its own. A design that was chosen is in `design.md` and stays, whoever wrote it, and
      so does the only design of a seat that holds one model. Not yet run on a real
      application.
+211. Every builder is told how code is written, so that pieces built apart read as one
+     body of code: what to name things, to use a type a piece below already has, never to
+     reach a piece by loading it by name, to build nothing where nothing is to be built,
+     what a comment says, how long a line is, and where a path from the top of a disk may
+     stand. The outfit says the language's conventions and the one place that says where
+     the platform is, and the architecture says which system a shared word belongs to and
+     what the code calls a word the platform already uses. The owner read the code of the
+     second application (the run of 2026-12-31) and found it overly complicated and badly
+     named, and the reading bore that out: its `IGame` took the name of the platform's
+     main interface, one position on a board was declared five times and converted where
+     the copies met, a piece with nothing to build was an empty project and a program that
+     loaded it by name to show that it was empty, ten project files held the platform's
+     path on one computer, and comments cited ids that mean nothing outside the state.
+     The same was in the two applications before it, so it is the method's doing and not
+     the web page's. Each piece is built by a call that sees only what is below it, and
+     nothing told it any of this. These are told to the builder and not checked by the
+     program, which judges no work. Two things were left as they are. No test tool is
+     added (62, and tenet 17), though a programmer would expect one: that is
+     the owner's to change. And a piece that turns out to hold nothing is still not
+     removed, since nothing in the program removes a piece: its builder builds nothing and
+     says so. Not yet run on a model.
+212. A model can read the code. Where `roles.md` has a `reviewer:` line, its first model
+     reads the code of each system once the system has been tried on its own, as the
+     programmer who changes it next would, and reports at most five things, each as an
+     issue that triage weighs like any other. Until then nobody read the code as code:
+     the comparer and the examiner run it, and say what it does. What a reading finds
+     costs least to change before anything is built on it, so the pieces that use a
+     system wait for its reading as they wait for its trial, and a reading that cannot
+     run is not waited for. Once the application is assembled and examined its code is
+     read once more as a whole, for what shows only across systems, such as a type
+     written in two of them, and nothing waits for that. The reports are issues and not
+     reports for the owner, as the designer's are (205): how a screen looks is the
+     owner's to judge, and the owner does not read the code and should not be asked to
+     (tenet 3). A system is read once, and again only when its spec is written again,
+     and five is the most, so that a reader which always finds something cannot keep a
+     system from being built on. Nobody holds the seat unless the owner says so, since
+     it adds a call for each system and work after it. The name, the limit of five and
+     reading once were chosen by the model that built this. Not yet run on a model.
+213. Each build that is kept is given two documents, written from its code for a
+     programmer who did not build it: `README.md`, with what it is and how it is built,
+     started and checked, and `ARCHITECTURE.md`, with its parts, one walk-through followed
+     through the code, and how to add to it. The owner asked for a role that documents
+     the architecture and adds the README. The application's `architecture.md` is not
+     that document: it is written before anything is built, in the method's words, about
+     choices and points, and in the second application it was 54 KB. The documenter runs
+     without a line in `roles.md`, on the architect's model unless the `documenter` seat
+     names another, because a build nobody can find their way in is not finished, and it
+     is one call for each kept build. It reads and builds nothing: a build writes into
+     the pieces' folders, and it runs beside other work. So the commands it gives are the
+     ones on the build's record, and it says what it did not check. The documents are at
+     the top of the code folder, are written again whole for the next kept build, and are
+     committed after the build by themselves, so that the build's own commit holds what
+     was examined. Nothing waits for them. Where the code has changed since the build was
+     kept, they describe the code as it is when they are written. The whole application's
+     builder, and not the documenter, writes the file that opens every piece's project
+     together, since that is code. Not yet run on a model.

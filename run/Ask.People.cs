@@ -19,6 +19,8 @@ static partial class Ask
             {
                 "platform-maintainer" => "decides requests to the platform",
                 Looks.Seat => "says how each piece looks",
+                Review.Seat => "reads the code and reports what is hard to change",
+                Documents.Role => "writes the documents of each build that is kept",
                 Design.Seat => "answers the questions about how it looks, and writes or changes the design",
                 _ => $"answers the questions for the {SeatName(seat)}",
             });

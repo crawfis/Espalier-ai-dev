@@ -405,7 +405,7 @@ static class Program
     static Job JobFor(App a, string role, string target, Dictionary<string, string> opt)
     {
         if (!Roles.All.Contains(role)) throw new EspalierError($"Unknown role '{role}'. Roles: {string.Join(", ", Roles.All)}");
-        var node = role is "decomposer" or "binder" or "builder" or "comparer" or "examiner" or Looks.Seat or Design.Seat ? a.FindNode(target) : null;
+        var node = role is "decomposer" or "binder" or "builder" or "comparer" or "examiner" or Looks.Seat or Design.Seat or Review.Seat ? a.FindNode(target) : null;
         if (node != null) target = node.Key;
         if (role is "question-writer" or "pushback" or "answer-writer" or "repair") target = target.ToUpperInvariant();
         // The designer is called on the application, on the assembled tree, or on a question that is for its seat.
@@ -464,6 +464,7 @@ static class Program
             Design.Seat when asked => (FindPoint(a, target).Last is { ByDesigner: true } mine ? Design.Gave(a, mine) : Design.Answerer(a))?.Name,
             Design.Seat => (variant == Design.Review ? Design.Looker(a) : Design.Writers(a).FirstOrDefault(m => !Design.HandedIn(a, m.Name)) ?? Design.Holder(a))?.Name,
             "triage" => Flow.Triage(a)?.Name,
+            Documents.Role => Documents.Writer(a)?.Name,
             "architect" => Flow.Architect(a)?.Name,
             "follow-up" => Flow.FollowUp(a)?.Name,
             Flow.StandInName => Flow.StandIn(a)?.Name,

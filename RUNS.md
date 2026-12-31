@@ -1,6 +1,6 @@
 # What has been run
 
-The main results, up to 2026-12-24. Every run in full, with its counts and its faults, is in
+The main results, up to 2026-12-31. Every run in full, with its counts and its faults, is in
 `archive/runs.md`. After a run that shows something, add the full entry there, and change
 this page only where the picture changes.
 
@@ -43,6 +43,7 @@ Each of these is a rule now. The number is its place in `archive/choices.md`.
 | Every fault was sent back at once, however small | Faults are weighed, and small ones wait (104 to 106) |
 | Writes were refused on `main`, and nothing said why | The work has a branch of its own, and the page says what is stuck (177, 178) |
 | Pieces were laid out as programs, so a web page could not use them | They are laid out as the platform's libraries are (182) |
+| Code that did what was asked was hard to maintain: the same type in several pieces, names the platform already has, a project for every piece, and no document for a programmer | Builders are told how the whole is to read, a model can read the code before it is built on, and each kept build is given a README (211 to 213) |
 
 ## What is known to be weak
 
@@ -61,3 +62,5 @@ Each of these is a rule now. The number is its place in `archive/choices.md`.
 - Espalier on a Claude Project.
 - Any platform that is not C#.
 - The latest rules (182 to 188) on a model.
+- What builders are now told about how code reads, the reviewer seat and the documenter
+  (211 to 213) on a model.

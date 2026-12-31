@@ -126,6 +126,9 @@ BRANCH is the branch the work is on. Each piece has a folder under CODE:
   Espalier. A piece refers to the pieces it uses in their `src` folders, and a piece that
   is built again is changed in its own `src` folder.
 - `code/_app/src` is the application's own.
+- `code/README.md` and `code/ARCHITECTURE.md` describe the build that was kept last, for a
+  programmer who did not build it. The documenter writes them, and Espalier puts them
+  there. No other role writes them.
 
 ### description.md
 
@@ -348,6 +351,7 @@ QUESTIONED: <version> : <by which version> : <what>   kept by Espalier: a fault 
 STOOD: <version>                         kept by Espalier: a chosen version the comparer looked at after such a report, and sent forward again
 EXAMINED: <version> <evidence id> faults <count>   kept by Espalier, on the application's spec: the assembled version the examiner tried
 TRIED: <version> <evidence id> faults <count>      kept by Espalier, on a system's spec: the version of it the examiner tried on its own
+REVIEWED: <version> <call> reports <count>         kept by Espalier, on a system's spec: the version whose code a model in the reviewer seat read. It goes when the spec is written again
 WAITING CHANGE: <what its versions are set aside for> | <why it is read again>   kept by Espalier, one line per change that waits on a built and chosen piece
 PLATFORM CHANGED: <files>                kept by Espalier, while the piece waits to be bound again
 PLAN:
@@ -386,6 +390,8 @@ CALLERS SEE: <what a piece that uses it sees differently from the version it rep
 REFERS TO: src                          kept by Espalier: its code refers to the src folders of the pieces it uses. Without it, to numbered versions
 MADE OF: <version path>                 kept by Espalier, on the application and on a piece that gathers others: one line per piece whose code went into it, with the version
 COMMIT: <commit>                        kept by Espalier, on the application: the git commit made when this build was kept
+DOCUMENTED: <time> : <call> : <the documents written> : not checked: <what>     kept by Espalier, on a kept build: the documenter wrote its documents. The last part only where the role said what it could not check
+DOCUMENTS COMMIT: <commit>              kept by Espalier, on a kept build: the git commit its documents are in
 TO BUILD: <command>                     on the application, from its builder: how a person builds it, in the folder of its code
 TO START: <command>                     the same, to start it
 TO TEST: <command>                      the same, to run its checks
@@ -399,6 +405,7 @@ ACCEPTED: <time> : by <who> : <words>   on an assembled version the owner accept
 DESIGNER SAW: <time> : <call> : <the issues it reported, or "nothing reported">     kept by Espalier, on an assembled version a model in the designer seat looked at
 ON SCREEN: <what it draws for a person to see, or NOTHING>     as its builder said, where the builder was given a design
 BUILT TO: <model>                       kept by Espalier, on a version that draws something: whose design its builder was given
+REVIEWED: <version> <call> reports <count>     kept by Espalier, on an assembled version whose code a model in the reviewer seat read as a whole
 MEASURED: <frame statement> | met, missed or measured in part | <what was measured> | <evidence id>     kept by Espalier, on a version that was tried: one line per aim
 SAW: <frame statement> | <what was seen> | <evidence id>                             the same, where a degree is left open
 ```
@@ -596,7 +603,7 @@ takes it up.
 ```
 ISSUE: I0007
 ABOUT: <what is wrong, in one sentence>
-FOUND BY: examiner on <piece>            or owner (<who>, <date>), or Espalier, when <version path> was chosen. From someone who is not an owner: <their seat> or guest (<who>, <date>)
+FOUND BY: examiner on <piece>            or reviewer on <piece>, from reading the code, or owner (<who>, <date>), or Espalier, when <version path> was chosen. From someone who is not an owner: <their seat> or guest (<who>, <date>)
 NAMED: <what its finder named: a piece, BETWEEN two pieces, or UNKNOWN>
 ON: <pieces>                             the pieces whose code or spec must change: its finder's at first, then triage's
 SEEN ON: <version>                       the version that was tried

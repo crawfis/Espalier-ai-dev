@@ -503,6 +503,8 @@ class Issue
     public bool Reported => State == "reported";
     /// <summary>A model in the designer seat reported it, from the pictures of an assembled version.</summary>
     public bool ByDesigner => (T.Get(L, "FOUND BY") ?? "").StartsWith(Design.Seat + " (", StringComparison.Ordinal);
+    /// <summary>A model in the reviewer seat reported it, from reading the code. It breaks no promise, and is weighed by what it costs whoever changes the code next.</summary>
+    public bool ByReviewer => (T.Get(L, "FOUND BY") ?? "").StartsWith(Review.Seat + " on ", StringComparison.Ordinal);
     /// <summary>The name of the person who found it, where a person did: Ada in "owner (Ada, 2026-12-24)".</summary>
     public string Finder => Regex.Match(T.Get(L, "FOUND BY") ?? "", @"\(([^,)]+)") is { Success: true } m ? m.Groups[1].Value.Trim() : "";
 

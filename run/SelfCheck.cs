@@ -2303,6 +2303,26 @@ static partial class SelfCheck
                           && tracked.Contains($"{App.StateFolder}/") && T.Read(Path.Combine(a.Code, ".gitignore")).Skip(1).Where(l => l.Length > 0).SequenceEqual(new[] { "bin/", "obj/", "examine/", "compare/" });
         }
         Check(committed34, "a kept build of the whole application is committed, with the state and each piece's src folder and without what a build writes, and its record names the commit; what the person had staged of their own is not in it");
+        // Its documents are written after it, and are committed after it: the documents and nothing else.
+        bool documented34 = true;
+        if (a.GitIn(home, "--version") != null && Flow.LatestKept(a) is { } keptDoc34)
+        {
+            string nameDoc34 = keptDoc34.Version.Split('/')[^1];
+            string? buildSha34 = T.Get(T.Read(N("tree").VersionFile(nameDoc34)), Node.Commit);
+            Documents.TidyCommit(a);
+            bool notBefore34 = T.Get(T.Read(N("tree").VersionFile(nameDoc34)), Documents.Committed) == null;
+            T.WriteText(Documents.PathOf(a, Documents.Files[0]), "# The well\n");
+            var recordDoc34 = T.Read(N("tree").VersionFile(nameDoc34));
+            T.Set(recordDoc34, Documents.Done, "written");
+            N("tree").WriteVersion(nameDoc34, recordDoc34);
+            Documents.TidyCommit(a);
+            string? docSha34 = T.Get(T.Read(N("tree").VersionFile(nameDoc34)), Documents.Committed);
+            string saidDoc34 = (a.GitIn(home, "log", "-1", "--format=%s") ?? "").Trim(), inDoc34 = (a.GitIn(home, "show", "--name-only", "--format=", "HEAD") ?? "").Trim();
+            Documents.TidyCommit(a);
+            documented34 = notBefore34 && docSha34 is { Length: > 0 } && docSha34 != buildSha34 && saidDoc34 == $"{keptDoc34.Version}: its documents" && inDoc34 == "code/README.md"
+                           && (a.GitIn(home, "rev-parse", "HEAD") ?? "").Trim() == docSha34 && (a.GitIn(home, "status", "--porcelain", "--", "mine.txt") ?? "").StartsWith("A ");
+        }
+        Check(documented34, "the documents of a kept build are committed after it, once they are written: the documents and nothing else, one time, and what the person had staged of their own is not in it");
 
         // A piece whose spec is written again keeps the word on what is in src, so its next version is chosen in place of
         // that one, and the pieces that call it are told, whichever spec in the reply was the one asked for.
@@ -3178,6 +3198,8 @@ static partial class SelfCheck
         Build43("floor", "v1");
         Build43("tree", "v1");
         Flow.TidyKept(a43);
+        // Its documents are taken as written: this is about the changes that wait.
+        { var kept43 = T.Read(N43("tree").VersionFile("v1")); T.Set(kept43, Documents.Done, "written before"); N43("tree").WriteVersion("v1", kept43); }
         W43("flags/F0001.md", "FLAG: F0001", "BY: eleventh/v1", "STATE: held", "ASSUMED: A maze has one floor.");
         var stands43 = Callers.Script;
         var asked43 = new List<string>();
@@ -3439,6 +3461,8 @@ static partial class SelfCheck
         DesignerAsked(tmp, espalier, Check);
         // 88 to 90 are in SelfCheck.Qr.cs.
         QrCodes(tmp, espalier, Check);
+        // 91 to 93 are in SelfCheck.Quality.cs.
+        ReadAndDocumented(tmp, espalier, Check);
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

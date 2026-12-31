@@ -152,6 +152,18 @@ static partial class Ask
             r.Told = Owner.TryAgain(a, By);
             return $"{back}?done=APP.told";
         }
+        if (one("do") == "nobuild")
+        {
+            r.Told = NewBuild.TakeBack(a, By);
+            return $"{back}?done=APP.told";
+        }
+        // A new build of the whole application. Where it is being built already, or is paused, asking is all there is to do.
+        bool whole = one("do") == "newbuild";
+        if (whole && Building(a, r).Do is var does && does != "start")
+        {
+            r.Told = NewBuild.Ask(a, By) + (does == "resume" ? " It is made once building goes on and the work in hand is done." : " It is made once the work in hand is done.");
+            return $"{back}?done=APP.told";
+        }
         if (r.Persisting != null) throw new EspalierError("Building is just being started. It can be paused once it has begun.");
         if (one("do") == "pause")
         {
@@ -178,9 +190,11 @@ static partial class Ask
         }
         if (r.Every && r.Roles || !r.Roles && RunGoing(a)) throw new EspalierError("It is being built already.");
         // What it cannot read as a time is refused here, where the person sees it.
-        string until = one("until") == "time" ? one("time") is { Length: > 0 } t ? t : throw new EspalierError("Say at what time it is to pause.") : one("until");
+        string until = whole ? CanPersist ? "kept" : "" : one("until") == "time" ? one("time") is { Length: > 0 } t ? t : throw new EspalierError("Say at what time it is to pause.") : one("until");
         _ = new Persistent(a, until);
         if (!CanPersist && !r.Roles) throw new EspalierError("This page was opened to record only. Start it from a console: espalier run --persist");
+        // To go on until there is a build to try, where one has been kept already, is to ask for a new one.
+        if (whole || until == "kept" && NewBuild.Asked(a) == null && NewBuild.SomethingToMake(a)) NewBuild.Ask(a, By);
         if (one("who").Length > 0) Owner.WhoDecides(a, one("who"), By);
         // Whoever starts it wants all of it done, so what gave up before is tried again.
         Owner.TryAgain(a, By);
@@ -270,7 +284,7 @@ static partial class Ask
     static string StartPanel(App a, string token) =>
         $"<details class=\"begin\" id=\"begin\"><summary>Start building</summary>\n<form method=\"post\" action=\"/work\">{Hidden(token, ("do", "start"))}{ComesBack}\n{WhoChoices(a)}" +
         (!CanPersist ? "" : "<fieldset><legend>Go on</legend>\n<label><input type=\"radio\" name=\"until\" value=\"\" checked> <span>until I pause it</span></label>\n" +
-            "<label><input type=\"radio\" name=\"until\" value=\"kept\"> <span>until there is a build to try</span></label>\n" +
+            $"<label><input type=\"radio\" name=\"until\" value=\"kept\"> <span>until there is a {(Flow.Published(a) ? "new " : "")}build to try</span></label>\n" +
             "<label><input type=\"radio\" name=\"until\" value=\"time\"> <span>until <input type=\"time\" name=\"time\" aria-label=\"The time to pause at\"></span></label></fieldset>\n") +
         "<button>Start building</button></form></details>";
 

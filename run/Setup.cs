@@ -78,7 +78,7 @@ static class Setup
             {
                 "# Written by \"espalier init\". The record of each call is kept. Its scratch, the tools' own logs,",
                 "# and the two files that say where Espalier is on this machine are not.",
-                ".lock", ".running", ".stop", ".pause", "espalier.cmd", "espalier.sh", "calls/scratch/", "calls/ollama-serve.log",
+                ".lock", ".running", ".stop", ".pause", ".build", "espalier.cmd", "espalier.sh", "calls/scratch/", "calls/ollama-serve.log",
                 "calls/*/work/", "calls/*/log.jsonl", "calls/*/stdout.txt", "calls/*/stderr.txt", "calls/*/settings.json",
             });
         }

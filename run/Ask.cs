@@ -1196,7 +1196,7 @@ static partial class Ask
         dl { margin:0 0 .5rem; } dt { font-weight:600; font-size:.86rem; color:var(--soft); margin-top:.6rem; } dt:first-child { margin-top:0; } dd { margin:0; } dd.rule { font-weight:600; }
         ul { margin:.4rem 0; padding-left:1.2rem; } .replies { list-style:none; padding:0; } .replies li { margin:.45rem 0; } .replies .to { display:block; } .earlier li { margin:.4rem 0; }
         .to { color:var(--soft); font-size:.86rem; }
-        main details { margin:.7rem 0 0; } main summary { cursor:pointer; color:var(--accent); } details.again { border-top:1px solid var(--line); padding-top:.7rem; margin-top:1rem; }
+        main details { margin:.7rem 0 0; } main summary { cursor:pointer; color:var(--accent); } details.again { border-top:1px solid var(--line); padding-top:.7rem; margin-top:1rem; } #new-build { margin-bottom:1rem; }
         code { font:.9em ui-monospace, Consolas, monospace; } footer { margin-top:2.5rem; }
         @media (max-width: 1150px) { .two { grid-template-columns:minmax(0, 1fr); } }
         @media (max-width: 800px) { .shell { grid-template-columns:minmax(0, 1fr); } nav { order:2; border-right:0; border-top:1px solid var(--line); min-height:0; padding:1rem 1.25rem 3rem; } #points { position:static; max-height:none; } main { padding:1rem 1rem 2rem; } }

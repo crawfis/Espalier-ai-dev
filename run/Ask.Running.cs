@@ -68,7 +68,7 @@ static partial class Ask
                 string.Join("", gaveUp.Select(j => (J: j, Last: calls.LastOrDefault(c => c.Key == j.Key))).Select(x =>
                     $"<li>{(x.Last is { } l ? $"<a href=\"/calls/{E(l.Folder)}\">{E(x.J.Role)} on {E(x.J.Target)}</a>" : E($"{x.J.Role} on {x.J.Target}"))} <span class=\"hint\">({E(x.J.Model)})</span><br><span class=\"hint\">{E(Flow.WhyGaveUp(calls, x.J))}</span></li>")) + "</ul>\n");
         if (notes.Count > 0)
-            sb.Append("<h2>Why the rest waits</h2>\n<ul>" + string.Join("", notes.Select(n => $"<li>{Linked(a, E(n))}</li>")) + "</ul>\n");
+            sb.Append("<h2>Why the rest waits</h2>\n<ul>" + string.Join("", notes.Select(n => $"<li>{(n == Flow.PublishNote(a) ? NewBuildNote(a) : Linked(a, E(n)))}</li>")) + "</ul>\n");
 
         var done = calls.Where(c => c.Result != "running").Reverse().Take(40).ToList();
         if (done.Count > 0)

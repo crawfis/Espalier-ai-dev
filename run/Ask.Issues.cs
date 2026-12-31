@@ -19,7 +19,7 @@ static partial class Ask
     static string IssueStands(Issue i, List<(string Role, string Target)> running) => i.State switch
     {
         "found" => Flow.WorkedOn(i, running) ? "being weighed now" : "to be weighed",
-        "fix" when Flow.WaitsForPublish(i.App, i) => $"built, and looked at again when the application is published, {i.Weight}",
+        "fix" when Flow.WaitsForPublish(i.App, i) => $"built, and looked at again in the next build of the whole application, {i.Weight}",
         "fix" => $"{(Flow.WorkedOn(i, running) ? "being fixed now" : "to be fixed")}, {i.Weight}",
         "later" => $"kept for later{(i.Weight.Length > 0 ? ", " + i.Weight : "")}",
         "asked" => WaitsOnOwner(i) ? "waits on you" : "the stand-in is deciding it",
@@ -62,7 +62,7 @@ static partial class Ask
             "reported" when i.ByDesigner => $"A model in the designer seat ({E(i.Finder)}) saw it in the pictures of an assembled build. It waits for an owner to take it up or drop it. Nothing waits on it, and nothing is built from it until then.",
             "reported" => $"{E(i.Finder)} wrote it down, and is not an owner. It waits for an owner to take it up or drop it. Nothing waits on it, and no role is given it until then.",
             "found" => $"It is {(now ? "being" : "to be")} weighed: how much it matters, and where the change goes.",
-            "fix" when Flow.WaitsForPublish(a, i) => "What it names was built again. It is looked at once more when the application is published.",
+            "fix" when Flow.WaitsForPublish(a, i) => "What it names was built again. It is looked at once more in the next build of the whole application, which is made when you ask for one under <a href=\"/now#new-build\">Now</a>.",
             "fix" => now ? $"It is being fixed now, as {E(i.Weight)}." : $"It is to be fixed, as {E(i.Weight)}. No call is on it at the moment.",
             "later" => "It is kept for later, and nothing is built on it. " + (i.On.Count == 0 ? "It names no piece, so no run takes it up."
                 : i.Held ? $"It waits on {Linked(a, i.WaitsOn)}, a request to the platform, so no run takes it up until that is decided." : "When nothing more pressing is left, a run takes it up."),

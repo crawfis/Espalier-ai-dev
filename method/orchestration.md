@@ -105,7 +105,7 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | A kept build of the application with no `COMMIT` line, in a folder in git, and a `BUILD OUTPUT` line | no call | `code/.gitignore` is written where there is none: the folders `BUILD OUTPUT` names, `examine/` and `compare/`. The state, each `src` folder and `code/.gitignore` are committed, and the commit is written on the build's record |
 | A kept build of the application with no `DOCUMENTED` line on its record | documenter, on the documenter seat's first model or else the architect's | `README.md` and `ARCHITECTURE.md` at the top of the code folder, written from the code for a programmer who did not build it, and `DOCUMENTED` on the build's record, with what the role could not check. It changes no code and nothing waits for it |
 | A kept build with a `COMMIT` line and a `DOCUMENTED` line and no `DOCUMENTS COMMIT` line | no call | The two documents are committed by themselves, and that commit is written on the build's record |
-| Nothing ready and nothing running, in a full run | no call | The changes that waited on built pieces are taken, all together. Where there are none, every issue kept for later in the system that holds the most serious one is sent to be fixed, and with them those of the next systems, each whole, up to 10 issues in all, but for one that waits on an open request to the platform. Where there are none either, in a run with `--publish`, and something was chosen since the published build: that build is set aside, and the application is assembled again, in place |
+| Nothing ready and nothing running, in a full run | no call | The changes that waited on built pieces are taken, all together. Where there are none, every issue kept for later in the system that holds the most serious one is sent to be fixed, and with them those of the next systems, each whole, up to 10 issues in all, but for one that waits on an open request to the platform. Where there are none either, in a run with `--publish`, and something was chosen since the published build: that build is set aside, and the application is assembled again, in place. Where a person has asked for a new build, any run does this, and before the issues kept for later |
 | An open request that names a file the platform has changed since | follow-up, on the follow-up seat's first model or else the cataloger's | The items the platform now meets are taken off the request, which is closed when none is left |
 | An open point with a brief missing | question-writer, once per model in the seat | A brief and its KIND |
 | Every brief in | no call | The route: `settle` if the KINDs agree on defect or settled, or if only models hold the point's seat and it is not the designer's to answer. Otherwise `ask` |
@@ -244,7 +244,7 @@ Some things do wait, and none of them on an answer:
 | The same, once those parts are read | The platform's files named in each `binding.md` | A piece whose binding names a changed file is bound again by the binder, which is told which files; what was built from it is built again. Any other binding is marked good for the new commit |
 | A point raised on the outfit | `RAISED BY: outfitter` | The outfit is written again. If it no longer names something it named, everything built is built again |
 | Another version chosen | `CHOSEN` against `IN SRC` on each spec | Once no running call can reach the piece, its code is copied into its `src` folder, its references to numbered versions are pointed at `src` folders, the versions not chosen are set aside, and the folders its versions were built in are removed. The system that holds it is tried again. Each piece in another system whose `USES: piece` names it, or an assembly it is part of, has an issue `found`, unless the version's `CALLERS SEE` is `NOTHING`. Nothing is built again |
-| Something chosen since the published build | `MADE OF` on the application's chosen version | Nothing, until a run with `--publish`: then that version is set aside and the application is assembled again, in place |
+| Something chosen since the published build | `MADE OF` on the application's chosen version | Nothing, until a run with `--publish`, or until a person asks for a new build on the page: then that version is set aside and the application is assembled again, in place |
 | Code that a piece gathers, or that such code is built from | `MADE OF` on the gathering piece's chosen version | The board says how many pieces it is behind. Before the application is next assembled, the gathering piece is set aside, built again and its system tried |
 | A build of the application kept, in a folder in git | No `COMMIT` on its record | The state, each `src` folder and `code/.gitignore` are committed, and the commit is written on the record |
 | A spec, written again | Any different spec for the same piece | Mark it stale. The next build of the piece compares several versions |
@@ -333,6 +333,12 @@ who asked. Until then the run starts only the roles that deal with the owner's o
 It takes the file away when that time has come, when it ends, and when a new one begins.
 Taken away sooner, the run goes on.
 
+`.build` is there while a person has asked for a new build of the whole application.
+`SINCE: <build>` names the build that was the latest kept one then, and `BY:` who asked and
+when. While it is there every run assembles the application as a run with `--publish` does.
+It is taken away when a later build is kept, when nothing is left that a new build would
+change, and when the person takes the asking back.
+
 ### tries.md
 
 `COUNTED FROM: <time>`, `AFTER CALL: <number>` and `BECAUSE: <why>`. A call that came to
@@ -387,7 +393,7 @@ changing it, and add a new one there with its reason.
 | Specs, order of building, mending, versions, `src` | 7, 52-55, 66, 78, 79, 98-100, 103, 110, 120, 127-129, 131, 154, 157, 162, 192 |
 | Trying, issues and triage | 72, 90, 104-106, 108, 109, 114, 121, 155, 165, 189, 192, 193, 194, 197, 202 |
 | How fast, how big, how many | 115-118, 163, 166 |
-| Keeping, publishing, git | 107, 130, 156, 158, 175, 177, 181 |
+| Keeping, publishing, git | 107, 130, 156, 158, 175, 177, 181, 218 |
 | Runs that go on by themselves | 25, 44, 111, 146-150, 153, 176, 178, 179, 190 |
 | The documents themselves | 185, 186 |
 | The page and the board | 26, 33, 38, 39, 46, 48, 124, 125, 151, 152, 169-174, 180, 187, 189, 192, 195, 196, 216, 217 |

@@ -474,3 +474,10 @@ After the owner asked whether the page can show pictures, on 2026-12-31.
 96. `pictures/` may hold pictures a person put there. A line `![what it shows](<place>)`
     in a document names a picture by its place in the state folder, and the page draws
     it. Nothing else changed, and an application from before is read as it is.
+
+After the owner saw a build that was a week old and no word of why, on 2026-12-31.
+
+97. `.build` is in the state while a person has asked for a new build of the whole
+    application. It names the latest kept build of that moment, and who asked. A new
+    application leaves it out of git. One from before does not, which does no harm: it
+    is gone again once the new build is kept. Nothing else changed.

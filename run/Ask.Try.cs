@@ -24,6 +24,8 @@ static partial class Ask
         var (_, record) = builds.First(b => b.Name == name);
         string Stands(List<string> l) => T.Get(l, Flow.Accepted) != null ? "accepted" : T.Get(l, Flow.Kept) != null ? "kept: it was examined and nothing was left to fix" : "assembled, and not kept yet: something may still be wrong with it";
         sb.Append($"<p class=\"stage\"><b>{E(a.Name)} {E(name)}</b> · {Stands(record)} · built {E(When(new DateTimeOffset(a.FindNode("tree")!.BuiltAt(name)).ToLocalTime().ToString("o")))}</p>\n");
+        // What the pieces have that this build does not, and the way to a new one.
+        if (name == kept) sb.Append(NewBuildPart(a, r, token, "/try"));
         if (builds.Count > 1)
             sb.Append("<p class=\"hint\">Other builds: " + string.Join(" · ", builds.Where(b => b.Name != name).Take(8).Select(b => $"<a href=\"/try?build={E(b.Name)}\">{E(b.Name)}</a>{(b.Name == kept ? " (the latest kept)" : "")}")) + "</p>\n");
 

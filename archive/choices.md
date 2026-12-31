@@ -1221,3 +1221,25 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      the page's colors, light or dark. The older drawing stays on its own page, with
      the new one above it. Seen on a copy of the second application's file, not yet by
      the owner.
+
+218. A person asks for a new build of the whole application on the page. Since rule 130
+     a run leaves the application as it was assembled once a build is kept, and only a
+     run with `--publish`, from a console, assembles it again. The page is where
+     everything is done, and it had no way to ask for that. On the second application
+     the owner chose a design and some 80 calls built pieces again in a morning, and the
+     page still showed a build a week old with no word of why: they saw none of the new
+     design, and could not tell whether anything was being done. So beside the build,
+     on Now and on Try it, the page says which pieces have been built again since and
+     that the build does not hold them, and offers **Make a new build**. Asking is kept
+     in the state as `.build`, so that whatever builds then does it: the page's own
+     run, a run in a window of its own, or one from a console. It is done before the
+     issues kept for later and not after them as `--publish` does, since a person who
+     asks is waiting for it. Where nothing is building, building starts for it and ends
+     when the build is kept, so one press is enough. The asking ends by itself when a
+     later build is kept, and can be taken back. To go on "until there is a build to
+     try", where one is kept already, asks for a new one as well: before, such a run
+     never ended. On the page the word "published" is gone, since nothing there was
+     called that: it says "the next build of the whole application". The board and the
+     console keep the word, which is the name of the option. Rule 130 stands: no run
+     assembles the application again unasked, since trying it whole is the longest call
+     there is. Tenet 3.

@@ -2933,6 +2933,9 @@ static partial class SelfCheck
             "the build to try is accepted from the page, with what the owner says of it kept on it");
         string door39 = Get39("/R0001").Content;
         var told39 = Post39("/told", ("id", "R0001"), ("more", "Turn it on its left side."));
+        var once39 = T.Read(D39().Rel("requests/R0001.md"));
+        T.Set(once39, Repository.RequestOn, "https://host.example/lib/pull/1");
+        T.Write(D39().Rel("requests/R0001.md"), once39);
         var mend39 = Post39("/single", ("role", "repair"), ("target", "R0001"), ("model", "s-opus"), ("variant", ""));
         Task[] singles39;
         lock (runs39.Singles) singles39 = runs39.Singles.ToArray();
@@ -2941,9 +2944,9 @@ static partial class SelfCheck
         Post39("/request", ("id", "R0001"), ("decided", "merged"));
         var no39 = Post39("/request", ("id", "R0002"), ("decided", "declined"));
         Check(door39.Contains("Start the change") && door39.Contains("href=\"/pieces/doors\"") && told39.Location == "/R0001?done=R0001.told" && Get("requests/R0001.md", Owner.MaintainerSaid).StartsWith("Turn it on its left side. (")
-              && mend39.Location == "/running?done=APP.started" && sent39 == "sent" && made39.Contains("branch fix/r0001") && !made39.Contains("Start the change")
+              && mend39.Location == "/running?done=APP.started" && sent39 == "sent" && Repository.ReviewOf(once39) != null && Repository.ReviewOf(T.Read(D39().Rel("requests/R0001.md"))) == null && made39.Contains("branch fix/r0001") && !made39.Contains("Start the change")
               && Get("requests/R0001.md", "STATE") == "merged" && Get("requests/R0002.md", "STATE") == "declined" && Get39(no39.Location ?? "/").Content.Contains("It was declined."),
-            "a request on hold is started from the page by hand, with what the maintainer says about it in hand, and is recorded there as merged or declined");
+            "a request on hold is started from the page by hand, with what the maintainer says about it in hand, and is recorded there as merged or declined; a change made again is not taken to be in the pull request of the one before");
 
         // About a piece.
         var choose39 = Post39("/choose", ("piece", "tree/walls"), ("version", "walls/v1"));
@@ -3472,6 +3475,8 @@ static partial class SelfCheck
         OnAKit(tmp, espalier, Check);
         // 105 to 112 are in SelfCheck.Repository.cs.
         KeptInGit(tmp, espalier, Check);
+        // 116 to 118 are in SelfCheck.Repository.Platform.cs.
+        ChangePutUp(tmp, espalier, Check);
         // 113 to 115 are in SelfCheck.Door.cs.
         await SecondAddress(tmp, espalier, Check);
 

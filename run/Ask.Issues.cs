@@ -120,6 +120,9 @@ static partial class Ask
     /// <summary>Whether a repair on this request is for the maintainer to start: it is open, and roles.md has repair on hold.</summary>
     static bool ForMaintainer(App a, Requests.Request q) => q.State == "open" && a.Hold("repair");
 
+    /// <summary>Where a change that was made for a request stands, in a few words.</summary>
+    static string ChangeWaits(Requests.Request q) => Repository.ReviewOf(q.L) != null ? "a change waits in a pull request" : "a change waits to be merged or declined";
+
     static string RequestBody(App a, string id, string token)
     {
         var q = Requests.All(a).First(x => x.Id == id);
@@ -127,10 +130,12 @@ static partial class Ask
         var onIt = Requests.IssuesOn(a, id);
         var now = a.Calls().LastOrDefault(c => c.Role == "repair" && c.Target == id && c.Result == "running");
         var model = a.SeatModels("repair").FirstOrDefault();
+        string? review = Repository.ReviewOf(q.L);
         var sb = new StringBuilder("<p class=\"stage\">A request to the platform. " + q.State switch
         {
             "open" when now != null => $"The change is being made now, on {E(now.Model)}, for {Since(now.Started)}. <a href=\"/calls/{E(now.Folder)}\">The call</a>",
             "open" => a.Hold("repair") ? "It is open. No change is started for it until the platform's maintainer says so." : "It is open. The next run starts the change.",
+            "sent" when review != null => "A change was made for it, and is in a pull request. It waits for the platform's maintainer to merge or decline it there.",
             "sent" => "A change was made for it, and waits for the platform's maintainer to merge or decline it.",
             "merged" => "It was merged.",
             "declined" => "It was declined.",
@@ -138,6 +143,7 @@ static partial class Ask
         } + "</p>\n<section class=\"focus\">\n");
         sb.Append(Record(new (string, string?)[]
         {
+            ("Its pull request", review == null ? null : $"<a href=\"{E(review)}\" target=\"_blank\" rel=\"noopener\">{E(review)}</a>"),
             ("The change that was made", Inline(a, q.Get("CHANGE"))),
             ("Waiting on it", q.Open ? string.Join(", ", waits.Select(p => LinkedName(a, p))) : null),
             ("Issues waiting on it", string.Join("<br>", onIt.Select(i => $"{Linked(a, i.Id)} {E(i.About)}"))),
@@ -149,6 +155,15 @@ static partial class Ask
             if (now == null && model != null && ForMaintainer(a, q))
                 sb.Append($"<form method=\"post\" action=\"/single\">{Hidden(token, ("role", "repair"), ("target", id), ("model", model.Name), ("variant", ""))}<button>Start the change</button>" +
                           $"<p class=\"hint\">One call, on {E(model.Name)}. It makes the change on a branch in the platform, by the platform's own rules, and never merges it.</p></form>\n");
+            // Repair stops at a branch where the platform's rules do not let it send anything. The person who presses this does.
+            if (q.State == "sent" && now == null && review == null && Repository.ChangeOf(a, q.L) is { } change)
+            {
+                var (title, text) = Repository.Describe(a, change);
+                sb.Append($"<form method=\"post\" action=\"/offer\">{Hidden(token, ("id", id))}<button>Open a pull request</button>\n" +
+                          $"<p class=\"hint\">It sends the branch <code>{E(change.Branch)}</code> to {E(change.Origin)} and opens a pull request for it with <code>gh</code>, as whoever is signed in to it at this computer. It merges nothing.</p>\n" +
+                          $"<details><summary>What it will say</summary>\n<p><label>Title<br><input type=\"text\" class=\"wide\" name=\"title\" value=\"{E(title)}\"></label></p>\n" +
+                          $"<textarea name=\"text\" rows=\"12\" aria-label=\"What the pull request says\">\n{E(text)}</textarea>\n<p class=\"hint\">It is what the commits on the branch say. Change it here if you like.</p></details></form>\n");
+            }
             sb.Append($"<form method=\"post\" action=\"/request\">{Hidden(token, ("id", id))}\n<button name=\"decided\" value=\"merged\" class=\"quiet\">It is merged</button> <button name=\"decided\" value=\"declined\" class=\"quiet\">Decline it</button>\n" +
                       $"<p class=\"hint\">This records what was decided. It merges nothing itself.{(waits.Count > 0 || onIt.Count > 0 ? " What waits on it goes on either way." : "")}</p></form>\n");
             sb.Append($"<details class=\"again\"><summary>Say how it is to be met</summary>\n<form method=\"post\" action=\"/told\">{Hidden(token, ("id", id))}\n" +

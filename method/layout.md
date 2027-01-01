@@ -739,6 +739,8 @@ STATE: open | sent | merged | declined
 RAISED BY: <role> on <its target>
 PLATFORM AT: <the commit the platform was at when its files and lines were read>
 MAINTAINER SAID: <their words> (<who>, <date>)      one line each time; repair is given them
+CHANGE: <branch or review link>                     from repair, once the change is made
+PULL REQUEST: <address>                             kept by Espalier: the pull request its change was put up in
 PLATFORM CHANGED: <files it names that changed>     kept by Espalier, while the request waits to be looked at again
 CHECKED AT: <the commit it was last looked at, or left standing at>     kept by Espalier
 MET IN PART: <count> of <count> at <commit>         kept by Espalier: items the platform now meets were taken off it

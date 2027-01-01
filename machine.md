@@ -70,8 +70,9 @@ NOTIFY: pwsh -NoProfile -File C:/Tools/espalier-notify.ps1
   the commits, the tags and the branch, and sends them to where the repository came
   from.
 - **GH** is the tool of the host an application's repository is kept on. Only GitHub's,
-  `gh`, is known. With it a kept build is offered as a pull request, and a repository
-  is made for an application that has none. Sign in once with `gh auth login`.
+  `gh`, is known. With it a kept build is offered as a pull request, a repository is
+  made for an application that has none, and a change to the platform is put up for
+  review when you ask. Sign in once with `gh auth login`.
   Espalier holds no password of yours. Without the tool, what is committed is still
   sent, and no pull request is made.
 - **NOTIFY** is a command line that a persistent run starts when something begins to wait

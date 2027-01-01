@@ -2701,6 +2701,8 @@ static class Roles
                 if (Val("CHANGE") == null) return "unusable: no CHANGE line";
                 var l = T.Read(file);
                 T.Set(l, "CHANGE", One("CHANGE"));
+                // One made again is put up again: the pull request on the record was opened for the change before it.
+                T.Remove(l, Repository.RequestOn);
                 if (!None(One("SOURCE WRONG"))) T.Set(l, "SOURCE WRONG", One("SOURCE WRONG"));
                 T.Set(l, "STATE", "sent");
                 T.Write(file, l);

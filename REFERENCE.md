@@ -754,7 +754,13 @@ Three kinds of thing can come back to you while pieces are built:
 - To choose a version yourself, where the comparer chose another or chose none:
   `.espalier\espalier choose grid/cells v2`. What was built on the other is built again.
 - **A request to change the platform.** It is for whoever maintains the platform, and
-  nothing is changed until they start it: `.espalier\espalier call repair R0001`. When
+  nothing is changed until they start it: `.espalier\espalier call repair R0001`. Repair
+  commits on a branch in the platform and merges nothing. Where the platform's rules do
+  not let it send that branch without being asked, the request's page has **Open a pull
+  request**. It sends the branch and opens a pull request through `gh`, as whoever is
+  signed in to it on this computer, and the request then links to it. What it says is
+  what the commits say, and you can change that first, under **What it will say**. From
+  the console: `.espalier\espalier request R0001 pull-request`. When
   the change is merged or turned down: `.espalier\espalier request R0001 merged` or
   `declined`. Where a request can be met in more than one way, the maintainer says which
   before starting it: `.espalier\espalier request R0001 say "<their words>"`. Repair is

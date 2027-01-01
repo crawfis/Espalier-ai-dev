@@ -529,6 +529,10 @@ static partial class Ask
                 case "/request":
                     r.Told = Owner.Decide(a, false, id, One("decided"), By);
                     return ("303 See Other", "text/plain", "Recorded.", $"/{id}?done={id}.told");
+                case "/offer":
+                    // The change repair made in the platform is put up for review. Nothing is merged.
+                    r.Told = Repository.PutUp(a, id, One("title"), One("text"), By);
+                    return ("303 See Other", "text/plain", "Done.", $"/{id}?done={id}.told");
                 case "/told":
                     r.Told = Owner.Told(a, id, One("more"), By);
                     return ("303 See Other", "text/plain", "Recorded.", $"/{id}?done={id}.told");
@@ -762,7 +766,7 @@ static partial class Ask
         }
         var items = Items(points, held, issues, calls);
         items.AddRange(requests.Select(q => new Item(q.Id, q.Get("WHAT"), "request",
-            (q.State == "sent" ? "a change waits to be merged or declined" : ForMaintainer(a, q) ? "for the maintainer to start" : "open") + (q.Waited ? ", and a piece waits on it" : ""), "platform-maintainer")));
+            (q.State == "sent" ? ChangeWaits(q) : ForMaintainer(a, q) ? "for the maintainer to start" : "open") + (q.Waited ? ", and a piece waits on it" : ""), "platform-maintainer")));
         var running = calls.Where(c => c.Result == "running").ToList();
         // While the questions are being rethought, the ones that wait are on hold.
         var hold = Holding(a);
@@ -1213,8 +1217,8 @@ static partial class Ask
         .whole form { max-width:52rem; padding:.3rem 0 .6rem; }
         label.choice:hover { border-color:var(--accent); } .choice input { margin-top:.3rem; width:1.05rem; height:1.05rem; flex:none; } .choice b { margin-right:.25rem; } .choice.shown { cursor:default; }
         .meanwhile { font-size:.94rem; color:var(--soft); margin:.6rem 0; }
-        textarea { width:100%; margin:.3rem 0; padding:.55rem .65rem; font:inherit; color:inherit; background:var(--page); border:1px solid var(--line); border-radius:8px; resize:vertical; }
-        textarea:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+        textarea, input.wide { width:100%; margin:.3rem 0; padding:.55rem .65rem; font:inherit; color:inherit; background:var(--page); border:1px solid var(--line); border-radius:8px; resize:vertical; }
+        textarea:focus, input.wide:focus { outline:2px solid var(--accent); outline-offset:-1px; }
         button { font:inherit; font-weight:600; color:#fff; background:var(--accent); border:0; border-radius:8px; padding:.5rem .9rem; cursor:pointer; margin-top:.3rem; }
         @media (prefers-color-scheme: dark) { button { color:#10141c; } }
         button.quiet { background:transparent; color:var(--accent); border:1px solid var(--line); } form + form { margin-top:.4rem; }

@@ -511,6 +511,7 @@ static class Board
                 if (r.Waited && r.Open) L($"    - Waiting on it: {r.Get("WAITING")}");
                 if (r.Open && Requests.IssuesOn(a, r.Id) is { Count: > 0 } onIt) L($"    - Issues waiting on it: {string.Join("; ", onIt.Select(i => $"{i.Id} ({i.Weight}): {i.About}"))}");
                 if (r.Get("CHANGE") is { Length: > 0 } c) L($"    - Change: {c}");
+                if (r.Get(Repository.RequestOn) is { Length: > 0 } pull) L($"    - Pull request: {pull}");
             }
         }
 

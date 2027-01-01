@@ -60,7 +60,7 @@ static partial class SelfCheck
         var site = new Site(espalier) { App = D() };
         bool computerOnly = never.All(at => As(tester, "POST", at, Sent(("token", "tt"))).Status == "403 Forbidden") && As(tester, "GET", "/people").Status == "403 Forbidden"
                             && new[] { "/computer", "/applications", "/setup" }.All(at => Ask.Respond(site, "GET", at, "", "tt", runs, tester).Status == "403 Forbidden")
-                            && new[] { "/say", "/oversee", "/accept", "/choose", "/again", "/flag", "/issue", "/work", "/single", "/build", "/verdict", "/rubric", "/request", "/told" }
+                            && new[] { "/say", "/oversee", "/accept", "/choose", "/again", "/flag", "/issue", "/work", "/single", "/build", "/verdict", "/rubric", "/request", "/told", "/offer" }
                                 .All(at => As(maria, "POST", at, Sent(("token", "tm"))).Status == "403 Forbidden" && As(ben, "POST", at, Sent(("token", "tb"))).Status == "403 Forbidden");
         Check(shown && counted && answered && said && computerOnly,
             "someone elsewhere answers the questions of the seat they hold, under their own name, and is told of those alone; what is another's is shown greyed and is not taken from them; anyone let in reports an issue, " +

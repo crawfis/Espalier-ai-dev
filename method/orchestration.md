@@ -135,6 +135,7 @@ Read from the state alone, every time. Nothing is remembered between runs.
 | Rules in force that no collision check has read, when there are two or more and no answer is still being read back | collision, by the seat's models one after another | A point for each collision, with its case, its choices and the one its finder takes. One of shape is asked. A detail is decided at that choice. The answers it arises between stay in force |
 | The owner asked for the questions to be looked over, and no answer is being read back, no collision check is still to run and the frame is not waiting to be written again | overseer, on the overseer seat's first model or else the framer's | Each open question dropped as the same as another, decided at what an answer already settles, decided as a detail, dropped as no longer arising, or kept; a wider question in place of several; and a point that reads back to the owner what was done |
 | An open request | repair, unless `hold: repair` | The request is `sent` |
+| A request that is `sent`, when a person asks for a pull request | no call | The branch its CHANGE line names is sent to where the platform's repository came from, and a pull request is opened for it, or the one that is open is found. `PULL REQUEST` is on the request. Nothing is merged |
 
 Models come from the seats in `roles.md`. Versions of one spec go to the builder seat's
 models in turn. A leaf with a short plan goes to the `builder small` seat first. A
@@ -401,7 +402,7 @@ changing it, and add a new one there with its reason.
 | What a role call is, what it may write, tries, broken calls | 1, 6, 9-12, 22, 45, 50, 56, 67-70, 81, 97, 112, 159, 167 |
 | What a call leaves behind, and what is removed | 199-202 |
 | Tools, models, limits, effort, local models | 68, 71, 80, 85, 86, 88, 101, 122, 123, 164, 184, 188, 191 |
-| The platform, its pack and requests to it | 8, 13-19, 49, 51, 61, 63-65, 77, 126, 161, 168, 182, 183 |
+| The platform, its pack and requests to it | 8, 13-19, 49, 51, 61, 63-65, 77, 126, 161, 168, 182, 183, 234 |
 | The frame, what is asked, changing course | 20, 21, 28, 29, 32, 40-43, 47, 93, 95, 138 |
 | Answers, pushback, collisions, the look-over | 2-5, 23, 24, 27, 30, 31, 34-39, 96, 113 |
 | The stand-in, and what still reaches the owner | 132-137, 139-145, 160, 193 |

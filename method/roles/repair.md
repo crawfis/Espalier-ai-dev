@@ -38,8 +38,9 @@ Making one requested change in the platform, at its source.
      copy to compare.
 7. Open the change for review. The maintainer merges it. You never do. Where the
    platform's rules do not let you push or open a review without being asked, commit on
-   your branch and stop there, and say on the CHANGE line where the commit is and what
-   the maintainer has to do to put it up for review.
+   your branch and stop there, and name the branch and the commit on the CHANGE line. The
+   maintainer puts it up for review from there, and the review then says what your commit
+   message says. Write that message for whoever reviews the change.
 
 ## Writes
 Nothing in the state folder. The change goes on a branch in the platform.

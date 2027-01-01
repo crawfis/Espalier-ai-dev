@@ -88,7 +88,7 @@ static class Setup
             {
                 "# Written by \"espalier init\". The record of each call is kept. Its scratch, the tools' own logs,",
                 "# and the two files that say where Espalier is on this machine are not.",
-                ".lock", ".running", ".stop", ".pause", ".build", "espalier.cmd", "espalier.sh", "calls/scratch/", "calls/ollama-serve.log",
+                ".lock", ".running", ".stop", ".pause", ".build", "espalier.cmd", "espalier.sh", Repository.SentFile, "calls/scratch/", "calls/ollama-serve.log",
                 "calls/*/work/", "calls/*/log.jsonl", "calls/*/stdout.txt", "calls/*/stderr.txt", "calls/*/settings.json",
             });
         }
@@ -248,6 +248,8 @@ static class Setup
     public static string KeepInGit(App a)
     {
         if (Flow.InGit(a.Home)) return "Its history is kept in the git repository its folder is in.";
-        return a.GitIn(a.Home, "init", "-q") != null ? "Its history is kept in git: a repository was started in its folder." : "Git was not found, or would not start a repository there, so no history is kept.";
+        if (a.GitIn(a.Home, "init", "-q") == null) return "Git was not found, or would not start a repository there, so no history is kept.";
+        Repository.Start(a);
+        return "Its history is kept in git: a repository was started in its folder.";
     }
 }

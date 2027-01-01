@@ -263,6 +263,7 @@ static partial class Ask
             "/design" or "/design-choose" => "/designer",
             "/verdict" => "/looks/" + (Sent("piece") is { Length: > 5 } looked && looked.StartsWith("tree/") ? looked[5..] : "tree"),
             "/accept" when Sent("back") != "try" => "/now",
+            "/repository" => "/now",
             "/accept" or "/build" or "/tried" or "/commands" => "/try",
             "/choose" or "/again" or "/report" => "/pieces/" + (Sent("piece") is { Length: > 0 } piece ? piece : "tree"),
             _ => ItemPath.IsMatch("/" + Sent("id")) ? "/" + Sent("id").ToUpperInvariant() : "/decisions",
@@ -380,6 +381,15 @@ static partial class Ask
                     return ("303 See Other", "text/plain", "Recorded.", ActOnPiece(a, path, One, r));
                 }
                 catch (EspalierError e) { return ("200 OK", "text/html", PiecesView(a, token, r, One("piece") is { Length: > 0 } piece ? piece : "tree", problem: e.Message, typed: One("words")), null); }
+            // A repository on the host, for an application that is on this computer only.
+            if (path == "/repository")
+                try
+                {
+                    if (One("token") != token) throw new EspalierError("That page was out of date, so nothing was done. This one is current.");
+                    r.Told = Repository.Make(a, By ?? Environment.UserName);
+                    return ("303 See Other", "text/plain", "Done.", "/now?done=APP.told");
+                }
+                catch (EspalierError e) { return ("200 OK", "text/html", NowView(a, token, r, problem: e.Message), null); }
             // The build to try, accepted with what the person says of it.
             if (path == "/accept")
                 try

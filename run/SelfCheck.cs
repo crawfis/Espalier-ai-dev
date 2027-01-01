@@ -3468,6 +3468,8 @@ static partial class SelfCheck
         NewBuildAsked(tmp, espalier, Check);
         // 100 to 104 are in SelfCheck.Kits.cs.
         OnAKit(tmp, espalier, Check);
+        // 105 to 112 are in SelfCheck.Repository.cs.
+        KeptInGit(tmp, espalier, Check);
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

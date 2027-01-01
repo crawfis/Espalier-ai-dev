@@ -1155,6 +1155,7 @@ static class Flow
             owner.WriteVersion(v, record);
             T.Remove(n.L, Node.CompareAgain);
             n.Set(Node.InSrc, chosen);
+            Repository.Chosen(a);
             if (before == null || before == chosen || n.Key == "tree") continue;
 
             string? system = SystemOf(n.Key);
@@ -1259,34 +1260,7 @@ static class Flow
     /// A build of the whole application that was kept or accepted is committed, where the application's folder is in
     /// git: its state, and the src folder of each piece without what a build writes. Its record names the commit.
     /// </summary>
-    public static void TidyCommit(App a)
-    {
-        if (LatestKept(a) is not { } kept || a.FindNode("tree") is not { } root || a.Code.Length == 0 || a.BuildOutput() is not { } leave) return;
-        string name = kept.Version.Split('/')[^1];
-        var record = T.Read(root.VersionFile(name));
-        if (T.Get(record, Node.Commit) != null || !InGit(a.Home) || a.GitIn(a.Home, "rev-parse", "--show-toplevel")?.Trim() is not { Length: > 0 } top) return;
-        string ignore = Path.Combine(a.Code, ".gitignore");
-        if (!File.Exists(ignore))
-            T.Write(ignore, new[] { "# Written by Espalier: what a build writes, as the pack's BUILD OUTPUT line names it, and what the examiner and the comparer write to try the code." }
-                .Concat(leave.Select(x => x + "/")).Concat(new[] { "examine/", "compare/" }));
-        var paths = new List<string> { a.Rel(""), ignore };
-        paths.AddRange(a.Nodes().Where(x => !x.IsAlt && Directory.Exists(x.SrcDir)).Select(x => x.SrcDir));
-        string? Git(params string[] args) => App.Git(a.Machine, top, TimeSpan.FromMinutes(30), args);
-        // The first commit holds the record of every call so far, which can be thousands of files. git writes each new file
-        // by itself, and that took a tenth of a second each on the machine it was tried on. Taken in as they are, they are
-        // written as one pack, in a second or two. Files git has already are left to the usual way, line endings and all.
-        if ((Git("ls-files", "-o", "--exclude-standard", "--", a.Rel("")) ?? "").Split('\n').Length > 200)
-            Git("-c", "core.bigFileThreshold=1", "-c", "core.autocrlf=false", "add", "--", a.Rel(""));
-        if (Git(new[] { "add", "-A", "--" }.Concat(paths).ToArray()) == null || Git("add", "-u", "--", a.Code) == null) return;
-        // Where nothing changed since the last commit, the build is in that one. Only what is Espalier's goes in: in a
-        // project the person had already, they may have staged work of their own.
-        if (a.GitIn(top, "diff", "--cached", "--quiet", "--", a.Rel(""), a.Code) == null && Git("commit", "-q", "-m", $"{kept.Version}: {T.OneLine(kept.Why)}", "--", a.Rel(""), a.Code) == null) return;
-        if (a.GitIn(top, "rev-parse", "HEAD")?.Trim() is not { Length: > 0 } sha) return;
-        record = T.Read(root.VersionFile(name));
-        T.Set(record, Node.Commit, sha);
-        root.WriteVersion(name, record);
-        a.Ledger("espalier", "-", kept.Version, "", 0, $"committed: {sha[..Math.Min(12, sha.Length)]}");
-    }
+    public static void TidyCommit(App a) => Repository.KeptBuild(a);
 
     /// <summary>
     /// The pieces whose code the given calls may build: each target, the pieces it uses, its parts, and so on down.
@@ -1662,6 +1636,8 @@ static class Flow
         TidyCommit(a);
         Documents.TidyCommit(a);
         TidySrc(a);
+        // Each piece that was put in its src folder is a commit of its own.
+        Repository.Pieces(a);
     }
 
     /// <summary>Whether the description has words in it. Lines that start with &gt; or # say what to write, and do not count.</summary>

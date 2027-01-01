@@ -93,6 +93,8 @@ static partial class Ask
                 $"<li><a href=\"/{q.Id}\"><span class=\"id\">{q.Id}</span>{E(Short(q.Get("WHAT")))}</a><br><span class=\"hint\">{(q.State == "sent" ? "a change waits to be merged or declined" : ForMaintainer(a, q) ? "for the platform's maintainer to start" : "open")}{(q.Waited ? ", and a piece waits on it" : "")}</span></li>")) +
                 $"</ul>\n<p><a href=\"/files/requests\">{(requests.Count == 1 ? "It is" : $"All {requests.Count} are")} in full in one file</a></p>\n</section>\n");
 
+        sb.Append(RepositoryCard(a, token));
+
         var events = Ledger(a).TakeLast(10).Reverse().ToList();
         if (events.Count > 0)
             sb.Append($"<section class=\"card wide\"><h2>The last things that happened</h2>\n<ul>{string.Join("", events.Select(e => EventHtml(a, e)))}</ul>\n<p><a href=\"/history\">All of it</a></p>\n</section>\n");

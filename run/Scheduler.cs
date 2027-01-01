@@ -370,6 +370,8 @@ static class Scheduler
                     interrupts = a.Points().Where(p => p.Interrupt && p.State == "open" && !p.Decided).ToList();
                 }
                 if (keep != null) { keep.Trouble(""); keep.Look(onPeople!); }
+                // What was committed is sent to where the repository came from. The run does not wait for it.
+                if (!dry) Repository.Send(a);
                 // A build that was just kept is said aloud: it is something to try, and the run goes on.
                 if (keptNow is { } latest && latest.Version != kept)
                 {
@@ -543,6 +545,8 @@ static class Scheduler
         finally
         {
             keep?.Ended();
+            // What the last pass committed is sent before the run is over.
+            if (!dry) { Repository.Send(a); Repository.Settle(a); }
             Console.CancelKeyPress -= onCancel;
             if (ollama is { HasExited: false }) { try { ollama.Kill(true); } catch (InvalidOperationException) { } }
         }

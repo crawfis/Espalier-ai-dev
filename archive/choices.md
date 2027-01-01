@@ -1495,3 +1495,23 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      owner was not asked about either. The self-check covers all of it over connections
      on its own computer. The page was then opened once for a made-up application and
      asked a Tailscale address that led to another page, on 2027-01-01.
+234. A change that repair made in the platform is put up for review from the request's
+     page, by a button, or with `espalier request R0001 pull-request`. Repair stops at a
+     commit on a branch where the platform's rules do not let it send anything without
+     being asked. On 2027-01-01 three requests of one application stood like that, each
+     with the commands for a person to type on its CHANGE line, and the owner asked for a
+     button. Pressing it is the asking that those rules want, so nothing of it is done by
+     itself, whatever `ask` says. It sends that one branch, unforced, opens a pull request
+     into the branch the host has as its default, and writes the address on the request.
+     One that is open for the branch already is written there, and no second one is opened.
+     The host's tool is asked first, so nothing is sent where it is missing or signed out.
+     The CHANGE line is a model's own words, and the three had three forms. So no form is
+     asked of it: a word of it is the branch where the platform has a branch of that name
+     that is not the default one. That also serves the requests made before this. The pull
+     request says what the commits on the branch say, and not what the request says: the
+     request is written for the application, and a platform may have a rule that it names
+     nothing built on it. A person can change the words before they are sent. Someone who
+     came in from elsewhere may press it only as an owner, as with starting a repair, since
+     it is done in the name of whoever is signed in on this computer. Whether the pull
+     request was merged is not asked of the host: that is still recorded by hand. The
+     self-check covers it with a host that is a folder and a host's tool that is scripted.

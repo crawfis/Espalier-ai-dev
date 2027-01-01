@@ -90,7 +90,7 @@ static partial class Ask
                       "</ul>\n<p class=\"hint\">All of them are in the list under <a href=\"/decisions\">Decisions</a>.</p>\n</section>\n");
         if (requests.Count > 0)
             sb.Append("<section class=\"card\"><h2>Requests to the platform</h2>\n<ul>" + string.Join("", requests.OrderBy(q => !q.Waited).ThenBy(q => q.State != "sent").Take(5).Select(q =>
-                $"<li><a href=\"/{q.Id}\"><span class=\"id\">{q.Id}</span>{E(Short(q.Get("WHAT")))}</a><br><span class=\"hint\">{(q.State == "sent" ? "a change waits to be merged or declined" : ForMaintainer(a, q) ? "for the platform's maintainer to start" : "open")}{(q.Waited ? ", and a piece waits on it" : "")}</span></li>")) +
+                $"<li><a href=\"/{q.Id}\"><span class=\"id\">{q.Id}</span>{E(Short(q.Get("WHAT")))}</a><br><span class=\"hint\">{(q.State == "sent" ? ChangeWaits(q) : ForMaintainer(a, q) ? "for the platform's maintainer to start" : "open")}{(q.Waited ? ", and a piece waits on it" : "")}</span></li>")) +
                 $"</ul>\n<p><a href=\"/files/requests\">{(requests.Count == 1 ? "It is" : $"All {requests.Count} are")} in full in one file</a></p>\n</section>\n");
 
         sb.Append(RepositoryCard(a, token));

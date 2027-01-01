@@ -76,6 +76,9 @@ static partial class Ask
                 return owner && IsId('F', id);
             case "/issue":
                 return owner && IsId('I', id);
+            // It sends to the platform's host as whoever is signed in to it at this computer.
+            case "/offer":
+                return owner && IsId('R', id);
             case "/design":
                 return owner || Holds(a, v, Design.Seat);
             // Choosing between designs is done in the owner's place, as a verdict is.

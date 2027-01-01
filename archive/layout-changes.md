@@ -513,3 +513,10 @@ missing, on 2027-01-01.
      The application's folder may have a `README.md` that Espalier writes. An
      application without any of these is read as before: its pieces are committed at
      the next pass, in one commit, where their code differs from the last commit.
+
+After the owner asked for a button to put a change to the platform up for review, on
+2027-01-01.
+
+102. A request may have `PULL REQUEST`, which Espalier writes once its change is in one.
+     It is taken off when repair makes the change again. A request without it is read as
+     before.

@@ -10,7 +10,7 @@ namespace Espalier;
 /// </summary>
 static partial class Repository
 {
-    /// <summary>The line of a kept build's record that names the pull request it was offered in.</summary>
+    /// <summary>The line of a kept build's record that names the pull request it was offered in, and of a request to the platform whose change is in one.</summary>
     public const string RequestOn = "PULL REQUEST";
 
     /// <summary>Asks the host's tool, in the repository's top folder. Null where the tool is not on this computer. The self-check puts a scripted one here.</summary>
@@ -18,12 +18,13 @@ static partial class Repository
         Callers.Exe(a.Machine, "GH", "gh") is var exe && File.Exists(exe) ? Run(exe, top, TimeSpan.FromMinutes(2), args) ?? (-1, "", "it did not answer in time") : null;
 
     /// <summary>The branch a pull request is to be merged into: the default one of the repository it came from.</summary>
-    static string? Base(App a, string top)
+    /// <param name="askHost">Whether the host is asked where git here does not know. It may take its time, so a page being drawn does not.</param>
+    static string? Base(App a, string top, bool askHost = true)
     {
         if (a.GitIn(top, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")?.Trim() is { Length: > 7 } head && head.StartsWith("origin/", StringComparison.Ordinal)) return head[7..];
         foreach (string b in new[] { "main", "master" })
             if (a.GitIn(top, "rev-parse", "--verify", "--quiet", $"refs/remotes/origin/{b}") != null) return b;
-        return Tool(a, top, new[] { "repo", "view", "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name" }) is { Code: 0 } r && r.Out.Trim() is { Length: > 0 } named ? named : null;
+        return askHost && Tool(a, top, new[] { "repo", "view", "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name" }) is { Code: 0 } r && r.Out.Trim() is { Length: > 0 } named ? named : null;
     }
 
     static string? Address(string said) => Regex.Match(said, @"https?://\S+") is { Success: true } m ? m.Value.TrimEnd('.', ',') : null;

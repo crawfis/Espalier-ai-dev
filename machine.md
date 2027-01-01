@@ -14,6 +14,7 @@ CODEX: ~/.vscode/extensions/openai.chatgpt-*/bin/windows-x86_64/codex.exe
 AGY: agy
 OLLAMA: ollama
 GIT: git
+GH: gh
 STRIP: ANTHROPIC_API_KEY, GEMINI_API_KEY, GOOGLE_API_KEY, OPENAI_API_KEY
 PARALLEL: claude 10, codex 2, agy 2, ollama 1
 TOOL LIMIT: 3600
@@ -44,7 +45,7 @@ NOTIFY: pwsh -NoProfile -File C:/Tools/espalier-notify.ps1
   the code.
 - **A local model** is a row with `via` set to `ollama`. No row here has one: on a 16 GB
   card no build by a local model was ever chosen. Get the model with `ollama pull` first.
-- **CLAUDE, CODEX, AGY, OLLAMA and GIT** say how each tool is started: a name to look for
+- **CLAUDE, CODEX, AGY, OLLAMA, GIT and GH** say how each tool is started: a name to look for
   on the PATH, or a path. `~` at the start of a path is your own folder. A `*` stands for
   what changes, such as a version in a folder's name, and the newest match is used. Where
   the path is not on this computer, the tool is looked for by its usual name.
@@ -64,8 +65,15 @@ NOTIFY: pwsh -NoProfile -File C:/Tools/espalier-notify.ps1
   written as a pattern. `skip-permissions` approves everything, and nothing then keeps
   a call off the platform or the state but its own instructions. `default` leaves the
   mode to the tool's own settings. A call without tools is given no mode.
-- **GIT** is used only to ask which commit a platform is at and which of its files
-  changed between two commits. Nothing is written with it.
+- **GIT** asks which commit a platform is at and which of its files changed between
+  two commits, and writes nothing there. In an application's own repository it makes
+  the commits, the tags and the branch, and sends them to where the repository came
+  from.
+- **GH** is the tool of the host an application's repository is kept on. Only GitHub's,
+  `gh`, is known. With it a kept build is offered as a pull request, and a repository
+  is made for an application that has none. Sign in once with `gh auth login`.
+  Espalier holds no password of yours. Without the tool, what is committed is still
+  sent, and no pull request is made.
 - **NOTIFY** is a command line that a persistent run starts when something begins to wait
   for you, when a build is kept, when nothing can run, or when the run ends on an error.
   It is started in the application's folder and given one line of plain text as its last

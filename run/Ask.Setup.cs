@@ -144,6 +144,10 @@ static partial class Ask
         }
         var a = new App(root, home);
         string git = one("git") == "yes" ? " " + Setup.KeepInGit(a) : "";
+        // The application is set up whether or not the host makes a repository for it.
+        if (one("git") == "yes" && one("host") == "yes")
+            try { git += " " + Repository.Make(a, one("owner") is { Length: > 0 } by ? by : Environment.UserName); }
+            catch (EspalierError e) { git += " " + e.Message; }
         string lacks = Setup.Lacking(a) is { Length: > 0 } l ? " " + l.Replace("\n", " ") : "";
         return $"{a.Name} is set up in {home}.{git}{lacks} Now write what you want built. ";
     }
@@ -171,6 +175,7 @@ static partial class Ask
                       "Without it, a new application is given the models whose programs are found.</p>\n<p><a class=\"go\" href=\"/computer\">Look at this computer</a></p>\n</section>\n");
 
         string from = site.From.Length > 0 && a == null ? site.From : "";
+        var machine = new Machine(site.Root);
         sb.Append($"<section class=\"focus\">\n<h2>Set up a new one</h2>\n<form method=\"post\" action=\"/setup\" class=\"setup\">{Hidden(token)}\n" +
                   $"<p><label for=\"folder\"><b>Its folder</b></label><input id=\"folder\" name=\"folder\" required value=\"{Was("folder", from)}\" placeholder=\"{E(Path.Combine(beside, "my-application"))}\">\n" +
                   "<span class=\"hint\">A new folder is made. In a folder that has a project in it already, Espalier adds to it and rewrites nothing: a folder <code>.espalier</code>, one for the code it writes, and a part at the end of <code>CLAUDE.md</code>. It does not take over code you have.</span></p>\n" +
@@ -193,8 +198,8 @@ static partial class Ask
                   (kits.Count > 0 ? $" With a kit chosen above, this is the folder its platform is in. A kit that builds on several repositories looks for them in <code>{E(beside)}</code> where this is left empty." : "") + "</span></p>\n" +
                   $"<p><label for=\"owner\"><b>Your name</b></label><input id=\"owner\" name=\"owner\" value=\"{Was("owner", Environment.UserName)}\">\n<span class=\"hint\">The questions are put to you by it. Someone else can be named for some of them later.</span></p>\n" +
                   $"<p><label><input type=\"checkbox\" name=\"git\" value=\"yes\"{(given == null || given("git") == "yes" ? " checked" : "")}> Keep its history in git. Each build that is kept is then committed, and can be tried again later.</label></p>\n" +
+                  (Repository.HasTool(machine) ? $"<p><label><input type=\"checkbox\" name=\"host\" value=\"yes\"{(given != null && given("host") == "yes" ? " checked" : "")}> Make a private repository for it on GitHub, with <code>gh</code> as it is signed in here. What is committed is then sent there, on the application's own branch.</label></p>\n" : "") +
                   $"<p><button>Set it up</button> <span class=\"hint\">No model is called yet.</span></p>\n</form>\n</section>\n");
-        var machine = new Machine(site.Root);
         var here = Setup.Here(machine);
         sb.Append($"<p class=\"hint\">{(here.Count > 0 ? $"Models found on this machine: {E(string.Join(", ", here))}." : "<b>No model was found on this machine.</b> Install Claude Code or another tool named there and sign in to it first.")} " +
                   $"They are listed in <code>{E(machine.From)}</code>. <a href=\"/computer\">This computer</a> has how each stands, and can try them.</p>\n");

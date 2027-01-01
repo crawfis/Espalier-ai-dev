@@ -1394,3 +1394,72 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      pack started without a kit has the line too: where a person wrote notes and
      left it, the cataloger now adds to them once, and changes none. Checked by the
      self-check with a made-up kit and two made-up libraries. No model was called.
+227. Each piece is a commit. When a piece's chosen code is put in its `src` folder,
+     Espalier commits the state and that `src` folder, names the commit after the
+     version with what its builder ran, and writes the commit on the version's
+     record. Until now only a kept build of the whole application was committed
+     (rule 130), and in one build the first of those came at hour 27.6 (rule 107).
+     A piece built again in place writes over its `src` folder, and since rule 128
+     the builder was told that git keeps what it held, which was true only of the
+     last kept build. On 2027-01-01 the owner said that commits, pull requests and
+     looking after the repository were missing, and chose a commit for each piece
+     over a commit every hour and over leaving it. Pieces that are ready at the same
+     moment go into one commit. A piece that a builder is writing in place just now
+     waits, since its folder holds half a change. The application itself is still
+     committed when a build of it is kept. The cost: hundreds of commits in a long
+     run, and a change to the state that belongs to no piece goes into the commit of
+     whichever piece is next. An application set up before this has its pieces
+     committed at the next pass, in one commit.
+228. A kept build has a tag, `build-3` for `v3`, so that it is found by name whatever
+     is built after it. A tag of that name that is there already is left, and the
+     build then has none. A repository that Espalier starts has an empty first commit
+     on the default branch. Before this the work left the default branch before
+     anything was committed, so a new application had no `main` at all, and nothing
+     for a pull request to go into.
+229. What is committed is sent to where the repository came from, by itself. The
+     owner chose that over a button on the page and over never. It is the
+     application's own branch and the tags, never the default branch, and nothing is
+     forced. It is done after a pass and outside the lock, by a task of its own: the
+     host may take minutes, and building does not wait for it. `PUSH: no` in `app.md`
+     turns it off. What the host refuses is kept in `sent.md`, said once, and tried
+     again after the next commit. Only the branch `app.md` names is sent. A branch a
+     person chose (rule 177 leaves it) may hold work of their own, so it is sent only
+     once they write its name there. That last part was not asked for: it is the
+     cautious reading of "its own branch".
+230. A kept build is offered as a pull request into the default branch, and one kept
+     while a pull request is open is added to it. A person merges. Where `ask` is
+     `nothing`, Espalier merges it too: the owner chose that over merging always
+     being a person's. It asks for a merge commit first, which keeps the branch as
+     it is, and for a squash where the host allows no merge commit. It is done
+     through the host's own tool, named on the `GH` line of `machine.md`, and only
+     GitHub's is known. The tool is signed in by the person, and Espalier holds no
+     password. `PULL REQUESTS: no` in `app.md` has none made. That `ask: nothing` is
+     what lets Espalier merge is this change's reading of "who decides": there is
+     no line for merging alone.
+231. After a pull request was merged as one commit, the work goes on in a new
+     branch from the default one, and no file in the folder changes. The default
+     branch then holds the files and not the commits, and a second pull request from
+     the same branch would not merge: `ledger.md` alone is added to by every call.
+     Rule 177 made a numbered branch for this, but only once a person had checked
+     out the default branch by hand. Now Espalier asks the host whether the pull
+     request was merged, at the next commit. Where the default branch holds exactly
+     the files the pull request did, each commit made since is made again on top of
+     it, with its own files, words, author and time, and the branch that is checked
+     out is named anew. Nothing is checked out, so calls that are running are not
+     disturbed. Where the default branch holds anything else, nothing is moved and
+     the person is told: making the commits again would take out what someone else
+     put there. The old branch is removed, here and on the host, and its end is kept
+     under `refs/espalier/merged/` so that the commits its records name stay.
+232. Espalier keeps three more things in an application's folder. The kit's files for
+     git, from its folder `repository/`: what a platform's files need, such as which
+     are text and which go to large-file storage, is known before any application,
+     and nothing in Espalier names a platform. A file is copied where there is none,
+     never written over, and committed while it is as the kit has it. A `README.md`,
+     written when a build is kept from the owner's words and the build's record, for
+     as long as its first line is Espalier's. The owner was offered one kept up by
+     the documenter. It is written by the program: it holds only what is on record
+     already, so it costs no call, and it points to the documenter's two documents.
+     And a private repository on the host, made from the page when the person asks,
+     to which what there is then goes, the default branch included. All of 227 to
+     232 is checked by the self-check, with a host that is a folder and a host's
+     tool that is scripted. No model was called, and nothing was sent to a real host.

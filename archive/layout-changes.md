@@ -501,3 +501,15 @@ for each, on 2027-01-01.
      from. A kit is a folder outside Espalier with `kit.md`, `pack.md` and `roles/`,
      and `layout.md` has a part for it. Nothing in an application's own state
      changed, and a pack without the line is read as before.
+
+After the owner said that commits, pull requests and looking after the repository were
+missing, on 2027-01-01.
+
+101. `COMMIT` is on the record of every version whose code was put in `src`, and no
+     longer only on a kept build of the application. A kept build's record may have
+     `PULL REQUEST`. `app.md` may have `PUSH: no` and `PULL REQUESTS: no`. The state
+     has `sent.md`, which its `.gitignore` keeps out of git, and the line is added to
+     an application that was set up before. A kit may have a folder `repository/`.
+     The application's folder may have a `README.md` that Espalier writes. An
+     application without any of these is read as before: its pieces are committed at
+     the next pass, in one commit, where their code differs from the last commit.

@@ -16,6 +16,14 @@ static class Program
 
           espalier init --pack <folder> [--platform <folder>] [--code <folder>] [--name <n>] [--owner <n>]
                                                      set this folder up as an application, or point it at Espalier again
+          espalier init --kit <folder or name> [--platform <folder>] [--pack <folder>]
+                                                     the same, built on a kit: what someone wrote down for one way of
+                                                     building on a platform. Its pack is started from it where there is
+                                                     none. --platform is the folder its platform is in: for a kit of
+                                                     several repositories, the folder they are in, and without it the
+                                                     one Espalier's own folder is in
+          espalier kits                              the kits found on this computer, and whether the programs each
+                                                     uses are here. It calls no model and installs nothing
           espalier run [--max <n>] [--only <role,role>] [--under <part>] [--watch] [--publish]
                                                      run everything that is ready, until nothing is.
                                                      --watch keeps going and picks up new answers.
@@ -162,7 +170,16 @@ static class Program
         if (Computer.Behind(root)) Console.Error.WriteLine($"  note    Espalier's own machine.md has changed since this computer's file was saved, and this computer's is the one that is read. To see what differs: espalier computer");
         if (cmd == "computer") return await ThisComputer(root, opt.ContainsKey("save"), opt.ContainsKey("try"));
         if (cmd == "models") return await Models(root, opt.ContainsKey("try"));
-        if (cmd == "init") { Console.WriteLine(Setup.Init(root, Path.GetFullPath(opt.GetValueOrDefault("app") ?? Directory.GetCurrentDirectory()), opt)); return 0; }
+        if (cmd == "kits") return await Kits(root);
+        if (cmd == "init")
+        {
+            string home = Path.GetFullPath(opt.GetValueOrDefault("app") ?? Directory.GetCurrentDirectory());
+            bool fresh = !File.Exists(Path.Combine(home, App.StateFolder, "app.md"));
+            Console.WriteLine(Setup.Init(root, home, opt));
+            // What the kit uses and this computer lacks is said once, when the application is new.
+            if (fresh && Setup.Lacking(new App(root, home)) is { Length: > 0 } lacks) Console.WriteLine("\n" + lacks);
+            return 0;
+        }
 
         // The person may have gone to the default branch, where the application's files are not.
         if (Branch.GoBack(root, Path.GetFullPath(opt.GetValueOrDefault("app") ?? Directory.GetCurrentDirectory())) is { } back) Console.Error.WriteLine("  note    " + back);
@@ -530,6 +547,28 @@ static class Program
         return 0;
     }
 
+    /// <summary>The kits found here, in the console, as the page's "This computer" has them.</summary>
+    static async Task<int> Kits(string root)
+    {
+        var kits = Kit.Found(root);
+        if (kits.Count == 0)
+        {
+            Console.WriteLine($"No kit was found. A kit is a folder with a {Kit.FileName} in it, beside Espalier's own folder or one folder further in.\n" +
+                              "One that lies elsewhere is named when an application is set up: espalier init --kit <its folder>");
+            return 0;
+        }
+        var stand = await Kit.Look(new Machine(root), kits);
+        foreach (var k in kits)
+        {
+            Console.WriteLine($"{k.Name}{(k.For.Length > 0 ? $": {k.For}" : "")}\n  {k.Folder}");
+            foreach (var s in stand.Where(s => ReferenceEquals(s.Kit, k)))
+                Console.WriteLine($"  {(s.Here switch { true => "found", false => "NOT FOUND", _ => "NO ANSWER" }),-10} {s.Need.What}{(s.Need.Must ? "" : " (better with it)")}: {s.Need.Check}" +
+                                  (s.Here != true && s.Need.Otherwise.Length > 0 ? $"\n{"",-13}{s.Need.Otherwise}" : ""));
+            if (k.ClaudeTools.Count > 0) Console.WriteLine($"  A Claude Code call may also use: {string.Join(", ", k.ClaudeTools)}");
+        }
+        return 0;
+    }
+
     /// <summary>Sends each model one line, and says what came of it as each answers.</summary>
     static async Task<Dictionary<string, Computer.Tried>> TryModels(string root, List<Model> models)
     {
@@ -550,13 +589,14 @@ static class Program
     static async Task<int> ThisComputer(string root, bool save, bool tryThem)
     {
         var machine = new Machine(root);
-        var look = await Computer.Find(machine);
+        var look = await Computer.Find(machine, Kit.Found(root));
         foreach (var t in look.Tools)
         {
             Console.WriteLine($"{t.Title,-12} {(!t.Here ? "not found" : $"{(t.Version.Length > 0 ? t.Version + ", " : "")}{t.Exe}")}" +
                               (t.SignedIn switch { true => $"\n{"",-12} signed in with {t.Account}", false => $"\n{"",-12} signed out", _ => "" }));
             foreach (var q in t.Quotas) Console.WriteLine($"{"",-12} {q.Of}, {q.Over}: {q.Left}% left{(q.Left < 100 && q.Back is { } back ? $", whole again {back:yyyy-MM-dd HH:mm}" : "")}");
         }
+        foreach (string lack in Kit.Lacks(look.Needs)) Console.WriteLine($"{"A kit",-12} {lack}");
         var tried = tryThem ? await TryModels(root, Computer.Stand(machine, look).Where(s => s.Callable).Select(s => s.Model).ToList()) : null;
         var stand = Computer.Stand(machine, look, tried);
         Console.WriteLine($"\nThe models in {machine.From}");

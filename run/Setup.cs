@@ -22,18 +22,26 @@ static class Setup
         static string Slash(string p) => p.Replace('\\', '/');
         string started = "";
 
-        if (!File.Exists(Path.Combine(dir, "app.md")))
+        bool fresh = !File.Exists(Path.Combine(dir, "app.md"));
+        if (fresh)
         {
             string code = opt.GetValueOrDefault("code") ?? "code";
             // A project that is there already may have a folder of that name. Espalier clears up in its own, so it takes another.
             if (!opt.ContainsKey("code") && Directory.Exists(Path.Combine(home, code)) && Directory.EnumerateFileSystemEntries(Path.Combine(home, code)).Any()) code = "espalier-code";
-            string pack = Path.GetFullPath(opt.GetValueOrDefault("pack") ?? throw new EspalierError(
+            // A kit is what a person wrote for one way of building on a platform. Its pack is the one that names it, or
+            // is started from it.
+            var kit = opt.GetValueOrDefault("kit") is { Length: > 0 } said ? Kit.Named(root, said) : null;
+            string pack = Path.GetFullPath(opt.GetValueOrDefault("pack") ?? kit?.PackFor(root) ?? throw new EspalierError(
                 "'init' needs --pack <folder>: the pack that describes the platform this application is built on.\n" +
-                "For a platform with no pack yet, add --platform <its folder> and the pack is started for you."));
+                "For a platform with no pack yet, add --platform <its folder> and the pack is started for you.\n" +
+                "To build on a kit, name it in place of the pack: --kit <its folder, or its name>. 'espalier kits' lists the ones found here."));
             if ((pack + Path.DirectorySeparatorChar).StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 throw new EspalierError("A pack is written to as the platform is surveyed, so it cannot live inside Espalier's folder.");
             var packFile = Path.Combine(pack, "pack.md");
-            if (!File.Exists(packFile))
+            if (kit != null && File.Exists(packFile) && !(Kit.Of(pack) is { Length: > 0 } its && SameFolder(its, kit.Folder)))
+                throw new EspalierError($"The pack at {pack} was not started from the kit {kit.Name}. Name another folder with --pack, or leave --kit out to build on that pack as it is.");
+            if (kit != null && !File.Exists(packFile)) started = kit.Start(root, pack, owner, opt.GetValueOrDefault("platform"));
+            else if (!File.Exists(packFile))
             {
                 string platform = opt.GetValueOrDefault("platform") ?? throw new EspalierError($"There is no pack at {pack}. Add --platform <the platform's folder> to start one there.");
                 T.Write(packFile, new[]
@@ -95,7 +103,7 @@ static class Setup
             $"exec \"{Slash(Path.Combine(root, "espalier.sh"))}\" --app \"$(cd \"$(dirname \"$0\")/..\" && (pwd -W 2>/dev/null || pwd))\" \"$@\"\n");
 
         // A Claude Code session started in the application's folder can read the platform, the pack and the method.
-        AlsoReach(Path.Combine(home, ".claude", "settings.local.json"), a.Platform, a.PackDir, root);
+        AlsoReach(Path.Combine(home, ".claude", "settings.local.json"), a.PlatformFolders().Append(a.PackDir).Append(root).ToArray());
         var claudeMd = Path.Combine(home, "CLAUDE.md");
         var had = T.ReadText(claudeMd);
         if (!had.Contains("<!-- espalier -->"))
@@ -117,7 +125,7 @@ static class Setup
                 "- Record an owner's answer word for word with `answer`. Never reword it, and never treat it as final:",
                 "  it is read back and pushed back on.",
                 "- A version is not edited after it is built. A change means a new version, asked for through Espalier.",
-                $"- The platform is at `{Slash(a.Platform)}`. Use it. Do not copy from it or write beside it. If it is",
+                $"- The platform is at `{Slash(a.Platform)}`{(a.Repositories.Count > 0 ? $" ({string.Join(", ", a.Repositories)})" : "")}. Use it. Do not copy from it or write beside it. If it is",
                 "  wrong, say so. Never change it from here.",
                 "<!-- /espalier -->",
             }));
@@ -127,6 +135,14 @@ static class Setup
                           $"Next: check {a.Rel("roles.md")}, then say what you want built on the answering page: .espalier\\espalier ask\n" +
                           $"  Or write it in {a.Rel("description.md")} and run here: .espalier\\espalier run";
     }
+
+    /// <summary>
+    /// What the application's kit says it uses and this computer does not have, a line for each, or empty. It is
+    /// looked for when it is asked, which calls no model. Nothing is installed, and setting up does not wait on it:
+    /// whoever set the application up says it afterward.
+    /// </summary>
+    public static string Lacking(App a) =>
+        a.Kit() is { Needs.Count: > 0 } kit ? string.Join("\n", Kit.Lacks(Kit.Look(a.Machine, new[] { kit }).GetAwaiter().GetResult())) : "";
 
     /// <summary>Adds folders to permissions.additionalDirectories in a Claude Code settings file, keeping what is there.</summary>
     static void AlsoReach(string settingsFile, params string[] folders)

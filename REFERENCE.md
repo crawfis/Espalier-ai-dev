@@ -382,6 +382,7 @@ anywhere under it. `.espalier\espalier help` lists every command.
 ```
 <espalier>\espalier init --pack <its folder>   set the folder you are in up as an application
                                              add --platform <folder> to start a new pack there
+<espalier>\espalier init --kit <its name>      the same, on a kit. "Kits" below has more
 .espalier\espalier ask                       open the page. So does .espalier\espalier alone
 .espalier\espalier board                     what is waiting on whom, and the framer's questions
 .espalier\espalier answer P0003 your answer  it is read back, never taken as final
@@ -761,9 +762,63 @@ Three kinds of thing can come back to you while pieces are built:
 To have a piece specified and built again: `.espalier\espalier stale <piece>`. Rebuilding
 is the normal way to change something.
 
+## Kits
+
+A kit is what someone wrote down, before any application, for one way of building on a
+platform: an engine or a framework, how a screen is drawn, and the libraries that go with
+it. It is a folder outside Espalier, which itself knows of no platform. In it:
+
+- `pack.md`: how an application on the platform is divided, laid out, built and tried.
+  A new pack is started from it.
+- `roles\`: what each role is told besides its own text. `common.md` is for every role.
+- `kit.md`: its name, what it is for, the programs it uses, and the tools a call may use.
+
+`method\layout.md` has the form of each. Espalier finds a kit that lies beside its own
+folder, or one folder further in, so one repository can hold several. Clone the
+repository of kits beside Espalier's folder, and each kit in it is offered under **What it
+is built on** when you set an application up. From a console:
+
+```
+<espalier>\espalier kits                          the kits found, and whether what each uses is here
+<espalier>\espalier init --kit <its name>         set the folder you are in up on a kit, by its name
+<espalier>\espalier init --kit D:\kits\mine       or by its folder, where it lies elsewhere
+                     add --platform <folder>      where its platform is. For a kit of several
+                                                  repositories: the folder they are in, and
+                                                  without it the one Espalier's folder is in
+```
+
+The first application on a kit starts its pack, named after the kit, beside the packs you
+have. The pack's `pack.md` is yours from then on: correct it there for this computer, and
+in the kit where the correction should hold for everyone. Later applications on the kit
+use the same pack. The role texts are not copied. Each call reads them from the kit, so
+pulling a newer kit changes what the roles are told in every application on it.
+
+**A platform of several repositories.** A kit's `pack.md` may name them on a
+`REPOSITORIES` line, each with its address in the notes. They are read from one folder,
+and only they are read there. While one is missing, nothing is set up, and you are told
+what to clone. When one of them moves to a new commit, only the parts whose files changed
+are read again.
+
+**What a kit uses.** `espalier kits` and **This computer** on the page look for the
+programs a kit names, and say what is missing in the kit's own words. Setting up an
+application says it too, and does not wait on it. Espalier installs nothing. The command
+that looks is written in `kit.md` and is run as it stands, so read a kit you did not
+write before you use it.
+
+**What a kit lets a call use.** A `CLAUDE TOOLS` line in `kit.md` adds to the tools a
+Claude Code call is allowed, such as the tools of a server that has an engine's
+documents (`mcp__<its name>`). The server itself is yours to set up in Claude Code. With
+`CLAUDE SAFE MODE: yes` no server is loaded, and Codex and Antigravity calls get nothing
+from the line.
+
+To write a kit, start from a pack whose `pack.md` you have corrected: copy that file,
+blank its `PACK`, `PLATFORM` and `MAINTAINER` lines, and add a `kit.md` with a `KIT` and
+a `FOR` line. Add a file under `roles\` only for what a role got wrong without it.
+
 ## A platform that is new to Espalier
 
-What is known of a platform is kept in its pack. When you set up an application on a
+This is for a platform that no kit describes. What is known of a platform is kept in its
+pack. When you set up an application on a
 platform that has none, one is started beside the packs you have, or in a folder `packs`
 beside Espalier's. It cannot be inside Espalier's folder.
 

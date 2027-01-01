@@ -20,6 +20,10 @@ when you need them. Everything in more detail, and the same from the console, is
   been run on each.
 - The library, framework or engine your application is to be built on, in a folder on
   this computer. This is called the *platform*.
+- For some platforms there is a *kit*: what someone wrote down for one way of building
+  on it. Clone the repository of kits beside Espalier's folder, and each is offered when
+  you set an application up. **This computer** then says which of the programs a kit
+  uses are missing. `REFERENCE.md` has more under "Kits".
 
 No call uses a paid API. The variables named on the STRIP line of `machine.md`, such as
 `ANTHROPIC_API_KEY`, are removed from the environment of every call.
@@ -343,6 +347,9 @@ open page holds the program. Then run `<espalier>\espalier selfcheck`.
 | "No model holds the ... seat in roles.md" | A role has nobody to run it | Add the seat to `.espalier\roles.md` with a model that **This computer** lists |
 | "... has no tools and ... needs them" | A model that can only reply holds a role that must read the platform or run code | Give that seat a model with tools |
 | "Espalier's own machine.md has changed since this computer's file was saved" | A newer Espalier lists other models or settings, and this computer's file is the one that is read | Open **This computer**, see what differs, and save it again |
+| "The kit ... builds on ... repositories ... missing" | A repository the kit's platform is made of is not in the folder they are read from | Clone what it names, and set the application up again |
+| "The pack names a kit at ..., and no such folder is there" | The kit was moved or removed, and the roles are told part of their work from it | Put it back, or correct the KIT line of the pack's `pack.md` |
+| A version's folder cannot be removed or copied | A program is still open on it. One a call started is ended with the call, and one you opened is not | Close it |
 | "The pack names no platform folder that exists" | The PLATFORM line of the pack's `pack.md` is wrong on this machine | Correct it |
 | "The survey starts when the platform's parts have been read" | The catalog is not finished | `run --only cataloger`, or put `hold: cataloger` in `roles.md` to go on without it |
 | A band saying the questions are being rethought, and the list dimmed | The frame is being written again from what you said, or the questions are being looked over | Nothing. The page moves on by itself |

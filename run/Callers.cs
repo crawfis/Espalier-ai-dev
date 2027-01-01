@@ -91,6 +91,18 @@ static class Callers
         if ((forRole ?? forModel ?? forAll) is { } level) args.AddRange(new[] { "--effort", level });
     }
 
+    /// <summary>
+    /// What a Claude Code call with tools is allowed: what machine.md names, and then what the application's kit adds,
+    /// such as the tools of a server that has the platform's documents. A kit can add to the list and take nothing
+    /// from it. A server's tools are there only where the person set the server up, and not at all in safe mode.
+    /// </summary>
+    public static List<string> ClaudeTools(App a)
+    {
+        var tools = a.Machine.List("CLAUDE TOOLS", "Read, Glob, Grep, Edit, Write, Bash, PowerShell, WebSearch, WebFetch, Skill").ToList();
+        if (a.Kit() is { } kit) tools.AddRange(kit.ClaudeTools.Where(t => !tools.Contains(t, StringComparer.OrdinalIgnoreCase)));
+        return tools;
+    }
+
     static async Task<CallResult> ClaudeTool(App a, Model m, Prepared prep, string roleFile, byte[] msg, string callDir, int limit, CancellationToken ct)
     {
         var args = new List<string> { "-p" };
@@ -98,7 +110,7 @@ static class Callers
         // so the platform's own instructions and hooks apply.
         if (!prep.OwnRules && Safe(a)) args.Add("--safe-mode");
         args.AddRange(new[] { "--no-session-persistence", "--permission-mode", "dontAsk", "--allowedTools" });
-        args.AddRange(a.Machine.List("CLAUDE TOOLS", "Read, Glob, Grep, Edit, Write, Bash, PowerShell, WebSearch, WebFetch, Skill"));
+        args.AddRange(ClaudeTools(a));
         args.AddRange(new[] { "--model", m.Id, "--append-system-prompt-file", roleFile });
         Effort(a, m, args, callDir);
         if (prep.Protect.Count > 0)

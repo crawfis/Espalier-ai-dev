@@ -77,6 +77,9 @@ NOTIFY: pwsh -NoProfile -File C:/Tools/espalier-notify.ps1
   only on the board and the page.
 - **PARALLEL** is how many calls may run at once through each tool. A run has no more than
   10 at once over all of them, unless `--max` says otherwise.
+- **CLAUDE TOOLS** is what a Claude Code call with tools is allowed. An application's
+  kit may add to it, on a `CLAUDE TOOLS` line of its `kit.md`, and can take nothing
+  from it.
 - **CLAUDE SAFE MODE: no** lets a Claude Code role call load what any session of yours
   loads: your own `CLAUDE.md`, skills, hooks, plugins and MCP servers. A call that is
   given the platform's folder also loads the platform's skills and its `CLAUDE.md`.

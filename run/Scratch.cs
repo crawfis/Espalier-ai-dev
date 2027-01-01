@@ -53,22 +53,46 @@ static class Scratch
         try
         {
             var folders = new List<string> { Temp(a, callDir), Path.Combine(callDir, "work") };
+            // A builder works in its version's folder, which stays. A program it left open on that folder, such as an
+            // editor with no window or a server that shows the piece, is ended with the rest, and the folder is not removed.
+            var named = new List<string>(folders);
+            if (WorkedIn(a, callDir) is { } stays) named.Add(stays);
             using (a.Lock())
             {
                 var l = T.Read(Path.Combine(callDir, "call.md"));
-                if (Trial(a, T.Get(l, "ROLE") ?? "", T.Get(l, "TARGET") ?? "", callDir) is { } trial) folders.Add(trial);
+                if (Trial(a, T.Get(l, "ROLE") ?? "", T.Get(l, "TARGET") ?? "", callDir) is { } trial) { folders.Add(trial); named.Add(trial); }
             }
-            bool ended = Leftovers.End(callDir, folders);
+            bool ended = Leftovers.End(callDir, named);
             // A browser that is ended lets go of its files a moment later, and may have started another part of itself meanwhile.
             for (int tries = 0; folders.Count(f => !Flow.DeleteTree(f)) > 0 && ended && tries < 4; tries++)
             {
                 Thread.Sleep(500);
-                Leftovers.End(callDir, folders);
+                Leftovers.End(callDir, named);
             }
             if (folders.Count > 2) DropEmpty(Path.GetDirectoryName(folders[2])!);
             SweepTemp(a, Flow.DeleteTree);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or EspalierError) { }
+    }
+
+    /// <summary>
+    /// The folder a call worked in, where that is a piece's folder under the application's code and so is not one that
+    /// is removed when the call ends. A program that was started there with no window goes on by itself when the call
+    /// ends, and holds the folder's files, so that the folder can be neither copied nor removed. Null for a call that
+    /// worked elsewhere, or in the whole of the code: what a person has open on that is not the call's.
+    /// </summary>
+    public static string? WorkedIn(App a, string callDir)
+    {
+        if (a.Code.Length == 0) return null;
+        var m = T.Read(Path.Combine(callDir, "task.md")).Select(l => Regex.Match(l, @"^WORKING FOLDER: (.+?)\. ")).FirstOrDefault(x => x.Success);
+        if (m == null) return null;
+        try
+        {
+            string folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(m.Groups[1].Value));
+            string code = Path.TrimEndingDirectorySeparator(Path.GetFullPath(a.Code));
+            return folder.StartsWith(code + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? folder : null;
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
     }
 
     /// <summary>

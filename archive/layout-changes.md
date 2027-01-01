@@ -488,3 +488,16 @@ After the owner asked for whole builds to be made by themselves, on 2026-12-31.
     built again without being asked for. The record of a kept build may have a
     `NEW BUILD ASKED` line: when a new build was last asked for after it, and by whom.
     Nothing else changed, and an application without the line builds as before.
+
+After the owner asked for several platforms to be served without a copy of Espalier
+for each, on 2027-01-01.
+
+99. A pack's `pack.md` may have a `REPOSITORIES` line: the folders inside the
+    platform's folder that are the platform, each a repository of its own. A path in
+    `FILES`, in `LEFT OUT`, in a binding and in a request then begins with its
+    repository. `PARTS AT`, `READ AT`, `BOUND AT` and `PLATFORM AT` hold the commits
+    of all of them, joined by `+`. A pack without the line is read as before.
+100. A pack's `pack.md` may have a `KIT` line: the folder of the kit it was started
+     from. A kit is a folder outside Espalier with `kit.md`, `pack.md` and `roles/`,
+     and `layout.md` has a part for it. Nothing in an application's own state
+     changed, and a pack without the line is read as before.

@@ -30,7 +30,7 @@ it. It can live in the platform's own repository or in one of its own.
 
 | File | Holds |
 |---|---|
-| `pack.md` | Labeled lines: `PACK`, `PLATFORM` (the library's folder), `MAINTAINER`, `RULES` (the library's own file on how to work in it), `BUILD`, `BUILD OUTPUT` (the folders a build writes inside a piece's folder, such as `bin, obj`, or `NONE`; without it no `src` folder is kept). Then notes: anything else a role should know. Under "Building on it" they say how an application on the platform is written and built: its language, what it targets, how it refers to the platform, and how a piece is laid out, one that other pieces use and one that a person starts. The builder and the comparer are given the file |
+| `pack.md` | Labeled lines: `PACK`, `KIT` (only where the pack was started from a kit: the kit's folder), `PLATFORM` (the library's folder), `REPOSITORIES` (only where the platform is several repositories: the folders inside the platform's folder that are the platform, such as `engine, samples`), `MAINTAINER`, `RULES` (the library's own file on how to work in it), `BUILD`, `BUILD OUTPUT` (the folders a build writes inside a piece's folder, such as `bin, obj`, or `NONE`; without it no `src` folder is kept). Then notes: anything else a role should know. Under "Building on it" they say how an application on the platform is written and built: its language, what it targets, how it refers to the platform, and how a piece is laid out, one that other pieces use and one that a person starts. The builder and the comparer are given the file |
 | `parts.md` | The platform's parts, one block each, and what was left out |
 | `purpose-index.md` | Each capability as a purpose in plain words, then the member and where it is documented. One `## <part>` section per part |
 | `vocabulary.md` | The library's word for a thing and what it means, our word for it where an application has one, and words that collide. One `## <part>` section per part |
@@ -61,9 +61,36 @@ READ AT: <commit>                        kept by Espalier
   reads that part again.
 - READ AT and PARTS AT are commits of the platform. When it is at a new commit, a part is
   read again only if one of its FILES changed. Work that is not committed is not seen.
+- Where `pack.md` has a `REPOSITORIES` line, a file of the platform is still named from
+  the platform's folder, so its path begins with its repository: `engine/src/Grid.cs`.
+  A commit of the platform is then the commits of the repositories, in the order they
+  are named, joined by `+`. Nothing else in the platform's folder is the platform.
 - `pack.md` belongs to the maintainer. The cataloger fills in RULES, BUILD, BUILD OUTPUT
   and the notes where they are blank, and nothing else. A `DRAFTED BY` line on it says
   that nobody has read the draft yet.
+
+## A kit
+
+A folder outside Espalier, written by a person before any application: one way of
+building on a platform. A pack that was started from one names it on its `KIT` line.
+No role writes in it.
+
+| File | Holds |
+|---|---|
+| `kit.md` | Labeled lines, up to its first `## ` heading: `KIT` (its name, and the name of the pack started from it), `FOR` (what it builds on, in a line), any number of `NEEDS` and `BETTER WITH` lines, and `CLAUDE TOOLS` (tools a Claude Code call is allowed besides those of `machine.md`). Then notes for a person |
+| `pack.md` | The text a new pack's `pack.md` is started from, with `PACK`, `KIT`, `PLATFORM` and `MAINTAINER` filled in when it is. A repository it names on `REPOSITORIES` may have its address in the notes, as `` - `engine` (https://...) `` |
+| `roles/common.md` | What every role is told besides the rules all roles follow. It is put after them |
+| `roles/<role>.md` | What one role is told besides its own text. It is put after that text |
+
+A `NEEDS` or `BETTER WITH` line names a program the kit's way of working uses:
+
+```
+NEEDS: <what it is> | <a command that shows it is there> | says <text it has to print> | <what to do without it>
+```
+
+The last two parts may be left out. The program is there where the command is found
+and ends without an error, and prints the text where one is given. Espalier looks,
+says what is missing, and installs nothing.
 
 ## An application: .espalier/
 

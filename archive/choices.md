@@ -1284,3 +1284,93 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      it leaves undone, and the owner decided that tests wait (choice 211), so nothing
      but the trial of the whole build would catch what such a round broke. Not yet run
      on a model. Tenets 6 and 15.
+
+221. A platform may be several repositories in one folder. The pack's `REPOSITORIES`
+     line names them. The platform the first game is to be built on is four
+     repositories, each kept on its own, and two of them change often. A copy of them
+     in one folder would go out of date, and a repair has to work in the repository
+     itself. The platform's commit is then the commits of all of them, joined by `+`
+     in the order they are named, a file is named from the folder that holds them, so
+     its path begins with its repository, and what changed is asked of each repository
+     that moved. Where git cannot answer for one of them, the whole is unknown: a part
+     could change without being seen. A role is let into each repository and not into
+     the folder that holds them: on the owner's computer that folder holds every other
+     project as well, the application among them. A repair works in the repository its
+     request names first. This was made in a copy of Espalier for Unity
+     (`crawfis/Espalier-unity`, commit 114d756, its choice U2) and is taken over nearly
+     as it was. Tenet 20.
+
+222. What a person writes down for one way of building on a platform is a folder
+     outside Espalier, called a kit. On 2027-01-01 the owner asked for Espalier to
+     serve several platforms without a copy of Espalier for each. The Unity copy kept
+     its texts in Espalier's own folder and named Unity in the program, which is
+     against tenet 20, and every change to Espalier then had to be merged into each
+     copy. A kit holds `pack.md`, the text a pack is started from, `roles/`, what each
+     role is told besides its own text, and `kit.md`, its name and what it uses. Three
+     things were the owner's to decide. Its name: "kit", over "starter", which says it
+     is used once while its role texts are read in every call, and over "guide", which
+     `pack.md` already uses for the platform's own documents. Where kits live: one
+     repository for all of them, a folder each, over a repository for each platform,
+     since one clone then gives every choice and a second way of building on the same
+     engine is a new folder. The program does not rest on that. It finds any folder
+     with a `kit.md` beside its own folder or one folder further in, and one that lies
+     elsewhere is named. And how much a kit decides: a whole way of working, with the
+     engine, how a screen is drawn and the libraries named, over a base with parts
+     ticked when an application is set up. Parts would be more to build, and their
+     combinations would be ones nobody has run (tenet 21). What a kit leaves open is
+     still a point for the `tech-lead` seat, raised by the outfitter.
+
+223. A pack is started from its kit's `pack.md`, and what the kit adds to the roles is
+     read from the kit each time. `pack.md` is copied, with the pack's name, the kit,
+     the platform's folder and the maintainer filled in, because a pack is written to:
+     the cataloger reads the platform into it, and its maintainer corrects it. The
+     role texts are not copied. A copy would be a second home for them, and a
+     correction made in the kit now holds for every application at once, as a change
+     to Espalier's own role texts does. The kit's `roles/common.md` is put after the
+     rules all roles follow, and its file for a role after that role's text, so the
+     role texts stay as they are for every platform. The pack names its kit on a `KIT`
+     line, so an application's own state says nothing new. Where that folder has
+     gone, it is said and no call is made: the roles would otherwise work without
+     what they were to be told, and nothing would show it. Setting up stops, with
+     what to clone, while a repository the kit names is missing: a survey of half a
+     platform would be built on. On the page a kit is offered after the packs and is
+     never the one shown first, since a folder typed below it is then taken for where
+     its platform is. A pack that was not started from the kit is refused with it,
+     and not used as if it were.
+
+224. A kit says which programs its way of working uses, and Espalier looks for them.
+     The owner noted that **This computer** looked only for the models' own tools,
+     and not for what a platform takes, such as an editor and its command line. A
+     `NEEDS` or a `BETTER WITH` line of `kit.md` names a program and a command that
+     shows it is there. They are looked for on **This computer**, by `espalier kits`,
+     and when an application is set up on the kit, which does not wait on them. What
+     is missing is said in the kit's own words. Of three ways the owner chose the
+     second. The first only looks. The second also lets a kit name tools a Claude
+     Code call may use, on a `CLAUDE TOOLS` line, such as those of a server that has
+     an engine's documents. They are added to what `machine.md` allows, and a kit can
+     take nothing from that list. The third, a button that installs, was not chosen:
+     it would run command lines that came with a cloned repository. The command that
+     looks is the kit's own too, and is run as it is written, so a kit is read before
+     it is used, like anything cloned. A server's tools are there only where the
+     person set the server up in Claude Code, and not in safe mode. Codex and
+     Antigravity calls get nothing from the line. That a role can use such a tool has
+     not been shown: no model was called (tenet 21).
+
+225. A program that a builder left open on the folder it worked in is ended with the
+     call, and the folder stays. Choice 200 ends the programs that name one of a
+     call's own folders. A builder works in its version's folder, which is not one of
+     those, since it stays. The Unity copy showed the need (its choice U5): an editor
+     started with no window goes on by itself when the call ends and holds its
+     project's files, so a version's folder could be neither copied to `src` nor
+     removed. A server that shows a piece does the same on any platform. The folder
+     is found from the call's task, and only where it is a piece's folder under the
+     code: what is open on the whole of the code is not taken for the call's. As in
+     choice 200, a program the person opened there has their desktop above it and is
+     left.
+
+     Where choices 221 to 225 stand: the self-check covers them with a made-up kit and
+     a made-up platform of two repositories, and one application was set up by hand
+     on a kit made from the Unity copy's texts, kept outside Espalier's folder. Its
+     pack was started, the four repositories were found, and a role's text carried
+     the kit's parts. No model was called, and no kit is in a repository of its own
+     yet.

@@ -63,7 +63,11 @@ static class Computer
     /// <summary>One tool. SignedIn is null where that could not be told or there is nothing to sign in to. Ids are the models it says it can run.</summary>
     public sealed record Tool(string Via, string Title, string Exe, bool Here, string Version, bool? SignedIn, string Account, List<string> Ids, List<Quota> Quotas);
 
-    public sealed record Look(DateTimeOffset At, List<Tool> Tools);
+    public sealed record Look(DateTimeOffset At, List<Tool> Tools)
+    {
+        /// <summary>How each program stands that a kit found here says its way of working uses.</summary>
+        public List<Kit.Stands> Needs { get; init; } = new();
+    }
 
     static readonly (string Via, string Title)[] Kinds = { ("claude", "Claude Code"), ("codex", "Codex"), ("agy", "Antigravity"), ("ollama", "Ollama"), ("git", "git") };
 
@@ -74,11 +78,12 @@ static class Computer
     /// <summary>Asks a tool something that calls no model, and returns all it printed. Null for the code where it could not be asked. The self-check puts its own here.</summary>
     public static Func<Machine, string, string[], Task<(int? Code, string Said)>> Asks = Start;
 
-    /// <summary>Looks at every tool at once. No model is called.</summary>
-    public static async Task<Look> Find(Machine machine)
+    /// <summary>Looks at every tool at once, and for what the kits need. No model is called.</summary>
+    public static async Task<Look> Find(Machine machine, IEnumerable<Kit>? kits = null)
     {
+        var needs = Kit.Look(machine, kits ?? Array.Empty<Kit>());
         var tools = await Task.WhenAll(Kinds.Select(k => One(machine, k.Via, k.Title)));
-        return new Look(DateTimeOffset.Now, tools.ToList());
+        return new Look(DateTimeOffset.Now, tools.ToList()) { Needs = await needs };
     }
 
     static async Task<Tool> One(Machine machine, string via, string title)

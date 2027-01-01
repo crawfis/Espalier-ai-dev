@@ -114,8 +114,14 @@ static partial class Ask
         var opt = new Dictionary<string, string>();
         foreach (string k in new[] { "name", "owner" }) if (one(k).Length > 0) opt[k] = one(k);
         string pack = one("pack");
+        // A kit is chosen from the list like a pack. The folder that is typed is then where its platform is.
+        if (pack.StartsWith(KitChoice, StringComparison.Ordinal))
+        {
+            opt["kit"] = Folder(pack[KitChoice.Length..], "the kit");
+            if (one("platform").Length > 0) opt["platform"] = Folder(one("platform"), "the platform's folder");
+        }
         // A platform that was typed in stands before the one the list happened to show.
-        if (pack.Length > 0 && one("platform").Length == 0) opt["pack"] = Folder(pack, "the pack");
+        else if (pack.Length > 0 && one("platform").Length == 0) opt["pack"] = Folder(pack, "the pack");
         else
         {
             if (one("platform").Length == 0) throw new EspalierError("Choose a platform from the list, or give the folder of one that is not in it.");
@@ -138,8 +144,12 @@ static partial class Ask
         }
         var a = new App(root, home);
         string git = one("git") == "yes" ? " " + Setup.KeepInGit(a) : "";
-        return $"{a.Name} is set up in {home}.{git} Now write what you want built. ";
+        string lacks = Setup.Lacking(a) is { Length: > 0 } l ? " " + l.Replace("\n", " ") : "";
+        return $"{a.Name} is set up in {home}.{git}{lacks} Now write what you want built. ";
     }
+
+    /// <summary>What begins the value of a choice in the list of what to build on, where it is a kit and no pack.</summary>
+    const string KitChoice = "kit:";
 
     // ---------- the view ----------
 
@@ -165,15 +175,21 @@ static partial class Ask
                   $"<p><label for=\"folder\"><b>Its folder</b></label><input id=\"folder\" name=\"folder\" required value=\"{Was("folder", from)}\" placeholder=\"{E(Path.Combine(beside, "my-application"))}\">\n" +
                   "<span class=\"hint\">A new folder is made. In a folder that has a project in it already, Espalier adds to it and rewrites nothing: a folder <code>.espalier</code>, one for the code it writes, and a part at the end of <code>CLAUDE.md</code>. It does not take over code you have.</span></p>\n" +
                   $"<p><label for=\"called\"><b>What it is called</b></label><input id=\"called\" name=\"name\" value=\"{Was("name")}\" placeholder=\"as its folder\"></p>\n");
+        // A kit that has no pack yet is offered after the packs. It is never the one shown first: a folder typed below
+        // would then be taken for where that kit's platform is.
+        var kits = Kit.Found(site.Root).Where(k => !packs.Any(p => string.Equals(Kit.Of(p.Folder), k.Folder, StringComparison.OrdinalIgnoreCase))).ToList();
         string chosen = given?.Invoke("pack") ?? packs.FirstOrDefault().Folder ?? "";
         sb.Append("<p><label for=\"pack\"><b>What it is built on</b></label>" +
-                  (packs.Count > 0
+                  (packs.Count + kits.Count > 0
                     ? "<select id=\"pack\" name=\"pack\">" + string.Join("", packs.Select(p => $"<option value=\"{E(p.Folder)}\"{(p.Folder == chosen ? " selected" : "")}>{E(Path.GetFileName(p.Folder))}{(p.Platform.Length > 0 ? $" ({E(p.Platform)})" : "")}</option>")) +
+                      string.Join("", kits.Select(k => $"<option value=\"{E(KitChoice + k.Folder)}\"{(KitChoice + k.Folder == chosen ? " selected" : "")}>{E(k.Name)}{(k.For.Length > 0 ? $": {E(k.For)}" : "")} (a kit)</option>")) +
                       $"<option value=\"\"{(chosen.Length == 0 ? " selected" : "")}>another one, given below</option></select>\n" : "\n") +
-                  "<span class=\"hint\">The platform: the libraries or framework your application uses, in a folder on this machine. It is read, and never changed without you.</span></p>\n" +
-                  $"<p><label for=\"platform\"><b>{(packs.Count > 0 ? "Another platform's folder" : "The platform's folder")}</b></label><input id=\"platform\" name=\"platform\" value=\"{Was("platform")}\">\n" +
+                  "<span class=\"hint\">The platform: the libraries or framework your application uses, in a folder on this machine. It is read, and never changed without you." +
+                  (kits.Count > 0 ? " A <i>kit</i> is what someone wrote down for one way of building on a platform. Choosing one starts its pack from that text. <a href=\"/computer\">This computer</a> says whether the programs it uses are here." : "") + "</span></p>\n" +
+                  $"<p><label for=\"platform\"><b>{(packs.Count + kits.Count > 0 ? "Another platform's folder" : "The platform's folder")}</b></label><input id=\"platform\" name=\"platform\" value=\"{Was("platform")}\">\n" +
                   "<span class=\"hint\">What is learned of a platform is kept in a <i>pack</i>: a folder of notes that every application on it shares. One is started for it, " +
-                  $"beside {(packs.Count > 0 ? "the packs you have" : $"Espalier, in <code>{E(Path.Combine(beside, "packs"))}</code>")}, and the first run fills it in.</span></p>\n" +
+                  $"beside {(packs.Count > 0 ? "the packs you have" : $"Espalier, in <code>{E(Path.Combine(beside, "packs"))}</code>")}, and the first run fills it in." +
+                  (kits.Count > 0 ? $" With a kit chosen above, this is the folder its platform is in. A kit that builds on several repositories looks for them in <code>{E(beside)}</code> where this is left empty." : "") + "</span></p>\n" +
                   $"<p><label for=\"owner\"><b>Your name</b></label><input id=\"owner\" name=\"owner\" value=\"{Was("owner", Environment.UserName)}\">\n<span class=\"hint\">The questions are put to you by it. Someone else can be named for some of them later.</span></p>\n" +
                   $"<p><label><input type=\"checkbox\" name=\"git\" value=\"yes\"{(given == null || given("git") == "yes" ? " checked" : "")}> Keep its history in git. Each build that is kept is then committed, and can be tried again later.</label></p>\n" +
                   $"<p><button>Set it up</button> <span class=\"hint\">No model is called yet.</span></p>\n</form>\n</section>\n");

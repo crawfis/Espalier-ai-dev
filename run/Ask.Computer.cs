@@ -78,7 +78,7 @@ static partial class Ask
         c.Moved();
         _ = Task.Run(async () =>
         {
-            try { c.Found = await Computer.Find(new Machine(root)); }
+            try { c.Found = await Computer.Find(new Machine(root), Kit.Found(root)); }
             finally { c.Now = false; c.Moved(); }
         });
     }
@@ -117,7 +117,7 @@ static partial class Ask
         if (c.Found is { } found)
         {
             var stand = Computer.Stand(machine, found, c.Tried);
-            sb.Append(ToolsFound(found, token, c.Now)).Append(ModelsHere(machine, stand, token, c)).Append(SeatsForm(root, machine, found, stand, token, given)).Append(TakeForm(a, machine, token));
+            sb.Append(ToolsFound(found, token, c.Now)).Append(KitsFound(root, found)).Append(ModelsHere(machine, stand, token, c)).Append(SeatsForm(root, machine, found, stand, token, given)).Append(TakeForm(a, machine, token));
         }
         if (a == null) sb.Append("<p><a href=\"/\">Set up an application, or open one</a></p>\n");
         if (a == null) return Bare("This computer", "/computer", sb.ToString(), token, r, said, problem);
@@ -135,6 +135,33 @@ static partial class Ask
         }
         return "<section class=\"focus wide\">\n<h2>What is installed</h2>\n<div class=\"scroll\"><table class=\"calls\"><tr><th>Tool</th><th>How it stands</th><th>What it says is left</th></tr>\n" + string.Join("", found.Tools.Select(Row)) + "</table></div>\n" +
                $"<form method=\"post\" action=\"/computer\">{Hidden(token, ("do", "look"))}<button class=\"quiet\"{(now ? " disabled" : "")}>Look again</button> <span class=\"hint\">Looked at {E(When(found.At))}.</span></form>\n</section>\n";
+    }
+
+    /// <summary>
+    /// The kits found here, and how each program stands that one of them says it uses. Nothing is installed from here:
+    /// what is missing is said, with what the kit says to do about it.
+    /// </summary>
+    static string KitsFound(string root, Computer.Look found)
+    {
+        var kits = Kit.Found(root);
+        if (kits.Count == 0) return "";
+        var sb = new StringBuilder("<section class=\"focus wide\">\n<h2>What the kits need</h2>\n<p class=\"hint\">A kit is what someone wrote down for one way of building on a platform: how an application on it is laid out and built, what each role is told, and the programs that takes. " +
+                                   "Espalier looks for those programs, and installs none of them.</p>\n");
+        foreach (var k in kits)
+        {
+            var needs = found.Needs.Where(s => string.Equals(s.Kit.Folder, k.Folder, StringComparison.OrdinalIgnoreCase)).ToList();
+            sb.Append($"<h3>{E(k.Name)}{(k.For.Length > 0 ? $": {E(k.For)}" : "")}</h3>\n<p class=\"hint\"><code>{E(k.Folder)}</code></p>\n");
+            if (needs.Count > 0)
+                sb.Append("<div class=\"scroll\"><table class=\"calls\"><tr><th>It uses</th><th>How it stands</th><th>Looked for with</th></tr>\n" + string.Join("", needs.Select(s =>
+                    $"<tr><td><b>{E(s.Need.What)}</b>{(s.Need.Must ? "" : "<br><span class=\"hint\">better with it</span>")}</td>" +
+                    $"<td>{(s.Here switch { true => "found", false => "<b>not found</b>", _ => "<b>did not answer</b>" })}{(s.Here != true && s.Need.Otherwise.Length > 0 ? $"<br>{E(s.Need.Otherwise)}" : "")}</td>" +
+                    $"<td><code>{E(s.Need.Check)}</code>{(s.Need.Says.Length > 0 ? $"<br><span class=\"hint\">which has to say: {E(s.Need.Says)}</span>" : "")}</td></tr>\n")) + "</table></div>\n");
+            else if (k.Needs.Count > 0) sb.Append("<p class=\"hint\">It was found after this computer was looked at. Look again to see how what it uses stands.</p>\n");
+            else sb.Append("<p class=\"hint\">It names no program of its own.</p>\n");
+            if (k.ClaudeTools.Count > 0)
+                sb.Append($"<p class=\"hint\">In an application on it, a Claude Code call may also use: <code>{E(string.Join(", ", k.ClaudeTools))}</code>. A tool of a server is there only where you have set that server up in Claude Code.</p>\n");
+        }
+        return sb.Append("</section>\n").ToString();
     }
 
     static string ModelsHere(Machine machine, List<Computer.Standing> stand, string token, Looking c)

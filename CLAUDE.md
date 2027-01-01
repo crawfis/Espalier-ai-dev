@@ -44,5 +44,6 @@ When changing Espalier itself:
   the picture changes.
 - `method/layout.md` is opened by every role call. Keep it to how things are laid out
   now. Record a change to the layout, and why, in `archive/layout-changes.md`.
-- Nothing here may assume a particular platform. What is specific to a platform goes
-  in its pack, which lives outside this repository.
+- Nothing here may assume a particular platform, and nothing in `run/` or `method/` names
+  one. What a person writes for a platform goes in a kit, and what is learned of it in
+  its pack. Both live outside this repository. The self-check uses a made-up platform.

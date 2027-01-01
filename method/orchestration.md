@@ -28,7 +28,8 @@ together, and one writer of state.
 Every call has a folder under `calls/`, and everything passes through files in it.
 
 1. **The task.** `espalier begin <role> <target>` makes the folder and writes `role.md`
-   (`common.md` and the role's file) and `task.md`. The task names the files to read, by
+   (`common.md` and the role's file, each followed by what the application's kit has
+   for it, where it is built on one) and `task.md`. The task names the files to read, by
    path, with a line on what each is. The first is always the method's `layout.md`, so a
    role does not go looking for the form of what it writes. The role opens them itself and
    may read anything else in the state and the pack. Only short things worked out for this
@@ -44,8 +45,9 @@ Every call has a folder under `calls/`, and everything passes through files in i
 
 4. **What is left over.** The call's temporary folder, its working folder under `calls/`,
    the numbered folder a comparer or an examiner tried the code in, and the programs it
-   left running all go, however the call ended. A run that starts does the same for calls
-   that were cut off.
+   left running all go, however the call ended. A program that a builder left open on
+   its version's folder is ended as well, and that folder stays. A run that starts does
+   the same for calls that were cut off.
 
 The scheduler does all four for each call. A Project's thread runs the two commands,
 of which the second does the last two steps, and a subagent does step 2.
@@ -408,3 +410,4 @@ changing it, and add a new one there with its reason.
 | More than one person, and people elsewhere | 195-198, 209 |
 | How it looks: the rubric, verdicts, the looks seat, the designer seat | 192-194, 203-208, 210 |
 | How the code reads: what builders are told, the reviewer seat, the documents of a kept build | 211-215, 220 |
+| Platforms: a platform of several repositories, kits, what a kit needs and lets a call use, programs a builder left open | 221-225 |

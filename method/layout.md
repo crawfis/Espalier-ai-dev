@@ -67,13 +67,22 @@ READ AT: <commit>                        kept by Espalier
   are named, joined by `+`. Nothing else in the platform's folder is the platform.
 - `pack.md` belongs to the maintainer. The cataloger fills in RULES, BUILD, BUILD OUTPUT
   and the notes where they are blank, and nothing else. A `DRAFTED BY` line on it says
-  that nobody has read the draft yet.
+  that nobody has read the draft yet. The notes are blank where there are none, and also
+  while the line that holds their place still stands ("Anything else a role should know
+  before it touches this platform goes here."). What the cataloger drafts is then added
+  to the notes there are, in that line's place, and none of them is written again.
 
 ## A kit
 
 A folder outside Espalier, written by a person before any application: one way of
 building on a platform. A pack that was started from one names it on its `KIT` line.
 No role writes in it.
+
+A kit whose `pack.md` names `REPOSITORIES` is for those, and has one pack. One that
+names none is for a platform in one folder, which is said when an application is set
+up: it has a pack for each such folder, named after the kit and the folder. Its
+`pack.md` says how an application is built, and ends with a heading and the line that
+holds the place of the notes, for what is read of that platform.
 
 | File | Holds |
 |---|---|

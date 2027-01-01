@@ -182,12 +182,13 @@ static partial class Ask
                   $"<p><label for=\"called\"><b>What it is called</b></label><input id=\"called\" name=\"name\" value=\"{Was("name")}\" placeholder=\"as its folder\"></p>\n");
         // A kit that has no pack yet is offered after the packs. It is never the one shown first: a folder typed below
         // would then be taken for where that kit's platform is.
-        var kits = Kit.Found(site.Root).Where(k => !packs.Any(p => string.Equals(Kit.Of(p.Folder), k.Folder, StringComparison.OrdinalIgnoreCase))).ToList();
+        // One that is for a platform in one folder stays on offer: its next pack is for another platform.
+        var kits = Kit.Found(site.Root).Where(k => k.OneFolder || !packs.Any(p => string.Equals(Kit.Of(p.Folder), k.Folder, StringComparison.OrdinalIgnoreCase))).ToList();
         string chosen = given?.Invoke("pack") ?? packs.FirstOrDefault().Folder ?? "";
         sb.Append("<p><label for=\"pack\"><b>What it is built on</b></label>" +
                   (packs.Count + kits.Count > 0
                     ? "<select id=\"pack\" name=\"pack\">" + string.Join("", packs.Select(p => $"<option value=\"{E(p.Folder)}\"{(p.Folder == chosen ? " selected" : "")}>{E(Path.GetFileName(p.Folder))}{(p.Platform.Length > 0 ? $" ({E(p.Platform)})" : "")}</option>")) +
-                      string.Join("", kits.Select(k => $"<option value=\"{E(KitChoice + k.Folder)}\"{(KitChoice + k.Folder == chosen ? " selected" : "")}>{E(k.Name)}{(k.For.Length > 0 ? $": {E(k.For)}" : "")} (a kit)</option>")) +
+                      string.Join("", kits.Select(k => $"<option value=\"{E(KitChoice + k.Folder)}\"{(KitChoice + k.Folder == chosen ? " selected" : "")}>{E(k.Name)}{(k.For.Length > 0 ? $": {E(k.For)}" : "")} ({(k.OneFolder ? "a kit, on the platform whose folder is given below" : "a kit")})</option>")) +
                       $"<option value=\"\"{(chosen.Length == 0 ? " selected" : "")}>another one, given below</option></select>\n" : "\n") +
                   "<span class=\"hint\">The platform: the libraries or framework your application uses, in a folder on this machine. It is read, and never changed without you." +
                   (kits.Count > 0 ? " A <i>kit</i> is what someone wrote down for one way of building on a platform. Choosing one starts its pack from that text. <a href=\"/computer\">This computer</a> says whether the programs it uses are here." : "") + "</span></p>\n" +

@@ -3466,7 +3466,7 @@ static partial class SelfCheck
         // 94 and 95 are in SelfCheck.Pictures.cs.
         PicturesDrawn(tmp, espalier, Check);
         NewBuildAsked(tmp, espalier, Check);
-        // 100 to 104 are in SelfCheck.Kits.cs.
+        // 100 to 105 are in SelfCheck.Kits.cs.
         OnAKit(tmp, espalier, Check);
         // 105 to 112 are in SelfCheck.Repository.cs.
         KeptInGit(tmp, espalier, Check);

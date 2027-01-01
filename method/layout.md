@@ -90,6 +90,7 @@ holds the place of the notes, for what is read of that platform.
 | `pack.md` | The text a new pack's `pack.md` is started from, with `PACK`, `KIT`, `PLATFORM` and `MAINTAINER` filled in when it is. A repository it names on `REPOSITORIES` may have its address in the notes, as `` - `engine` (https://...) `` |
 | `roles/common.md` | What every role is told besides the rules all roles follow. It is put after them |
 | `roles/<role>.md` | What one role is told besides its own text. It is put after that text |
+| `repository/` | Files for git that an application on this platform needs, such as `.gitattributes` and `.gitignore`: which files are text, and which are kept in large-file storage. Each is copied into the application's folder, at the same path, where there is none. It is never written over, and it is committed while it is as the kit has it |
 
 A `NEEDS` or `BETTER WITH` line names a program the kit's way of working uses:
 
@@ -135,16 +136,29 @@ board.md        generated: what is waiting on whom
 run.md          while a persistent run goes: what it is doing, and what it waits on
 run.log         what persistent runs printed, each line with its time
 tries.md        only where everything that gave up was to be tried again: from when tries are counted
+sent.md         kept by Espalier, and not in git: what the host has of the application, and what it last refused
 espalier.cmd     the application's way in to Espalier on this machine
 espalier.sh      the same, for a Bash shell
-.gitignore      keeps each call's scratch, the tools' logs and the two files above out of git
+.gitignore      keeps each call's scratch, the tools' logs, sent.md and the two files above out of git
 .stop           only while a run has been asked to stop and has not ended yet
 .pause          only while a persistent run is paused until a time
 .build          only while a person has asked for a new build of the whole application
 ```
 
 Everything else here is meant to be committed with the code, so a decision and the
-code built on it are in the same history.
+code built on it are in the same history. Espalier commits it: with each piece whose
+chosen code is put in its `src` folder, and with each build of the application that is
+kept. No role commits.
+
+`sent.md`, where the repository has an origin:
+
+```
+SENT: <branch> <commit>                 what the host has of the application's branch
+AT: <time>
+REFUSED: <time> : <what git said>       only while the last try to send was refused
+REQUEST: <address> : open               the pull request of the latest build: open, merged or closed
+NO REQUEST: <time> : <why>              only while the latest kept build could not be offered
+```
 
 ### app.md
 
@@ -153,10 +167,13 @@ APP: graphapp
 PACK: ../packs/pcgtools
 CODE: code
 BRANCH: espalier
+PUSH: no                                only where what is committed is not to be sent
+PULL REQUESTS: no                       only where a kept build is not to be offered as one
 ```
 
 PACK and CODE are folders. A path that is not absolute starts at the application's folder.
-BRANCH is the branch the work is on. Each piece has a folder under CODE:
+BRANCH is the branch the work is on, and the only one that is sent to where the
+repository came from. Each piece has a folder under CODE:
 
 - `code/render/layout/v1` holds a version while it is built and compared with others, and
   `code/render/layout/alt-2-v1` one of a different spec for the piece.
@@ -167,6 +184,9 @@ BRANCH is the branch the work is on. Each piece has a folder under CODE:
 - `code/README.md` and `code/ARCHITECTURE.md` describe the build that was kept last, for a
   programmer who did not build it. The documenter writes them, and Espalier puts them
   there. No other role writes them.
+- `README.md` in the application's folder says what the owner wants, which build is the
+  latest and how it is started. Espalier writes it when a build is kept, for as long as
+  its first line is Espalier's. One a person wrote, or took that line from, is theirs.
 
 ### description.md
 
@@ -436,7 +456,8 @@ RAN: <what was built and run, and the result>      or NOT RUN : <what stopped th
 CALLERS SEE: <what a piece that uses it sees differently from the version it replaces>      or NOTHING, with or without why, or not said
 REFERS TO: src                          kept by Espalier: its code refers to the src folders of the pieces it uses. Without it, to numbered versions
 MADE OF: <version path>                 kept by Espalier, on the application and on a piece that gathers others: one line per piece whose code went into it, with the version
-COMMIT: <commit>                        kept by Espalier, on the application: the git commit made when this build was kept
+COMMIT: <commit>                        kept by Espalier: the git commit this version's code is in. On a piece, made when the code was put in `src`. On the application, made when the build was kept, and tagged `build-<its number>`
+PULL REQUEST: <address>                 kept by Espalier, on a kept build: the pull request it was offered in
 DOCUMENTED: <time> : <call> : <the documents written> : not checked: <what>     kept by Espalier, on a kept build: the documenter wrote its documents. The last part only where the role said what it could not check
 DOCUMENTS COMMIT: <commit>              kept by Espalier, on a kept build: the git commit its documents are in
 TO BUILD: <command>                     on the application, from its builder: how a person builds it, in the folder of its code

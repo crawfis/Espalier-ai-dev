@@ -571,7 +571,8 @@ the application's folder is a git repository, a build that is kept, because it w
 examined and nothing is left to fix in it, or that you accept, is committed: the state,
 each `src` folder, and a `code\.gitignore` that leaves out what `BUILD OUTPUT` names and
 what the examiner and the comparer write to try the code. The build's record names the
-commit, so what later runs change does not lose it.
+commit, and a tag names the build, so what later runs change does not lose it. See
+[Keeping it in git](#keeping-it-in-git) for what is committed between builds, and sent.
 
 ### Pictures and drawings on the page
 
@@ -859,15 +860,53 @@ with is chosen from it later, and written in `.espalier\outfit.md`.
   `master` or the repository's default branch checked out, Espalier makes the branch
   `espalier` and goes on there, before it starts a call. You do nothing for it. It is a
   branch in the same folder, so no file moves. On any other branch it stays where it is.
-  - To take the work into `main`: `git switch main`, `git merge espalier`. Go back with
+  - To take the work into `main` by hand, without a pull request: `git switch main`, `git merge espalier`. Go back with
     `git switch espalier`, or leave it: Espalier goes back by itself when it next starts.
     The branch keeps its name, and goes on from `main`. After a squashed merge the work
     goes on in a new one, `espalier-2`, and the old one can be deleted.
     Pause the building first, because switching changes the files that calls are reading.
-  - In a new repository with no commit yet there is no `main` to merge into. Once a build
-    has been kept, `git branch main` makes one from the work so far.
+  - In a repository that had no commit when the work began, there is no `main` to merge
+    into. Once a build has been kept, `git branch main` makes one from the work so far.
   - `BRANCH:` in `.espalier\app.md` names the branch. Write `BRANCH: main` there to have
-    the work stay on `main`.
+    the work stay on `main`. Nothing is then sent, and no pull request is made.
+- **Each piece is a commit.** When a piece's chosen code is put in its `src` folder,
+  Espalier commits the state and that piece. The commit is named after the version, such
+  as `render/layout/v3`, and says what its builder ran. The version's record names the
+  commit, so the code of any version that was ever built on can be found. Several pieces
+  ready at the same moment go into one commit. Only Espalier's own files go in.
+- **Each kept build is a commit with a tag:** `build-3` for `v3` of the application.
+  `git switch --detach build-3` takes it out again.
+- **What is committed is sent,** where the repository has an origin, after each commit:
+  the application's branch and the tags, and never the default branch. Nothing is forced.
+  Only the branch `app.md` names is sent. A branch you chose yourself may hold work of
+  your own, so it is sent only once you write its name on the `BRANCH:` line. Write
+  `PUSH: no` in `app.md` to have nothing sent. What the host refuses is said once, on the
+  page under **Now**, and tried again after the next commit.
+- **A kept build is offered as a pull request** into the default branch, through GitHub's
+  tool `gh`, signed in by you. A build kept while one is open is added to it. You merge
+  it. Where `roles.md` says `ask: nothing`, Espalier merges it too, since nobody is there
+  to. Write `PULL REQUESTS: no` in `app.md` to have none made.
+  - Merge with a merge commit where you can: the branch then goes on as it is.
+  - After a squash or a rebase the default branch does not hold the branch's commits,
+    and a second pull request from it would not merge. Espalier sees that at the next
+    commit: it makes the commits made since again on top of the default branch, and the
+    work goes on in a new branch, `espalier-2`. No file in the folder changes, so
+    nothing has to be paused. The old branch is removed, here and on the host.
+  - Where the default branch then holds more than the pull request did, because
+    something else was merged as well, Espalier moves nothing and says so. Pause the
+    building and run `git merge origin/main` in the application's folder.
+- **A repository on GitHub** is made from the page: a box when the application is set
+  up, or **Make a private repository for it on GitHub** under **Now**. It is private, it
+  is made as whoever is signed in to `gh`, and what there is goes there.
+- **A repository Espalier starts** has an empty first commit on the default branch, so
+  the work has something to be merged into.
+- **The kit's files for git** are put in the application's folder where there are none:
+  a `.gitattributes` and a `.gitignore` for the platform's files, from the kit's folder
+  `repository\`. Where they name large-file storage, `git lfs` has to be installed.
+  A file you change is yours, and is no longer committed for you.
+- **A `README.md`** is written in the application's folder when a build is kept: what
+  you said you want, the latest build and how it is started. Take its first line out to
+  make it yours.
 - **A pack** goes with its platform, or in a repository of its own.
 
 ## Where to start Claude Code

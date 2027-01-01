@@ -94,7 +94,8 @@ project can come into it in two ways:
 | Only where the new application is **kept** | Start the page in the project's folder, and leave that folder as the application's | It is left alone. Espalier adds `.espalier\`, a folder for the code it writes (`code\`, or `espalier-code\` where there is a `code\` already), and a part at the end of `CLAUDE.md` |
 
 In the second case, where the project is in git, the work goes on a branch of its own,
-`espalier`, and each build that is kept is committed there (see
+`espalier`. Each piece is committed there when it is chosen, each build that is kept has
+a tag, and what is committed is sent where the repository has an origin (see
 ["Keeping it in git" in `REFERENCE.md`](REFERENCE.md#keeping-it-in-git)). Only Espalier's
 own files go in: what you have changed or staged yourself is left as it is. Not tried yet: an
 application kept in the same repository as the platform it is built on. Give that one a
@@ -341,6 +342,8 @@ open page holds the program. Then run `<espalier>\espalier selfcheck`.
 | "A run is already going in this application" | One run at a time works on an application. Another `run` is going, or the page is open | Stop that one, or use `call` for a single role call, or open the page with `ask --run none` |
 | "Building is stuck", or "Stopped after two tries" | A call's reply could not be used twice, it ran out of time twice, or it was not allowed to write its files | Read why, on the page or in the call's folder under `.espalier\calls\`: `task.md`, `reply.md` and the tool's log. Then press **Try it all again**, or run `.espalier\espalier retry` |
 | "git would not make a branch for the work" | The application is on `main`, and git refused to leave it. The work goes on there | `git switch -c espalier` in the application's folder, and read what git says |
+| "could not be sent to" an address, under **Now** | git would not send the branch: nobody is signed in, there is no network, or the branch on the host holds commits this one does not | Read what git said, on the same line. It is tried again after the next commit. `PUSH: no` in `.espalier\app.md` stops the sending |
+| "was not offered as a pull request" | GitHub's tool `gh` is missing or signed out, or the host refused | `gh auth login`, in a console. `PULL REQUESTS: no` in `.espalier\app.md` has none made |
 | "The application here is kept on the branch espalier" | `main` was checked out, and the application's files are on its own branch | Nothing, where it says that branch was checked out again. Otherwise commit or set aside what it names, then `git switch espalier` |
 | "Calls through claude cannot run", or codex, agy or ollama | The tool is signed out, over its limit or not found. The run goes on without it: another model in the same seat takes its builds, and its brief or pushback is not waited for. It is tried again after 30 minutes | Nothing, for a usage limit. Otherwise fix the tool and check it with `espalier models --try` |
 | "Stopped early: what is left needs ..." | Everything still ready needs a tool that cannot be called, and no other model holds those seats | Run again when the tool is back, or put another model in the seat |

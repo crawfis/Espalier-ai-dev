@@ -66,15 +66,17 @@ static partial class Repository
         ToSend[a.Home] = false;
         Sending[a.Home] = Task.Run(() =>
         {
+            // Whatever goes wrong with the host, the building goes on: it is tried again after the next commit.
             try { SendNow(a); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or EspalierError or System.Text.Json.JsonException or InvalidOperationException) { }
+            catch (Exception e) when (e is not OutOfMemoryException) { }
         });
     }
 
     /// <summary>Waits for what is being sent. For the end of a run, and for the self-check.</summary>
     public static void Settle(App a, TimeSpan? atMost = null)
     {
-        if (Sending.TryGetValue(a.Home, out var going)) going.Wait(atMost ?? TimeSpan.FromMinutes(6));
+        try { if (Sending.TryGetValue(a.Home, out var going)) going.Wait(atMost ?? TimeSpan.FromMinutes(6)); }
+        catch (AggregateException) { }
     }
 
     static string Git(App a) => a.Machine.Setting("GIT", "git").Trim('`', '"');

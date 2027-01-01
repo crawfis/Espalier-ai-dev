@@ -158,6 +158,9 @@ static partial class Ask
         cookie = null;
         string path = target.Split('?')[0];
         string kept = $"Path=/; HttpOnly; SameSite=Lax{(header("X-Forwarded-Proto").StartsWith("https", StringComparison.OrdinalIgnoreCase) ? "; Secure" : "")}";
+        // The page asks this of itself, at the address its owner wrote down, to see whether that address leads here. The
+        // answer was drawn at random as the page opened, and says nothing of the application.
+        if (method == "GET" && path == "/here") return ("200 OK", "text/plain", r.Mark, null);
         if (site.App is not { } a) return NotLetIn("403 Forbidden", "Nothing is open here yet", "Whoever sent you here has not opened their application on this page yet.");
         if (method == "GET" && path == "/out")
         {

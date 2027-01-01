@@ -1,6 +1,6 @@
 # The record of every run
 
-What was run up to 2026-12-31, on what, and what it showed, in full and in the order it was
+What was run up to 2027-01-01, on what, and what it showed, in full and in the order it was
 written. `RUNS.md` has the main results in short. "This machine" is the Windows machine the
 method is being developed on.
 
@@ -1114,6 +1114,18 @@ method is being developed on.
     player's own name is not known, and in one notice lying over another. What the roughly
     100 files of the graph tool that use reflection use it for.
   - The self-check with those rules: 393 of 393.
+- **The page on a phone, through Tailscale:** 2026-12-25 to 2027-01-01, on this machine.
+  `tailscale serve` passed the second address on, and the owner came in from a phone by a
+  link of their own and by its code. On 2027-01-01 the link did not open, and not for the
+  first time, the owner said. Tailscale still passed on the port of the page of a week
+  before. The page had since been opened with no application, which gave its second
+  address any free port, and had become the page of another application. The phone was
+  shown Tailscale's own error, 502, and the page said nothing of it. Rule 233 came of it.
+  With that rule built, a page opened for a made-up application was given the same
+  Tailscale address, which then led to the other page, and said it could not tell: the
+  other page was of the build before and did not answer `/here`. Not seen: a page
+  saying that an address leads to another page or to nothing, on a real address. The
+  other programs that pass an address on have not been tried.
 - **Not run:** rules 211 to 213 on a model; rules 182 to 188 on a model; rules 177 to 181 on a model but for what the run
   above shows of the branch; rules 169 to 175 on a model: a builder giving the commands that start the application, and a
   whole application taken from the start page to a tried build; rules 164 to 168 on a model; rules 161 to 163 on a model; rules 154 to 156 and 158 on a model; rules 132 to 138 on a model: a

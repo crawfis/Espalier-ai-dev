@@ -43,6 +43,8 @@ static partial class SelfCheck
         Computer.MachineFile = Path.Combine(tmp, "this-computer", "machine.md");
         // And so is the list of who is let in from elsewhere.
         People.Folder = Path.Combine(tmp, "this-computer", "people");
+        // The page asks for itself at the address people elsewhere use. Here nothing outside this computer is asked.
+        Ask.AsksThere = _ => null;
         // The platform is not under git here. These stand in for its commit and for what changed between two.
         string commit = "c1";
         var changedFiles = new List<string>();
@@ -3470,6 +3472,8 @@ static partial class SelfCheck
         OnAKit(tmp, espalier, Check);
         // 105 to 112 are in SelfCheck.Repository.cs.
         KeptInGit(tmp, espalier, Check);
+        // 113 to 115 are in SelfCheck.Door.cs.
+        await SecondAddress(tmp, espalier, Check);
 
         Check(EspalierFiles() == before, "Espalier's folder was not written to: every file the run made is in the application's folder or the pack");
         Check(File.Exists(Path.Combine(home, "code", "grid", "cells", Node.SrcFolder, "Piece.cs")) && Directory.Exists(Path.Combine(home, App.StateFolder, "calls")),

@@ -218,7 +218,8 @@ can you when you are away. Both steps are under **People**:
 1. **Pass the second address on.** The page has a second address on this computer, which
    lets nobody in without a link. A program of your choosing makes it reachable: Tailscale,
    a Cloudflare tunnel, Microsoft dev tunnels or Visual Studio Code. The view has what to
-   type for each. Write the address that program prints into the box.
+   type for each. Write the address that program prints into the box. The view then says
+   whether that address leads to this page, and which port to pass on where it does not.
 2. **Give each person a link.** A link says who its holder is, so send it to that person
    and to nobody else. It works until you take it back.
 

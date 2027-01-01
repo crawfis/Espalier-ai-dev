@@ -42,6 +42,63 @@ static partial class Ask
                $"<span class=\"hint\">Whoever scans it is taken to be {E(name)}, so let nobody else do so.</span></details>\n";
     }
 
+    /// <summary>What asks an address for "/here". The self-check puts its own here, so that it asks nothing outside this computer.</summary>
+    public static Func<string, (int Status, string Said)?> AsksThere = AskThere;
+
+    /// <summary>Asks an address for "/here", as someone elsewhere reaches it, and gives what answered. Null where nothing did.</summary>
+    public static (int Status, string Said)? AskThere(string address)
+    {
+        try
+        {
+            using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+            return Task.Run(async () =>
+            {
+                using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+                using var got = await http.GetAsync(address.TrimEnd('/') + "/here", HttpCompletionOption.ResponseHeadersRead, patience.Token);
+                // The answer looked for is 32 characters. Of a longer one the beginning says enough.
+                var some = new byte[64];
+                using var body = await got.Content.ReadAsStreamAsync(patience.Token);
+                int n = await body.ReadAtLeastAsync(some, some.Length, false, patience.Token);
+                return ((int)got.StatusCode, Encoding.ASCII.GetString(some, 0, n).Trim());
+            }).GetAwaiter().GetResult();
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or InvalidOperationException or UriFormatException or NotSupportedException) { return null; }
+    }
+
+    /// <summary>
+    /// Whether the address that was written down brings people to this page, in words for the owner. A program that
+    /// passes the second address on goes on pointing at the port it was given. When that is the port of another page,
+    /// a link leads nowhere and nothing on this computer says why. So the page asks for itself at that address each
+    /// time this view is shown. What it found holds for a few seconds, so that a view drawn again at once asks no second time.
+    /// </summary>
+    static string Reaches(string reached, PageRuns r)
+    {
+        if (reached.Length == 0 || r.Door == 0) return "";
+        AskedThere? was;
+        lock (r.Asking)
+        {
+            was = r.Asked;
+            if (was == null || was.Address != reached || was.Door != r.Door || DateTimeOffset.Now - was.At > TimeSpan.FromSeconds(5))
+            {
+                var got = AsksThere(reached);
+                r.Asked = was = new AskedThere(reached, r.Door, DateTimeOffset.Now, got?.Status ?? 0, got?.Said ?? "");
+            }
+        }
+        if (was.Status == 200 && was.Said == r.Mark)
+            return $"<p class=\"hint\">Asked just now: <code>{E(reached)}</code> brings people to this page.</p>\n";
+        string pass = $"Pass on port {r.Door}: <i>Programs that pass it on</i>, above, has what to type. The links and codes below open once that is done.";
+        string Wrong(string what, string why) => $"<div class=\"banner problem\"><p><b>{what}</b> {why} {pass}</p></div>\n";
+        if (was.Status == 0)
+            return Wrong($"Nothing answered at {E(reached)} when this computer asked just now.", "The program that passes the second address on may not be running, so a link or a code below would not open.");
+        if (was.Status == 200 && was.Said.Length == 32 && was.Said.All(Uri.IsHexDigit))
+            return Wrong($"{E(reached)} brings people to another page now, and not to this one.", "The program that passes the second address on points at that page's port, so a link or a code below lets nobody in.");
+        if (was.Status is 502 or 503 or 504)
+            return Wrong($"{E(reached)} leads nowhere now.", "The program that passes the second address on answers, and finds nothing at the port it points at: " +
+                "it was given the port of another page, or of this one as it was opened another time. A link or a code below would not open.");
+        return $"<p class=\"hint\">Asked just now, it could not be told whether <code>{E(reached)}</code> brings people to this page: what answered there ({was.Status}) was not this page's own answer. " +
+               $"If a link does not open, see that the program that passes the second address on points at port {r.Door}.</p>\n";
+    }
+
     static string PeopleView(App a, string token, PageRuns r, string? said = null, string? problem = null, string typed = "")
     {
         string reached = People.ReachedAt(a), build = People.BuildAt(a);
@@ -69,7 +126,7 @@ static partial class Ask
                   "<span class=\"hint\">What the program printed. The links below are written out with it. Left empty, a link is shown from <code>/in/</code> on, to be put after the address.</span></p>\n" +
                   $"<p><label for=\"pb\"><b>The address a build you started is reached at</b></label><input id=\"pb\" name=\"build\" value=\"{E(build)}\">\n" +
                   "<span class=\"hint\">Only for an application that is used in a browser, and only where you pass the port it runs on as well. People elsewhere are then shown this address under Try it. " +
-                  "Whoever has it reaches the build without a link.</span></p>\n<button class=\"quiet\">Keep these</button></form>\n</section>\n");
+                  "Whoever has it reaches the build without a link.</span></p>\n<button class=\"quiet\">Keep these</button></form>\n" + Reaches(reached, r) + "</section>\n");
 
         // Who has a link.
         sb.Append("<section class=\"focus wide\">\n<h2>2. Give each person a link</h2>\n<p class=\"hint\">Send a link to the one person it is for, and to nobody else: whoever opens it is taken to be them. " +

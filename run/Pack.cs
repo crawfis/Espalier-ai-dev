@@ -162,14 +162,21 @@ class Pack
     /// <summary>The lines of pack.md a cataloger may draft where a person has not written them.</summary>
     static readonly string[] DraftLabels = { "RULES", "BUILD", "BUILD OUTPUT" };
 
-    /// <summary>What pack.md does not say yet: RULES, BUILD, BUILD OUTPUT, the notes. A line a person wrote is never listed.</summary>
+    /// <summary>
+    /// What pack.md does not say yet: RULES, BUILD, BUILD OUTPUT, the notes. A line a person wrote is never listed.
+    /// The notes are blank where there are none, and also while the line that holds their place still stands: a kit's
+    /// text says how an application is built and cannot know the library, so it leaves that line for what is read there.
+    /// </summary>
     public List<string> Blank()
     {
         var l = T.Read(PackFile);
         var blank = DraftLabels.Where(label => !Filled(T.Get(l, label))).ToList();
-        if (!l.Any(IsNote)) blank.Add("the notes");
+        if (!l.Any(IsNote) || l.Any(x => x.Trim() == NotesBlank)) blank.Add("the notes");
         return blank;
     }
+
+    /// <summary>pack.md has notes of its own and still leaves a place for more: a draft adds to them, and repeats none.</summary>
+    public bool NotesToAddTo => T.Read(PackFile) is var l && l.Any(IsNote) && l.Any(x => x.Trim() == NotesBlank);
 
     /// <summary>The line that says pack.md holds a model's draft nobody has read yet, or null.</summary>
     public string? Drafted => T.Get(T.Read(PackFile), "DRAFTED BY");
@@ -195,8 +202,12 @@ class Pack
         {
             mine.RemoveAll(x => x.Trim() == NotesBlank);
             while (mine.Count > 0 && mine[^1].Trim().Length == 0) mine.RemoveAt(mine.Count - 1);
-            mine.Add("");
-            mine.AddRange(draft.Skip(first).Where(x => !IsLabel(x)));
+            // A draft is the whole file again, so it repeats the notes that were there. Only what is new is taken.
+            var had = mine.Select(x => x.Trim()).Where(x => x.Length > 0).ToHashSet();
+            var added = draft.Skip(first).Where(x => !IsLabel(x) && x.Trim() != NotesBlank && !had.Contains(x.Trim())).ToList();
+            added = added.Where((x, i) => x.Trim().Length > 0 || (i > 0 && added[i - 1].Trim().Length > 0)).ToList();
+            while (added.Count > 0 && added[^1].Trim().Length == 0) added.RemoveAt(added.Count - 1);
+            if (added.Count > 0) { mine.Add(""); mine.AddRange(added); }
             took.Add("the notes");
         }
         if (took.Count == 0) return took;

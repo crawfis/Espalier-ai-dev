@@ -799,6 +799,14 @@ and only they are read there. While one is missing, nothing is set up, and you a
 what to clone. When one of them moves to a new commit, only the parts whose files changed
 are read again.
 
+**A kit for any library of a kind.** A kit whose `pack.md` names no repositories is one
+way of building on whatever library you name, such as a page in a browser on a library
+of yours. Give the library's folder when you set the application up: under **Another
+platform's folder** on the page, or with `--platform`. Each library gets a pack of its
+own, named after the kit and the library's folder, and the kit stays in the list for the
+next one. The first run fills in what the kit could not know: the library's own rules,
+how it is built, and notes on it, under the heading the kit left for them.
+
 **What a kit uses.** `espalier kits` and **This computer** on the page look for the
 programs a kit names, and say what is missing in the kit's own words. Setting up an
 application says it too, and does not wait on it. Espalier installs nothing. The command

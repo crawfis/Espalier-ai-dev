@@ -154,6 +154,48 @@ static partial class SelfCheck
                   && computer.Contains("What the kits need") && computer.Contains("<b>its editor</b>") && computer.Contains("<b>not found</b><br>Install one with its hub.") && computer.Contains("mcp__made-up-documents"),
                 "the programs a kit says it uses are looked for when an application is set up on it and on This computer, and what is missing is said in the kit's own words, with nothing installed; " +
                 "the tools it names are added to what a Claude Code call is allowed, each once");
+
+            // 105. A kit that names no repositories is for a platform in one folder, which is said when an application
+            // is set up. It has a pack for each platform, and stays on offer. Its text says how an application is built
+            // and leaves a place for what is read of the library, which a draft fills without repeating the rest.
+            string oneDir = Path.Combine(tmp, "kits", "one"), libA = Path.Combine(tmp, "library-a"), libB = Path.Combine(tmp, "library-b");
+            const string place = "Anything else a role should know before it touches this platform goes here.";
+            T.Write(Path.Combine(oneDir, Kit.FileName), new[] { "KIT: one", "FOR: a made-up way of building on one library" });
+            T.Write(Path.Combine(oneDir, "pack.md"), new[]
+            {
+                "PACK: <filled in when the pack is started>", "PLATFORM: <the library's folder>", "MAINTAINER: <filled in when the pack is started>", "RULES: <the library's own rule file>",
+                "BUILD: <how the library is built>", "BUILD OUTPUT: bin, obj", "", "## Building on it", "- A piece is laid out the made-up way.", "", "## This library", place,
+            });
+            foreach (string lib in new[] { libA, libB }) T.WriteText(Path.Combine(lib, "Library.cs"), "// a library\n");
+            string Refused(string home, Dictionary<string, string> opt) { try { Setup.Init(espalier, home, opt); return ""; } catch (EspalierError e) { return e.Message; } }
+            string OnOne(string name, Dictionary<string, string> opt)
+            {
+                string home = Path.Combine(tmp, name);
+                Directory.CreateDirectory(home);
+                opt["owner"] = "Tester";
+                Setup.Init(espalier, home, opt);
+                return new App(espalier, home).PackDir;
+            }
+            string nowhere = Refused(Path.Combine(tmp, "on-one-nowhere"), new() { ["kit"] = "one" });
+            string packA = OnOne("on-one-a", new() { ["kit"] = oneDir, ["platform"] = libA }), packB = OnOne("on-one-b", new() { ["kit"] = "one", ["platform"] = libB });
+            string again = OnOne("on-one-a-too", new() { ["kit"] = "one", ["platform"] = libA });
+            string which = Refused(Path.Combine(tmp, "on-one-which"), new() { ["kit"] = "one" });
+            string list = Get("/applications");
+            var ofA = new App(espalier, Path.Combine(tmp, "on-one-a"));
+            var lacking = ofA.Pack().Blank();
+            string task = Roles.Prepare(ofA, new Job("cataloger", "pack", "s-opus", ""), ofA.NewCallDir("cataloger", "pack", "s-opus")).Message;
+            var draft = T.Read(Path.Combine(packA, "pack.md")).Select(l => l.StartsWith("RULES:") ? "RULES: NONE" : l.StartsWith("BUILD:") ? "BUILD: make" : l == place ? "- Its guide is README.md." : l).Append("").Append("- Build it outside its folder.");
+            var took = ofA.Pack().TakeDraft(string.Join("\n", draft), "s-opus");
+            var filled = T.Read(Path.Combine(packA, "pack.md"));
+            Check(Kit.Found(espalier).First(k => k.Name == "one").OneFolder && !kit.OneFolder && nowhere.Contains("--platform <its folder>") && !Directory.Exists(Path.Combine(tmp, "on-one-nowhere", App.StateFolder))
+                  && Path.GetFileName(packA) == "one-library-a" && Path.GetFileName(packB) == "one-library-b" && again == packA && which.Contains("has a pack for each platform") && which.Contains(packB)
+                  && list.Contains($"value=\"kit:{oneDir}\"") && list.Contains("on the platform whose folder is given below") && !list.Contains($"value=\"kit:{kitDir}\"")
+                  && lacking.SequenceEqual(new[] { "RULES", "BUILD", "the notes" }) && task.Contains("leave a place for what is particular to this platform")
+                  && took.SequenceEqual(new[] { "RULES", "BUILD", "the notes" }) && filled.Count(l => l == "- A piece is laid out the made-up way.") == 1 && filled.Count(l => l == "## This library") == 1 && !filled.Contains(place)
+                  && filled.SkipWhile(l => l != "## This library").Where(l => l.Length > 0).SequenceEqual(new[] { "## This library", "- Its guide is README.md.", "- Build it outside its folder." })
+                  && T.Get(filled, "RULES") == "NONE" && T.Get(filled, "KIT") == Slash(oneDir) && ofA.Pack().Blank().Count == 0,
+                "a kit that names no repositories is for a platform in one folder, said when an application is set up: it has a pack for each platform, named after both, and stays on offer; " +
+                "where its text leaves a place for what is read of the library, the cataloger is asked for that only, and its draft is added without what was there being written twice");
         }
         finally { (Computer.Asks, App.CommitOf, App.ChangedFiles, App.TrackedFiles) = (asks, commitOf, changedFiles, trackedFiles); }
     }

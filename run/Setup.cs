@@ -31,7 +31,7 @@ static class Setup
             // A kit is what a person wrote for one way of building on a platform. Its pack is the one that names it, or
             // is started from it.
             var kit = opt.GetValueOrDefault("kit") is { Length: > 0 } said ? Kit.Named(root, said) : null;
-            string pack = Path.GetFullPath(opt.GetValueOrDefault("pack") ?? kit?.PackFor(root) ?? throw new EspalierError(
+            string pack = Path.GetFullPath(opt.GetValueOrDefault("pack") ?? kit?.PackFor(root, opt.GetValueOrDefault("platform")) ?? throw new EspalierError(
                 "'init' needs --pack <folder>: the pack that describes the platform this application is built on.\n" +
                 "For a platform with no pack yet, add --platform <its folder> and the pack is started for you.\n" +
                 "To build on a kit, name it in place of the pack: --kit <its folder, or its name>. 'espalier kits' lists the ones found here."));

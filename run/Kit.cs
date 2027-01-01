@@ -22,6 +22,11 @@ sealed class Kit
     public readonly List<Need> Needs;
     /// <summary>The tools a Claude Code call is allowed besides the ones machine.md names, such as those of a server the person has set up.</summary>
     public readonly List<string> ClaudeTools;
+    /// <summary>
+    /// Its pack.md names no repositories: it is for a platform in one folder, which is said when an application is set
+    /// up. Such a kit is one way of building on any library of a kind, and has a pack for each library it was used on.
+    /// </summary>
+    public readonly bool OneFolder;
 
     /// <summary>
     /// A program the kit's way of working uses. It is there where the check is a command that is found and ends
@@ -41,6 +46,7 @@ sealed class Kit
         Needs = lines.Select(l => (Line: l, Must: l.StartsWith("NEEDS:", StringComparison.Ordinal))).Where(x => x.Must || x.Line.StartsWith("BETTER WITH:", StringComparison.Ordinal))
             .Select(x => Read(x.Line[(x.Line.IndexOf(':') + 1)..], x.Must)).OfType<Need>().ToList();
         ClaudeTools = Listed(T.Get(lines, "CLAUDE TOOLS"));
+        OneFolder = Repositories(T.Read(Path.Combine(Folder, "pack.md"))).Count == 0;
     }
 
     /// <summary>The names on a line, with commas between them. One in angle brackets is a blank that was never filled in.</summary>
@@ -115,16 +121,30 @@ sealed class Kit
 
     /// <summary>
     /// The pack of a kit: the one there is that names it, or where one is started, under the kit's name: beside the
-    /// packs there are, or in a folder "packs" beside Espalier's.
+    /// packs there are, or in a folder "packs" beside Espalier's. A kit for a platform in one folder has a pack for
+    /// each such folder, named after both. Without the folder it is the one pack the kit has, and where it has
+    /// several, which one is asked.
     /// </summary>
-    public string PackFor(string root)
+    public string PackFor(string root, string? platform = null)
     {
         var packs = Setup.Packs(root);
-        if (packs.FirstOrDefault(p => Of(p.Folder) is { Length: > 0 } k && Same(k, Folder)).Folder is { Length: > 0 } there) return there;
+        static string Slug(string s) => Regex.Replace(s.ToLowerInvariant(), @"[^a-z0-9.]+", "-").Trim('-');
+        static string PlatformOf(string pack) => (T.Get(T.Read(Path.Combine(pack, "pack.md")), "PLATFORM") ?? "").Trim();
+        bool onOne = OneFolder && platform is { Length: > 0 };
+        bool Mine(string pack)
+        {
+            try { return Of(pack) is { Length: > 0 } k && Same(k, Folder) && (!onOne || (PlatformOf(pack) is { Length: > 0 } p && Same(p, platform!))); }
+            catch (Exception e) when (e is IOException or ArgumentException or NotSupportedException) { return false; }
+        }
+        var mine = packs.Where(p => Mine(p.Folder)).Select(p => p.Folder).ToList();
+        if (OneFolder && !onOne && mine.Count > 1)
+            throw new EspalierError($"The kit {Name} has a pack for each platform it was used on:\n" + string.Join("\n", mine.Select(m => $"  {m} ({PlatformOf(m)})")) +
+                                    "\nSay which platform this application is built on: --platform <its folder>");
+        if (mine.Count > 0) return mine[0];
         string beside = packs.Select(p => Path.GetDirectoryName(p.Folder)).OfType<string>().FirstOrDefault() ?? Path.Combine(Beside(root), "packs");
-        string name = Regex.Replace(Name.ToLowerInvariant(), @"[^a-z0-9.]+", "-").Trim('-');
+        string name = Slug(Name) + (onOne && Slug(Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(platform!)))) is { Length: > 0 } on ? "-" + on : "");
         string at = Path.Combine(beside, name.Length > 0 ? name : "kit");
-        if (Of(at) is { Length: > 0 } its && Same(its, Folder)) return at;
+        if (Mine(at)) return at;
         // Not in a folder that holds something else: another kit's pack of the same name, or what is no pack at all.
         return Directory.Exists(at) && Directory.EnumerateFileSystemEntries(at).Any() ? at + "-kit" : at;
     }

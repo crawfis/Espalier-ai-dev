@@ -28,6 +28,12 @@ sealed class PageRuns
     public volatile Started? Trying;
     /// <summary>The port the page answers at on this computer, and the port of its second address, for people elsewhere. 0 where there is none.</summary>
     public volatile int Port, Door;
+    /// <summary>What the second address answers to "/here": drawn at random as the page opens, so that the page knows itself when it asks from outside.</summary>
+    public readonly string Mark = Guid.NewGuid().ToString("N");
+    /// <summary>What the page found the last time it asked for itself at the address people elsewhere use.</summary>
+    public volatile AskedThere? Asked;
+    /// <summary>Held while the page asks for itself there, so that it asks once at a time.</summary>
+    public readonly object Asking = new();
     /// <summary>When each person who came in from elsewhere last asked for anything.</summary>
     public readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> Here = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>
@@ -57,6 +63,9 @@ sealed class PageRuns
 
 /// <summary>A pause that ends by itself, and when.</summary>
 sealed record Pausing(DateTimeOffset Until);
+
+/// <summary>One asking for the page at the address people elsewhere use: for which address and port, when, and what answered. Status 0 where nothing did.</summary>
+sealed record AskedThere(string Address, int Door, DateTimeOffset At, int Status, string Said);
 
 static partial class Ask
 {

@@ -272,9 +272,13 @@ The Running view has the whole of it.
 The page at its own address asks nobody who they are: whoever is at this computer is taken
 to be its owner. So that address answers this computer only, and turns away a request that
 a program passed on from somewhere else. For everyone who is not at this computer the page
-has a second address, and nobody is answered there without a link of their own. It is the
-page's own port plus a thousand, such as 9712 for a page at 8712. `espalier ask --door <n>`
-gives it another port.
+has a second address, and nobody is answered there without a link of their own. Its port
+is the application's own: a thousand above the port its page tries first, such as 9712
+where that is 8712. It is the same each time, however the page was opened, and also when
+the page itself had to take another port. Only where that port is taken, as by a second
+page of the same application, is it any free one. `espalier ask --door <n>` gives it
+another port. A page that was opened with no application has no second address until it
+becomes an application's page.
 
 ### Passing the second address on
 
@@ -290,8 +294,8 @@ calls none of them. With the port as **People** shows it, here 9712:
 | Microsoft dev tunnels | `devtunnel host -p 9712 --allow-anonymous` | Anyone who has the address | New each time, unless the tunnel is made first with `devtunnel create` |
 | Visual Studio Code | The Ports view: Forward a Port, 9712, then Port Visibility, Public | Anyone who has the address | Not said in its documentation |
 
-Each line is as that program's own documentation gave it in December 2026. **None of them
-has been tried with Espalier yet**: the second address was tried on this computer only.
+Each line is as that program's own documentation gave it in December 2026. The first has
+carried the page to a phone. **None of the others has been tried with Espalier yet.**
 
 - **Pass on the second address's port and no other.** The page's own port asks nobody who
   they are. It turns away what Tailscale, Cloudflare and dev tunnels pass on, because they
@@ -310,6 +314,12 @@ has been tried with Espalier yet**: the second address was tried on this compute
 - Write the address the program gives into the box under **People**. The links are then
   written out with it. Where the address is new each time, write the new one there and send
   the links again: each person's own part of the link stays the same.
+- Such a program goes on pointing at the port it was given. Each application has a port of
+  its own, so after you open another application's page, a link leads to that program's
+  own error and not to the page. **People** says so: each time it is shown, the page asks
+  for itself at the address you wrote down. Where the address leads to another page, to
+  nothing, or gives no answer, it says which, with the port to pass on. To have two
+  applications reachable at once, pass each port on at an address of its own.
 
 ### A link for each person
 

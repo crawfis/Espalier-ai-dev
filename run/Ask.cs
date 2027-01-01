@@ -44,25 +44,54 @@ static partial class Ask
         int at = ((IPEndPoint)listener.LocalEndpoint).Port;
         string url = $"http://localhost:{at}/";
         string token = Guid.NewGuid().ToString("N");
-        // The second address, for people who are not at this computer. It answers on this computer only as well: a
-        // program of the owner's choosing passes it on. It is the same each time where the page's own address is.
-        TcpListener? second = new TcpListener(IPAddress.Loopback, door != 0 ? door : (port != 0 || at == site.Usual) && site.App != null && at + 1000 <= 65535 ? at + 1000 : 0);
-        try { second.Start(); }
-        catch (SocketException e) when (door != 0) { listener.Stop(); throw new EspalierError($"The second address could not be opened at port {door}: {e.Message} Leave --door out, and a free one is taken."); }
-        catch (SocketException)
-        {
-            try { second = new TcpListener(IPAddress.Loopback, 0); second.Start(); }
-            catch (SocketException) { second = null; }
-        }
-        (r.Port, r.Door) = (at, second == null ? 0 : ((IPEndPoint)second.LocalEndpoint).Port);
-        site.Door = r.Door;
-        // A program that passes it on may ask for "localhost" and be given this computer's newer name for itself, ::1, first.
-        TcpListener? secondToo = null;
-        if (second != null && Socket.OSSupportsIPv6)
-            try { secondToo = new TcpListener(IPAddress.IPv6Loopback, r.Door); secondToo.Start(); }
-            catch (SocketException) { secondToo = null; }
+        r.Port = at;
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(stop);
         r.Closing = cts.Token;
+        // So many requests from elsewhere are dealt with at once, and one more is closed unanswered: whoever floods
+        // the second address takes none of this computer's memory, and nothing of the page at its own address.
+        int atOnce = 0;
+        async Task Accept(TcpListener from, bool elsewhere)
+        {
+            while (!cts.IsCancellationRequested)
+            {
+                TcpClient client;
+                try { client = await from.AcceptTcpClientAsync(cts.Token); }
+                catch (OperationCanceledException) { break; }
+                if (elsewhere && Interlocked.Increment(ref atOnce) > 64) { Interlocked.Decrement(ref atOnce); client.Dispose(); continue; }
+                _ = Task.Run(async () =>
+                {
+                    try { await Serve(site, client, token, r, elsewhere); }
+                    finally { if (elsewhere) Interlocked.Decrement(ref atOnce); }
+                });
+            }
+        }
+        // The second address, for people who are not at this computer. It answers on this computer only as well: a
+        // program of the owner's choosing passes it on, and goes on pointing at the port it was given. So the port is
+        // the application's own: a thousand above the one its page tries first, whichever port the page itself got,
+        // and whether the page was opened for the application or became its page. Only where that one is taken, as by
+        // another page of the same application, is it any free one.
+        var doors = new List<(TcpListener At, Task Takes)>();
+        void OpenDoor(App? a)
+        {
+            int wanted = door != 0 ? door : port != 0 ? (at + 1000 <= 65535 ? at + 1000 : 0) : a != null && site.Usual != 0 ? UsualPort(a.Home) + 1000 : 0;
+            TcpListener? second = new TcpListener(IPAddress.Loopback, wanted);
+            try { second.Start(); }
+            catch (SocketException e) when (door != 0) { throw new EspalierError($"The second address could not be opened at port {door}: {e.Message} Leave --door out, and a free one is taken."); }
+            catch (SocketException)
+            {
+                try { second = new TcpListener(IPAddress.Loopback, 0); second.Start(); }
+                catch (SocketException) { second = null; }
+            }
+            if (second == null) return;
+            int its = ((IPEndPoint)second.LocalEndpoint).Port;
+            var both = new List<TcpListener> { second };
+            // A program that passes it on may ask for "localhost" and be given this computer's newer name for itself, ::1, first.
+            if (Socket.OSSupportsIPv6)
+                try { var too = new TcpListener(IPAddress.IPv6Loopback, its); too.Start(); both.Add(too); }
+                catch (SocketException) { }
+            lock (doors) foreach (var l in both) doors.Add((l, Accept(l, true)));
+            site.Door = r.Door = its;
+        }
         ConsoleCancelEventHandler onCancel = (_, e) => { e.Cancel = true; cts.Cancel(); };
         Console.CancelKeyPress += onCancel;
         Task<int>? work = null;
@@ -78,42 +107,28 @@ static partial class Ask
                 says.WriteLine($"People elsewhere come in at port {r.Door}, once a program of your choosing passes it on. Who is let in is under People on the page.\n");
             work = Task.Run(() => OwnRun(a, r));
         }
-        site.Open = a => { Beside(a); Begin(a); site.App = a; };
+        // A page that becomes an application's page opens that application's second address then.
+        site.Open = a => { Beside(a); if (r.Door == 0) OpenDoor(a); Begin(a); site.App = a; };
         try
         {
+            // With no application yet there is nobody to let in. A port that was asked for is opened all the same, so
+            // that one which cannot be had is said at once.
+            if (site.App != null || door != 0 || port != 0) OpenDoor(site.App);
             if (site.App != null) Begin(site.App);
             else says.WriteLine($"The start page is at {url}\nLeave this window open while you use it. Ctrl+C closes the page.\n");
             started?.Invoke(url);
             if (open)
                 try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
                 catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or PlatformNotSupportedException) { }
-            // So many requests from elsewhere are dealt with at once, and one more is closed unanswered: whoever floods
-            // the second address takes none of this computer's memory, and nothing of the page at its own address.
-            int atOnce = 0;
-            async Task Accept(TcpListener from, bool elsewhere)
-            {
-                while (!cts.IsCancellationRequested)
-                {
-                    TcpClient client;
-                    try { client = await from.AcceptTcpClientAsync(cts.Token); }
-                    catch (OperationCanceledException) { break; }
-                    if (elsewhere && Interlocked.Increment(ref atOnce) > 64) { Interlocked.Decrement(ref atOnce); client.Dispose(); continue; }
-                    _ = Task.Run(async () =>
-                    {
-                        try { await Serve(site, client, token, r, elsewhere); }
-                        finally { if (elsewhere) Interlocked.Decrement(ref atOnce); }
-                    });
-                }
-            }
-            var others = Task.WhenAll(new[] { second, secondToo }.Where(l => l != null).Select(l => Accept(l!, true)));
             await Accept(listener, false);
-            try { await others; } catch (SocketException) { }
+            Task[] others;
+            lock (doors) others = doors.Select(d => d.Takes).ToArray();
+            try { await Task.WhenAll(others); } catch (SocketException) { }
         }
         finally
         {
             listener.Stop();
-            second?.Stop();
-            secondToo?.Stop();
+            lock (doors) foreach (var d in doors) d.At.Stop();
             Console.CancelKeyPress -= onCancel;
         }
         if (work != null)

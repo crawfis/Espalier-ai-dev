@@ -1463,3 +1463,35 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      to which what there is then goes, the default branch included. All of 227 to
      232 is checked by the self-check, with a host that is a folder and a host's
      tool that is scripted. No model was called, and nothing was sent to a real host.
+233. An application's second address is at one port however its page was opened, and the
+     page says whether the address written down under People leads to it. A program that
+     passes the second address on is given a port once and goes on pointing at it. Rule
+     195 put the port a thousand above the page's own, which held only where the page was
+     opened for the application and had its usual port. A page opened with no application
+     took any free port for its second address and kept it when it became an application's
+     page, and since rule 169 that is how a page is opened. On 2027-01-01 the owner's link
+     did not open on a phone, and not for the first time: the passing program still pointed
+     at the port of the page of a week before, the phone was shown that program's own
+     error, and nothing on the computer said why. Now the port is a thousand above the one
+     the application's page tries first, whichever port the page itself got. A page with
+     no application opens no second address until it becomes an application's page: there
+     is nobody to let in before, and the port is then that application's. A port asked for
+     with `--port` or `--door` is taken as before. Only where the port is taken, as by a
+     second page of the same application, is it any free one. That does not help where the
+     program points at another application's port, and each application keeps a port of
+     its own so that two pages can be open at once. So the page also asks. The second
+     address answers `/here`, to anyone, with 32 characters drawn at random as the page
+     opened, which say nothing of the application. Each time People is shown, the page
+     asks the written-down address for it, as someone elsewhere would reach it, and says
+     one of four things: it leads here; it leads to another page; the passing program
+     answers and finds nothing behind it; or nothing answers. The last three come with
+     the port to pass on. Any other answer is said to be unsure and raises no alarm, since
+     a passing program may put a page of its own first and only Tailscale has been tried.
+     What was found holds for five seconds, so that a view drawn twice asks once. One port
+     for every application was looked at: then one page could be reached at a time, and
+     which one would follow from the order they were opened in. Espalier pointing the
+     passing program itself was looked at too. It would have to know each such program,
+     and rule 195 leaves which one, and who it opens the page to, with the owner. The
+     owner was not asked about either. The self-check covers all of it over connections
+     on its own computer. The page was then opened once for a made-up application and
+     asked a Tailscale address that led to another page, on 2027-01-01.

@@ -192,7 +192,8 @@ static class Roles
                     GivePack("parts.md", "the parts as they are listed now");
                     var blank = pack.Blank();
                     string draft = blank.Count > 0
-                        ? $"pack.md does not say yet: {string.Join(", ", blank)}. Write _out/pack/pack.md with those filled in. Lines that are already filled in are kept as they are, whatever you write for them."
+                        ? $"pack.md does not say yet: {string.Join(", ", blank)}. Write _out/pack/pack.md with those filled in. Lines that are already filled in are kept as they are, whatever you write for them." +
+                          (pack.NotesToAddTo ? " Its notes already say how an application is built here, and leave a place for what is particular to this platform: add only that, and write none of them again or otherwise." : "")
                         : "pack.md is filled in. Do not write it.";
                     if (refresh)
                     {

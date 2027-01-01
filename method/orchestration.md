@@ -410,4 +410,4 @@ changing it, and add a new one there with its reason.
 | More than one person, and people elsewhere | 195-198, 209 |
 | How it looks: the rubric, verdicts, the looks seat, the designer seat | 192-194, 203-208, 210 |
 | How the code reads: what builders are told, the reviewer seat, the documents of a kept build | 211-215, 220 |
-| Platforms: a platform of several repositories, kits, what a kit needs and lets a call use, programs a builder left open | 221-225 |
+| Platforms: a platform of several repositories, kits, what a kit needs and lets a call use, programs a builder left open | 221-226 |

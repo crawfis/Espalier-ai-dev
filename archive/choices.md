@@ -1374,3 +1374,23 @@ to four examinations in a night, by a model standing in for the owner (`archive/
      pack was started, the four repositories were found, and a role's text carried
      the kit's parts. No model was called, and no kit is in a repository of its own
      yet.
+
+226. A kit may be for a platform in one folder that it does not name. The second kit
+     written, on 2027-01-01, is for a page in a browser on whatever .NET library the
+     owner names: two applications had been built that way, on two libraries. Choice
+     223 gave a kit one pack, found by the kit alone, so the second library would have
+     been given the pack of the first, and its platform left unread. A kit whose
+     `pack.md` names no repositories now has a pack for each platform folder, named
+     after both, and stays on offer on the page once it has one. Named without a
+     platform it is the one pack it has, and where it has several, which one is
+     asked. Such a kit can say how an application is built and cannot know the
+     library. The cataloger drafted notes only where a pack had none, so a pack
+     started from a kit would never be told of the library's own guides, or that
+     building it one way writes into its folder, which the first of the two runs
+     needed. So the notes also count as blank while the line that holds their place
+     still stands. The kit ends with that line under a heading, the cataloger is
+     told to add only what is particular to the platform, and of its draft only the
+     lines that were not there are taken, since a draft is the whole file again. A
+     pack started without a kit has the line too: where a person wrote notes and
+     left it, the cataloger now adds to them once, and changes none. Checked by the
+     self-check with a made-up kit and two made-up libraries. No model was called.
